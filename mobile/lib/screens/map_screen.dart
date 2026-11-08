@@ -918,17 +918,23 @@ class _MapScreenState extends State<MapScreen> {
     try {
       final res = await widget.api.searchMap(q);
       final inGiaLam = res.where((p) => isPointInGiaLam(LatLng(p.latitude, p.longitude))).toList();
-      setState(() {
-        _places = inGiaLam.isNotEmpty ? inGiaLam : res.take(5).toList();
-      });
+      if (mounted) {
+        setState(() {
+          _places = inGiaLam.isNotEmpty ? inGiaLam : res.take(5).toList();
+        });
+      }
     } catch (e) {
-      setState(() {
-        _error = formatErrorMessage(e);
-      });
+      if (mounted) {
+        setState(() {
+          _error = formatErrorMessage(e);
+        });
+      }
     } finally {
-      setState(() {
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
     }
   }
 

@@ -410,6 +410,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _loadData({double? userLat, double? userLon}) async {
     final lat = userLat ?? _userLat;
     final lon = userLon ?? _userLon;
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -470,18 +471,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }).toList();
       }
 
-      setState(() {
-        _restaurants = allList;
-        _contextualRec = carRec;
-      });
+      if (mounted) {
+        setState(() {
+          _restaurants = allList;
+          _contextualRec = carRec;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _error = formatErrorMessage(e);
-      });
+      if (mounted) {
+        setState(() {
+          _error = formatErrorMessage(e);
+        });
+      }
     } finally {
-      setState(() {
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
     }
   }
 
