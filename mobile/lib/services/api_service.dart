@@ -257,39 +257,6 @@ class ApiService {
     return [];
   }
 
-  Future<Category> createCategory(
-    int restaurantId,
-    String name, {
-    String? description,
-    int displayOrder = 0,
-  }) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants/$restaurantId/categories');
-      return _client.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': name,
-          if (description != null) 'description': description,
-          'display_order': displayOrder,
-        }),
-      );
-    });
-    if (res.statusCode == 201) {
-      return Category.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
-    }
-    _throwError(res);
-  }
-
-  Future<void> deleteCategory(int categoryId) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/categories/$categoryId');
-      return _client.delete(uri);
-    });
-    if (res.statusCode == 200) return;
-    _throwError(res);
-  }
-
   Future<List<Category>> getAllCategories({bool isActiveOnly = true}) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/categories?is_active_only=$isActiveOnly');
@@ -316,30 +283,6 @@ class ApiService {
       return list.map((e) => Dish.fromJson(e as Map<String, dynamic>)).toList();
     }
     return [];
-  }
-
-  Future<Dish> createDish(int restaurantId, Map<String, dynamic> data) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants/$restaurantId/dishes');
-      return _client.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(data),
-      );
-    });
-    if (res.statusCode == 201) {
-      return Dish.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
-    }
-    _throwError(res);
-  }
-
-  Future<void> deleteDish(int dishId) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/dishes/$dishId');
-      return _client.delete(uri);
-    });
-    if (res.statusCode == 200) return;
-    _throwError(res);
   }
 
   // --- FAVOURITES ---
@@ -415,15 +358,6 @@ class ApiService {
     if (res.statusCode == 200 || res.statusCode == 201) {
       return OptionUser.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
     }
-    _throwError(res);
-  }
-
-  Future<void> deleteUserOption(int userId, int optionId) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/users/$userId/options/$optionId');
-      return _client.delete(uri);
-    });
-    if (res.statusCode == 200 || res.statusCode == 204) return;
     _throwError(res);
   }
 
