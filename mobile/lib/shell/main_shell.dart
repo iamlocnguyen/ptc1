@@ -57,7 +57,7 @@ class _MainShellState extends State<MainShell> {
         }
       }
     } catch (e) {
-      debugPrint('Error restoring secure storage session: ');
+      debugPrint('Error restoring secure storage session: $e');
     }
   }
 
@@ -92,16 +92,26 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
-  void _onLoginSuccess(RoleLoginResponse user) {
+  Future<void> _onLoginSuccess(RoleLoginResponse user) async {
     setState(() {
       _currentUser = user;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${tr('welcome_back')} ${user.fullName ?? user.email}!'),
-        backgroundColor: Colors.black,
-      ),
-    );
+    try {
+      await _secureStorage.write(
+        key: _secureStorageKey,
+        value: jsonEncode(user.toJson()),
+      );
+    } catch (e) {
+      debugPrint('Error saving session to secure storage: $e');
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${tr('welcome_back')} ${user.fullName ?? user.email}!'),
+          backgroundColor: Colors.black,
+        ),
+      );
+    }
   }
 
   Future<void> _onLogout() async {
@@ -111,7 +121,7 @@ class _MainShellState extends State<MainShell> {
     try {
       await _secureStorage.delete(key: _secureStorageKey);
     } catch (e) {
-      debugPrint('Error deleting session from secure storage: ');
+      debugPrint('Error deleting session from secure storage: $e');
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
