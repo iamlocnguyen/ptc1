@@ -153,7 +153,6 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final tabs = [
       ExploreScreen(
-        key: ValueKey(_currentUser?.id),
         api: widget.apiService,
         currentUser: _currentUser,
         initialCategory: _selectedCategory,

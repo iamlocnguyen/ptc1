@@ -339,9 +339,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
 
   Future<void> _loadWeatherAndLocation({double? forcedLat, double? forcedLon, String? forcedCity}) async {
-    setState(() {
-  
-    });
+    if (!mounted) return;
 
     double? lat = forcedLat;
     double? lon = forcedLon;
@@ -351,6 +349,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (lat == null || lon == null) {
         // Chỉ lấy toạ độ GPS thực tế từ thiết bị (HOÀN TOÀN KHÔNG DÙNG IP FALLBACK)
         final devPos = await LocationService.getDeviceLocation();
+        if (!mounted) return;
         if (devPos != null) {
           lat = devPos['lat'];
           lon = devPos['lon'];
@@ -361,7 +360,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               _userLon = lon;
             });
           }
-          if (hasGpsChanged) {
+          if (hasGpsChanged && mounted) {
             _loadData(userLat: lat, userLon: lon);
           }
           detectedCity = _resolveToCityName(null, lat: lat, lon: lon);
@@ -378,6 +377,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }
       }
     } catch (_) {}
+
+    if (!mounted) return;
 
     // Lấy thời tiết từ API theo toạ độ
     try {
@@ -396,12 +397,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (mounted) {
         setState(() {
           _selectedCity = detectedCity;
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-      
         });
       }
     }
