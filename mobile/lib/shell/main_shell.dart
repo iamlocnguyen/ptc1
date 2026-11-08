@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../screens/account_screen.dart';
@@ -34,9 +36,29 @@ class _MainShellState extends State<MainShell> {
   double? _targetLon;
   Restaurant? _targetRestaurant;
 
+  static const _secureStorageKey = 'ptc1_mobile_auth_session';
+  final _secureStorage = const FlutterSecureStorage();
+
   @override
   void initState() {
     super.initState();
+    _restoreSavedSession();
+  }
+
+  Future<void> _restoreSavedSession() async {
+    try {
+      final raw = await _secureStorage.read(key: _secureStorageKey);
+      if (raw != null && raw.isNotEmpty) {
+        final Map<String, dynamic> data = jsonDecode(raw);
+        if (mounted) {
+          setState(() {
+            _currentUser = RoleLoginResponse.fromJson(data);
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error restoring secure storage session: ');
+    }
   }
 
   @override
@@ -82,13 +104,20 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _onLogout() {
+  Future<void> _onLogout() async {
     setState(() {
       _currentUser = null;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('logged_out'))),
-    );
+    try {
+      await _secureStorage.delete(key: _secureStorageKey);
+    } catch (e) {
+      debugPrint('Error deleting session from secure storage: ');
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('logged_out'))),
+      );
+    }
   }
 
   void _openAuthModal({bool isRegister = false, VoidCallback? onSuccess}) {

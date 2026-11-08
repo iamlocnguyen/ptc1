@@ -124,6 +124,17 @@ class RoleLoginResponse {
       accessToken: sid,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'role': role,
+    'id': id,
+    'email': email,
+    'full_name': fullName,
+    'shop_name': shopName,
+    'phone': phone,
+    'session_id': sessionId,
+    'access_token': accessToken,
+  };
 }
 
 class GeocodePlace {
