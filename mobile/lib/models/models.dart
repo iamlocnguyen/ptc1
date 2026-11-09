@@ -18,6 +18,11 @@ class Restaurant {
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
+  String? get imageUrl => recommendation?.featuredDish.imageUrl;
+  double get lat => latitude;
+  double get lon => longitude;
+  String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
+  List<String> get specialDiets => serviceLicenses;
 
   Restaurant({
     required this.id,
@@ -253,6 +258,9 @@ class Dish {
   final String mealType;
   final List<String> ingredients;
   final bool isAvailable;
+  final double? rating;
+  int get spiceLevel => spicyLevel;
+  List<String> get tags => dietaryTags;
 
   Dish({
     required this.id,
@@ -274,6 +282,7 @@ class Dish {
     this.mealType = 'all_day',
     this.ingredients = const [],
     this.isAvailable = true,
+    this.rating,
   });
 
   factory Dish.fromJson(Map<String, dynamic> json) {

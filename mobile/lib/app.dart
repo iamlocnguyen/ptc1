@@ -1,6 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'l10n/app_language.dart';
+import 'screens/nutrition_survey_screen.dart';
+import 'screens/restaurant_detail_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'services/api_service.dart';
 import 'shell/main_shell.dart';
 import 'theme/app_colors.dart';
@@ -15,6 +18,8 @@ class Ptc1App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveApiService = apiService ?? ApiService();
+
     return ListenableBuilder(
       listenable: AppLanguage.instance,
       builder: (context, _) {
@@ -104,9 +109,46 @@ class Ptc1App extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
-          home: MainShell(
-            apiService: apiService ?? ApiService(),
-          ),
+          initialRoute: '/',
+          onGenerateRoute: (settings) {
+            final uri = Uri.parse(settings.name ?? '/');
+            switch (uri.path) {
+              case '/welcome':
+                return MaterialPageRoute(builder: (_) => const WelcomeScreen());
+              case '/survey':
+                return MaterialPageRoute(
+                  builder: (_) => NutritionSurveyScreen(api: effectiveApiService),
+                );
+              case '/detail':
+                return MaterialPageRoute(
+                  builder: (_) => RestaurantDetailScreen(api: effectiveApiService),
+                );
+              case '/home':
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 0),
+                );
+              case '/explore':
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 1),
+                );
+              case '/map':
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 2),
+                );
+              case '/favourites':
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 3),
+                );
+              case '/account':
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 4),
+                );
+              default:
+                return MaterialPageRoute(
+                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 0),
+                );
+            }
+          },
         );
       },
     );

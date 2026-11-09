@@ -19,4 +19,8 @@ postgis-bundle-*/
 ~$*
 e2e_flows/screenshots/
 e2e_flows/reports/
+/screen_*.png
+/test_*.png
+mobile/capture_all.py
+mobile/update_screens.py
 

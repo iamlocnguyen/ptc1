@@ -1,0 +1,682 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../services/preference_tracker.dart';
+import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
+
+/// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
+/// "Nhà hàng Phố Nướng" - Hero ảnh nướng, Badges, Tabs (Thực đơn / Đánh giá / Thông tin), Calo & Giá
+class RestaurantDetailScreen extends StatefulWidget {
+  final ApiService api;
+  final Restaurant? restaurant;
+  final RoleLoginResponse? currentUser;
+  final VoidCallback? onRequireLogin;
+  final void Function(double lat, double lon, [Restaurant? restaurant])? onNavigateToMap;
+
+  const RestaurantDetailScreen({
+    super.key,
+    required this.api,
+    this.restaurant,
+    this.currentUser,
+    this.onRequireLogin,
+    this.onNavigateToMap,
+  });
+
+  @override
+  State<RestaurantDetailScreen> createState() => _RestaurantDetailScreenState();
+}
+
+class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late Restaurant _res;
+  List<Dish> _dishes = [];
+  bool _loading = false;
+  bool _isSaved = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _res = widget.restaurant ??
+        Restaurant(
+          id: 1,
+          name: 'Quán ăn',
+          latitude: 21.0285,
+          longitude: 105.8542,
+          isSponsor: true,
+          rating: 4.7,
+        );
+    _loadDishes();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDishes() async {
+    setState(() => _loading = true);
+    try {
+      final list = await widget.api.getRestaurantDishes(_res.id);
+      if (mounted) {
+        setState(() {
+          _dishes = list;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _dishes = [];
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  String _formatCurrency(double price) {
+    final intPrice = price.round();
+    if (intPrice >= 1000) {
+      final s = intPrice.toString();
+      final parts = <String>[];
+      for (int i = s.length; i > 0; i -= 3) {
+        final start = i - 3 > 0 ? i - 3 : 0;
+        parts.insert(0, s.substring(start, i));
+      }
+      return '${parts.join(".")}đ';
+    }
+    return '$intPriceđ';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final res = _res;
+    final rating = (res.rating ?? 4.7).toStringAsFixed(1);
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                // 1. HERO IMAGE (Ảnh món quán + nút Back + Nút Tim/Share + Badge ảnh quán)
+                SliverToBoxAdapter(
+                  child: Stack(
+                    children: [
+                      Container(
+                        height: 230,
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF1E293B),
+                        ),
+                        child: Image.network(
+                          res.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Image.asset(
+                            'assets/images/featured_food.jpg',
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      // Nút Back tròn
+                      Positioned(
+                        top: 40,
+                        left: 16,
+                        child: GestureDetector(
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.9),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF1E293B)),
+                          ),
+                        ),
+                      ),
+                      // Nút Share & Heart bên phải
+                      Positioned(
+                        top: 40,
+                        right: 16,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.9),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.share_outlined, size: 20, color: Color(0xFF1E293B)),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () => setState(() => _isSaved = !_isSaved),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.9),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  _isSaved ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                                  size: 20,
+                                  color: _isSaved ? kPrimaryTeal : const Color(0xFF1E293B),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Badge ảnh quán thực tế
+                      Positioned(
+                        bottom: 12,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.55),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.camera_alt_outlined, size: 13, color: Colors.white),
+                              const SizedBox(width: 4),
+                              Text('Ảnh quán', style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. HEADER THÔNG TIN QUÁN
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          res.name,
+                          style: GoogleFonts.nunito(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF0F2423),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        // Rating & Distance
+                        Row(
+                          children: [
+                            const Icon(Icons.star_rounded, color: kStarYellow, size: 18),
+                            const SizedBox(width: 4),
+                            Text(
+                              res.rating != null ? rating : 'Mới',
+                              style: GoogleFonts.nunito(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF334155),
+                              ),
+                            ),
+                            if (res.distanceKm != null) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                '• ${res.distanceKm! < 1 ? '${(res.distanceKm! * 1000).round()} m' : '${res.distanceKm!.toStringAsFixed(1)} km'}',
+                                style: GoogleFonts.nunito(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+
+                        // Badges từ dữ liệu thật
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            if (res.isSponsor)
+                              _buildTagBadge(Icons.star_rounded, 'Nhà tài trợ', const Color(0xFFF59E0B), const Color(0xFFFEF3C7)),
+                            for (final license in res.serviceLicenses)
+                              _buildTagBadge(
+                                Icons.verified_rounded,
+                                license,
+                                const Color(0xFF10B981),
+                                const Color(0xFFD1FAE5),
+                              ),
+                            if (res.recommendation?.badges != null)
+                              for (final badge in res.recommendation!.badges)
+                                if (!res.serviceLicenses.contains(badge))
+                                  _buildTagBadge(
+                                    Icons.military_tech_rounded,
+                                    badge,
+                                    const Color(0xFF0EA5E9),
+                                    const Color(0xFFE0F2FE),
+                                  ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Thông tin chi tiết: Giờ mở cửa, Điện thoại, Địa chỉ
+                        _buildInfoRow(Icons.access_time_rounded, 'Mở cửa: ${res.openingHours ?? "Đang mở cửa"}'),
+                        const SizedBox(height: 6),
+                        _buildInfoRow(Icons.phone_outlined, res.phone ?? 'Chưa cập nhật số điện thoại'),
+                        const SizedBox(height: 6),
+                        _buildInfoRow(Icons.location_on_outlined, res.address ?? 'Hà Nội'),
+                        const SizedBox(height: 14),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 3. TAB BAR: Thực đơn | Đánh giá | Thông tin
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _SliverAppBarDelegate(
+                    TabBar(
+                      controller: _tabController,
+                      indicatorColor: kPrimaryTeal,
+                      indicatorWeight: 3,
+                      labelColor: kPrimaryTeal,
+                      unselectedLabelColor: const Color(0xFF64748B),
+                      labelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800),
+                      unselectedLabelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w600),
+                      tabs: const [
+                        Tab(text: 'Thực đơn'),
+                        Tab(text: 'Đánh giá'),
+                        Tab(text: 'Thông tin'),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 4. NỘI DUNG THEO TAB
+                if (_tabController.index == 0) ...[
+                  _loading
+                      ? const SliverToBoxAdapter(
+                          child: Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())),
+                        )
+                      : _dishes.isEmpty
+                          ? SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+                                child: Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.restaurant_menu_rounded, size: 44, color: Colors.grey.shade400),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'Quán chưa cập nhật thực đơn món ăn',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  if (index >= _dishes.length) return null;
+                                  final dish = _dishes[index];
+                                  return _buildMenuItem(dish);
+                                },
+                                childCount: _dishes.length,
+                              ),
+                            ),
+                ] else if (_tabController.index == 1) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                rating,
+                                style: GoogleFonts.nunito(fontSize: 32, fontWeight: FontWeight.w900, color: kPrimaryTeal),
+                              ),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: List.generate(
+                                      5,
+                                      (i) => Icon(
+                                        Icons.star_rounded,
+                                        size: 16,
+                                        color: i < (res.rating ?? 4.5).round() ? kStarYellow : Colors.grey.shade300,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Đánh giá thực khách',
+                                    style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Hãy trải nghiệm món ngon và chia sẻ đánh giá thực tế của bạn về quán nhé!',
+                                    style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Thông tin chi tiết', style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 12),
+                          _buildInfoRow(Icons.place_rounded, res.address ?? 'Hà Nội'),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(Icons.phone_rounded, res.phone ?? 'Chưa cập nhật số điện thoại'),
+                          const SizedBox(height: 8),
+                          _buildInfoRow(Icons.access_time_filled_rounded, 'Giờ mở cửa: ${res.openingHours ?? "Đang mở cửa"}'),
+                          if (res.description != null && res.description!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(res.description!, style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4)),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
+            ),
+          ),
+
+          // 5. BOTTOM ACTION BAR: [Đã lưu] (Outline pill) & [Chỉ đường] (Dark Teal pill)
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: const Border(top: BorderSide(color: Color(0xFFE2EBE9))),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, -2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                // Nút Đã Lưu
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setState(() => _isSaved = !_isSaved);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(_isSaved ? 'Đã lưu quán vào danh sách yêu thích' : 'Đã bỏ lưu quán'),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: kPrimaryTeal,
+                        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                            size: 18,
+                            color: kPrimaryTeal,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _isSaved ? 'Đã lưu' : 'Lưu quán',
+                            style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Nút Chỉ đường
+                Expanded(
+                  flex: 3,
+                  child: SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        if (widget.onNavigateToMap != null) {
+                          widget.onNavigateToMap!(_res.lat, _res.lon, _res);
+                          Navigator.of(context).maybePop();
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Chỉ đường tới ${_res.name}'),
+                              backgroundColor: kPrimaryTeal,
+                            ),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimaryTeal,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Chỉ đường',
+                            style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTagBadge(IconData icon, String text, Color iconColor, Color bgColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: iconColor),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: GoogleFonts.nunito(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1E293B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: const Color(0xFF64748B)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.nunito(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF475569),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMenuItem(Dish dish) {
+    return InkWell(
+      onTap: () {
+        PreferenceTracker.instance.recordDishClick(dish);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã chọn món: ${dish.name}'),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+        ),
+        child: Row(
+          children: [
+            // Ảnh món tròn bo góc
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 68,
+                height: 68,
+                color: const Color(0xFFF1F5F9),
+                child: Image.network(
+                  dish.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_rounded, color: Color(0xFF94A3B8)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            // Tên món & Calo
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    dish.name,
+                    style: GoogleFonts.nunito(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0F2423),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFEF4444)),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${dish.calories ?? 320} kcal',
+                        style: GoogleFonts.nunito(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            // Giá tiền
+            Text(
+              _formatCurrency(dish.price),
+              style: GoogleFonts.nunito(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF0F2423),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+  _SliverAppBarDelegate(this.tabBar);
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: Colors.white,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) => false;
+}
