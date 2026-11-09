@@ -1,3 +1,5 @@
+import '../l10n/app_language.dart';
+
 /// Tiện ích chuẩn hóa hiển thị dữ liệu thật trên toàn bộ ứng dụng PTC1.
 /// Loại bỏ hoàn toàn việc bịa đặt số liệu hoặc gán giá trị mặc định ảo.
 class DisplayFormat {
@@ -7,10 +9,10 @@ class DisplayFormat {
     return r.toStringAsFixed(1);
   }
 
-  /// Trả về điểm đánh giá hoặc nhãn 'Mới' nếu chưa có điểm
+  /// Trả về điểm đánh giá hoặc nhãn 'Mới' / 'New' nếu chưa có điểm
   static String ratingOrNew(double? r) {
     final formatted = rating(r);
-    return formatted ?? 'Mới';
+    return formatted ?? tr('badge_new');
   }
 
   /// Format số lượt đánh giá: null hoặc <= 0 trả về null (không bịa số k đánh giá)
@@ -27,13 +29,13 @@ class DisplayFormat {
   static String greetingByTime({DateTime? time}) {
     final hour = (time ?? DateTime.now()).hour;
     if (hour >= 5 && hour < 11) {
-      return 'Sáng nay ăn gì nhỉ? ✨';
+      return tr('greeting_morning');
     } else if (hour >= 11 && hour < 14) {
-      return 'Trưa nay ăn gì nhỉ? ✨';
+      return tr('greeting_noon');
     } else if (hour >= 14 && hour < 18) {
-      return 'Chiều nay ăn gì nhỉ? ✨';
+      return tr('greeting_afternoon');
     } else {
-      return 'Tối nay ăn gì nhỉ? ✨';
+      return tr('greeting_evening');
     }
   }
 
@@ -45,29 +47,29 @@ class DisplayFormat {
 
   /// Nhãn hiển thị số điện thoại (fallback trung thực khi chưa có)
   static String phoneDisplay(String? p) {
-    return phone(p) ?? 'Chưa cập nhật SĐT';
+    return phone(p) ?? tr('phone_not_updated');
   }
 
   /// Nhãn mục tiêu dinh dưỡng từ mã lưu trữ backend
   static String goalLabel(String? goal) {
-    if (goal == null || goal.trim().isEmpty) return 'Chưa thiết lập';
+    if (goal == null || goal.trim().isEmpty) return tr('not_set');
     switch (goal.toLowerCase()) {
       case 'lose_weight':
       case 'weight_loss':
-        return 'Giảm cân';
+        return tr('goal_lose_weight');
       case 'gain_muscle':
       case 'muscle_gain':
-        return 'Tăng cơ';
+        return tr('goal_gain_muscle');
       case 'maintain':
       case 'maintenance':
-        return 'Duy trì vóc dáng';
+        return tr('goal_maintain');
       case 'eat_healthy':
       case 'healthy':
-        return 'Ăn lành mạnh';
+        return tr('goal_healthy');
       case 'keto':
-        return 'Ăn Keto';
+        return tr('goal_keto');
       case 'vegetarian':
-        return 'Ăn chay lành mạnh';
+        return tr('goal_vegetarian');
       default:
         return goal;
     }
@@ -75,35 +77,35 @@ class DisplayFormat {
 
   /// Nhãn mức ngân sách từ mã lưu trữ backend
   static String budgetLabel(String? budget) {
-    if (budget == null || budget.trim().isEmpty) return 'Chưa thiết lập';
+    if (budget == null || budget.trim().isEmpty) return tr('not_set');
     final lower = budget.toLowerCase();
     if (lower.contains('budget') || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
-      return 'Tiết kiệm (< 40k)';
+      return tr('budget_saving');
     }
     if (lower.contains('premium') || lower.contains('cao cấp') || lower.contains('cao cap')) {
-      return 'Cao cấp (> 100k)';
+      return tr('budget_premium');
     }
     if (lower.contains('moderate') || lower.contains('trung') || lower.contains('vừa')) {
-      return 'Tầm trung (40k - 100k)';
+      return tr('budget_moderate');
     }
     return budget;
   }
 
   /// Nhãn chế độ ăn từ danh sách sở thích
   static String dietaryLabel(List<String>? preferences) {
-    if (preferences == null || preferences.isEmpty) return 'Chưa thiết lập';
+    if (preferences == null || preferences.isEmpty) return tr('not_set');
     final labels = preferences.map((p) {
       switch (p.toLowerCase()) {
         case 'eat_clean':
-          return 'Ăn sạch (Eat Clean)';
+          return tr('diet_eat_clean');
         case 'low_carb':
-          return 'Low Carb';
+          return tr('diet_low_carb');
         case 'keto':
-          return 'Keto';
+          return tr('diet_keto');
         case 'vegetarian':
-          return 'Ăn chay';
+          return tr('diet_vegetarian');
         case 'halal':
-          return 'Halal';
+          return tr('diet_halal');
         default:
           return p;
       }
@@ -113,26 +115,26 @@ class DisplayFormat {
 
   /// Nhãn dị ứng từ danh sách mã dị ứng
   static String allergyLabel(List<String>? allergies) {
-    if (allergies == null || allergies.isEmpty) return 'Không có dị ứng';
+    if (allergies == null || allergies.isEmpty) return tr('allergy_none');
     final labels = allergies.map((a) {
       switch (a.toLowerCase()) {
         case 'seafood':
-          return 'Hải sản';
+          return tr('allergy_seafood');
         case 'peanuts':
         case 'peanut':
-          return 'Đậu phộng';
+          return tr('allergy_peanuts');
         case 'eggs':
         case 'egg':
-          return 'Trứng';
+          return tr('allergy_eggs');
         case 'milk':
-          return 'Sữa & Lactose';
+          return tr('allergy_milk');
         case 'gluten':
-          return 'Gluten';
+          return tr('allergy_gluten');
         case 'soybeans':
         case 'soy':
-          return 'Đậu nành';
+          return tr('allergy_soybeans');
         case 'shellfish':
-          return 'Giáp xác';
+          return tr('allergy_shellfish');
         default:
           return a;
       }
@@ -150,6 +152,6 @@ class DisplayFormat {
       if (distanceKm < 1) return '${(distanceKm * 1000).round()}m';
       return '${distanceKm.toStringAsFixed(1)} km';
     }
-    return 'Gần bạn';
+    return tr('nearby');
   }
 }

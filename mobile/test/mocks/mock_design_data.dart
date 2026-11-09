@@ -308,7 +308,7 @@ class MockDesignData {
   static final List<String> searchHistory = ['lẩu', 'bún bò', 'pizza', 'trà sữa'];
 
   // Screen 8: Khách vãng lai
-  static const String guestTitle = 'Khách vãng lai';
+  static const String guestTitle = 'Khách';
   static const String guestSubtitle = 'Khám phá ẩm thực ngay không cần đăng ký!';
   static const List<String> guestBenefits = [
     'Tìm quán gần bạn',

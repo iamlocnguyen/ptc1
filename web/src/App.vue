@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { BRAND_NAME } from './constants/app';
 import type { RoleLoginResponse } from './types';
 import AdminDashboard from './components/AdminDashboard.vue';
 import AdminLogin from './components/AdminLogin.vue';
@@ -57,7 +58,7 @@ onMounted(() => {
     <footer v-if="currentUser?.role !== 'admin'" class="app-footer">
       <div class="container footer-content">
         <div class="footer-left">
-          <span class="footer-brand">PTC1 Admin Console</span>
+          <span class="footer-brand">{{ BRAND_NAME }} Admin Console</span>
           <span class="footer-divider">•</span>
           <span class="footer-copy">Hệ thống Quản trị & Điều hành Dữ liệu Ẩm thực Không gian</span>
         </div>

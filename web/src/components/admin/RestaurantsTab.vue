@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BRAND_NAME } from '../../constants/app';
 import { ref, computed, watch } from 'vue';
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
@@ -567,7 +568,7 @@ async function handleDeleteSubmit() {
     <BaseModal
       v-model="showCreateModal"
       title="Thêm quán ăn mới"
-      subtitle="Khởi tạo cơ sở kinh doanh ẩm thực trên hệ thống PTC1"
+      :subtitle="'Khởi tạo cơ sở kinh doanh ẩm thực trên hệ thống ' + BRAND_NAME"
       max-width="540px"
       :prevent-close="createSaving"
     >

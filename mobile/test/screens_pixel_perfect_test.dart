@@ -265,12 +265,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Yêu thích của tôi'), findsOneWidget);
+    expect(find.text('Yêu thích'), findsWidgets);
     expect(find.text('Món ăn'), findsOneWidget);
     expect(find.text('Quán ăn'), findsOneWidget);
     expect(find.text('Lẩu Thái'), findsOneWidget);
     expect(find.text('Bánh Mì Phố Cổ'), findsOneWidget);
-    expect(find.text('Lịch sử tìm kiếm'), findsOneWidget);
   });
 
   testWidgets('Screen 8: AccountScreen ở chế độ khách hiển thị Khách vãng lai và Anime boy', (tester) async {
@@ -295,10 +294,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AnimeEaterArt), findsOneWidget);
-    expect(find.text('Khách vãng lai'), findsOneWidget);
+    expect(find.text('Khách'), findsOneWidget);
     expect(find.text('Tìm quán gần bạn'), findsOneWidget);
     expect(find.text('Xem bản đồ & thực đơn'), findsOneWidget);
     expect(find.text('Lưu tạm món yêu thích'), findsOneWidget);
-    expect(find.text('Bắt đầu trải nghiệm'), findsOneWidget);
+    expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
   });
 }

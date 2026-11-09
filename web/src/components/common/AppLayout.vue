@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BRAND_NAME } from '../../constants/app';
 
 import type { RoleLoginResponse } from '../../types';
 import {
@@ -58,7 +59,7 @@ function onTabClick(tab: string) {
       <div class="brand">
         <div class="logo">P</div>
         <div class="brand-text">
-          <b>PTC1</b>
+          <b>{{ BRAND_NAME }}</b>
           <small>Quản trị hệ thống</small>
         </div>
       </div>

@@ -113,9 +113,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   String? _gender = 'male';
   String? _activityLevel;
-  String? _targetGoal = 'lose_weight';
-  String? _spicyTolerance = 'medium';
-  String? _budgetRange = 'budget';
+  String? _targetGoal;
+  String? _spicyTolerance;
+  String? _budgetRange;
 
   final Set<String> _selectedDiets = {};
   final Set<String> _selectedAllergies = {'Hải sản'};
@@ -257,15 +257,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         _selectedCategoryIds.clear();
         _selectedCategoryIds.addAll(p.favoriteCategoryIds);
       }
-    } else {
-      // Dữ liệu mẫu khởi tạo đẹp giống với ảnh của người dùng
-      _heightCtrl.text = '172';
-      _weightCtrl.text = '78.0';
-      _birthYearCtrl.text = '1998';
-      _gender = 'male';
-      _targetGoal = 'lose_weight';
-      _spicyTolerance = 'medium';
-      _budgetRange = 'budget';
     }
 
     _loadCategories();
@@ -451,7 +442,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   border: Border.all(
                     color: isActive
                         ? const Color(0xFF0D7A65)
-                        : (isFilled ? const Color(0xFF0D7A65) : const Color(0xFF94A3B8)),
+                        : (isFilled ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1)),
                     width: 1.5,
                   ),
                 ),
@@ -465,7 +456,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             fontWeight: FontWeight.w800,
                             color: isActive
                                 ? const Color(0xFF0D7A65)
-                                : const Color(0xFF64748B),
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                 ),
@@ -473,21 +464,25 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               const SizedBox(height: 5),
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF1E293B),
+                  color: isActive
+                      ? const Color(0xFF0D7A65)
+                      : (isFilled ? const Color(0xFF1E293B) : const Color(0xFF64748B)),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 isActive
                     ? 'Đang chọn'
-                    : (isFilled ? 'Đã điền' : 'Tùy chọn'),
+                    : (isFilled ? 'Đã điền' : 'Chưa điền'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  color: isActive ? const Color(0xFF0D7A65) : const Color(0xFF64748B),
+                  color: isActive
+                      ? const Color(0xFF0D7A65)
+                      : (isFilled ? const Color(0xFF0D7A65) : const Color(0xFF94A3B8)),
                 ),
               ),
             ],
@@ -773,7 +768,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   // TAB 1: THỂ LOẠI (HÌNH 2)
                   // ----------------------------------------------------------
                   ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
                     children: [
                       Text(
                         'Bạn thích loại món nào?',
@@ -781,6 +776,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Chọn được nhiều loại',
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -817,7 +821,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (selected) ...[
-                                      const Icon(Icons.check, size: 15, color: Colors.white),
+                                      Container(
+                                        width: 17,
+                                        height: 17,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.check, size: 12, color: Color(0xFF0D7A65)),
+                                      ),
                                       const SizedBox(width: 6),
                                     ],
                                     Text(
@@ -895,6 +907,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     ),
                                     onChanged: (_) {
                                       if (_heightError != null) setState(() => _heightError = null);
+                                      setState(() {});
                                     },
                                   ),
                                 ),
@@ -929,6 +942,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     ),
                                     onChanged: (_) {
                                       if (_weightError != null) setState(() => _weightError = null);
+                                      setState(() {});
                                     },
                                   ),
                                 ),
@@ -969,6 +983,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     ),
                                     onChanged: (_) {
                                       if (_birthYearError != null) setState(() => _birthYearError = null);
+                                      setState(() {});
                                     },
                                   ),
                                 ),

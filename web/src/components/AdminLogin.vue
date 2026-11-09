@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { BRAND_NAME } from '../constants/app';
 import type { RoleLoginResponse } from '../types';
 import { api } from '../services/api';
 
@@ -58,7 +59,7 @@ function fillDefaultAdmin() {
     <div class="login-card">
       <div class="login-header">
         <div class="brand-badge">ADMIN CONSOLE</div>
-        <h2>PTC1 Spatial Food</h2>
+        <h2>{{ BRAND_NAME }} Spatial Food</h2>
         <p class="subtitle">Cổng Quản Trị & Điều Hành Hệ Thống Dữ Liệu Ẩm Thực</p>
       </div>
 

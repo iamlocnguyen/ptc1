@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../utils/helpers.dart';
+import '../theme/app_colors.dart';
 
 // ==========================================
 // FORM ĐĂNG NHẬP / ĐĂNG KÝ CHUẨN MOCKUP NUTRIFOOD PTC1
@@ -11,12 +12,14 @@ import '../utils/helpers.dart';
 class AuthFormModal extends StatefulWidget {
   final ApiService api;
   final bool initialRegister;
+  final bool showSkip;
   final Function(RoleLoginResponse) onSuccess;
 
   const AuthFormModal({
     super.key,
     required this.api,
     this.initialRegister = false,
+    this.showSkip = false,
     required this.onSuccess,
   });
 
@@ -228,17 +231,37 @@ class _AuthFormModalState extends State<AuthFormModal> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
-              Center(
-                child: Text(
-                  !_isRegister ? tr('modal_login_title') : tr('modal_register_title'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E293B),
+              // Header tiêu đề kèm nút đóng X góc trên phải (vùng bấm >= 44px)
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Center(
+                    child: Text(
+                      !_isRegister ? tr('modal_login_title') : tr('modal_register_title'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1E293B),
+                      ),
+                    ),
                   ),
-                ),
+                  Positioned(
+                    right: 0,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 24, color: Color(0xFF64748B)),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: 'Đóng',
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
 
@@ -376,33 +399,10 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Container(
-                        height: 46,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.person_outline_rounded, size: 19, color: Color(0xFF64748B)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: _nameCtrl,
-                                style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF1E293B)),
-                                decoration: InputDecoration(
-                                  hintText: 'Nguyễn Hoàng Minh',
-                                  hintStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 13.5),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      _AuthInputField(
+                        controller: _nameCtrl,
+                        hintText: 'Nguyễn Hoàng Minh',
+                        prefixIcon: Icons.person_outline_rounded,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -419,39 +419,19 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _emailError != null ? Colors.red : const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.mail_outline_rounded, size: 19, color: Color(0xFF64748B)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _emailCtrl,
-                              keyboardType: TextInputType.emailAddress,
-                              onChanged: (val) {
-                                if (_emailError != null) setState(() => _emailError = null);
-                              },
-                              style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF1E293B)),
-                              decoration: InputDecoration(
-                                hintText: 'hoangminh.ptc1@gmail.com',
-                                hintStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 13.5),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          if (_isEmailValid(_emailCtrl.text.trim()))
-                            const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF16A34A)),
-                        ],
-                      ),
+                    _AuthInputField(
+                      controller: _emailCtrl,
+                      hintText: 'hoangminh.ptc1@gmail.com',
+                      prefixIcon: Icons.mail_outline_rounded,
+                      keyboardType: TextInputType.emailAddress,
+                      hasError: _emailError != null,
+                      onChanged: (val) {
+                        if (_emailError != null) setState(() => _emailError = null);
+                        setState(() {});
+                      },
+                      suffix: _isEmailValid(_emailCtrl.text.trim())
+                          ? Icon(Icons.check_circle_rounded, size: 18, color: kPrimary)
+                          : null,
                     ),
                     if (_emailError != null) ...[
                       const SizedBox(height: 4),
@@ -486,37 +466,16 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Container(
-                        height: 46,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _phoneError != null ? Colors.red : const Color(0xFFCBD5E1)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.phone_android_rounded, size: 19, color: Color(0xFF64748B)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: _phoneCtrl,
-                                keyboardType: TextInputType.phone,
-                                onChanged: (val) {
-                                  if (_phoneError != null) setState(() => _phoneError = null);
-                                },
-                                style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF1E293B)),
-                                decoration: InputDecoration(
-                                  hintText: '0984 215 678',
-                                  hintStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 13.5),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      _AuthInputField(
+                        controller: _phoneCtrl,
+                        hintText: '0984 215 678',
+                        prefixIcon: Icons.phone_android_rounded,
+                        keyboardType: TextInputType.phone,
+                        hasError: _phoneError != null,
+                        onChanged: (val) {
+                          if (_phoneError != null) setState(() => _phoneError = null);
+                          setState(() {});
+                        },
                       ),
                       if (_phoneError != null) ...[
                         const SizedBox(height: 4),
@@ -554,47 +513,25 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _passwordError != null ? Colors.red : const Color(0xFFCBD5E1)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.lock_outline_rounded, size: 19, color: Color(0xFF64748B)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _passwordCtrl,
-                              obscureText: _obscurePassword,
-                              onChanged: (val) {
-                                if (_passwordError != null) setState(() => _passwordError = null);
-                                setState(() {});
-                              },
-                              style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF1E293B)),
-                              decoration: InputDecoration(
-                                hintText: '•••••••••••••••••',
-                                hintStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 13.5),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                              size: 19,
-                              color: const Color(0xFF64748B),
-                            ),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          ),
-                        ],
+                    _AuthInputField(
+                      controller: _passwordCtrl,
+                      hintText: '•••••••••••••••••',
+                      prefixIcon: Icons.lock_outline_rounded,
+                      obscureText: _obscurePassword,
+                      hasError: _passwordError != null,
+                      onChanged: (val) {
+                        if (_passwordError != null) setState(() => _passwordError = null);
+                        setState(() {});
+                      },
+                      suffix: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                          size: 19,
+                          color: const Color(0xFF64748B),
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                       ),
                     ),
                     if (_passwordError != null) ...[
@@ -646,38 +583,33 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Container(
-                        height: 46,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _confirmPasswordError != null ? Colors.red : const Color(0xFFCBD5E1)),
-                        ),
-                        child: Row(
+                      _AuthInputField(
+                        controller: _confirmPasswordCtrl,
+                        hintText: '•••••••••••••••••',
+                        prefixIcon: Icons.shield_outlined,
+                        obscureText: _obscureConfirmPassword,
+                        hasError: _confirmPasswordError != null,
+                        onChanged: (val) {
+                          if (_confirmPasswordError != null) setState(() => _confirmPasswordError = null);
+                          setState(() {});
+                        },
+                        suffix: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.shield_outlined, size: 19, color: Color(0xFF64748B)),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                controller: _confirmPasswordCtrl,
-                                obscureText: _obscureConfirmPassword,
-                                onChanged: (val) {
-                                  if (_confirmPasswordError != null) setState(() => _confirmPasswordError = null);
-                                  setState(() {});
-                                },
-                                style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF1E293B)),
-                                decoration: InputDecoration(
-                                  hintText: '•••••••••••••••••',
-                                  hintStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 13.5),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                ),
+                            if (_confirmPasswordCtrl.text.isNotEmpty && _confirmPasswordCtrl.text == _passwordCtrl.text) ...[
+                              Icon(Icons.check_circle_rounded, size: 18, color: kPrimary),
+                              const SizedBox(width: 6),
+                            ],
+                            IconButton(
+                              icon: Icon(
+                                _obscureConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                size: 19,
+                                color: const Color(0xFF64748B),
                               ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
                             ),
-                            if (_confirmPasswordCtrl.text.isNotEmpty && _confirmPasswordCtrl.text == _passwordCtrl.text)
-                              const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF16A34A)),
                           ],
                         ),
                       ),
@@ -797,76 +729,135 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               ),
                       ),
                     ),
+                    if (widget.showSkip) ...[
+                      const SizedBox(height: 12),
+                      Center(
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(80, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: const Color(0xFF475569),
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(
+                            'Để sau',
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
-
-              // 6. KHỐI KHÁM PHÁ VỚI TƯ CÁCH KHÁCH
-              InkWell(
-                onTap: () => Navigator.pop(context),
-                borderRadius: BorderRadius.circular(24),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDFA),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFF99F6E4), style: BorderStyle.solid),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFDCFCE7),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.explore_outlined, color: Color(0xFF0F766E), size: 18),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Tiếp tục khám phá với tư cách Khách',
-                              style: GoogleFonts.nunito(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F766E),
-                              ),
-                            ),
-                            Text(
-                              '(Không cần đăng ký)',
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                color: const Color(0xFF0F766E),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF0F766E), size: 20),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 7. Dòng chú thích phiên bản dưới cùng
-              Text(
-                'Phiên bản PTC1 • Chuẩn hóa chỉ số BMI & khí hậu địa phương',
-                style: GoogleFonts.nunito(
-                  fontSize: 11,
-                  color: const Color(0xFF94A3B8),
-                  fontWeight: FontWeight.w500,
-                ),
-                textAlign: TextAlign.center,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// Component Input dùng chung cho mọi ô nhập liệu trong form xác thực
+class _AuthInputField extends StatefulWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final IconData prefixIcon;
+  final bool obscureText;
+  final TextInputType keyboardType;
+  final bool hasError;
+  final ValueChanged<String>? onChanged;
+  final Widget? suffix;
+
+  const _AuthInputField({
+    required this.controller,
+    required this.hintText,
+    required this.prefixIcon,
+    this.obscureText = false,
+    this.keyboardType = TextInputType.text,
+    this.hasError = false,
+    this.onChanged,
+    this.suffix,
+  });
+
+  @override
+  State<_AuthInputField> createState() => _AuthInputFieldState();
+}
+
+class _AuthInputFieldState extends State<_AuthInputField> {
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isFocused = _focusNode.hasFocus;
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: widget.hasError
+              ? Colors.red
+              : (isFocused ? kPrimary : const Color(0xFFCBD5E1)),
+          width: (widget.hasError || isFocused) ? 1.5 : 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(widget.prefixIcon, size: 19, color: const Color(0xFF64748B)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focusNode,
+              obscureText: widget.obscureText,
+              keyboardType: widget.keyboardType,
+              onChanged: widget.onChanged,
+              style: GoogleFonts.nunito(
+                fontSize: 13.5,
+                color: const Color(0xFF1E293B),
+              ),
+              decoration: InputDecoration(
+                hintText: widget.hintText,
+                hintStyle: GoogleFonts.nunito(
+                  color: const Color(0xFF94A3B8),
+                  fontSize: 13.5,
+                ),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.transparent,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+          if (widget.suffix != null) widget.suffix!,
+        ],
       ),
     );
   }

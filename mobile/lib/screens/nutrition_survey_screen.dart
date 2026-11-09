@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
@@ -138,7 +139,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 children: [
                   // TIÊU ĐỀ & PHỤ ĐỀ
                   Text(
-                    'Khám phá vị ngon\nphù hợp với bạn!',
+                    tr('survey_title'),
                     textAlign: TextAlign.center,
                     style: GoogleFonts.nunito(
                       fontSize: 22,
@@ -394,7 +395,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
           const Icon(Icons.wc_rounded, size: 18, color: Color(0xFF64748B)),
           const SizedBox(height: 4),
           Text(
-            'Giới tính\n ',
+            tr('survey_gender'),
             textAlign: TextAlign.center,
             style: GoogleFonts.nunito(
               fontSize: 10.5,

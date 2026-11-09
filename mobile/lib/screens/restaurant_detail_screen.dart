@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/preference_tracker.dart';
@@ -191,7 +192,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             children: [
                               const Icon(Icons.camera_alt_outlined, size: 13, color: Colors.white),
                               const SizedBox(width: 4),
-                              Text('Ảnh quán', style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                              Text(tr('photos'), style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
                             ],
                           ),
                         ),
@@ -222,7 +223,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             const Icon(Icons.star_rounded, color: kStarYellow, size: 18),
                             const SizedBox(width: 4),
                             Text(
-                              res.rating != null ? rating : 'Mới',
+                              res.rating != null ? rating : tr('badge_new'),
                               style: GoogleFonts.nunito(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
@@ -295,10 +296,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       unselectedLabelColor: const Color(0xFF64748B),
                       labelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800),
                       unselectedLabelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w600),
-                      tabs: const [
-                        Tab(text: 'Thực đơn'),
-                        Tab(text: 'Đánh giá'),
-                        Tab(text: 'Thông tin'),
+                      tabs: [
+                        Tab(text: tr('menu_tab')),
+                        Tab(text: tr('reviews_tab')),
+                        Tab(text: tr('info_tab')),
                       ],
                     ),
                   ),
@@ -321,7 +322,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                       Icon(Icons.restaurant_menu_rounded, size: 44, color: Colors.grey.shade400),
                                       const SizedBox(height: 10),
                                       Text(
-                                        'Quán chưa cập nhật thực đơn món ăn',
+                                        tr('no_menu_updated'),
                                         style: GoogleFonts.nunito(
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
@@ -371,7 +372,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     ),
                                   ),
                                   Text(
-                                    'Đánh giá thực khách',
+                                    tr('diner_reviews'),
                                     style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B)),
                                   ),
                                 ],
@@ -392,7 +393,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    'Hãy trải nghiệm món ngon và chia sẻ đánh giá thực tế của bạn về quán nhé!',
+                                    tr('review_prompt'),
                                     style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
                                   ),
                                 ),
@@ -410,7 +411,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Thông tin chi tiết', style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
+                          Text(tr('detail_info'), style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 12),
                           _buildInfoRow(Icons.place_rounded, res.address ?? 'Hà Nội'),
                           const SizedBox(height: 8),
@@ -458,7 +459,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         setState(() => _isSaved = !_isSaved);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(_isSaved ? 'Đã lưu quán vào danh sách yêu thích' : 'Đã bỏ lưu quán'),
+                            content: Text(_isSaved ? 'Đã thêm quán vào danh sách yêu thích' : 'Đã xóa quán khỏi danh sách yêu thích'),
                             duration: const Duration(seconds: 1),
                           ),
                         );
@@ -478,7 +479,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _isSaved ? 'Đã lưu' : 'Lưu quán',
+                            _isSaved ? tr('saved_place') : tr('save_place'),
                             style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
                           ),
                         ],
@@ -518,7 +519,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
                           const SizedBox(width: 6),
                           Text(
-                            'Chỉ đường',
+                            tr('directions_to'),
                             style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                         ],

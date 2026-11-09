@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import 'explore_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
@@ -9,6 +11,8 @@ import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/restaurant_menu_widget.dart';
+import '../widgets/search_history_block.dart';
+import '../widgets/app_header.dart';
 
 /// Screen 2 trong thiết kế: Màn hình Trang Chủ (Home Screen)
 class HomeScreen extends StatefulWidget {
@@ -36,8 +40,24 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _showSearchHistory = false;
+  bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
-  List<Category> _categories = [];
+  static final List<Category> _defaultCategories = [
+    Category(id: 1, name: 'Phở, Bún & Món nước', displayOrder: 1, isActive: true),
+    Category(id: 2, name: 'Cơm & Xôi', displayOrder: 2, isActive: true),
+    Category(id: 3, name: 'Bánh mì', displayOrder: 3, isActive: true),
+    Category(id: 4, name: 'Lẩu & Nướng', displayOrder: 4, isActive: true),
+    Category(id: 5, name: 'Cà phê & Thức uống giải khát', displayOrder: 5, isActive: true),
+    Category(id: 6, name: 'Đồ ăn vặt', displayOrder: 6, isActive: true),
+    Category(id: 7, name: 'Ốc & Quán lai rai', displayOrder: 7, isActive: true),
+    Category(id: 8, name: 'Bánh truyền thống & Món cuốn', displayOrder: 8, isActive: true),
+    Category(id: 9, name: 'Chè & Tráng miệng', displayOrder: 9, isActive: true),
+    Category(id: 10, name: 'Ẩm thực Chay & Thực dưỡng', displayOrder: 10, isActive: true),
+  ];
+
+  List<Category> _categories = _defaultCategories;
   ContextualRecommendation? _contextualRec;
   bool _isListExpanded = false;
   static const int _previewLimit = 3;
@@ -51,8 +71,17 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _searchFocusNode.addListener(() {
+      if (mounted) setState(() => _showSearchHistory = _searchFocusNode.hasFocus);
+    });
     _loadData();
     _loadWeatherAndLocation();
+  }
+
+  @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -91,6 +120,44 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _getCategoryDisplayName(String name) {
+    final lower = name.toLowerCase().trim();
+    if (lower.contains('phở') || lower.contains('bún')) {
+      return tr('cat_noodles_short');
+    }
+    if (lower.contains('cơm') || lower.contains('xôi')) {
+      return tr('cat_rice');
+    }
+    if (lower.contains('bánh mì') || lower.contains('bánh mỳ')) {
+      return tr('cat_banhmi');
+    }
+    if (lower.contains('lẩu') || lower.contains('nướng')) {
+      return tr('cat_bbq');
+    }
+    if (lower.contains('cà phê') || lower.contains('trà') || lower.contains('uống')) {
+      return tr('cat_coffee_short');
+    }
+    if (lower.contains('vặt') || lower.contains('fast')) {
+      return tr('cat_snacks');
+    }
+    if (lower.contains('ốc') || lower.contains('lai rai') || lower.contains('sản')) {
+      return tr('cat_seafood_short');
+    }
+    if (lower.contains('bánh truyền thống') || lower.contains('cuốn')) {
+      return tr('cat_traditional');
+    }
+    if (lower.contains('chè') || lower.contains('tráng miệng')) {
+      return tr('cat_desserts');
+    }
+    if (lower.contains('chay') || lower.contains('thực dưỡng')) {
+      return tr('cat_vegetarian_short');
+    }
+    if (lower.contains('việt')) return tr('cat_vietnamese');
+    if (lower.contains('âu')) return tr('cat_western');
+    if (lower.contains('hàn')) return tr('cat_korean');
+    return name;
+  }
+
   IconData _getCategoryIcon(String name) {
     final lower = name.toLowerCase();
     if (lower.contains('phở') || lower.contains('bún') || lower.contains('nước')) {
@@ -99,16 +166,16 @@ class _HomeScreenState extends State<HomeScreen> {
     if (lower.contains('cơm') || lower.contains('xôi')) {
       return Icons.rice_bowl_rounded;
     }
-    if (lower.contains('bánh mì')) {
+    if (lower.contains('bánh mì') || lower.contains('bánh mỳ')) {
       return Icons.bakery_dining_rounded;
     }
     if (lower.contains('bánh truyền thống') || lower.contains('cuốn')) {
       return Icons.lunch_dining_rounded;
     }
     if (lower.contains('lẩu') || lower.contains('nướng')) {
-      return Icons.local_fire_department_rounded;
+      return Icons.outdoor_grill_rounded;
     }
-    if (lower.contains('ốc') || lower.contains('rai')) {
+    if (lower.contains('ốc') || lower.contains('rai') || lower.contains('sản')) {
       return Icons.sports_bar_rounded;
     }
     if (lower.contains('vặt') || lower.contains('fast')) {
@@ -120,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (lower.contains('cà phê') || lower.contains('uống') || lower.contains('trà')) {
       return Icons.local_cafe_rounded;
     }
-    if (lower.contains('chay')) {
+    if (lower.contains('chay') || lower.contains('thực dưỡng')) {
       return Icons.eco_rounded;
     }
     return Icons.restaurant_rounded;
@@ -326,7 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ] else ...[
                         Text(
-                          'Mới',
+                          tr('badge_new'),
                           style: GoogleFonts.nunito(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -361,7 +428,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final weatherTemp = _currentWeather != null ? '${_currentWeather!.temperature.round()}°C' : '28°C';
     final weatherDesc = _currentWeather != null && _currentWeather!.description.isNotEmpty
         ? _currentWeather!.description
-        : 'Có mây';
+        : tr('weather_cloudy');
 
     final displayList = widget.currentUser == null
         ? _restaurants.where((r) => r.isSponsor).toList()
@@ -383,9 +450,19 @@ class _HomeScreenState extends State<HomeScreen> {
             await _loadData();
             await _loadWeatherAndLocation();
           },
-          child: CustomScrollView(
-            controller: widget.scrollController,
-            slivers: [
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.metrics.axis == Axis.vertical) {
+                final isScrolled = notification.metrics.pixels > 175.0;
+                if (isScrolled != _isStickyScrolled) {
+                  setState(() => _isStickyScrolled = isScrolled);
+                }
+              }
+              return false;
+            },
+            child: CustomScrollView(
+              controller: widget.scrollController,
+              slivers: [
               SliverToBoxAdapter(
                 child: Stack(
                   children: [
@@ -394,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: HomeHeaderScenicBackground(),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -453,70 +530,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ],
                               ),
-                              Row(
-                                children: [
-                                  // Nút Thông Báo 🔔 (kính mờ đồng bộ 38px)
-                                  Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.85),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 1.2),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.04),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
-                                        Positioned(
-                                          top: 8,
-                                          right: 8,
-                                          child: Container(
-                                            width: 7,
-                                            height: 7,
-                                            decoration: const BoxDecoration(
-                                              color: kBadgeRed,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Avatar Người Dùng (kính mờ đồng bộ 38px)
-                                  GestureDetector(
-                                    onTap: widget.onNavigateToAccount,
-                                    child: Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: Colors.white.withOpacity(0.85),
-                                        border: Border.all(color: kPrimaryTeal.withOpacity(0.35), width: 1.2),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withOpacity(0.04),
-                                            blurRadius: 8,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Icon(Icons.person_rounded, color: kPrimaryTeal, size: 20),
-                                    ),
-                                  ),
-                                ],
+                              AppHeaderActions(
+                                currentUser: widget.currentUser,
+                                onNotificationTap: () {},
+                                onAvatarTap: widget.onNavigateToAccount,
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 8),
 
                           // 2. WEATHER CARD (Khung kính mờ mờ dần từ trái qua phải ở phần bên phải, đầu bếp hòa tuyệt đối vào cảnh nền)
                           Stack(
@@ -544,7 +565,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: BackdropFilter(
                                       filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                                       child: Container(
-                                        height: 124,
+                                        height: 116,
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(24),
                                           gradient: LinearGradient(
@@ -580,8 +601,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
                               // 2. Nội dung chữ & Icon thời tiết bên trái (giữ nguyên vị trí, sắc nét 100%)
                               Container(
-                                height: 124,
-                                padding: const EdgeInsets.fromLTRB(16, 12, 130, 12),
+                                height: 116,
+                                padding: const EdgeInsets.fromLTRB(14, 8, 105, 8),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -624,8 +645,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                           const SizedBox(height: 2),
                                           Text(
                                             _contextualRec?.context.weatherDesc.isNotEmpty == true
-                                                ? 'Thích hợp ${_contextualRec!.context.weatherDesc}'
-                                                : 'Thích hợp món nướng, lẩu nóng',
+                                                ? '${tr('weather_suitable_prefix')} ${_contextualRec!.context.weatherDesc}'
+                                                : tr('weather_suitable_default'),
                                             style: GoogleFonts.nunito(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w600,
@@ -671,11 +692,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
                               // 4. Drop shadow mềm của nhân vật (xanh đậm 25%, offset Y 9px, blur 15px)
                               Positioned(
-                                top: -12 + 9,
-                                right: 18,
+                                top: 12,
+                                right: 4,
                                 child: IgnorePointer(
                                   child: ImageFiltered(
-                                    imageFilter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                                    imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                                     child: ColorFiltered(
                                       colorFilter: ColorFilter.mode(
                                         const Color(0xFF1E3A5F).withOpacity(0.25),
@@ -683,8 +704,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                       child: Image.asset(
                                         'assets/images/anime_chef.png',
-                                        width: 136,
-                                        height: 136,
+                                        width: 104,
+                                        height: 104,
                                         fit: BoxFit.contain,
                                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                                       ),
@@ -695,56 +716,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
                               // 5. Nhân vật đầu bếp Anime (Mũ nhô lên 12px, lùi vào trong 18px)
                               Positioned(
-                                top: -12,
-                                right: 18,
+                                top: 6,
+                                right: 4,
                                 child: Image.asset(
                                   'assets/images/anime_chef.png',
-                                  width: 136,
-                                  height: 136,
+                                  width: 104,
+                                  height: 104,
                                   fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const AnimeChefArt(width: 120, height: 120),
+                                  errorBuilder: (_, __, ___) => const AnimeChefArt(width: 100, height: 100),
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 3. SEARCH BAR: 🔍 T🔍m qu🔍n 🔍n, m🔍n 🔍n... (1 icon k🔍nh l🔍p + n🔍t l🔍c b🔍n ph🔍i)
-                          GestureDetector(
-                            onTap: widget.onNavigateToExplore,
-                            child: Container(
-                              height: 50,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(25),
-                                border: Border.all(color: const Color(0xFFE2EBE9)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.04),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 22),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Tìm quán ăn, món ăn...',
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 14.5,
-                                        color: const Color(0xFF94A3B8),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                  
-                                ],
-                              ),
-                            ),
                           ),
                         ],
                       ),
@@ -753,50 +735,178 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // Khoảng cách 20px liền mạch giữa thanh tìm kiếm và danh mục (không vệt xám)
-              const SliverToBoxAdapter(
-                child: SizedBox(height: 14),
+              // 3. STICKY SEARCH BAR: Dính ở top khi cuộn, cao ~44px, viền đơn không viền kép, shadow nhẹ khi cuộn
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _HomeStickySearchBarDelegate(
+                  isScrolled: _isStickyScrolled,
+                  showSearchHistory: _showSearchHistory && SearchHistoryManager.history.isNotEmpty,
+                  searchBar: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(25),
+                      border: Border.all(color: const Color(0xFFE2EBE9)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 12,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            focusNode: _searchFocusNode,
+                            style: GoogleFonts.nunito(
+                              fontSize: 14.5,
+                              color: const Color(0xFF1E293B),
+                              fontWeight: FontWeight.w600,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: tr('search_place_dish'),
+                              hintStyle: GoogleFonts.nunito(
+                                fontSize: 14.5,
+                                color: const Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w500,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              filled: false,
+                              fillColor: Colors.transparent,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            onSubmitted: (val) {
+                              if (val.trim().isNotEmpty) {
+                                SearchHistoryManager.add(val);
+                              }
+                              widget.onNavigateToExplore?.call();
+                            },
+                          ),
+                        ),
+                        if (_searchFocusNode.hasFocus)
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
+                            onPressed: () => _searchFocusNode.unfocus(),
+                          ),
+                      ],
+                    ),
+                  ),
+                  searchHistoryBlock: (_showSearchHistory && SearchHistoryManager.history.isNotEmpty)
+                      ? SearchHistoryBlock(
+                          onSelectQuery: (q) {
+                            _searchFocusNode.unfocus();
+                            widget.onNavigateToExplore?.call();
+                          },
+                          onClear: () {
+                            setState(() {
+                              SearchHistoryManager.clear();
+                            });
+                          },
+                        )
+                      : null,
+                ),
               ),
 
-              // 4. CATEGORIES: 4 vòng tròn đều đặn chuẩn Screen 2 Mockup
+              // Khoảng cách giữa thanh tìm kiếm và hàng chip danh mục
+              const SliverToBoxAdapter(
+                child: SizedBox(height: 10),
+              ),
+
+              // 4. HÀNG CHIP NHANH: Nút "Danh mục" mở Bottom Sheet + 3-4 Chip phổ biến nhất
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildCategoryCircle(
-                        title: 'Món Việt',
-                        icon: Icons.ramen_dining_rounded,
-                        bgColor: const Color(0xFFFFEBB5),
-                        iconColor: const Color(0xFFD97706),
+                child: SizedBox(
+                  height: 38,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          // Chip cố định 1: "Danh mục" (Icon layout-grid + text, nền primary, chữ trắng)
+                          Material(
+                            color: kPrimary,
+                            borderRadius: BorderRadius.circular(20),
+                            child: InkWell(
+                              onTap: _openCategoryBottomSheet,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                height: 38,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.grid_view_rounded, size: 16, color: Colors.white),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      tr('category_chip'),
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // 3-4 Chip category phổ biến nhất
+                          ..._getPopularCategories().map((cat) {
+                            final label = _getCategoryShortLabel(cat.name);
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Material(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                child: InkWell(
+                                  onTap: () => _onSelectCategory(cat.name),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Container(
+                                    height: 38,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF334155),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
                       ),
-                      _buildCategoryCircle(
-                        title: 'Món Âu',
-                        icon: Icons.rice_bowl_rounded,
-                        bgColor: const Color(0xFFFFDEC7),
-                        iconColor: const Color(0xFFEA580C),
-                      ),
-                      _buildCategoryCircle(
-                        title: 'Món Hàn',
-                        icon: Icons.outdoor_grill_rounded,
-                        bgColor: const Color(0xFFFFD8D8),
-                        iconColor: const Color(0xFFE11D48),
-                      ),
-                      _buildCategoryCircle(
-                        title: 'Đồ uống',
-                        icon: Icons.local_cafe_rounded,
-                        bgColor: const Color(0xFFD5EEFB),
-                        iconColor: const Color(0xFF0284C7),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
               const SliverToBoxAdapter(
-                child: SizedBox(height: 24),
+                child: SizedBox(height: 18),
               ),
-
               // 5. GỢI Ý HÔM NAY + NỘI DUNG TIẾP THEO
               SliverToBoxAdapter(
                 child: Padding(
@@ -809,7 +919,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Gợi ý hôm nay',
+                            tr('today_suggestions'),
                             style: GoogleFonts.nunito(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
@@ -821,7 +931,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Row(
                               children: [
                                 Text(
-                                  'Xem tất cả',
+                                  tr('see_all'),
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
@@ -840,7 +950,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (heroRestaurant != null)
                         Builder(
                           builder: (context) {
-                            final dishName = heroRestaurant.recommendation?.featuredDish.name ?? 'Món ngon đặc sắc';
+                            final dishName = heroRestaurant.recommendation?.featuredDish.name ?? tr('featured_dish');
                             final distance = DisplayFormat.distanceDisplay(heroRestaurant.distanceKm, distanceMeters: heroRestaurant.distanceMeters);
 
                             return GestureDetector(
@@ -900,7 +1010,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               const Icon(Icons.star_rounded, color: kStarYellow, size: 16),
                                               const SizedBox(width: 4),
                                               Text(
-                                                DisplayFormat.rating(heroRestaurant.rating) ?? 'Mới',
+                                                DisplayFormat.rating(heroRestaurant.rating) ?? tr('badge_new'),
                                                 style: GoogleFonts.nunito(
                                                   fontSize: 12.5,
                                                   fontWeight: FontWeight.w700,
@@ -936,7 +1046,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     borderRadius: BorderRadius.circular(10),
                                                   ),
                                                   child: Text(
-                                                    'Khám phá ngay',
+                                                    tr('explore_now'),
                                                     style: GoogleFonts.nunito(
                                                       fontSize: 11,
                                                       fontWeight: FontWeight.w800,
@@ -966,7 +1076,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Row(
                             children: [
                               Text(
-                                'Quán nổi bật',
+                                tr('hot_places'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 19,
                                   fontWeight: FontWeight.w800,
@@ -981,7 +1091,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                          'Hot',
+                          tr('badge_hot'),
                           style: GoogleFonts.nunito(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -996,7 +1106,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       children: [
                         Text(
-                          'Xem thêm',
+                          tr('see_more'),
                           style: GoogleFonts.nunito(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1028,7 +1138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Khám phá quán ngon',
+                    tr('explore_restaurants'),
                     style: GoogleFonts.nunito(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -1043,7 +1153,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         });
                       },
                       child: Text(
-                        _isListExpanded ? 'Thu gọn' : 'Xem thêm',
+                        _isListExpanded ? tr('collapse') : tr('see_more'),
                         style: GoogleFonts.nunito(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -1173,9 +1283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              _isListExpanded
-                                  ? 'Thu gọn danh sách'
-                                  : 'Xem thêm ( quán khác)',
+                              _isListExpanded ? tr('collapse_list') : '${tr('see_more')} (${displayList.length - _previewLimit} ${tr('other_restaurants')})',
                               style: GoogleFonts.nunito(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -1200,59 +1308,245 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: SizedBox(height: 24),
               ),
             ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildCategoryCircle({
-    required String title,
-    required IconData icon,
-    required Color bgColor,
-    required Color iconColor,
-  }) {
-    final isSelected = _selectedCategory == title;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedCategory = isSelected ? null : title;
-        });
-        widget.onNavigateToExplore?.call();
-      },
-      child: SizedBox(
-        width: 66,
-        child: Column(
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: bgColor,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: iconColor.withAlpha(25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
+  // Điều hướng sang màn tìm kiếm / khám phá đã lọc theo category (push screen, có nút back, không đổi tab)
+  void _onSelectCategory(String categoryName) {
+    final filterCat = (categoryName == 'Tất cả' || categoryName == tr('cat_all')) ? null : categoryName;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ExploreScreen(
+          api: widget.api,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
+          initialCategory: filterCat,
+          onNavigateToMap: widget.onNavigateToMap,
+          onNavigateToAccount: widget.onNavigateToAccount,
+        ),
+      ),
+    );
+  }
+
+  // Rút gọn tên danh mục dài thành nhãn 1 dòng <= 12 ký tự (đa ngôn ngữ)
+  String _getCategoryShortLabel(String name) {
+    final lower = name.toLowerCase().trim();
+    if (lower.contains('phở') || lower.contains('bún')) {
+      return tr('cat_noodles_short');
+    }
+    if (lower.contains('cơm') || lower.contains('xôi')) {
+      return tr('cat_rice');
+    }
+    if (lower.contains('bánh mì') || lower.contains('bánh mỳ')) {
+      return tr('cat_banhmi');
+    }
+    if (lower.contains('cà phê') || lower.contains('trà') || lower.contains('uống')) {
+      return tr('cat_coffee_short');
+    }
+    if (lower.contains('lẩu') || lower.contains('nướng')) {
+      return tr('cat_bbq');
+    }
+    if (lower.contains('vặt') || lower.contains('fast')) {
+      return tr('cat_snacks');
+    }
+    if (lower.contains('ốc') || lower.contains('lai rai') || lower.contains('sản')) {
+      return tr('cat_seafood_short');
+    }
+    if (lower.contains('bánh truyền thống') || lower.contains('cuốn')) {
+      return tr('cat_rolls');
+    }
+    if (lower.contains('chè') || lower.contains('tráng miệng')) {
+      return tr('cat_dessert_short');
+    }
+    if (lower.contains('chay') || lower.contains('thực dưỡng')) {
+      return tr('cat_veg_short');
+    }
+    if (lower.contains('việt')) return tr('cat_vietnamese');
+    if (lower.contains('âu')) return tr('cat_western');
+    if (lower.contains('hàn')) return tr('cat_korean');
+    if (name.length > 12) {
+      return '${name.substring(0, 11)}…';
+    }
+    return name;
+  }
+
+  // Nguồn dữ liệu 3-4 category phổ biến nhất: đếm số lượng quán ăn có trong hệ thống hoặc dùng top mặc định
+  List<Category> _getPopularCategories() {
+    final cats = _categories.isNotEmpty ? _categories : _defaultCategories;
+    if (cats.length <= 4) {
+      return cats;
+    }
+    if (_restaurants.isNotEmpty) {
+      final counts = <int, int>{};
+      for (final cat in cats) {
+        final nameLower = cat.name.toLowerCase();
+        final keywords = nameLower.split(RegExp(r'[,&/]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+        final count = _restaurants.where((r) {
+          if (r.categoryId == cat.id) return true;
+          final rName = r.name.toLowerCase();
+          final rDesc = r.description?.toLowerCase() ?? '';
+          return keywords.any((kw) => rName.contains(kw) || rDesc.contains(kw));
+        }).length;
+        counts[cat.id] = count;
+      }
+      final sorted = List<Category>.from(cats);
+      sorted.sort((a, b) => (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0));
+      final top = sorted.where((c) => (counts[c.id] ?? 0) > 0).take(4).toList();
+      if (top.length >= 3) return top;
+    }
+    return cats.take(4).toList();
+  }
+
+  // Bottom Sheet "Danh mục món"
+  void _openCategoryBottomSheet() {
+    final cats = _categories.isNotEmpty ? _categories : _defaultCategories;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.60,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 10, bottom: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ],
-              ),
-              child: Icon(icon, color: iconColor, size: 28),
+                ),
+
+                // Tiêu đề "Danh mục món" + Nút X đóng
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 12, 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        tr('category_menu_title'),
+                        style: GoogleFonts.nunito(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 22, color: Color(0xFF64748B)),
+                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+
+                // Lưới 3 cột: Ô đầu tiên là "Tất cả", sau đó là các category
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.95,
+                      children: [
+                        // Ô đầu tiên: "Tất cả"
+                        _buildCategoryGridItem(
+                          ctx: ctx,
+                          label: tr('cat_all'),
+                          icon: Icons.restaurant_menu_rounded,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _onSelectCategory('Tất cả');
+                          },
+                        ),
+
+                        // Các category từ hệ thống
+                        ...cats.map((c) {
+                          return _buildCategoryGridItem(
+                            ctx: ctx,
+                            label: _getCategoryShortLabel(c.name),
+                            icon: _getCategoryIcon(c.name),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _onSelectCategory(c.name);
+                            },
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.visible,
-              style: GoogleFonts.nunito(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: kTextDark,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCategoryGridItem({
+    required BuildContext ctx,
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: kPrimarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 22, color: kPrimary),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1E293B),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1273,7 +1567,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Text(
-                  'Chọn Thành Phố',
+                  tr('select_city'),
                   style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1292,5 +1586,70 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
+  }
+}
+
+
+class _HomeStickySearchBarDelegate extends SliverPersistentHeaderDelegate {
+  final Widget searchBar;
+  final Widget? searchHistoryBlock;
+  final bool isScrolled;
+  final bool showSearchHistory;
+
+  const _HomeStickySearchBarDelegate({
+    required this.searchBar,
+    this.searchHistoryBlock,
+    required this.isScrolled,
+    required this.showSearchHistory,
+  });
+
+  @override
+  double get minExtent => showSearchHistory ? 210.0 : 56.0;
+
+  @override
+  double get maxExtent => showSearchHistory ? 210.0 : 56.0;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final hasShadow = isScrolled || overlapsContent || shrinkOffset > 0;
+    return Container(
+      decoration: BoxDecoration(
+        color: kScaffoldBg,
+        boxShadow: hasShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          searchBar,
+          if (showSearchHistory && searchHistoryBlock != null) ...[
+            const SizedBox(height: 6),
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: searchHistoryBlock!,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _HomeStickySearchBarDelegate oldDelegate) {
+    return oldDelegate.isScrolled != isScrolled ||
+        oldDelegate.showSearchHistory != showSearchHistory ||
+        oldDelegate.searchBar != searchBar ||
+        oldDelegate.searchHistoryBlock != searchHistoryBlock;
   }
 }

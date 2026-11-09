@@ -1,0 +1,266 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../constants/app_constants.dart';
+import '../models/models.dart';
+import '../theme/app_colors.dart';
+
+/// Component Avatar người dùng dùng chung toàn app:
+/// - Đã đăng nhập: Hiện chữ cái đầu của tên (ưu tiên fullName, nếu không có thì email)
+/// - Khách (chưa đăng nhập): Hiện icon người (Icons.person_rounded)
+class AppUserAvatar extends StatelessWidget {
+  final RoleLoginResponse? currentUser;
+  final VoidCallback? onTap;
+  final double size;
+
+  const AppUserAvatar({
+    super.key,
+    this.currentUser,
+    this.onTap,
+    this.size = 38,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isLoggedIn = currentUser != null;
+    String initial = '';
+    if (isLoggedIn) {
+      if (currentUser!.fullName?.trim().isNotEmpty == true) {
+        initial = currentUser!.fullName!.trim()[0].toUpperCase();
+      } else if (currentUser!.email.trim().isNotEmpty) {
+        initial = currentUser!.email.trim()[0].toUpperCase();
+      } else {
+        initial = 'U';
+      }
+    }
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isLoggedIn ? kPrimarySoft : Colors.white.withOpacity(0.9),
+          border: Border.all(
+            color: isLoggedIn ? kPrimary.withOpacity(0.4) : const Color(0xFFCBD5E1),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: isLoggedIn
+            ? Text(
+                initial,
+                style: GoogleFonts.nunito(
+                  fontSize: size * 0.42,
+                  fontWeight: FontWeight.w800,
+                  color: kPrimary,
+                ),
+              )
+            : Icon(
+                Icons.person_rounded,
+                color: kPrimary,
+                size: size * 0.52,
+              ),
+      ),
+    );
+  }
+}
+
+/// Nút Chuông thông báo dùng chung toàn app:
+/// Cùng kích thước và hiệu ứng với Avatar
+class AppNotificationBell extends StatelessWidget {
+  final VoidCallback? onTap;
+  final bool hasNotification;
+  final double size;
+
+  const AppNotificationBell({
+    super.key,
+    this.onTap,
+    this.hasNotification = true,
+    this.size = 38,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.9),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
+            if (hasNotification)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEA580C),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Cụm Action Buttons góc phải Header: Chuông thông báo + Avatar
+class AppHeaderActions extends StatelessWidget {
+  final RoleLoginResponse? currentUser;
+  final VoidCallback? onNotificationTap;
+  final VoidCallback? onAvatarTap;
+  final bool hasNotification;
+
+  const AppHeaderActions({
+    super.key,
+    this.currentUser,
+    this.onNotificationTap,
+    this.onAvatarTap,
+    this.hasNotification = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppNotificationBell(
+          onTap: onNotificationTap,
+          hasNotification: hasNotification,
+        ),
+        const SizedBox(width: 8),
+        AppUserAvatar(
+          currentUser: currentUser,
+          onTap: onAvatarTap,
+        ),
+      ],
+    );
+  }
+}
+
+/// Component AppHeader chuẩn dùng chung:
+/// - Logo Brand + Tiêu đề
+/// - Hoặc custom leading / title
+/// - Cụm chuông + avatar đồng bộ góc phải
+class AppHeader extends StatelessWidget implements PreferredSizeWidget {
+  final String? title;
+  final Widget? titleWidget;
+  final Widget? leading;
+  final RoleLoginResponse? currentUser;
+  final VoidCallback? onNotificationTap;
+  final VoidCallback? onAvatarTap;
+  final bool hasNotification;
+  final Color backgroundColor;
+
+  const AppHeader({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.leading,
+    this.currentUser,
+    this.onNotificationTap,
+    this.onAvatarTap,
+    this.hasNotification = true,
+    this.backgroundColor = Colors.white,
+  });
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: backgroundColor,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SafeArea(
+        bottom: false,
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 8),
+            ] else ...[
+              // Logo Brand Icon
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: kPrimary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.restaurant_menu_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            // Title & Brand Name
+            Expanded(
+              child: titleWidget ??
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        AppConstants.brandName,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: kPrimary,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      Text(
+                        title ?? '',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF111827),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+            ),
+            const SizedBox(width: 8),
+            AppHeaderActions(
+              currentUser: currentUser,
+              onNotificationTap: onNotificationTap,
+              onAvatarTap: onAvatarTap,
+              hasNotification: hasNotification,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

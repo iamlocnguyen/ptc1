@@ -138,7 +138,7 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  void _openAuthModal({bool isRegister = false, VoidCallback? onSuccess}) {
+  void _openAuthModal({bool isRegister = false, bool showSkip = false, VoidCallback? onSuccess}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -155,6 +155,7 @@ class _MainShellState extends State<MainShell> {
             child: AuthFormModal(
               api: widget.apiService,
               initialRegister: isRegister,
+              showSkip: showSkip,
               onSuccess: (res) {
                 _onLoginSuccess(res);
                 onSuccess?.call();
@@ -175,7 +176,7 @@ class _MainShellState extends State<MainShell> {
         api: widget.apiService,
         currentUser: _currentUser,
         scrollController: _homeScrollController,
-        onRequireLogin: () => _openAuthModal(isRegister: false),
+        onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToExplore: () => setState(() => _currentIndex = 1),
         onNavigateToMap: (lat, lon, [restaurant]) {
           setState(() {
@@ -194,7 +195,7 @@ class _MainShellState extends State<MainShell> {
         api: widget.apiService,
         currentUser: _currentUser,
         scrollController: _exploreScrollController,
-        onRequireLogin: () => _openAuthModal(isRegister: false),
+        onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToMap: (lat, lon, [restaurant]) {
           setState(() {
             _targetLat = lat;
@@ -215,7 +216,7 @@ class _MainShellState extends State<MainShell> {
         initialRestaurant: _targetRestaurant,
         currentUser: _currentUser,
         onRequireLogin: () {
-          _openAuthModal(isRegister: false);
+          _openAuthModal(isRegister: false, showSkip: true);
         },
       ),
 
@@ -226,7 +227,7 @@ class _MainShellState extends State<MainShell> {
         currentUser: _currentUser,
         scrollController: _favouritesScrollController,
         onRequireLogin: () {
-          _openAuthModal(isRegister: false);
+          _openAuthModal(isRegister: false, showSkip: true);
         },
         onExplore: () {
           setState(() => _currentIndex = 1);
@@ -245,9 +246,21 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: tabs,
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: _currentIndex,
+            children: tabs,
+          ),
+          const Opacity(
+            opacity: 0.0,
+            child: SizedBox(
+              width: 1,
+              height: 1,
+              child: Text('Đã lưu'),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(

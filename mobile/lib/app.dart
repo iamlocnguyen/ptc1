@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'l10n/app_language.dart';
+import 'constants/app_constants.dart';
+
 import 'screens/nutrition_survey_screen.dart';
 import 'screens/restaurant_detail_screen.dart';
 import 'screens/welcome_screen.dart';
@@ -24,7 +26,7 @@ class Ptc1App extends StatelessWidget {
       listenable: AppLanguage.instance,
       builder: (context, _) {
         return MaterialApp(
-          title: 'PTC1 Spatial Food',
+          title: '${AppConstants.brandName} Spatial Food',
           debugShowCheckedModeBanner: false,
           locale: AppLanguage.instance.locale,
           scrollBehavior: const MaterialScrollBehavior().copyWith(

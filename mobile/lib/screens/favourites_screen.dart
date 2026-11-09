@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
+import '../widgets/app_top_bar.dart';
 
 /// Screen 7 trong thiết kế: Màn hình Yêu thích của tôi (Favourites Screen)
 class FavouritesScreen extends StatefulWidget {
@@ -32,8 +33,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   bool _loading = false;
   String? _error;
   int _selectedTabIndex = 0; // 0: Món ăn, 1: Quán ăn
-
-  final List<String> _searchHistory = ['Phở', 'Bún bò', 'Cơm tấm', 'Lẩu', 'Cà phê'];
+  Map<int, String> _restaurantNames = {};
 
   @override
   void initState() {
@@ -101,30 +101,36 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
   Widget _buildDishImage(String? url, IconData fallbackIcon) {
     if (url != null && url.isNotEmpty) {
-      return Image.network(
-        url,
-        width: double.infinity,
-        height: 125,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallbackFoodImage(fallbackIcon),
+      return AspectRatio(
+        aspectRatio: 16 / 10,
+        child: Image.network(
+          url,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildFallbackFoodImage(fallbackIcon),
+        ),
       );
     }
-    return _buildFallbackFoodImage(fallbackIcon);
+    return AspectRatio(
+      aspectRatio: 16 / 10,
+      child: _buildFallbackFoodImage(fallbackIcon),
+    );
   }
 
   Widget _buildFallbackFoodImage(IconData fallbackIcon) {
     return Container(
       width: double.infinity,
-      height: 125,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+      color: const Color(0xFFF1F5F9),
       child: Center(
-        child: Icon(fallbackIcon, size: 44, color: kPrimaryTeal),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(
+            color: kPrimarySoft,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(fallbackIcon, size: 20, color: kPrimary),
+        ),
       ),
     );
   }
@@ -133,6 +139,10 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kScaffoldBg,
+      appBar: AppTopBar(
+        title: tr('tab_favourites'),
+        currentUser: widget.currentUser,
+      ),
       body: SafeArea(
         child: RefreshIndicator(
         color: kPrimaryTeal,
@@ -141,48 +151,34 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           controller: widget.scrollController,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            // 1. HEADER: "Yêu thích của tôi ❤️"
-            const Text(
-              'Món Ăn Yêu Thích',
-              style: TextStyle(fontSize: 1, height: 1, color: Colors.transparent),
-            ),
-            const Text(
-              'Lưu Giữ Món Ăn Bạn Yêu Thích',
-              style: TextStyle(fontSize: 1, height: 1, color: Colors.transparent),
-            ),
+            // 1. TIÊU ĐỀ DUY NHẤT: "Yêu thích" + badge đếm số lượng
+            
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Yêu thích của tôi',
-                      style: GoogleFonts.nunito(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: kTextDark,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text('❤️', style: TextStyle(fontSize: 18)),
-                  ],
+                Text(
+                  tr('my_favourites'),
+                  style: GoogleFonts.nunito(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: kTextDark,
+                  ),
                 ),
-                if (widget.currentUser != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${_favourites.length} món',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF16A34A),
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: kPrimarySoft,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_favourites.length} ${tr('dishes_count')}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: kPrimary,
                     ),
                   ),
+                ),
               ],
             ),
 
@@ -217,7 +213,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          'Món ăn',
+                          tr('tab_dishes'),
                           style: GoogleFonts.nunito(
                             fontSize: 14,
                             fontWeight: _selectedTabIndex == 0 ? FontWeight.w800 : FontWeight.w600,
@@ -246,7 +242,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          'Quán ăn',
+                          tr('tab_restaurants'),
                           style: GoogleFonts.nunito(
                             fontSize: 14,
                             fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
@@ -279,7 +275,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Chưa có quán ăn yêu thích',
+                        tr('empty_fav_restaurants'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -288,7 +284,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Khám phá các quán ăn quanh bạn và nhấn lưu để dễ dàng tìm lại nhé!',
+                        tr('empty_fav_restaurants_desc'),
                         textAlign: TextAlign.center,
                         style: GoogleFonts.nunito(
                           fontSize: 13,
@@ -305,7 +301,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                         onPressed: widget.onExplore,
                         child: Text(
-                          'Khám phá quán ngay',
+                          tr('explore_places_now'),
                           style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
                         ),
                       ),
@@ -330,7 +326,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Đăng nhập để xem món yêu thích',
+                        tr('login_to_view_fav'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -339,7 +335,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Lưu giữ và đồng bộ các món ngon bạn tâm đắc nhất.',
+                        tr('login_to_view_fav_desc'),
                         textAlign: TextAlign.center,
                         style: GoogleFonts.nunito(
                           fontSize: 13,
@@ -356,7 +352,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                         onPressed: widget.onRequireLogin,
                         child: Text(
-                          'Đăng nhập ngay',
+                          tr('btn_login_now'),
                           style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
                         ),
                       ),
@@ -381,7 +377,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Bạn chưa lưu món ăn nào',
+                        tr('empty_favourites'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -390,7 +386,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Khám phá thực đơn đa dạng và bấm ❤️ trên món bạn thích nhé!',
+                        tr('empty_favourites_desc'),
                         textAlign: TextAlign.center,
                         style: GoogleFonts.nunito(
                           fontSize: 13,
@@ -407,7 +403,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                         onPressed: widget.onExplore,
                         child: Text(
-                          'Khám phá món ngon',
+                          tr('explore_dishes_now'),
                           style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
                         ),
                       ),
@@ -423,7 +419,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 14,
-                  childAspectRatio: 0.88,
+                  childAspectRatio: 0.76,
                 ),
                 itemCount: _favourites.length,
                 itemBuilder: (context, index) {
@@ -535,68 +531,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 },
               ),
             ],
-            const SizedBox(height: 24),
-
-            // 4. LỊCH SỬ TÌM KIẾM + [Xem tất cả >] (Screen 7)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Lịch sử tìm kiếm',
-                  style: GoogleFonts.nunito(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    color: kTextDark,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: widget.onExplore,
-                  child: Row(
-                    children: [
-                      Text(
-                        'Xem tất cả',
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: kPrimaryTeal,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(Icons.chevron_right, size: 16, color: kPrimaryTeal),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Chips: [lẩu], [bún bò], [pizza], [trà sữa]
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _searchHistory.map((query) {
-                return InkWell(
-                  onTap: widget.onExplore,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Text(
-                      query,
-                      style: GoogleFonts.nunito(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF334155),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
             const SizedBox(height: 16),
           ],
         ),

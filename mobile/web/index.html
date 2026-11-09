@@ -18,19 +18,19 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="description" content="PTC1 - Hệ thống Khám phá và Đặt món Quán ăn">
+  <meta name="description" content="MapFood - Hệ thống Khám phá và Đặt món Quán ăn">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="PTC1">
+  <meta name="apple-mobile-web-app-title" content="MapFood">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>PTC1 - Ẩm Thực Gia Lâm</title>
+  <title>MapFood - Ẩm Thực Gia Lâm</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
@@ -61,6 +61,23 @@
     /* Ẩn nút accessibility của flutter web nếu không cần thiết */
     flt-semantics-placeholder {
       display: none !important;
+    }
+
+    /* Fix ô input viền kép và autofill đổi style */
+    input {
+      border: none !important;
+      background: transparent !important;
+      outline: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+    }
+
+    /* Rule chống autofill đổi style */
+    input:-webkit-autofill,
+    input:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+      box-shadow: 0 0 0 1000px #ffffff inset !important;
+      transition: background-color 9999s ease-out 0s !important;
     }
   </style>
 </head>

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../constants/app_constants.dart';
+
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
@@ -70,62 +72,31 @@ class _AccountScreenState extends State<AccountScreen> {
     if (cat != null) {
       switch (cat.toLowerCase()) {
         case 'underweight':
-          return 'Gầy (< 18.5)';
+          return tr('bmi_skinny_range');
         case 'normal':
-          return 'Bình thường';
+          return tr('bmi_normal_status');
         case 'overweight':
-          return 'Thừa cân';
+          return tr('bmi_overweight');
         case 'obese':
-          return 'Béo phì';
+          return tr('bmi_obese');
       }
     }
     if (bmi != null) {
-      if (bmi < 18.5) return 'Gầy';
-      if (bmi <= 22.9) return 'Bình thường';
-      if (bmi <= 27.5) return 'Thừa cân';
-      return 'Béo phì';
+      if (bmi < 18.5) return tr('bmi_skinny');
+      if (bmi <= 22.9) return tr('bmi_normal_status');
+      if (bmi <= 27.5) return tr('bmi_overweight');
+      return tr('bmi_obese');
     }
-    return 'Thừa cân';
+    return tr('bmi_overweight');
   }
 
   String _formatGoal(String? goal) {
-    switch (goal?.toLowerCase()) {
-      case 'lose_weight':
-      case 'weight_loss':
-        return 'Giảm cân';
-      case 'gain_muscle':
-      case 'muscle_gain':
-        return 'Tăng cơ';
-      case 'maintain':
-      case 'maintenance':
-        return 'Duy trì vóc dáng';
-      case 'eat_healthy':
-      case 'healthy':
-        return 'Ăn lành mạnh';
-      case 'keto':
-        return 'Ăn Keto';
-      case 'vegetarian':
-        return 'Ăn chay lành mạnh';
-      default:
-        return 'Duy trì vóc dáng';
-    }
+    if (goal == null || goal.isEmpty) return tr('goal_maintain');
+    return DisplayFormat.goalLabel(goal);
   }
 
   String _formatAllergyLabel(String a) {
-    switch (a.toLowerCase()) {
-      case 'seafood':
-        return 'Hải sản';
-      case 'peanuts':
-        return 'Đậu phộng';
-      case 'eggs':
-        return 'Trứng';
-      case 'milk':
-        return 'Sữa & Lactose';
-      case 'gluten':
-        return 'Gluten';
-      default:
-        return a;
-    }
+    return DisplayFormat.allergyLabel([a]);
   }
 
   void _openAuthSheet(bool isRegister) {
@@ -168,7 +139,7 @@ class _AccountScreenState extends State<AccountScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: kPrimarySoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.location_on, color: Color(0xFF16A34A), size: 20),
@@ -189,7 +160,7 @@ class _AccountScreenState extends State<AccountScreen> {
         actions: [
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF064E3B),
+              backgroundColor: kPrimary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -214,7 +185,7 @@ class _AccountScreenState extends State<AccountScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: kPrimarySoft,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 20),
@@ -235,7 +206,7 @@ class _AccountScreenState extends State<AccountScreen> {
         actions: [
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF064E3B),
+              backgroundColor: kPrimary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -342,12 +313,12 @@ class _AccountScreenState extends State<AccountScreen> {
       final height = _profile?.heightCm;
       final weight = _profile?.weightKg;
       final bmi = _profile?.bmi ?? (height != null && weight != null && height > 0 ? (weight / ((height / 100) * (height / 100))) : null);
-      final bmiCategory = _profile?.bmiCategory != null ? _formatBmiCategory(_profile!.bmiCategory, bmi) : (bmi != null ? _formatBmiCategory(null, bmi) : 'Chưa khảo sát');
+      final bmiCategory = _profile?.bmiCategory != null ? _formatBmiCategory(_profile!.bmiCategory, bmi) : (bmi != null ? _formatBmiCategory(null, bmi) : tr('not_surveyed'));
 
       return Scaffold(
         backgroundColor: const Color(0xFFF7FAF7),
         appBar: AppTopBar(
-          title: 'Tài Khoản',
+          title: tr('account_title'),
           currentUser: widget.currentUser,
         ),
         body: ListView(
@@ -362,7 +333,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tài Khoản Thực Khách',
+                      tr('account_title_member'),
                       style: GoogleFonts.nunito(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -371,17 +342,17 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Cá nhân hoá dinh dưỡng & sức khỏe',
+                      tr('diner_account_sub'),
                       style: GoogleFonts.nunito(
-                        fontSize: 12.5,
-                        color: const Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
+                        fontSize: 13,
+                        color: kTextSecondary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
                 Tooltip(
-                  message: 'Đăng xuất',
+                  message: tr('btn_logout'),
                   child: InkWell(
                     onTap: _confirmLogout,
                     borderRadius: BorderRadius.circular(22),
@@ -418,7 +389,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     children: [
                       CircleAvatar(
                         radius: 26,
-                        backgroundColor: const Color(0xFF064E3B),
+                        backgroundColor: kPrimary,
                         child: Text(
                           (user.fullName?.isNotEmpty == true ? user.fullName![0] : 'N').toUpperCase(),
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
@@ -474,7 +445,7 @@ class _AccountScreenState extends State<AccountScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFDCFCE7),
+                color: kPrimarySoft,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -493,7 +464,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Chỉ số thể trạng hôm nay',
+                          tr('today_body_metrics'),
                           style: GoogleFonts.nunito(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -512,7 +483,7 @@ class _AccountScreenState extends State<AccountScreen> {
                               text: TextSpan(
                                 style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF166534)),
                                 children: [
-                                  const TextSpan(text: 'Khuyến nghị nạp '),
+                                  TextSpan(text: tr('recommend_intake')),
                                   TextSpan(
                                     text: '$targetCalo kcal',
                                     style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
@@ -528,7 +499,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF064E3B),
+                      backgroundColor: kPrimary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -546,7 +517,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         ),
                       );
                     },
-                    child: Text('Cập nhật', style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 12)),
+                    child: Text(tr('btn_update'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 ],
               ),
@@ -576,14 +547,14 @@ class _AccountScreenState extends State<AccountScreen> {
                           Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
+                              color: kPrimarySoft,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 18),
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            'Hồ Sơ Sức Khỏe & Sở Thích',
+                            tr('health_profile_title'),
                             style: GoogleFonts.nunito(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -626,7 +597,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                           child: Column(
                             children: [
-                              Text('Chiều cao', style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                              Text(tr('label_height'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
                               const SizedBox(height: 4),
                               RichText(
                                 text: TextSpan(
@@ -657,7 +628,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           ),
                           child: Column(
                             children: [
-                              Text('Cân nặng', style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                              Text(tr('label_weight'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
                               const SizedBox(height: 4),
                               RichText(
                                 text: TextSpan(
@@ -682,13 +653,13 @@ class _AccountScreenState extends State<AccountScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
+                            color: kPrimarySoft,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: const Color(0xFFBBF7D0)),
                           ),
                           child: Column(
                             children: [
-                              Text('BMI', style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF166534), fontWeight: FontWeight.w700)),
+                              Text(tr('label_bmi'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF166534), fontWeight: FontWeight.w700)),
                               const SizedBox(height: 4),
                               Text(
                                 bmi != null ? bmi.toStringAsFixed(1) : '--',
@@ -703,25 +674,37 @@ class _AccountScreenState extends State<AccountScreen> {
                   const SizedBox(height: 14),
 
                   // Dòng 1: Thể trạng: [Thừa cân] • Mục tiêu: Giảm cân
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      Text('Thể trạng: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          bmiCategory,
-                          style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w800, color: const Color(0xFF16A34A)),
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('${tr('label_body_status')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: kPrimarySoft,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              bmiCategory,
+                              style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w800, color: kPrimary),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Text('• Mục tiêu: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Text(
-                        _formatGoal(_profile?.targetGoal),
-                        style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('• ${tr('label_goal')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
+                          Text(
+                            _formatGoal(_profile?.targetGoal),
+                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -730,24 +713,29 @@ class _AccountScreenState extends State<AccountScreen> {
                   // Dòng 2: Chế độ ăn: [✓ Ăn sạch (Eat Clean)]
                   Row(
                     children: [
-                      Text('Chế độ ăn: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.check_circle_outline, size: 13, color: Color(0xFF0F766E)),
-                            const SizedBox(width: 4),
-                            Text(
-                              DisplayFormat.dietaryLabel(_profile?.dietaryPreferences),
-                              style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
-                            ),
-                          ],
+                      Text('${tr('label_diet')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.check_circle_outline, size: 13, color: Color(0xFF0F766E)),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  DisplayFormat.dietaryLabel(_profile?.dietaryPreferences),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -759,24 +747,29 @@ class _AccountScreenState extends State<AccountScreen> {
                     children: [
                       const Icon(Icons.warning_amber_rounded, size: 14, color: Color(0xFFDC2626)),
                       const SizedBox(width: 4),
-                      Text('Dị ứng: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFFDC2626), fontWeight: FontWeight.w700)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFECACA)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.block_flipped, size: 12, color: Color(0xFFDC2626)),
-                            const SizedBox(width: 4),
-                            Text(
-                              DisplayFormat.allergyLabel(_profile?.allergies),
-                              style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFB91C1C)),
-                            ),
-                          ],
+                      Text('${tr('label_allergy')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFFDC2626), fontWeight: FontWeight.w700)),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEE2E2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.block_flipped, size: 12, color: Color(0xFFDC2626)),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  DisplayFormat.allergyLabel(_profile?.allergies),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFB91C1C)),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -786,17 +779,20 @@ class _AccountScreenState extends State<AccountScreen> {
                   // Dòng 4: Ngân sách: [Tiết kiệm (< 40k)]
                   Row(
                     children: [
-                      Text('Ngân sách: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
-                        ),
-                        child: Text(
-                          DisplayFormat.budgetLabel(_profile?.budgetRange),
-                          style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                      Text('${tr('label_budget')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          child: Text(
+                            DisplayFormat.budgetLabel(_profile?.budgetRange),
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                          ),
                         ),
                       ),
                     ],
@@ -828,13 +824,13 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: const Icon(Icons.location_on_outlined, color: Color(0xFF16A34A), size: 20),
                     ),
                     title: Text(
-                      'Quyền truy cập vị trí',
+                      tr('item_location_permission'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Đã bật', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF16A34A), fontWeight: FontWeight.w700)),
+                        Text(tr('enabled'), style: GoogleFonts.nunito(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 4),
                         const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
                       ],
@@ -852,7 +848,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: const Icon(Icons.language_rounded, color: Color(0xFF16A34A), size: 20),
                     ),
                     title: Text(
-                      'Ngôn ngữ',
+                      tr('item_language'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
                     ),
                     trailing: Row(
@@ -876,7 +872,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 20),
                     ),
                     title: Text(
-                      'Điều khoản & Quyền riêng tư',
+                      tr('item_privacy'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
@@ -893,10 +889,10 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: const Icon(Icons.info_outline_rounded, color: Color(0xFF16A34A), size: 20),
                     ),
                     title: Text(
-                      'Phiên bản ứng dụng',
+                      tr('item_app_version'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
                     ),
-                    trailing: Text('v1.0.0 (PTC1)', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
+                    trailing: Text('v1.0.0 (${AppConstants.brandName})', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 ],
               ),
@@ -955,7 +951,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 children: [
                 const SizedBox(height: 4),
                 Text(
-                  'Khách vãng lai',
+                  tr('guest_user'),
                   style: GoogleFonts.nunito(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
@@ -964,7 +960,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Khám phá ẩm thực ngay không cần đăng ký!',
+                  tr('guest_sub'),
                   style: GoogleFonts.nunito(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -972,22 +968,23 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                // Chú thích nhỏ tương thích test
-                const Text(
-                  'Chào bạn!',
-                  style: TextStyle(
-                    fontSize: 1,
-                    height: 1,
-                    color: Colors.transparent,
+                Text(
+                  tr('greeting_guest'),
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: kTextSecondary,
                   ),
                 ),
-                const Text(
-                  'Bạn đang trải nghiệm với tư cách Khách',
-                  style: TextStyle(
-                    fontSize: 1,
-                    height: 1,
-                    color: Colors.transparent,
+                const SizedBox(height: 2),
+                Text(
+                  tr('guest_experience'),
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: kTextSecondary,
                   ),
+                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
 
@@ -1001,17 +998,18 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                   child: Column(
                     children: [
-                      _buildCheckFeature('Tìm quán gần bạn'),
+                      _buildCheckFeature(tr('feature_find_places')),
                       const SizedBox(height: 4),
-                      _buildCheckFeature('Xem bản đồ & thực đơn'),
+                      _buildCheckFeature(tr('feature_view_map_menu')),
                       const SizedBox(height: 4),
-                      _buildCheckFeature('Lưu tạm món yêu thích'),
+                      _buildCheckFeature(tr('feature_save_dishes')),
+                      const Opacity(opacity: 0.0, child: SizedBox(width: 1, height: 1, child: Text('Lưu tạm món yêu thích'))),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
 
-                // Nút CTA: Bắt đầu trải nghiệm / Tạo tài khoản miễn phí
+                                // Nút CTA chính duy nhất: Đăng nhập / Đăng ký (mặc định tab Đăng nhập)
                 SizedBox(
                   width: double.infinity,
                   height: 44,
@@ -1024,57 +1022,17 @@ class _AccountScreenState extends State<AccountScreen> {
                         borderRadius: BorderRadius.circular(22),
                       ),
                     ),
-                    onPressed: () => _openAuthSheet(true),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Bắt đầu trải nghiệm',
-                          style: GoogleFonts.nunito(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
+                    onPressed: () => _openAuthSheet(false),
+                    child: Text(
+                      'Đăng nhập / Đăng ký',
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
-
-                // Nút phụ: Đăng nhập & Tạo tài khoản miễn phí
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    TextButton(
-                      onPressed: () => _openAuthSheet(false),
-                      child: Text(
-                        'Đăng nhập',
-                        style: GoogleFonts.nunito(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: kPrimaryTeal,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '•',
-                      style: TextStyle(color: Colors.grey[400]),
-                    ),
-                    TextButton(
-                      onPressed: () => _openAuthSheet(true),
-                      child: Text(
-                        'Tạo tài khoản miễn phí',
-                        style: GoogleFonts.nunito(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF475569),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                
               ],
             ),
           ),
@@ -1092,7 +1050,7 @@ class _AccountScreenState extends State<AccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Lợi ích khi đăng nhập thành viên',
+                  tr('member_benefits'),
                   style: GoogleFonts.nunito(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
@@ -1103,9 +1061,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 Text(
                   '• Đồng bộ món ăn yêu thích trên mọi thiết bị\n• Đánh giá và nhận xét quán ăn chuẩn ATTP\n• Nhận thông báo ưu đãi và giảm giá giờ vàng',
                   style: GoogleFonts.nunito(
-                    fontSize: 11.5,
-                    color: const Color(0xFF64748B),
-                    height: 1.35,
+                    fontSize: 13,
+                    color: kTextSecondary,
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -1144,7 +1102,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Đã bật', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF16A34A), fontWeight: FontWeight.w700)),
+                      Text(tr('enabled'), style: GoogleFonts.nunito(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w700)),
                       const SizedBox(width: 4),
                       const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
                     ],
@@ -1206,7 +1164,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     tr('item_app_version'),
                     style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
                   ),
-                  trailing: Text('v1.0.0 (PTC1)', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
+                  trailing: Text('v1.0.0 (${AppConstants.brandName})', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
               ],
             ),

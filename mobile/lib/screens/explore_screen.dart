@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import 'restaurant_detail_screen.dart';
+import '../widgets/search_history_block.dart';
 
 /// Screen 5 trong thiết kế: Màn hình Khám Phá Quán Ăn (Explore Screen)
 /// Header: Khám phá quán ăn, Chips (Tất cả, Gần tôi, Ưu đãi, Đánh giá cao)
@@ -34,22 +36,31 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _showSearchHistory = false;
   List<Restaurant> _restaurants = [];
   bool _loading = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
   int _selectedFilterIndex = 0;
-  final List<String> _filterChips = [
-    'Tất cả',
-    'Gần tôi',
-    'Ưu đãi',
-    'Đánh giá cao',
+  List<String> get _filterChips => [
+    tr('cat_all'),
+    tr('filter_near_me'),
+    tr('filter_deals'),
+    tr('filter_top_rated'),
   ];
 
   @override
   void initState() {
     super.initState();
+    if (widget.initialCategory != null &&
+        widget.initialCategory!.isNotEmpty &&
+        widget.initialCategory != 'Tất cả' &&
+        widget.initialCategory != tr('cat_all')) {
+      _searchController.text = widget.initialCategory!;
+      _searchQuery = widget.initialCategory!;
+    }
     _loadData();
   }
 
@@ -63,6 +74,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -111,9 +123,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final filteredList = displayList.where((r) {
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.toLowerCase();
-        final matchName = r.name.toLowerCase().contains(q);
-        final matchAddr = r.address?.toLowerCase().contains(q) ?? false;
-        if (!matchName && !matchAddr) return false;
+        final keywords = q.split(RegExp(r'[,&/]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+        final match = keywords.any((kw) =>
+            r.name.toLowerCase().contains(kw) ||
+            (r.address?.toLowerCase().contains(kw) ?? false) ||
+            (r.description?.toLowerCase().contains(kw) ?? false));
+        if (!match) return false;
       }
       if (_selectedFilterIndex == 1) {
         // Gần tôi: khoảng cách < 3km hoặc rating cao
@@ -156,10 +171,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: Color(0xFF1E293B)),
                         ),
                       ),
-                      const Expanded(
+                      Expanded(
                         child: Center(
                           child: Text(
-                            'Khám phá quán ăn',
+                            tr('explore_places'),
                             style: TextStyle(
                               fontFamily: 'Nunito',
                               fontSize: 18,
@@ -184,54 +199,78 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
 
-              // 2. SEARCH BAR: "Tìm quán, món ăn..."
+              // 2. SEARCH BAR: "Tìm quán, món ăn..." + Lịch sử tìm kiếm
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFE2EBE9)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.03),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (val) => setState(() => _searchQuery = val),
-                            style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF0F2423)),
-                            decoration: const InputDecoration(
-                              hintText: 'Tìm quán, món ăn...',
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFFE2EBE9)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.03),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
                             ),
-                          ),
+                          ],
                         ),
-                        if (_searchQuery.isNotEmpty)
-                          GestureDetector(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                            child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
-                          ),
-                      ],
-                    ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _searchController,
+                                focusNode: _searchFocusNode,
+                                onChanged: (val) => setState(() => _searchQuery = val),
+                                onSubmitted: (val) {
+                                  if (val.trim().isNotEmpty) {
+                                    SearchHistoryManager.add(val);
+                                  }
+                                },
+                                style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF0F2423)),
+                                decoration: InputDecoration(
+                                  hintText: tr('search_place_hint'),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+                            if (_searchQuery.isNotEmpty)
+                              GestureDetector(
+                                onTap: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                                child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (_showSearchHistory && SearchHistoryManager.history.isNotEmpty)
+                        SearchHistoryBlock(
+                          onSelectQuery: (q) {
+                            _searchController.text = q;
+                            setState(() => _searchQuery = q);
+                            _searchFocusNode.unfocus();
+                          },
+                          onClear: () {
+                            setState(() {
+                              SearchHistoryManager.clear();
+                            });
+                          },
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -309,7 +348,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                'Ưu đãi đặc biệt',
+                                tr('special_deal'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -318,7 +357,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Giảm đến 30%',
+                                tr('discount_up_to_30'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
@@ -337,7 +376,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'Săn ngay',
+                                      tr('claim_now'),
                                       style: GoogleFonts.nunito(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w800,
@@ -388,7 +427,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Khám phá quán ngon',
+                        tr('explore_restaurants'),
                         style: GoogleFonts.nunito(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -396,7 +435,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                       ),
                       Text(
-                        '${filteredList.length} quán',
+                        '${filteredList.length} ${tr('restaurants_count')}',
                         style: GoogleFonts.nunito(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -424,7 +463,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             padding: const EdgeInsets.all(32),
                             child: Center(
                               child: Text(
-                                'Không tìm thấy quán ăn phù hợp',
+                                tr('no_restaurant_found'),
                                 style: GoogleFonts.nunito(color: const Color(0xFF64748B)),
                               ),
                             ),
@@ -526,7 +565,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              res.isSponsor ? 'Tài trợ' : 'Đặc sắc',
+                              res.isSponsor ? tr('sponsored') : tr('featured'),
                               style: GoogleFonts.nunito(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
@@ -554,7 +593,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ),
                         ] else ...[
                           Text(
-                            'Mới',
+                            tr('badge_new'),
                             style: GoogleFonts.nunito(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -570,7 +609,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         const Icon(Icons.location_on_outlined, size: 13, color: Color(0xFF64748B)),
                         const SizedBox(width: 2),
                         Text(
-                          '$distance • Mở cửa: ${res.openingHours ?? "08:00 - 22:00"}',
+                          '$distance • ${tr('open_time')}: ${res.openingHours ?? "08:00 - 22:00"}',
                           style: GoogleFonts.nunito(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -591,7 +630,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Đã lưu ${res.name}'),
+                      content: Text('${tr('saved_restaurant_prefix')} ${res.name}'),
                       duration: const Duration(seconds: 1),
                     ),
                   );

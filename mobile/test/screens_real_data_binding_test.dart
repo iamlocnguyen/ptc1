@@ -140,7 +140,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Bạn chưa lưu món ăn nào'), findsOneWidget);
+    expect(find.text('Chưa có món yêu thích nào'), findsOneWidget);
   });
 
   testWidgets('HomeScreen hiển thị quán thật và không chứa đánh giá ảo 2.1k', (tester) async {

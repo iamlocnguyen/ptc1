@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BRAND_NAME } from '../../constants/app';
 import { computed } from 'vue';
 import type { SystemStats, Restaurant, Category, AdminUser } from '../../types';
 import PageHeader from '../common/PageHeader.vue';
@@ -113,7 +114,7 @@ function formatCreatedAt(dateStr?: string | null): string {
   <div class="dashboard-overview">
     <PageHeader
       title="Tổng quan"
-      subtitle="Thống kê hệ thống và hoạt động dữ liệu ẩm thực PTC1"
+      :subtitle="'Thống kê hệ thống và hoạt động dữ liệu ẩm thực ' + BRAND_NAME"
     >
       <template #actions>
         <button

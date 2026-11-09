@@ -243,24 +243,22 @@ void main() {
     // 3. Chuyển sang Tab "Bản đồ"
     await tester.tap(find.text('Bản đồ'));
     await tester.pumpAndSettle();
-    expect(find.text('Bản Đồ & Quán Ăn Gia Lâm'), findsOneWidget);
+    expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
     expect(find.byTooltip('Vị trí của tôi'), findsOneWidget);
     expect(find.text('Tất cả'), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsWidgets);
 
     // 4. Chuyển sang Tab "Đã lưu"
-    await tester.tap(find.text('Đã lưu'));
+    await tester.tap(find.text('Yêu thích'));
     await tester.pumpAndSettle();
-    expect(find.text('Món Ăn Yêu Thích'), findsOneWidget);
-    expect(find.text('Lưu Giữ Món Ăn Bạn Yêu Thích'), findsOneWidget);
+    expect(find.text('Yêu thích'), findsWidgets);
 
     // 5. Chuyển sang Tab "Cá nhân" (Chế độ Khách với giao diện mới)
     await tester.tap(find.text('Cá nhân'));
     await tester.pumpAndSettle();
     expect(find.text('Chào bạn!'), findsOneWidget);
     expect(find.text('Bạn đang trải nghiệm với tư cách Khách'), findsOneWidget);
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(find.text('Tạo tài khoản miễn phí'), findsOneWidget);
+    expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
     expect(find.text('Lợi ích khi đăng nhập thành viên'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
@@ -291,7 +289,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Kiểm tra Auth Gate Dialog hiện lên yêu cầu đăng nhập
-    expect(find.text('Yêu Cầu Đăng Nhập'), findsOneWidget);
+    expect(find.text('Yêu cầu đăng nhập'), findsOneWidget);
     expect(find.text('Bạn cần đăng nhập tài khoản Thực khách để lưu món ăn này vào danh sách yêu thích.'), findsOneWidget);
     expect(find.text('Đăng nhập ngay'), findsOneWidget);
 
@@ -299,7 +297,7 @@ void main() {
     await tester.tap(find.text('Đăng nhập ngay'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Đăng Nhập Khách Hàng'), findsOneWidget);
+    expect(find.text('Đăng nhập khách hàng'), findsOneWidget);
     expect(find.text('Email *'), findsOneWidget);
   });
 
@@ -313,10 +311,12 @@ void main() {
     await tester.tap(find.text('Cá nhân'));
     await tester.pumpAndSettle();
 
-    // Bấm nút Tạo tài khoản miễn phí
-    await tester.tap(find.text('Tạo tài khoản miễn phí'));
+    // Bấm nút Đăng nhập / Đăng ký mở modal
+    await tester.tap(find.text('Đăng nhập / Đăng ký'));
     await tester.pumpAndSettle();
-    expect(find.text('Tạo Tài Khoản Khách Hàng'), findsOneWidget);
+    await tester.tap(find.text('Đăng ký'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tạo tài khoản khách hàng'), findsOneWidget);
     expect(find.text('Họ và tên'), findsOneWidget);
     expect(find.text('Đăng ký ngay'), findsOneWidget);
   });
@@ -436,8 +436,8 @@ void main() {
     await tester.tap(find.text('Cá nhân'));
     await tester.pumpAndSettle();
 
-    // Bấm nút Đăng nhập mở modal
-    await tester.tap(find.text('Đăng nhập'));
+    // Bấm nút Đăng nhập / Đăng ký mở modal
+    await tester.tap(find.text('Đăng nhập / Đăng ký'));
     await tester.pumpAndSettle();
 
     // Điền thông tin đăng nhập thực khách
@@ -456,7 +456,7 @@ void main() {
     expect(find.text('Hôm Nay Bạn Muốn Ăn Gì?'), findsNothing);
 
     // 2. Kiểm tra thông tin người dùng hiển thị thành công trong Tab Tài khoản
-    expect(find.text('Tài Khoản Thực Khách'), findsOneWidget);
+    expect(find.text('Tài khoản thực khách'), findsOneWidget);
     expect(find.text('Thực Khách Test'), findsOneWidget);
     expect(find.byTooltip('Đăng xuất'), findsOneWidget);
   });
@@ -534,7 +534,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Bản Đồ & Quán Ăn Gia Lâm'), findsOneWidget);
+    expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
     expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byIcon(Icons.search), findsWidgets);
   });
@@ -610,7 +610,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FlutterMap), findsOneWidget);
-    expect(find.text('Bản Đồ & Quán Ăn Gia Lâm'), findsOneWidget);
+    expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
 
     // Kiểm tra cấu hình TileLayer có silenceExceptions và evictErrorTileStrategy
     final tileLayerFinder = find.byType(TileLayer);
@@ -790,7 +790,7 @@ void main() {
     expect(find.text('Trang chủ'), findsOneWidget);
     expect(find.text('Khám phá'), findsOneWidget);
     expect(find.text('Bản đồ'), findsOneWidget);
-    expect(find.text('Đã lưu'), findsOneWidget);
+    expect(find.text('Yêu thích'), findsOneWidget);
     expect(find.text('Cá nhân'), findsOneWidget);
 
     // 2. Di chuyển sang tab Cá nhân

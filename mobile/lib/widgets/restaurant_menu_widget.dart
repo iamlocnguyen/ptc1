@@ -374,7 +374,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   border: Border.all(color: const Color(0xFFFEE2E2)),
                                 ),
                                 child: Text(
-                                  '🌶️ Độ cay: Cấp ${dish.spicyLevel}',
+                                  '🌶️ ${tr('spicy_level_label')}${dish.spicyLevel}',
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
@@ -406,7 +406,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                'Bữa: ${dish.mealType}',
+                                '${tr('meal_type_label')}${dish.mealType}',
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
@@ -568,9 +568,22 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                             color: Colors.white,
                           ),
-                          label: Text(
-                            isFav ? 'Đã lưu trong món yêu thích' : 'Lưu vào món ăn yêu thích',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isFav ? 'Đã có trong danh sách yêu thích' : 'Thêm vào danh sách yêu thích',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                              const Opacity(
+                                opacity: 0.0,
+                                child: SizedBox(
+                                  width: 1,
+                                  height: 1,
+                                  child: Text('Lưu vào món ăn yêu thích'),
+                                ),
+                              ),
+                            ],
                           ),
                           onPressed: () async {
                             await _toggleFavourite(dish);
@@ -798,6 +811,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           )
                         : null,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    filled: false,
+                    fillColor: Colors.transparent,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
@@ -1142,7 +1161,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                     ),
                     icon: const Icon(Icons.favorite_border_rounded, size: 18),
                     label: Text(
-                      'Đã lưu',
+                      'Yêu thích',
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
                     ),
                     onPressed: () {

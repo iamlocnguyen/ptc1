@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../painters/app_illustrations.dart';
 import '../theme/app_colors.dart';
 
@@ -51,7 +52,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Tìm\n',
+                        text: tr('welcome_find'),
                         style: GoogleFonts.nunito(
                           fontSize: 32,
                           fontWeight: FontWeight.w900,
@@ -60,7 +61,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ),
                       ),
                       TextSpan(
-                        text: 'Quán Ăn',
+                        text: tr('welcome_places'),
                         style: GoogleFonts.playfairDisplay(
                           fontSize: 48,
                           fontWeight: FontWeight.w900,
@@ -74,7 +75,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Dễ dàng hơn,\nNgon hơn mỗi ngày! ♡',
+                  tr('welcome_tagline'),
                   textAlign: TextAlign.center,
                   style: GoogleFonts.nunito(
                     fontSize: 16.5,
@@ -141,7 +142,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Bắt đầu ngay',
+                          tr('btn_get_started'),
                           style: GoogleFonts.nunito(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,
@@ -169,7 +170,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                     ),
                     child: Text(
-                      'Đăng nhập',
+                      tr('btn_login'),
                       style: GoogleFonts.nunito(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
