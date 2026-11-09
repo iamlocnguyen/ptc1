@@ -132,3 +132,30 @@ def test_recommendation_scoring_upgrades():
     exp_w = [math.exp((s - max_s) / 12.0) for s in scores]
     assert exp_w[0] == 1.0
     assert exp_w[1] < 0.15  # Quán 72 điểm chỉ có <15% tỷ trọng so với quán 96 điểm
+
+def test_lucky_pick_endpoint(client):
+    """Kiểm tra endpoint /lucky-pick trả về duy nhất 1 quán bốc trúng hoặc quote vui nhộn."""
+    res = client.get("/api/v1/recommendations/lucky-pick?lat=21.0062&lon=105.9325&temp=26.0&seed=42")
+    assert res.status_code == 200
+    data = res.json()
+    assert "context" in data
+    assert "quote" in data
+    assert len(data["quote"]) > 0
+    if data["restaurant"]:
+        assert "recommendation" in data["restaurant"]
+        assert "featured_dish" in data["restaurant"]["recommendation"]
+
+
+def test_curated_hub_endpoint(client):
+    """Kiểm tra endpoint /curated-hub trả về 4 cụm đề xuất ổn định."""
+    res = client.get("/api/v1/recommendations/curated-hub?lat=21.0062&lon=105.9325&temp=26.0")
+    assert res.status_code == 200
+    data = res.json()
+    assert "context" in data
+    assert "top3_quick_picks" in data
+    assert "nutrition_picks" in data
+    assert "critic_picks" in data
+    assert "budget_picks" in data
+    assert isinstance(data["top3_quick_picks"], list)
+    assert len(data["top3_quick_picks"]) <= 3
+

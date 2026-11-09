@@ -5,7 +5,6 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
-import '../utils/display_format.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
 /// "Nhà hàng Phố Nướng" - Hero ảnh nướng, Badges, Tabs (Thực đơn / Đánh giá / Thông tin), Calo & Giá
@@ -34,7 +33,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   late Restaurant _res;
   List<Dish> _dishes = [];
   bool _loading = false;
-  bool _isSaved = true;
+  bool _isSaved = false;
 
   @override
   void initState() {
@@ -59,6 +58,56 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _toggleSave() {
+    if (widget.currentUser == null) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(tr('login_required'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              ),
+            ],
+          ),
+          content: Text(
+            tr('login_required_desc'),
+            style: const TextStyle(fontSize: 14, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('maybe_later'), style: const TextStyle(color: Colors.grey)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: kPrimaryGreen,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.pop(context);
+                widget.onRequireLogin?.call();
+              },
+              child: Text(tr('btn_login_now')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    setState(() => _isSaved = !_isSaved);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_isSaved ? 'Đã thêm quán vào danh sách yêu thích' : 'Đã xóa quán khỏi danh sách yêu thích'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
   Future<void> _loadDishes() async {
@@ -160,7 +209,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             ),
                             const SizedBox(width: 8),
                             GestureDetector(
-                              onTap: () => setState(() => _isSaved = !_isSaved),
+                              key: const ValueKey('btn_detail_bookmark_top'),
+                              onTap: _toggleSave,
                               child: Container(
                                 width: 38,
                                 height: 38,
@@ -455,15 +505,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   child: SizedBox(
                     height: 48,
                     child: OutlinedButton(
-                      onPressed: () {
-                        setState(() => _isSaved = !_isSaved);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(_isSaved ? 'Đã thêm quán vào danh sách yêu thích' : 'Đã xóa quán khỏi danh sách yêu thích'),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
-                      },
+                      key: const ValueKey('btn_detail_save'),
+                      onPressed: _toggleSave,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: kPrimaryTeal,
                         side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),

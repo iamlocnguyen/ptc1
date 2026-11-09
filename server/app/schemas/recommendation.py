@@ -55,3 +55,17 @@ class ContextualRecommendationResponse(BaseModel):
     context: ContextInfo
     hero_restaurant: Optional[RecommendedRestaurant] = None
     recommended_restaurants: List[RecommendedRestaurant] = Field(default_factory=list)
+
+
+class LuckyPickResponse(BaseModel):
+    context: ContextInfo
+    restaurant: Optional[RecommendedRestaurant] = Field(None, description="Quán ăn duy nhất được số phận bốc trúng")
+    quote: str = Field("Vũ trụ đã gọi tên quán này, xách xe đi ăn thôi!", description="Thông điệp vui nhộn cho người dùng")
+
+
+class CuratedHubResponse(BaseModel):
+    context: ContextInfo
+    top3_quick_picks: List[RecommendedRestaurant] = Field(default_factory=list, description="Top 3 quán AI chốt đơn nhanh")
+    nutrition_picks: List[RecommendedRestaurant] = Field(default_factory=list, description="Quán chuẩn calo và thể trạng")
+    critic_picks: List[RecommendedRestaurant] = Field(default_factory=list, description="Quán do thẩm định viên khuyên thử (Admin rating & ATTP)")
+    budget_picks: List[RecommendedRestaurant] = Field(default_factory=list, description="Bữa ăn tiết kiệm (< 35k - 50k)")

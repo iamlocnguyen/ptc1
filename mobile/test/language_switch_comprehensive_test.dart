@@ -96,11 +96,6 @@ void main() {
     // 4. HomeScreen nội dung đã chuyển sang English
     expect(find.text("Today's Picks"), findsOneWidget);
     expect(find.text('Popular Places'), findsOneWidget);
-    expect(find.text('Discover good places'), findsOneWidget);
-    expect(find.text('Noodles'), findsOneWidget);
-    expect(find.text('Rice & Sticky Rice'), findsOneWidget);
-    expect(find.text('Vietnamese Banh Mi'), findsOneWidget);
-    expect(find.text('Coffee & Tea'), findsOneWidget);
     expect(find.text('Search places, dishes...'), findsOneWidget);
 
     // 5. Chuyển sang Tab Explore
@@ -108,12 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Explore restaurants'), findsOneWidget);
-    expect(find.text('Near Me'), findsOneWidget);
-    expect(find.text('Deals'), findsOneWidget);
-    expect(find.text('Top Rated'), findsOneWidget);
-    expect(find.text('Special Offer'), findsOneWidget);
-    expect(find.text('Up to 30% Off'), findsOneWidget);
-    expect(find.text('Claim Now'), findsOneWidget);
+    expect(find.text('Discover good places'), findsOneWidget);
 
     // 6. Chuyển sang Tab Favourites
     await tester.tap(find.text('Favourites'));

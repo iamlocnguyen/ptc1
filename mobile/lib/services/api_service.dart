@@ -126,6 +126,66 @@ class ApiService {
     return null;
   }
 
+  Future<LuckyPickResponse?> getLuckyPick({
+    required double lat,
+    required double lon,
+    int? userId,
+    double? temp,
+    String? weatherCode,
+    int? seed,
+  }) async {
+    final queryParams = <String, String>{
+      'lat': lat.toString(),
+      'lon': lon.toString(),
+    };
+    if (userId != null) queryParams['user_id'] = userId.toString();
+    if (temp != null) queryParams['temp'] = temp.toString();
+    if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (seed != null) queryParams['seed'] = seed.toString();
+
+    final queryString = Uri(queryParameters: queryParams).query;
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/recommendations/lucky-pick?$queryString');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
+      return LuckyPickResponse.fromJson(data);
+    }
+    return null;
+  }
+
+  Future<CuratedHubResponse?> getCuratedHub({
+    required double lat,
+    required double lon,
+    int? userId,
+    double? temp,
+    String? weatherCode,
+    int? seed,
+  }) async {
+    final queryParams = <String, String>{
+      'lat': lat.toString(),
+      'lon': lon.toString(),
+    };
+    if (userId != null) queryParams['user_id'] = userId.toString();
+    if (temp != null) queryParams['temp'] = temp.toString();
+    if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (seed != null) queryParams['seed'] = seed.toString();
+
+    final queryString = Uri(queryParameters: queryParams).query;
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/recommendations/curated-hub?$queryString');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
+      return CuratedHubResponse.fromJson(data);
+    }
+    return null;
+  }
+
   Future<void> trackUserInteraction({
     int? userId,
     int? categoryId,

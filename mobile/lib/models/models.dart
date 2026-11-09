@@ -611,6 +611,62 @@ class ContextualRecommendation {
 }
 
 
+class LuckyPickResponse {
+  final RecommendationContext context;
+  final Restaurant? restaurant;
+  final String quote;
+
+  LuckyPickResponse({
+    required this.context,
+    this.restaurant,
+    required this.quote,
+  });
+
+  factory LuckyPickResponse.fromJson(Map<String, dynamic> json) {
+    return LuckyPickResponse(
+      context: RecommendationContext.fromJson(json['context'] as Map<String, dynamic>? ?? {}),
+      restaurant: json['restaurant'] != null && json['restaurant'] is Map
+          ? Restaurant.fromJson(json['restaurant'] as Map<String, dynamic>)
+          : null,
+      quote: json['quote'] as String? ?? 'Vũ trụ đã gọi tên quán này, xách xe đi ăn thôi!',
+    );
+  }
+}
+
+class CuratedHubResponse {
+  final RecommendationContext context;
+  final List<Restaurant> top3QuickPicks;
+  final List<Restaurant> nutritionPicks;
+  final List<Restaurant> criticPicks;
+  final List<Restaurant> budgetPicks;
+
+  CuratedHubResponse({
+    required this.context,
+    this.top3QuickPicks = const [],
+    this.nutritionPicks = const [],
+    this.criticPicks = const [],
+    this.budgetPicks = const [],
+  });
+
+  factory CuratedHubResponse.fromJson(Map<String, dynamic> json) {
+    List<Restaurant> parseList(dynamic raw) {
+      if (raw is List) {
+        return raw.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
+      }
+      return [];
+    }
+
+    return CuratedHubResponse(
+      context: RecommendationContext.fromJson(json['context'] as Map<String, dynamic>? ?? {}),
+      top3QuickPicks: parseList(json['top3_quick_picks']),
+      nutritionPicks: parseList(json['nutrition_picks']),
+      criticPicks: parseList(json['critic_picks']),
+      budgetPicks: parseList(json['budget_picks']),
+    );
+  }
+}
+
+
 class RestaurantRouteData {
   final int restaurantId;
   final String restaurantName;

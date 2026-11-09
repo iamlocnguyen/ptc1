@@ -179,7 +179,7 @@ void main() {
     expect(find.text('Tiếp tục'), findsOneWidget);
   });
 
-  testWidgets('Screen 5: ExploreScreen hiển thị Banner 30% và các Chip lọc', (tester) async {
+  testWidgets('Screen 5: ExploreScreen hiển thị Smart Food Hub và khối Gacha Ăn gì cũng được', (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -199,12 +199,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Khám phá quán ăn'), findsOneWidget);
-    expect(find.text('Tất cả'), findsOneWidget);
-    expect(find.text('Gần tôi'), findsOneWidget);
-    expect(find.text('Ưu đãi'), findsOneWidget);
-    expect(find.text('Đánh giá cao'), findsOneWidget);
-    expect(find.text('Giảm đến 30%'), findsOneWidget);
-    expect(find.text('Săn ngay'), findsOneWidget);
+    expect(find.text('Ăn Gì Cũng Được!'), findsOneWidget);
+    expect(find.text('Lắc Ngay'), findsOneWidget);
+    expect(find.text('Top 3 AI Chốt Đơn Cấp Tốc'), findsOneWidget);
+    expect(find.text('Nhà hàng Sen Vàng'), findsWidgets);
   });
 
   testWidgets('Screen 6: RestaurantDetailScreen hiển thị chi tiết quán Phố Nướng', (tester) async {

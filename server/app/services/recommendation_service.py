@@ -21,6 +21,8 @@ from server.app.schemas.recommendation import (
     RecommendationDetail,
     RecommendedRestaurant,
     ContextualRecommendationResponse,
+    LuckyPickResponse,
+    CuratedHubResponse,
 )
 
 from server.app.services.recommendation_constants import (
@@ -751,3 +753,128 @@ class RecommendationService:
             hero_restaurant=hero_model,
             recommended_restaurants=recommended_models,
         )
+
+    @staticmethod
+    def get_lucky_pick(
+        db: Session,
+        lat: float,
+        lon: float,
+        user_id: Optional[int] = None,
+        temp: Optional[float] = None,
+        weather_code: Optional[str] = None,
+        seed: Optional[int] = None,
+    ) -> LuckyPickResponse:
+        rec = RecommendationService.get_contextual_recommendations(
+            db=db,
+            lat=lat,
+            lon=lon,
+            user_id=user_id,
+            temp=temp,
+            weather_code=weather_code,
+            seed=seed,
+        )
+        pool = []
+        if rec.hero_restaurant:
+            pool.append(rec.hero_restaurant)
+        pool.extend(rec.recommended_restaurants[:10])
+
+        if not pool:
+            return LuckyPickResponse(
+                context=rec.context,
+                restaurant=None,
+                quote="Hiện chưa tìm thấy quán phù hợp quanh đây, thử tăng bán kính nhé!",
+            )
+
+        rng = random.Random(seed) if seed is not None else random.Random()
+        chosen = rng.choice(pool)
+
+        quotes = [
+            "Vũ trụ đã gọi tên quán này, xách xe đi ăn thôi!",
+            "Số phận hôm nay trao quyền chọn món cho quán này!",
+            "Khỏi cần nghĩ nữa, hôm nay ăn quán này là chuẩn bài!",
+            "Tín hiệu từ vũ trụ: Quán này đang chờ bạn ghé!",
+        ]
+        chosen_quote = rng.choice(quotes)
+
+        return LuckyPickResponse(
+            context=rec.context,
+            restaurant=chosen,
+            quote=chosen_quote,
+        )
+
+    @staticmethod
+    def get_curated_hub(
+        db: Session,
+        lat: float,
+        lon: float,
+        user_id: Optional[int] = None,
+        temp: Optional[float] = None,
+        weather_code: Optional[str] = None,
+        seed: Optional[int] = None,
+    ) -> CuratedHubResponse:
+        rec = RecommendationService.get_contextual_recommendations(
+            db=db,
+            lat=lat,
+            lon=lon,
+            user_id=user_id,
+            temp=temp,
+            weather_code=weather_code,
+            seed=seed,
+        )
+        all_candidates: List[RecommendedRestaurant] = []
+        if rec.hero_restaurant:
+            all_candidates.append(rec.hero_restaurant)
+        all_candidates.extend(rec.recommended_restaurants)
+
+        # 1. Top 3 AI Chốt Đơn Cấp Tốc
+        top3_picks = all_candidates[:3]
+
+        # 2. Chuẩn Thể Trạng & Calo
+        nutrition_candidates = [
+            r for r in all_candidates
+            if r.recommendation.featured_dish.calories is not None
+        ]
+        nutrition_candidates.sort(
+            key=lambda r: r.recommendation.score,
+            reverse=True,
+        )
+        nutrition_picks = nutrition_candidates[:5] if nutrition_candidates else all_candidates[:4]
+
+        # 3. Thẩm Định Viên Khuyên Thử
+        critic_candidates = [
+            r for r in all_candidates
+            if (r.admin_rating is not None and r.admin_rating >= 4.0)
+            or "ATTP" in r.service_licenses
+            or (r.rating is not None and r.rating >= 4.5)
+        ]
+        critic_candidates.sort(
+            key=lambda r: (
+                r.admin_rating or 0.0,
+                1 if "ATTP" in r.service_licenses else 0,
+                r.overall_rating or r.rating or 0.0,
+            ),
+            reverse=True,
+        )
+        critic_picks = critic_candidates[:5] if critic_candidates else all_candidates[:4]
+
+        # 4. Bữa Ăn Tiết Kiệm (< 35k - 50k)
+        budget_candidates = [
+            r for r in all_candidates
+            if r.recommendation.featured_dish.price <= 50000.0
+        ]
+        budget_candidates.sort(
+            key=lambda r: (
+                r.recommendation.featured_dish.price,
+                r.distance_km,
+            )
+        )
+        budget_picks = budget_candidates[:5] if budget_candidates else all_candidates[:4]
+
+        return CuratedHubResponse(
+            context=rec.context,
+            top3_quick_picks=top3_picks,
+            nutrition_picks=nutrition_picks,
+            critic_picks=critic_picks,
+            budget_picks=budget_picks,
+        )
+

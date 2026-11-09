@@ -279,13 +279,14 @@ void main() {
     await tester.tap(menuBtn);
     await tester.pumpAndSettle();
 
-    // Kiểm tra thực đơn mở ra có món ăn
-    expect(find.text('Thực đơn: Phở Thìn Lò Đúc'), findsOneWidget);
+    // Kiểm tra màn hình chi tiết quán mở ra có tên quán và món ăn
+    expect(find.text('Phở Thìn Lò Đúc'), findsWidgets);
     expect(find.text('Phở Tái Lăn'), findsOneWidget);
 
-    // Bấm nút Trái Tim (❤) yêu thích món ăn khi chưa đăng nhập
-    final heartBtn = find.byTooltip('Thích món này');
-    await tester.tap(heartBtn);
+    // Bấm nút Lưu/Yêu thích quán khi chưa đăng nhập
+    final saveBtn = find.byKey(const ValueKey('btn_detail_save'));
+    expect(saveBtn, findsOneWidget);
+    await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
     // Kiểm tra Auth Gate Dialog hiện lên yêu cầu đăng nhập
@@ -661,14 +662,22 @@ void main() {
 
   testWidgets('Kiểm thử giao diện Thực đơn Bento Card mới, tìm kiếm và Modal chi tiết món DishDetailSheet', (WidgetTester tester) async {
     final fakeApi = FakeApiService();
-    await tester.pumpWidget(Ptc1App(apiService: fakeApi));
-    await tester.pumpAndSettle();
-
-    // Mở thực đơn của quán
-    final menuBtn = find.text('Khám phá ngay').first;
-    await tester.ensureVisible(menuBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(menuBtn);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: RestaurantMenuWidget(
+          api: fakeApi,
+          restaurant: Restaurant(
+            id: 1,
+            name: 'Phở Thìn Lò Đúc',
+            address: '13 Lò Đúc, Hai Bà Trưng, Hà Nội',
+            latitude: 21.0185,
+            longitude: 105.8572,
+          ),
+          scrollController: ScrollController(),
+          onRequireLogin: () {},
+        ),
+      ),
+    ));
     await tester.pumpAndSettle();
 
     // 1. Kiểm tra Header và các thành phần tìm kiếm, danh mục
