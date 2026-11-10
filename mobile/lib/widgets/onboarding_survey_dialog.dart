@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../utils/display_format.dart';
 
 // ============================================================================
 // HỌA HÌNH VECTOR BÁT MÓN ĂN (FOOD BOWL BADGE) THEO ĐÚNG MẪU THIẾT KẾ
@@ -318,7 +320,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       if (heightText.isNotEmpty) {
         h = double.tryParse(heightText);
         if (h == null || h < 50 || h > 260) {
-          heightErr = 'Từ 50 - 260 cm';
+          heightErr = tr('range_height_err');
         }
       }
 
@@ -326,7 +328,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       if (weightText.isNotEmpty) {
         w = double.tryParse(weightText);
         if (w == null || w < 10 || w > 300) {
-          weightErr = 'Từ 10 - 300 kg';
+          weightErr = tr('range_weight_err');
         }
       }
 
@@ -335,18 +337,18 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         by = int.tryParse(birthYearText);
         final currentYear = DateTime.now().year;
         if (by == null || by < 1920 || by > currentYear) {
-          birthYearErr = 'Từ 1920 - $currentYear';
+          birthYearErr = trArgs('range_birth_year_err', {'y': currentYear});
         }
       }
 
       String? err;
       if (heightErr != null) {
-        err = 'Chiều cao phải là số từ 50 đến 260 cm.';
+        err = tr('msg_height_err');
       } else if (weightErr != null) {
-        err = 'Cân nặng phải là số từ 10 đến 300 kg.';
+        err = tr('msg_weight_err');
       } else if (birthYearErr != null) {
         final currentYear = DateTime.now().year;
-        err = 'Năm sinh phải từ 1920 đến $currentYear.';
+        err = trArgs('msg_birth_year_err', {'y': currentYear});
       }
 
       setState(() {
@@ -475,8 +477,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               const SizedBox(height: 2),
               Text(
                 isActive
-                    ? 'Đang chọn'
-                    : (isFilled ? 'Đã điền' : 'Chưa điền'),
+                    ? tr('step_selecting')
+                    : (isFilled ? tr('step_filled') : tr('step_empty')),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
@@ -630,7 +632,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Khám phá vị ngon phù hợp với bạn!',
+                          tr('survey_title').replaceAll('\n', ' '),
                           style: GoogleFonts.nunito(
                             color: const Color(0xFF1E293B),
                             fontSize: 18,
@@ -640,7 +642,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Cùng chúng tôi tìm hiểu một chút nhé',
+                          tr('survey_subtitle_plain'),
                           style: GoogleFonts.nunito(
                             color: const Color(0xFF0D7A65),
                             fontSize: 13,
@@ -690,7 +692,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Không bắt buộc. Chọn phần nào trước cũng được, bỏ qua phần nào cũng được.',
+                  tr('onboarding_optional_hint'),
                   style: GoogleFonts.nunito(
                     color: const Color(0xFF64748B),
                     fontSize: 12.5,
@@ -710,21 +712,21 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 children: [
                   _buildStepTab(
                     index: 0,
-                    label: 'Thể loại',
+                    label: tr('step_category'),
                     testLabel: '1. Thể Loại',
                     isFilled: _isTab1Filled,
                   ),
                   const SizedBox(width: 6),
                   _buildStepTab(
                     index: 1,
-                    label: 'Thể chất',
+                    label: tr('step_body'),
                     testLabel: '2. Thể Chất',
                     isFilled: _isTab2Filled,
                   ),
                   const SizedBox(width: 6),
                   _buildStepTab(
                     index: 2,
-                    label: 'Khẩu vị',
+                    label: tr('step_taste'),
                     testLabel: '3. Khẩu Vị',
                     isFilled: _isTab3Filled,
                   ),
@@ -771,7 +773,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
                     children: [
                       Text(
-                        'Bạn thích loại món nào?',
+                        tr('tab_food_question'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -780,7 +782,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Chọn được nhiều loại',
+                        tr('tab_food_multi_hint'),
                         style: GoogleFonts.nunito(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -833,7 +835,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       const SizedBox(width: 6),
                                     ],
                                     Text(
-                                      cat.name,
+                                      DisplayFormat.categoryLabel(cat.name),
                                       style: GoogleFonts.nunito(
                                         fontSize: 13.5,
                                         fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
@@ -866,7 +868,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                           ),
                           Text(
-                            'Chỉ số cơ thể',
+                            tr('body_metrics_title'),
                             style: GoogleFonts.nunito(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -884,7 +886,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Chiều cao (cm)', style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
+                                Text(tr('survey_height_cm'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
                                 const SizedBox(height: 6),
                                 Container(
                                   decoration: BoxDecoration(
@@ -919,7 +921,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Cân nặng (kg)', style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
+                                Text(tr('survey_weight_kg'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
                                 const SizedBox(height: 6),
                                 Container(
                                   decoration: BoxDecoration(
@@ -960,7 +962,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Năm sinh', style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
+                                Text(tr('survey_birth_year'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
                                 const SizedBox(height: 6),
                                 Container(
                                   decoration: BoxDecoration(
@@ -995,7 +997,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Giới tính', style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
+                                Text(tr('survey_gender_plain'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
                                 const SizedBox(height: 6),
                                 Container(
                                   decoration: BoxDecoration(
@@ -1010,10 +1012,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       isExpanded: true,
                                       icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF475569)),
                                       style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                      items: const [
-                                        DropdownMenuItem(value: 'male', child: Text('Nam')),
-                                        DropdownMenuItem(value: 'female', child: Text('Nữ')),
-                                        DropdownMenuItem(value: 'other', child: Text('Khác')),
+                                      items: [
+                                        DropdownMenuItem(value: 'male', child: Text(tr('gender_male'))),
+                                        DropdownMenuItem(value: 'female', child: Text(tr('gender_female'))),
+                                        DropdownMenuItem(value: 'other', child: Text(tr('gender_other'))),
                                       ],
                                       onChanged: (val) => setState(() => _gender = val),
                                     ),
@@ -1028,7 +1030,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
                       // Tiêu đề phần 2: Mục tiêu dinh dưỡng
                       Text(
-                        'Mục tiêu dinh dưỡng',
+                        tr('survey_nutrition_goal'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -1040,16 +1042,16 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         spacing: 8,
                         runSpacing: 9,
                         children: [
-                          _buildGoalPill('Duy trì vóc dáng', 'maintain'),
-                          _buildGoalPill('Giảm cân / Đốt mỡ', 'lose_weight'),
-                          _buildGoalPill('Tăng cân / Tăng cơ', 'gain_muscle'),
-                          _buildGoalPill('Ăn lành mạnh', 'eat_healthy'),
+                          _buildGoalPill(tr('goal_maintain'), 'maintain'),
+                          _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
+                          _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
+                          _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
                         ],
                       ),
 
                       const SizedBox(height: 18),
                       Text(
-                        'Thông tin chỉ dùng để gợi ý món phù hợp. Bạn có thể thay đổi bất kỳ lúc nào trong mục Cá nhân.',
+                        tr('privacy_note_survey'),
                         style: GoogleFonts.nunito(
                           fontSize: 12,
                           color: const Color(0xFF94A3B8),
@@ -1073,7 +1075,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: SizedBox(height: 0, child: Text('Mức độ ăn cay:')),
                           ),
                           Text(
-                            'Mức độ cay',
+                            tr('survey_spicy_level'),
                             style: GoogleFonts.nunito(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -1085,13 +1087,13 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          _buildSpicyPill('Không cay', 'none'),
+                          _buildSpicyPill(tr('spicy.none'), 'none'),
                           const SizedBox(width: 6),
-                          _buildSpicyPill('Cay nhẹ', 'mild'),
+                          _buildSpicyPill(tr('spicy.mild'), 'mild'),
                           const SizedBox(width: 6),
-                          _buildSpicyPill('Cay vừa', 'medium'),
+                          _buildSpicyPill(tr('spicy.medium'), 'medium'),
                           const SizedBox(width: 6),
-                          _buildSpicyPill('Rất cay', 'hot'),
+                          _buildSpicyPill(tr('spicy.hot'), 'hot'),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -1104,7 +1106,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             child: SizedBox(height: 0, child: Text('Dị ứng thực phẩm (nếu có):')),
                           ),
                           Text(
-                            'Dị ứng thực phẩm (nếu có)',
+                            tr('allergy_section_title'),
                             style: GoogleFonts.nunito(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -1151,7 +1153,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       const SizedBox(width: 5),
                                     ],
                                     Text(
-                                      alg,
+                                      DisplayFormat.allergyItemLabel(alg),
                                       style: GoogleFonts.nunito(
                                         fontSize: 13,
                                         fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
@@ -1175,8 +1177,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                                 child: Text(
                                   _showAllAllergies
-                                      ? 'Rút gọn'
-                                      : 'Xem thêm ${_allergyOptions.length - _displayedAllergies.length} dị ứng khác',
+                                      ? tr('collapse')
+                                      : trArgs('see_more_allergies', {
+                                          'n': _allergyOptions.length - _displayedAllergies.length,
+                                        }),
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w800,
@@ -1192,7 +1196,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
                       // 3. Ngân sách mỗi bữa
                       Text(
-                        'Ngân sách mỗi bữa',
+                        tr('survey_budget_per_meal'),
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -1204,20 +1208,20 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         children: [
                           _buildBudgetCard(
                             keyVal: 'budget',
-                            title: 'Tiết kiệm',
-                            subtitle: 'Dưới 40k',
+                            title: tr('budget_saving_short'),
+                            subtitle: tr('sub_under_40k'),
                           ),
                           const SizedBox(width: 8),
                           _buildBudgetCard(
                             keyVal: 'moderate',
-                            title: 'Vừa phải',
-                            subtitle: '40k – 80k',
+                            title: tr('budget_moderate_short'),
+                            subtitle: tr('sub_40k_80k'),
                           ),
                           const SizedBox(width: 8),
                           _buildBudgetCard(
                             keyVal: 'premium',
-                            title: 'Thoải mái',
-                            subtitle: 'Trên 80k',
+                            title: tr('budget_comfortable_short'),
+                            subtitle: tr('sub_over_80k'),
                           ),
                         ],
                       ),
@@ -1244,7 +1248,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     child: Text(
-                      'Để sau',
+                      tr('maybe_later'),
                       style: GoogleFonts.nunito(
                         color: const Color(0xFF475569),
                         fontSize: 14.5,
@@ -1276,7 +1280,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                             )
                           : Text(
-                              'Lưu & Hoàn tất',
+                              tr('btn_save_complete'),
                               style: GoogleFonts.nunito(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w900,

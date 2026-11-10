@@ -1,8 +1,98 @@
 import '../l10n/app_language.dart';
+import '../l10n/app_strings.dart';
 
 /// Tiện ích chuẩn hóa hiển thị dữ liệu thật trên toàn bộ ứng dụng PTC1.
 /// Loại bỏ hoàn toàn việc bịa đặt số liệu hoặc gán giá trị mặc định ảo.
 class DisplayFormat {
+  static String _removeVietnameseDiacritics(String str) {
+    var result = str.toLowerCase();
+    const withDia = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const withoutDia = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+    for (int i = 0; i < withDia.length; i++) {
+      result = result.replaceAll(withDia[i], withoutDia[i]);
+    }
+    return result;
+  }
+
+  static String _slug(String raw) {
+    return _removeVietnameseDiacritics(raw.trim())
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+  }
+
+  static String _localized(String prefix, String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return raw;
+    final key = '$prefix.${_slug(trimmed)}';
+    return AppStrings.maybe(AppLanguage.instance.locale.languageCode, key) ?? trimmed;
+  }
+
+  /// Dịch tên danh mục món ăn từ Backend sang ngôn ngữ hiện tại (fallback giữ nguyên nếu lạ)
+  static String categoryLabel(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return tr('category_chip');
+    return _localized('cat', raw);
+  }
+
+  /// Dịch từng dị ứng (hỗ trợ cả key tiếng Anh 'seafood' lẫn tiếng Việt 'Hải sản', 'Đậu phộng'...)
+  static String allergyItemLabel(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return _localized('alg', trimmed);
+  }
+
+  /// Dịch mô tả thời tiết từ Backend (ví dụ 'Mây thưa', 'Mưa nhẹ')
+  static String weatherDescription(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return tr('wx.troi_dep');
+    return _localized('wx', raw);
+  }
+
+  /// Dịch nhãn loại bữa ăn (hỗ trợ nhiều bữa phân tách bằng dấu phẩy)
+  static String mealTypeLabel(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return tr('meal.bua_an');
+    final parts = raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    return parts.map((p) => _localized('meal', p)).join(', ');
+  }
+
+  /// Dịch các từ khoá tìm kiếm mặc định sang ngôn ngữ hiện tại (giữ nguyên truy vấn tuỳ ý)
+  static String searchTagLabel(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return raw;
+    return _localized('hist', trimmed);
+  }
+
+  /// Dịch mức độ cay
+  static String spicyLabel(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return '';
+    return _localized('spicy', raw);
+  }
+
+  /// Format thời gian di chuyển theo ngôn ngữ hiện tại
+  static String durationLabel(int totalMinutes) {
+    if (totalMinutes < 1) return tr('duration_under_1m');
+    if (totalMinutes < 60) return trArgs('duration_mins', {'m': totalMinutes});
+    final hours = totalMinutes ~/ 60;
+    final mins = totalMinutes % 60;
+    return mins > 0
+        ? trArgs('duration_hours_mins', {'h': hours, 'm': mins})
+        : trArgs('duration_hours', {'h': hours});
+  }
+
+  /// Format giá tiền gọn trên card ('45.000đ' ở VI, '45,000 VND' ở EN)
+  static String priceShort(double price) {
+    final intVal = price.round();
+    if (AppLanguage.instance.isVietnamese) {
+      final formatted = intVal.toString().replaceAllMapped(
+        RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]}.',
+      );
+      return '$formatted\u0111';
+    }
+    final formatted = intVal.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return '$formatted VND';
+  }
   /// Format điểm đánh giá: null hoặc <= 0 trả về null để UI không hiển thị số ảo.
   static String? rating(double? r) {
     if (r == null || r <= 0) return null;
@@ -113,32 +203,10 @@ class DisplayFormat {
     return labels.join(', ');
   }
 
-  /// Nhãn dị ứng từ danh sách mã dị ứng
+  /// Nhãn dị ứng từ danh sách mã hoặc tên dị ứng
   static String allergyLabel(List<String>? allergies) {
     if (allergies == null || allergies.isEmpty) return tr('allergy_none');
-    final labels = allergies.map((a) {
-      switch (a.toLowerCase()) {
-        case 'seafood':
-          return tr('allergy_seafood');
-        case 'peanuts':
-        case 'peanut':
-          return tr('allergy_peanuts');
-        case 'eggs':
-        case 'egg':
-          return tr('allergy_eggs');
-        case 'milk':
-          return tr('allergy_milk');
-        case 'gluten':
-          return tr('allergy_gluten');
-        case 'soybeans':
-        case 'soy':
-          return tr('allergy_soybeans');
-        case 'shellfish':
-          return tr('allergy_shellfish');
-        default:
-          return a;
-      }
-    }).toList();
+    final labels = allergies.map(allergyItemLabel).toList();
     return labels.join(', ');
   }
 

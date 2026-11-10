@@ -3,7 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/app.dart';
 import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/models/models.dart';
+import 'package:mobile/screens/nutrition_survey_screen.dart';
+import 'package:mobile/screens/restaurant_detail_screen.dart';
+import 'package:mobile/screens/search_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/widgets/auth_form_modal.dart';
+import 'package:mobile/widgets/onboarding_survey_dialog.dart';
+import 'package:mobile/widgets/search_history_block.dart';
 
 class LanguageTestMockApiService extends ApiService {
   @override
@@ -44,6 +50,31 @@ class LanguageTestMockApiService extends ApiService {
   }
 
   @override
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async {
+    return [
+      Dish(
+        id: 101,
+        restaurantId: restaurantId,
+        categoryId: 1,
+        categoryName: 'Phở, Bún & Món nước',
+        name: 'Pho Bo Tai Lan',
+        price: 55000,
+        calories: 520,
+        spicyLevel: 1,
+        mealType: 'Sáng, Trưa',
+        allergens: ['Hải sản', 'Đậu phộng'],
+        ingredients: ['Beef', 'Rice noodle'],
+        description: 'Classic northern pho',
+      ),
+    ];
+  }
+
+  @override
+  Future<List<String>> getAllergens() async {
+    return ['Hải sản', 'Đậu phộng', 'Trứng', 'Sữa bò', 'Gluten', 'Đậu nành', 'Tôm'];
+  }
+
+  @override
   Future<UserProfile> getUserProfile(int userId) async {
     return UserProfile(
       id: 1,
@@ -57,6 +88,37 @@ class LanguageTestMockApiService extends ApiService {
       allergies: ['seafood'],
     );
   }
+}
+
+/// Kiểm tra toàn bộ Text hiển thị trên màn hình (bỏ qua tên riêng hoặc marker ẩn Opacity = 0)
+void _expectNoLeakedVietnameseUiText(WidgetTester tester, {Set<String> allowProperNouns = const {}}) {
+  final vnPattern = RegExp(r'[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]', caseSensitive: false);
+  final leaked = <String>[];
+
+  for (final element in find.byType(Text).evaluate()) {
+    final textWidget = element.widget as Text;
+    final data = textWidget.data ?? textWidget.textSpan?.toPlainText() ?? '';
+    if (data.trim().isEmpty) continue;
+    if (data == 'Tiếng Việt') continue;
+    if (allowProperNouns.any((p) => data.contains(p))) continue;
+
+    // Bỏ qua các widget ẩn có Opacity == 0.0 phục vụ tương thích test cũ
+    bool isHidden = false;
+    element.visitAncestorElements((ancestor) {
+      if (ancestor.widget is Opacity && (ancestor.widget as Opacity).opacity == 0.0) {
+        isHidden = true;
+        return false;
+      }
+      return true;
+    });
+    if (isHidden) continue;
+
+    if (vnPattern.hasMatch(data)) {
+      leaked.add(data);
+    }
+  }
+
+  expect(leaked, isEmpty, reason: 'Phát hiện chuỗi tiếng Việt còn sót ở chế độ Tiếng Anh: $leaked');
 }
 
 void main() {
@@ -97,6 +159,9 @@ void main() {
     expect(find.text("Today's Picks"), findsOneWidget);
     expect(find.text('Popular Places'), findsOneWidget);
     expect(find.text('Search places, dishes...'), findsOneWidget);
+    expect(find.text('Not sure what to eat today?'), findsOneWidget);
+    expect(find.text('Nearest Places'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
 
     // 5. Chuyển sang Tab Explore
     await tester.tap(find.text('Explore'));
@@ -104,6 +169,9 @@ void main() {
 
     expect(find.text('Explore restaurants'), findsOneWidget);
     expect(find.text('Discover good places'), findsOneWidget);
+    expect(find.text('Anything Works!'), findsOneWidget);
+    expect(find.text('Body & Calorie Match'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
 
     // 6. Chuyển sang Tab Favourites
     await tester.tap(find.text('Favourites'));
@@ -112,6 +180,7 @@ void main() {
     expect(find.text('My Favourites'), findsOneWidget);
     expect(find.text('Dishes'), findsOneWidget);
     expect(find.text('Restaurants'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
 
     // 7. Chuyển sang Tab Account
     await tester.tap(find.text('Account'));
@@ -124,7 +193,9 @@ void main() {
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Terms & Privacy'), findsOneWidget);
     expect(find.text('App Version'), findsOneWidget);
-    expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+    expect(find.text('Log in / Sign up'), findsOneWidget);
+    expect(find.text('Đăng nhập / Đăng ký'), findsNothing);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
 
     // 8. Chuyển lại về Tiếng Việt
     AppLanguage.instance.setLocale(const Locale('vi'));
@@ -134,5 +205,100 @@ void main() {
     expect(find.text('Khách'), findsOneWidget);
     expect(find.text('Ngôn ngữ'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+  });
+
+  testWidgets('Kiểm thử SearchScreen, Detail, AuthModal, Onboarding & Survey hoàn toàn sang Tiếng Anh', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AppLanguage.instance.setLocale(const Locale('vi'));
+      SearchHistoryManager.clear();
+      SearchHistoryManager.add('Phở');
+      SearchHistoryManager.add('Bún bò');
+      SearchHistoryManager.add('Cơm tấm');
+      SearchHistoryManager.add('Lẩu');
+      SearchHistoryManager.add('Cà phê');
+    });
+
+    final api = LanguageTestMockApiService();
+    AppLanguage.instance.setLocale(const Locale('en'));
+
+    // 1. SearchScreen
+    await tester.pumpWidget(MaterialApp(
+      home: SearchScreen(
+        api: api,
+        onRequireLogin: () {},
+        currentWeather: CurrentWeather(
+          temperature: 20,
+          condition: 'Clouds',
+          description: 'Mây thưa',
+          latitude: 21.0,
+          longitude: 105.9,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text("Today's Trending Searches"), findsOneWidget);
+    expect(find.text('Beef Pho'), findsOneWidget);
+    expect(find.text('Hotpot'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester);
+
+    // 2. RestaurantDetailScreen
+    final resList = await api.getRestaurants();
+    await tester.pumpWidget(MaterialApp(
+      home: RestaurantDetailScreen(
+        api: api,
+        restaurant: resList.first,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Sponsored'), findsOneWidget);
+    expect(find.text('Directions'), findsOneWidget);
+    expect(find.text('55,000 VND'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi', 'Pho Bo Tai Lan'});
+
+    // 3. AuthFormModal
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AuthFormModal(
+          api: api,
+          onSuccess: (_) {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Customer Sign In'), findsOneWidget);
+    expect(find.text('Demo accounts (1-tap sign in):'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester);
+
+    // 4. NutritionSurveyScreen
+    await tester.pumpWidget(MaterialApp(
+      home: NutritionSurveyScreen(api: api),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Basic Info'), findsOneWidget);
+    expect(find.text('Nutrition Goal'), findsOneWidget);
+    expect(find.text('Spice Preference'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester);
+
+    // 5. OnboardingSurveyDialog
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: OnboardingSurveyDialog(
+          api: api,
+          userId: 1,
+          onCompleted: () {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Noodles & Soups'), findsOneWidget);
+    expect(find.text('Rice & Sticky Rice'), findsOneWidget);
+    expect(find.text('Save & Finish'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester);
   });
 }

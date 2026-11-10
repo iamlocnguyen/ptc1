@@ -163,7 +163,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(trArgs('err_with_detail', {'err': '$e'}))),
+      );
     }
   }
 
@@ -278,9 +280,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                     color: Colors.red[700],
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: const Text(
-                                    'Tạm ngưng phục vụ',
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                  child: Text(
+                                    tr('temporarily_closed_item'),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                                   ),
                                 ),
                               ),
@@ -326,7 +328,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 color: isFav ? Colors.red : Colors.grey[600],
                                 size: 26,
                               ),
-                              tooltip: isFav ? 'Bỏ thích' : 'Thích món này',
+                              tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
                               onPressed: () async {
                                 await _toggleFavourite(dish);
                                 setModalState(() {});
@@ -391,7 +393,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   border: Border.all(color: const Color(0xFFDBEAFE)),
                                 ),
                                 child: Text(
-                                  dish.categoryName!,
+                                  DisplayFormat.categoryLabel(dish.categoryName!),
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
@@ -406,7 +408,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                '${tr('meal_type_label')}${dish.mealType}',
+                                '${tr('meal_type_label')}${DisplayFormat.mealTypeLabel(dish.mealType)}',
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
@@ -420,9 +422,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         // Description
                         if (dish.description != null && dish.description!.isNotEmpty) ...[
                           const SizedBox(height: 18),
-                          const Text(
-                            'Mô tả món ăn',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          Text(
+                            tr('dish_description'),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -450,9 +452,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Cảnh báo dị ứng thực phẩm',
-                                        style: TextStyle(
+                                      Text(
+                                        tr('allergy_warning'),
+                                        style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13.5,
                                           color: Color(0xFF92400E),
@@ -470,7 +472,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                             border: Border.all(color: const Color(0xFFFCD34D)),
                                           ),
                                           child: Text(
-                                            alg,
+                                            DisplayFormat.allergyItemLabel(alg),
                                             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
                                           ),
                                         )).toList(),
@@ -486,9 +488,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         // Ingredients List
                         if (dish.ingredients.isNotEmpty) ...[
                           const SizedBox(height: 18),
-                          const Text(
-                            'Nguyên liệu chính',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          Text(
+                            tr('main_ingredients'),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
                           ),
                           const SizedBox(height: 8),
                           Wrap(
@@ -572,7 +574,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                isFav ? 'Đã có trong danh sách yêu thích' : 'Thêm vào danh sách yêu thích',
+                                isFav ? tr('saved_in_fav') : tr('save_to_fav'),
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                               ),
                               const Opacity(
@@ -690,7 +692,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Thực đơn: ${widget.restaurant.name}',
+                          '${tr('menu_of')}${widget.restaurant.name}',
                           style: GoogleFonts.nunito(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w900,
@@ -715,7 +717,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         const SizedBox(width: 4),
                       ] else ...[
                         Text(
-                          'Mới',
+                          tr('badge_new'),
                           style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF0F766E)),
                         ),
                         const SizedBox(width: 4),
@@ -733,7 +735,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             color: const Color(0xFFFEF3C7),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text('⭐ Tài trợ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                          child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -765,18 +767,18 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       border: Border(bottom: BorderSide(color: kPrimaryTeal, width: 2.5)),
                     ),
                     child: Text(
-                      'Thực đơn',
+                      tr('menu_tab'),
                       style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w800, color: kPrimaryTeal),
                     ),
                   ),
                   const SizedBox(width: 20),
                   Text(
-                    'Đánh giá',
+                    tr('reviews_tab'),
                     style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w600, color: const Color(0xFF94A3B8)),
                   ),
                   const SizedBox(width: 20),
                   Text(
-                    'Thông tin',
+                    tr('info_tab'),
                     style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w600, color: const Color(0xFF94A3B8)),
                   ),
                 ],
@@ -856,7 +858,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterChip(
-                          label: Text('${c.name} ($count)'),
+                          label: Text('${DisplayFormat.categoryLabel(c.name)} ($count)'),
                           selected: isSelected,
                           showCheckmark: false,
                           selectedColor: kPrimaryGreen,
@@ -890,7 +892,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             children: [
                               const Icon(Icons.error_outline_rounded, color: Colors.red, size: 36),
                               const SizedBox(height: 8),
-                              Text('Lỗi: $_error', style: const TextStyle(color: Colors.red)),
+                              Text(trArgs('err_with_detail', {'err': '$_error'}), style: const TextStyle(color: Colors.red)),
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
                                 onPressed: _loadMenu,
@@ -917,8 +919,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   const SizedBox(height: 12),
                                   Text(
                                     _searchQuery.isNotEmpty
-                                        ? 'Không tìm thấy món ăn nào khớp với "$_searchQuery"'
-                                        : 'Quán chưa có món trong danh mục này',
+                                        ? trArgs('no_dish_matching_query', {'q': _searchQuery})
+                                        : tr('no_dish_in_category'),
                                     style: const TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
                                   ),
                                   if (_searchQuery.isNotEmpty) ...[
@@ -997,7 +999,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           borderRadius: BorderRadius.circular(4),
                                                         ),
                                                         child: Text(
-                                                          'Bán chạy',
+                                                          tr('badge_bestseller'),
                                                           style: GoogleFonts.nunito(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.white),
                                                         ),
                                                       ),
@@ -1087,7 +1089,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           borderRadius: BorderRadius.circular(6),
                                                         ),
                                                         child: Text(
-                                                          d.categoryName!,
+                                                          DisplayFormat.categoryLabel(d.categoryName!),
                                                           style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
                                                         ),
                                                       ),
@@ -1116,7 +1118,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                               color: isFav ? Colors.red : const Color(0xFF94A3B8),
                                               size: 22,
                                             ),
-                                            tooltip: isFav ? 'Bỏ thích' : 'Thích món này',
+                                            tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
                                             onPressed: () => _toggleFavourite(d),
                                           ),
                                         ],
@@ -1161,7 +1163,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                     ),
                     icon: const Icon(Icons.favorite_border_rounded, size: 18),
                     label: Text(
-                      'Yêu thích',
+                      tr('save_place'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
                     ),
                     onPressed: () {
@@ -1186,7 +1188,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                     ),
                     icon: const Icon(Icons.table_restaurant_rounded, size: 18),
                     label: Text(
-                      'Đặt bàn',
+                      tr('reserve_table'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                     onPressed: () {
@@ -1199,7 +1201,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         );
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Đang mở bản đồ chỉ đường đến quán...')),
+                          SnackBar(content: Text(tr('opening_directions_map'))),
                         );
                       }
                     },

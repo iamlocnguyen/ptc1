@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/env.dart';
+import '../l10n/app_language.dart';
 import '../models/models.dart';
 
 class ApiService {
@@ -54,7 +55,7 @@ class ApiService {
       final List data = jsonDecode(utf8.decode(res.bodyBytes));
       return data.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
     }
-    throw Exception('Lỗi tải danh sách quán: ${res.statusCode}');
+    throw Exception(trArgs('err_load_restaurants', {'code': res.statusCode}));
   }
 
   // Tim kiem cac quan an xung quanh theo ban kinh khong gian PostGIS
@@ -73,7 +74,7 @@ class ApiService {
       final List data = jsonDecode(utf8.decode(res.bodyBytes));
       return data.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
     }
-    throw Exception('Lỗi tìm kiếm quán lân cận: ${res.statusCode}');
+    throw Exception(trArgs('err_search_nearby', {'code': res.statusCode}));
   }
 
   Future<RestaurantRouteData> getRestaurantWalkingRoute({
@@ -274,15 +275,15 @@ class ApiService {
           }
           if (parts.isNotEmpty) return parts.join(', ');
         }
-        return 'Vị trí của bạn';
+        return tr('your_location');
       }
     } catch (_) {}
 
     // Fallback an toàn khi mạng hoặc server gián đoạn
     if (lat >= 20.5 && lat <= 21.6 && lon >= 105.2 && lon <= 106.3) {
-      return 'Hà Nội, Việt Nam';
+      return tr('hanoi_vn_default');
     }
-    return 'Vị trí của bạn';
+    return tr('your_location');
   }
 
   // --- WEATHER ---
@@ -301,7 +302,7 @@ class ApiService {
       final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return CurrentWeather.fromJson(data);
     }
-    throw Exception('Không thể lấy thông tin thời tiết');
+    throw Exception(tr('err_fetch_weather'));
   }
 
   // --- CATEGORIES ---
@@ -439,25 +440,25 @@ class ApiService {
            message.toLowerCase().contains('sai') ||
            message.toLowerCase().contains('password') ||
            message.toLowerCase().contains('email'))) {
-        throw Exception('Tài khoản hoặc mật khẩu không chính xác');
+        throw Exception(tr('err_login_credentials'));
       }
-      throw Exception(message ?? 'Tài khoản hoặc mật khẩu không chính xác');
+      throw Exception(message ?? tr('err_login_credentials'));
     }
 
     if (message != null) {
       throw Exception(message);
     }
     if (res.statusCode == 403) {
-      throw Exception('Bạn không có quyền thực hiện thao tác này');
+      throw Exception(tr('err_forbidden'));
     }
     if (res.statusCode == 404) {
-      throw Exception('Không tìm thấy dữ liệu yêu cầu');
+      throw Exception(tr('err_not_found'));
     }
     if (res.statusCode >= 500) {
-      throw Exception('Máy chủ đang gặp sự cố (${res.statusCode}), vui lòng thử lại sau');
+      throw Exception(trArgs('err_server_5xx', {'code': res.statusCode}));
     }
 
-    throw Exception('Lỗi máy chủ (${res.statusCode})');
+    throw Exception(trArgs('err_server_generic', {'code': res.statusCode}));
   }
   // --- USER PROFILE & ONBOARDING ---
   Future<UserProfile> getUserProfile(int userId) async {

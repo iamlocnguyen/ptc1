@@ -213,28 +213,7 @@ class _MapScreenState extends State<MapScreen> {
     {'name': 'Ẩm thực Chay & Thực dưỡng', 'icon': Icons.eco},
   ];
 
-  String _getCategoryLabel(String cat) {
-    const map = {
-      'Tất cả': 'cat_all',
-      'Phở, Bún & Món nước': 'cat_noodles',
-      'Phở/Bún': 'cat_noodles_short',
-      'Cơm & Xôi': 'cat_rice',
-      'Bánh mì': 'cat_banhmi',
-      'Bánh truyền thống & Món cuốn': 'cat_traditional',
-      'Lẩu & Nướng': 'cat_bbq',
-      'Ốc & Quán lai rai': 'cat_seafood',
-      'Ốc & Hải sản': 'cat_seafood_short',
-      'Đồ ăn vặt': 'cat_snacks',
-      'Chè & Tráng miệng': 'cat_desserts',
-      'Cà phê & Thức uống giải khát': 'cat_coffee',
-      'Cà phê & Trà': 'cat_coffee_short',
-      'Ẩm thực Chay & Thực dưỡng': 'cat_vegetarian',
-      'Ẩm thực Chay': 'cat_vegetarian_short',
-    };
-    final k = map[cat];
-    if (k != null) return tr(k);
-    return cat;
-  }
+  String _getCategoryLabel(String cat) => DisplayFormat.categoryLabel(cat);
 
   bool _restaurantMatchesCategory(Restaurant r, String cat) {
     if (_onlyOpenNow && !isOpenNow(r.openTime, r.closeTime)) {
@@ -646,16 +625,9 @@ class _MapScreenState extends State<MapScreen> {
   int _routeRequestId = 0;
   String _formatWalkingTimeOnly() {
     final dur = _routeDurationSeconds ?? 0.0;
+    if (dur < 60) return tr('duration_under_1m');
     final totalMinutes = (dur + 30) ~/ 60;
-    if (dur < 60) {
-      return 'Dưới 1 phút';
-    } else if (totalMinutes < 60) {
-      return '$totalMinutes phút';
-    } else {
-      final hours = totalMinutes ~/ 60;
-      final mins = totalMinutes % 60;
-      return mins > 0 ? '$hours giờ $mins phút' : '$hours giờ';
-    }
+    return DisplayFormat.durationLabel(totalMinutes);
   }
 
   String _formatWalkingDistanceOnly() {
@@ -775,13 +747,13 @@ class _MapScreenState extends State<MapScreen> {
       String message;
       final errStr = e.toString().replaceFirst('Exception: ', '').trim();
       if (errStr.toLowerCase().contains('timeout') || errStr.toLowerCase().contains('quá thời gian')) {
-        message = 'Yêu cầu tìm đường quá thời gian (10s), vui lòng thử lại';
+        message = tr('map_route_timeout');
       } else if (errStr.toLowerCase().contains('socketexception') || errStr.toLowerCase().contains('failed to fetch')) {
-        message = 'Không có kết nối mạng, vui lòng kiểm tra Wifi/4G';
+        message = tr('map_no_network');
       } else if (errStr.isNotEmpty) {
         message = errStr;
       } else {
-        message = 'Lỗi hệ thống hoặc kết nối, vui lòng thử lại sau';
+        message = tr('map_system_error');
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -859,7 +831,7 @@ class _MapScreenState extends State<MapScreen> {
       final devPos = await LocationService.getDeviceLocation();
       if (devPos != null) {
         final targetPos = LatLng(devPos['lat']!, devPos['lon']!);
-        name = 'Vị trí của bạn';
+        name = tr('your_location');
 
         // Phản hồi ngay lập tức: Di chuyển bản đồ & tải quán xung quanh không cần chờ mạng
         final inGiaLam = isPointInGiaLam(targetPos);
@@ -884,10 +856,10 @@ class _MapScreenState extends State<MapScreen> {
           } else {
             if (moveToUser) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Vị trí GPS của bạn nằm ngoài Gia Lâm. Tuyến đường vẫn sẽ được tính từ toạ độ thực tế của bạn.'),
-                  backgroundColor: Color(0xFFE65100),
-                  duration: Duration(seconds: 4),
+                SnackBar(
+                  content: Text(tr('gps_outside_gialam_route')),
+                  backgroundColor: const Color(0xFFE65100),
+                  duration: const Duration(seconds: 4),
                 ),
               );
             }
@@ -908,9 +880,9 @@ class _MapScreenState extends State<MapScreen> {
       } else {
         if (mounted && moveToUser) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Chưa lấy được toạ độ GPS. Vui lòng cho phép quyền vị trí trên trình duyệt!'),
-              duration: Duration(seconds: 3),
+            SnackBar(
+              content: Text(tr('gps_permission_browser')),
+              duration: const Duration(seconds: 3),
             ),
           );
         }
@@ -1032,10 +1004,10 @@ class _MapScreenState extends State<MapScreen> {
     }
     if (!isPointInGiaLam(point)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vị trí nằm ngoài vùng phủ sóng Huyện Gia Lâm!'),
-          backgroundColor: Color(0xFFE65100),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(tr('out_of_bounds_district')),
+          backgroundColor: const Color(0xFFE65100),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -1064,10 +1036,10 @@ class _MapScreenState extends State<MapScreen> {
     final pos = LatLng(p.latitude, p.longitude);
     if (!isPointInGiaLam(pos)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Địa điểm này nằm ngoài vùng phủ sóng Huyện Gia Lâm!'),
-          backgroundColor: Color(0xFFE65100),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(tr('place_out_of_bounds_district')),
+          backgroundColor: const Color(0xFFE65100),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -1281,7 +1253,9 @@ class _MapScreenState extends State<MapScreen> {
                       width: 52,
                       height: 52,
                       child: Tooltip(
-                        message: 'Vị trí của bạn: ${_userLocationName ?? "GPS thiết bị"}',
+                        message: trArgs('your_location_with_name', {
+                          'name': _userLocationName ?? tr('device_gps'),
+                        }),
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
@@ -1447,9 +1421,9 @@ class _MapScreenState extends State<MapScreen> {
                           InkWell(
                             onTap: () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Tùy chọn tuyến đường đi bộ'),
-                                  duration: Duration(seconds: 1),
+                                SnackBar(
+                                  content: Text(tr('route_options')),
+                                  duration: const Duration(seconds: 1),
                                 ),
                               );
                             },
@@ -1462,9 +1436,9 @@ class _MapScreenState extends State<MapScreen> {
                           InkWell(
                             onTap: () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Đã đảo ngược chiều đi'),
-                                  duration: Duration(seconds: 1),
+                                SnackBar(
+                                  content: Text(tr('reverse_route')),
+                                  duration: const Duration(seconds: 1),
                                 ),
                               );
                             },
@@ -1688,7 +1662,10 @@ class _MapScreenState extends State<MapScreen> {
                             dense: true,
                             leading: const Icon(Icons.location_on, color: Color(0xFF0F766E)),
                             title: Text(p.displayName, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('Toạ độ: ${p.latitude.toStringAsFixed(4)}, ${p.longitude.toStringAsFixed(4)}'),
+                            subtitle: Text(trArgs('coordinates_label', {
+                              'lat': p.latitude.toStringAsFixed(4),
+                              'lon': p.longitude.toStringAsFixed(4),
+                            })),
                             onTap: () => _selectPlace(p),
                           );
                         },
@@ -1703,7 +1680,7 @@ class _MapScreenState extends State<MapScreen> {
                         color: Colors.red.shade50,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text('Lỗi: ${_error!}', style: const TextStyle(color: Colors.red)),
+                      child: Text(trArgs('err_with_detail', {'err': _error!}), style: const TextStyle(color: Colors.red)),
                     ),
                 ],
               ),
@@ -1718,7 +1695,7 @@ class _MapScreenState extends State<MapScreen> {
                 ? (_sheetSize * MediaQuery.of(context).size.height + 12).clamp(24.0, MediaQuery.of(context).size.height * 0.85)
                 : ((_selectedRestaurant != null && _routePoints.isNotEmpty) ? 232 : 24),
             child: Tooltip(
-              message: 'Chú thích biểu tượng',
+              message: tr('legend_tooltip'),
               child: Container(
                 height: 40,
                 decoration: BoxDecoration(
@@ -1739,16 +1716,16 @@ class _MapScreenState extends State<MapScreen> {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),
                     onTap: () => _showMarkerLegendBottomSheet(context),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.info_outline, color: Color(0xFF0F766E), size: 18),
-                          SizedBox(width: 6),
+                          const Icon(Icons.info_outline, color: Color(0xFF0F766E), size: 18),
+                          const SizedBox(width: 6),
                           Text(
-                            'Chú thích',
-                            style: TextStyle(
+                            tr('legend_btn'),
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0F766E),
@@ -1900,9 +1877,9 @@ class _MapScreenState extends State<MapScreen> {
         // Hàng tiêu đề: "Đi bộ" và các nút tùy chọn, chia sẻ, đóng X
         Row(
           children: [
-            const Text(
-              'Đi bộ',
-              style: TextStyle(
+            Text(
+              tr('walking'),
+              style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF1E293B),
@@ -1912,9 +1889,9 @@ class _MapScreenState extends State<MapScreen> {
             InkWell(
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Tùy chọn tuyến đường đi bộ'),
-                    duration: Duration(seconds: 1),
+                  SnackBar(
+                    content: Text(tr('route_options')),
+                    duration: const Duration(seconds: 1),
                   ),
                 );
               },
@@ -1934,7 +1911,7 @@ class _MapScreenState extends State<MapScreen> {
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Chia sẻ tuyến đường đến ${_selectedRestaurant!.name}'),
+                    content: Text('${tr('share_route')} ${_selectedRestaurant!.name}'),
                     duration: const Duration(seconds: 1),
                   ),
                 );
@@ -1982,7 +1959,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
             Text(
-              'Hầu như bằng phẳng',
+              tr('mostly_flat'),
               style: TextStyle(
                 fontSize: 14,
                 color: Colors.grey.shade600,
@@ -1996,8 +1973,8 @@ class _MapScreenState extends State<MapScreen> {
         // Chi tiết tuyến đường / địa chỉ
         Text(
           _selectedRestaurant!.address != null && _selectedRestaurant!.address!.isNotEmpty
-              ? 'qua ${_selectedRestaurant!.address!}'
-              : 'tuyến đường đi bộ ngắn nhất đến ${_selectedRestaurant!.name}',
+              ? trArgs('via_address', {'addr': _selectedRestaurant!.address!})
+              : trArgs('shortest_walking_to', {'name': _selectedRestaurant!.name}),
           style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -2005,15 +1982,15 @@ class _MapScreenState extends State<MapScreen> {
 
         if (_isRouteFallback) ...[
           const SizedBox(height: 4),
-          const Text(
-            '⚠️ Tuyến đường ước tính thẳng (máy chủ dẫn đường đang ngoại tuyến)',
-            style: TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.w600),
+          Text(
+            tr('straight_estimate_warn'),
+            style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.w600),
           ),
         ] else if ((_routeDistanceMeters ?? 0) > 15000) ...[
           const SizedBox(height: 4),
-          const Text(
-            '⚠️ Quán ở xa (>15km), hãy cân nhắc phương tiện khác',
-            style: TextStyle(fontSize: 12, color: Colors.deepOrange, fontWeight: FontWeight.w600),
+          Text(
+            tr('far_distance_warn'),
+            style: const TextStyle(fontSize: 12, color: Colors.deepOrange, fontWeight: FontWeight.w600),
           ),
         ],
         const SizedBox(height: 16),
@@ -2033,13 +2010,13 @@ class _MapScreenState extends State<MapScreen> {
                 ),
                 icon: const Icon(Icons.navigation, size: 18),
                 label: Text(
-                  AppLanguage.instance.isVietnamese ? 'Bắt đầu' : 'Start',
+                  tr('start'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Bắt đầu chỉ đường đi bộ đến ${_selectedRestaurant!.name}'),
+                      content: Text('${tr('start_walking')} ${_selectedRestaurant!.name}'),
                       backgroundColor: const Color(0xFF0F766E),
                       duration: const Duration(seconds: 2),
                     ),
@@ -2293,7 +2270,10 @@ class _MapScreenState extends State<MapScreen> {
                     const Icon(Icons.directions_walk_rounded, size: 12, color: Color(0xFF0F766E)),
                     const SizedBox(width: 3),
                     Text(
-                      '~$walkMinutes phút ($distanceLabel)',
+                      trArgs('walk_mins_distance', {
+                        'm': walkMinutes,
+                        'dist': distanceLabel,
+                      }),
                       style: GoogleFonts.nunito(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -2493,7 +2473,7 @@ class _MapScreenState extends State<MapScreen> {
             const Icon(Icons.near_me_outlined, size: 18, color: Color(0xFF0F766E)),
             const SizedBox(width: 6),
             Text(
-              'Quán lân cận',
+              tr('nearby_places_label'),
               style: GoogleFonts.nunito(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
@@ -2599,7 +2579,7 @@ class _MapScreenState extends State<MapScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '• Cách $distStr',
+                                trArgs('distance_away_prefix', {'dist': distStr}),
                                 style: GoogleFonts.nunito(
                                   fontSize: 11.5,
                                   color: const Color(0xFF64748B),
@@ -2623,18 +2603,18 @@ class _MapScreenState extends State<MapScreen> {
 
   void _showMarkerLegendBottomSheet(BuildContext context) {
     final legends = [
-      {'label': 'Phở, Bún & Món nước', 'icon': Icons.ramen_dining, 'color': const Color(0xFF00897B)},
-      {'label': 'Cơm & Xôi', 'icon': Icons.rice_bowl, 'color': const Color(0xFFE65100)},
-      {'label': 'Lẩu & Nướng', 'icon': Icons.outdoor_grill, 'color': const Color(0xFFD32F2F)},
-      {'label': 'Bánh truyền thống & Món cuốn', 'icon': Icons.lunch_dining, 'color': const Color(0xFF5D4037)},
-      {'label': 'Ốc & Quán lai rai', 'icon': Icons.sports_bar, 'color': const Color(0xFF0097A7)},
-      {'label': 'Ẩm thực Chay & Thực dưỡng', 'icon': Icons.eco, 'color': const Color(0xFF2E7D32)},
-      {'label': 'Chè & Tráng miệng', 'icon': Icons.icecream, 'color': const Color(0xFFC2185B)},
-      {'label': 'Cà phê & Thức uống giải khát', 'icon': Icons.local_cafe, 'color': const Color(0xFF6A1B9A)},
-      {'label': 'Bánh mì', 'icon': Icons.bakery_dining, 'color': const Color(0xFF1565C0)},
-      {'label': 'Đồ ăn vặt', 'icon': Icons.fastfood, 'color': const Color(0xFFF57F17)},
-      {'label': 'Quán nổi bật (Tài trợ)', 'icon': Icons.star, 'color': const Color(0xFFF59E0B), 'isSponsor': true},
-      {'label': 'Địa điểm đang chọn', 'icon': Icons.location_on, 'color': const Color(0xFFEA4335), 'isPin': true},
+      {'label': DisplayFormat.categoryLabel('Phở, Bún & Món nước'), 'icon': Icons.ramen_dining, 'color': const Color(0xFF00897B)},
+      {'label': DisplayFormat.categoryLabel('Cơm & Xôi'), 'icon': Icons.rice_bowl, 'color': const Color(0xFFE65100)},
+      {'label': DisplayFormat.categoryLabel('Lẩu & Nướng'), 'icon': Icons.outdoor_grill, 'color': const Color(0xFFD32F2F)},
+      {'label': DisplayFormat.categoryLabel('Bánh truyền thống & Món cuốn'), 'icon': Icons.lunch_dining, 'color': const Color(0xFF5D4037)},
+      {'label': DisplayFormat.categoryLabel('Ốc & Quán lai rai'), 'icon': Icons.sports_bar, 'color': const Color(0xFF0097A7)},
+      {'label': DisplayFormat.categoryLabel('Ẩm thực Chay & Thực dưỡng'), 'icon': Icons.eco, 'color': const Color(0xFF2E7D32)},
+      {'label': DisplayFormat.categoryLabel('Chè & Tráng miệng'), 'icon': Icons.icecream, 'color': const Color(0xFFC2185B)},
+      {'label': DisplayFormat.categoryLabel('Cà phê & Thức uống giải khát'), 'icon': Icons.local_cafe, 'color': const Color(0xFF6A1B9A)},
+      {'label': DisplayFormat.categoryLabel('Bánh mì'), 'icon': Icons.bakery_dining, 'color': const Color(0xFF1565C0)},
+      {'label': DisplayFormat.categoryLabel('Đồ ăn vặt'), 'icon': Icons.fastfood, 'color': const Color(0xFFF57F17)},
+      {'label': tr('legend_sponsor_place'), 'icon': Icons.star, 'color': const Color(0xFFF59E0B), 'isSponsor': true},
+      {'label': tr('legend_selected_place'), 'icon': Icons.location_on, 'color': const Color(0xFFEA4335), 'isPin': true},
     ];
 
     showModalBottomSheet(
@@ -2659,7 +2639,7 @@ class _MapScreenState extends State<MapScreen> {
                         const Icon(Icons.info_outline, color: Color(0xFF0F766E), size: 22),
                         const SizedBox(width: 8),
                         Text(
-                          'Chú thích biểu tượng bản đồ',
+                          tr('legend_modal_title'),
                           style: GoogleFonts.nunito(
                             fontSize: 16.5,
                             fontWeight: FontWeight.w800,

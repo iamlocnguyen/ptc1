@@ -75,7 +75,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
       setState(() {
         _emailError = email.isEmpty ? tr('err_email_empty') : null;
         _passwordError = pwd.isEmpty ? tr('err_pwd_empty') : null;
-        _generalError = 'Vui lòng nhập đầy đủ Email và Mật khẩu';
+        _generalError = tr('err_fill_email_pwd');
       });
       return;
     }
@@ -83,7 +83,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
     if (!_isEmailValid(email)) {
       setState(() {
         _emailError = tr('err_email_invalid');
-        _generalError = 'Địa chỉ email không đúng định dạng';
+        _generalError = tr('err_email_invalid');
       });
       return;
     }
@@ -91,7 +91,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
     if (pwd.length < 6) {
       setState(() {
         _passwordError = tr('err_pwd_min');
-        _generalError = 'Mật khẩu phải có tối thiểu 6 ký tự';
+        _generalError = tr('err_pwd_min');
       });
       return;
     }
@@ -101,13 +101,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
       if (confirmPwd.isEmpty) {
         setState(() {
           _confirmPasswordError = tr('err_confirm_pwd_empty');
-          _generalError = 'Vui lòng xác nhận lại mật khẩu';
+          _generalError = tr('err_confirm_pwd_empty');
         });
         return;
       } else if (confirmPwd != pwd) {
         setState(() {
           _confirmPasswordError = tr('err_confirm_pwd_mismatch');
-          _generalError = 'Mật khẩu xác nhận không trùng khớp';
+          _generalError = tr('err_confirm_pwd_mismatch');
         });
         return;
       }
@@ -118,7 +118,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
         if (!phoneRegex.hasMatch(phone)) {
           setState(() {
             _phoneError = tr('err_phone_invalid');
-            _generalError = 'Số điện thoại không hợp lệ (gồm 10 số, đầu 03, 05, 07, 08, 09)';
+            _generalError = tr('err_phone_invalid');
           });
           return;
         }
@@ -269,7 +269,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                         onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Đóng',
+                        tooltip: tr('close'),
                       ),
                     ),
                   ),
@@ -313,7 +313,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 const SizedBox(width: 6),
                               ],
                               Text(
-                                'Đăng nhập',
+                                tr('tab_btn_login'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -350,7 +350,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 const SizedBox(width: 6),
                               ],
                               Text(
-                                'Đăng ký',
+                                tr('tab_btn_register'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -408,7 +408,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.flash_on_rounded, color: Color(0xFF15803D), size: 18),
                           const SizedBox(width: 6),
                           Text(
-                            'Tài khoản có sẵn (1 chạm vào luôn):',
+                            tr('quick_login_title'),
                             style: GoogleFonts.nunito(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -436,7 +436,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                       const Icon(Icons.person_rounded, size: 15, color: Colors.white),
                                       const SizedBox(width: 5),
                                       Text(
-                                        'Thực khách',
+                                        tr('diner_badge'),
                                         style: GoogleFonts.nunito(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,
@@ -520,7 +520,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 6),
                       _AuthInputField(
                         controller: _nameCtrl,
-                        hintText: 'Nguyễn Hoàng Minh',
+                        hintText: tr('sample_fullname_hint'),
                         prefixIcon: Icons.person_outline_rounded,
                       ),
                       const SizedBox(height: 12),
@@ -563,7 +563,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              'Email hợp lệ, dùng để nhận lịch gợi ý vi chất bữa ăn',
+                              tr('email_valid_hint'),
                               style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF16A34A), fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -579,7 +579,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.phone_outlined, size: 15, color: Color(0xFF16A34A)),
                           const SizedBox(width: 6),
                           Text(
-                            'Số điện thoại',
+                            tr('label_phone'),
                             style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
@@ -621,7 +621,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           InkWell(
                             onTap: _showForgotPassword,
                             child: Text(
-                              'Quên mật khẩu?',
+                              tr('forgot_pwd_link'),
                               style: GoogleFonts.nunito(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -679,11 +679,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          Text('Độ an toàn sinh học: ', style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
+                          Text(tr('pwd_strength_label'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
                           const Icon(Icons.shield_rounded, size: 12, color: Color(0xFF16A34A)),
                           const SizedBox(width: 3),
                           Text(
-                            _passwordCtrl.text.length >= 8 ? 'Mật khẩu rất mạnh' : (_passwordCtrl.text.length >= 6 ? 'Mật khẩu tốt' : 'Mật khẩu ngắn'),
+                            _passwordCtrl.text.length >= 8
+                                ? tr('pwd_very_strong')
+                                : (_passwordCtrl.text.length >= 6 ? tr('pwd_good') : tr('pwd_short')),
                             style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF166534), fontWeight: FontWeight.w700),
                           ),
                         ],
@@ -696,7 +698,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.history_rounded, size: 15, color: Color(0xFF16A34A)),
                           const SizedBox(width: 6),
                           Text(
-                            'Xác nhận mật khẩu',
+                            tr('label_confirm_pwd_plain'),
                             style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
@@ -741,7 +743,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           children: [
                             const Icon(Icons.check, size: 13, color: Color(0xFF16A34A)),
                             const SizedBox(width: 4),
-                            Text('Khớp mật khẩu bảo vệ', style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                            Text(tr('pwd_match_ok'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF16A34A), fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ],
@@ -772,7 +774,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Ghi nhớ đăng nhập',
+                                  tr('remember_login'),
                                   style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
                                 ),
                               ],
@@ -783,7 +785,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               const Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xFF0D9488)),
                               const SizedBox(width: 4),
                               Text(
-                                'Phiên an toàn 30 ngày',
+                                tr('safe_session_30d'),
                                 style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF0D9488)),
                               ),
                             ],
@@ -813,7 +815,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của NutriFood PTC1.',
+                                tr('agree_terms_text'),
                                 style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF334155), height: 1.3, fontWeight: FontWeight.w500),
                               ),
                             ),
@@ -860,7 +862,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           ),
                           onPressed: () => Navigator.of(context).pop(),
                           child: Text(
-                            'Để sau',
+                            tr('maybe_later'),
                             style: GoogleFonts.nunito(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

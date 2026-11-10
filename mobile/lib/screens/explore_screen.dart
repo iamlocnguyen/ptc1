@@ -110,9 +110,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
             : list;
         hub = CuratedHubResponse(
           context: RecommendationContext(
-            mealPeriod: 'Bữa ăn',
+            mealPeriod: tr('meal.bua_an'),
             mealTimeRange: '',
-            weatherDesc: _currentWeather?.description ?? 'Mát mẻ',
+            weatherDesc: _currentWeather?.description ?? tr('wx.mat_me'),
             targetCaloriesDisplay: '500 - 650 kcal',
             disclaimer: '',
           ),
@@ -251,8 +251,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 const SizedBox(height: 3),
                                 Text(
                                   _currentWeather != null
-                                      ? '${_currentWeather!.temperature.round()}°C • ${_currentWeather!.description}'
-                                      : 'Gợi ý quán phù hợp với bạn',
+                                      ? '${_currentWeather!.temperature.round()}°C • ${DisplayFormat.weatherDescription(_currentWeather!.description)}'
+                                      : tr('explore_subtitle_default'),
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -301,7 +301,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Lọc dị ứng: ${allergies.join(", ")}',
+                                  trArgs('allergy_filter_prefix', {
+                                    'list': allergies.map(DisplayFormat.allergyItemLabel).join(', '),
+                                  }),
                                   style: GoogleFonts.nunito(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -373,7 +375,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Ăn Gì Cũng Được!',
+                                tr('gacha_title'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
@@ -382,7 +384,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Để AI chọn ngẫu nhiên 1 quán cho bạn',
+                                tr('gacha_subtitle'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -402,7 +404,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                               child: Text(
-                                'Lắc Ngay',
+                                tr('gacha_spin_btn'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
@@ -442,7 +444,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             const Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 18),
                             const SizedBox(width: 4),
                             Text(
-                              'Top 3 AI Chốt Đơn Cấp Tốc',
+                              tr('top3_ai_title'),
                               style: GoogleFonts.nunito(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
@@ -483,7 +485,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           const Icon(Icons.favorite_rounded, color: Color(0xFF0F766E), size: 20),
                           const SizedBox(width: 6),
                           Text(
-                            'Chuẩn Thể Trạng & Calo',
+                            tr('nutrition_section_title'),
                             style: GoogleFonts.nunito(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -495,8 +497,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       const SizedBox(height: 4),
                       Text(
                         hub?.context.targetCaloriesDisplay != null
-                            ? 'Mục tiêu: ${hub!.context.targetCaloriesDisplay}'
-                            : 'Khớp nhu cầu dinh dưỡng',
+                            ? trArgs('target_kcal_prefix', {'kcal': hub!.context.targetCaloriesDisplay})
+                            : tr('match_nutrition_sub'),
                         style: GoogleFonts.nunito(
                           fontSize: 12.5,
                           color: const Color(0xFF64748B),
@@ -507,8 +509,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                       if (widget.currentUser == null)
                         _buildGuestLockedBanner(
-                          title: 'Gợi ý theo thể trạng',
-                          desc: 'Đăng nhập để tính Calo và lọc dị ứng.',
+                          title: tr('guest_nutrition_title'),
+                          desc: tr('guest_nutrition_desc'),
                           onTap: widget.onRequireLogin,
                         )
                       else if (hub != null && hub.nutritionPicks.isNotEmpty)
@@ -522,7 +524,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ),
                         )
                       else
-                        _buildEmptySection('Đang cập nhật thực đơn dinh dưỡng quanh bạn.'),
+                        _buildEmptySection(tr('empty_nutrition_msg')),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -542,7 +544,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             const Icon(Icons.verified_rounded, color: Color(0xFF4F46E5), size: 20),
                             const SizedBox(width: 6),
                             Text(
-                              'Thẩm Định Viên Khuyên Thử',
+                              tr('critic_section_title'),
                               style: GoogleFonts.nunito(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
@@ -553,7 +555,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Điểm chuyên gia cao & chuẩn ATTP',
+                          tr('critic_section_sub'),
                           style: GoogleFonts.nunito(
                             fontSize: 12.5,
                             color: const Color(0xFF64748B),
@@ -569,7 +571,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             separatorBuilder: (_, __) => const SizedBox(width: 14),
                             itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
                               hub.criticPicks[idx],
-                              badgeOverride: '⭐ Điểm cao',
+                              badgeOverride: tr('badge_high_score'),
                             ),
                           ),
                         ),
@@ -593,7 +595,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             const Icon(Icons.savings_rounded, color: Color(0xFF059669), size: 20),
                             const SizedBox(width: 6),
                             Text(
-                              'Bữa Ăn Tiết Kiệm (< 50k)',
+                              tr('budget_section_title'),
                               style: GoogleFonts.nunito(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
@@ -604,7 +606,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Món ngon giá bình dân dưới 50.000đ',
+                          tr('budget_section_sub'),
                           style: GoogleFonts.nunito(
                             fontSize: 12.5,
                             color: const Color(0xFF64748B),
@@ -643,7 +645,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     padding: const EdgeInsets.all(32),
                     child: Center(
                       child: Text(
-                        'Không tìm thấy quán ăn phù hợp',
+                        tr('no_restaurant_found'),
                         style: GoogleFonts.nunito(
                           color: const Color(0xFF64748B),
                           fontSize: 14,
@@ -734,7 +736,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    dish != null ? r.name : (r.address ?? 'Hà Nội'),
+                    dish != null ? r.name : (r.address ?? tr('hanoi_default')),
                     style: GoogleFonts.nunito(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -748,7 +750,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     children: [
                       if (dish != null && dish.price > 0) ...[
                         Text(
-                          '${dish.price.toInt().toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]}.")}đ',
+                          DisplayFormat.priceShort(dish.price),
                           style: GoogleFonts.nunito(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
@@ -894,7 +896,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     children: [
                       if (dish != null && dish.price > 0)
                         Text(
-                          '${dish.price.toInt().toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]}.")}đ',
+                          DisplayFormat.priceShort(dish.price),
                           style: GoogleFonts.nunito(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
@@ -980,7 +982,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Text(
-                  'Đăng nhập',
+                  tr('btn_login'),
                   style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
                 ),
               ),
@@ -1106,7 +1108,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       const Icon(Icons.casino_rounded, color: Color(0xFFFF6B6B), size: 24),
                       const SizedBox(width: 8),
                       Text(
-                        'Ăn Gì Cũng Được!',
+                        tr('gacha_title'),
                         style: GoogleFonts.nunito(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
@@ -1189,7 +1191,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           ),
           const SizedBox(height: 24),
           Text(
-            'Đang chọn quán...',
+            tr('gacha_spinning_title'),
             style: GoogleFonts.nunito(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -1198,7 +1200,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           ),
           const SizedBox(height: 4),
           Text(
-            'Tìm quán phù hợp nhất quanh bạn',
+            tr('gacha_spinning_sub'),
             style: GoogleFonts.nunito(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1263,7 +1265,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 13),
                           const SizedBox(width: 4),
                           Text(
-                            'Gợi ý cho bạn',
+                            tr('gacha_badge_for_you'),
                             style: GoogleFonts.nunito(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -1307,7 +1309,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       children: [
                         if (dish != null && dish.price > 0) ...[
                           Text(
-                            '${dish.price.toInt().toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]}.")}đ',
+                            DisplayFormat.priceShort(dish.price),
                             style: GoogleFonts.nunito(
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
@@ -1347,7 +1349,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       children: [
                         Expanded(
                           child: Text(
-                            _pickResponse?.quote ?? 'Quán ngon được chọn cho bạn!',
+                            _pickResponse?.quote ?? tr('gacha_quote_default'),
                             style: GoogleFonts.nunito(
                               fontSize: 11.5,
                               fontStyle: FontStyle.italic,
@@ -1369,7 +1371,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    'Xem menu',
+                                    tr('btn_view_menu'),
                                     style: GoogleFonts.nunito(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
@@ -1400,7 +1402,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             onPressed: _spinAndPick,
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: Text(
-              'Lắc Quán Khác',
+              tr('btn_spin_again'),
               style: GoogleFonts.nunito(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
@@ -1435,13 +1437,13 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         const Icon(Icons.search_off_rounded, size: 48, color: Color(0xFF94A3B8)),
         const SizedBox(height: 12),
         Text(
-          'Chưa tìm thấy quán phù hợp quanh đây!',
+          tr('gacha_empty_msg'),
           style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 16),
         ElevatedButton(
           onPressed: _spinAndPick,
-          child: const Text('Thử lại'),
+          child: Text(tr('retry')),
         ),
       ],
     );

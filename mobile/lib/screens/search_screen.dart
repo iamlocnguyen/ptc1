@@ -48,17 +48,17 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isLoading = false;
   String _currentQuery = '';
 
-  // Danh sách từ khóa xu hướng F&B nổi bật
-  final List<String> _trendingTags = const [
-    'Phở bò',
-    'Bún chả',
-    'Cơm tấm sườn',
-    'Trà sữa',
-    'Gà rán',
-    'Bún bò Huế',
-    'Lẩu & Nướng',
-    'Cà phê muối',
-    'Bánh mì chảo',
+  // Danh sách từ khóa xu hướng F&B nổi bật (theo ngôn ngữ hiện tại)
+  List<String> get _trendingTags => [
+    tr('tag_pho_bo'),
+    tr('tag_bun_cha'),
+    tr('tag_com_tam'),
+    tr('tag_tra_sua'),
+    tr('tag_ga_ran'),
+    tr('tag_bun_bo_hue'),
+    tr('tag_lau_nuong'),
+    tr('tag_ca_phe_muoi'),
+    tr('tag_banh_mi_chao'),
   ];
 
   @override
@@ -205,20 +205,36 @@ class _SearchScreenState extends State<SearchScreen> {
   int _categorySynonymScore(String queryNorm, String nameNorm, String descNorm) {
     const synonyms = {
       'pho bo': ['pho', 'bo'],
+      'beef pho': ['pho', 'bo'],
+      'sauteed beef pho': ['pho', 'bo', 'tai'],
       'bun cha': ['bun', 'cha'],
       'bun bo': ['bun', 'bo', 'hue'],
+      'hue beef noodle': ['bun', 'bo', 'hue'],
+      'crab noodle soup': ['bun', 'rieu', 'cua'],
       'com tam': ['com', 'tam', 'suon'],
       'com tam suon': ['com', 'tam', 'suon'],
+      'broken rice': ['com', 'tam', 'suon'],
       'tra sua': ['tra sua', 'tra', 'tea', 'bubble'],
+      'milk tea': ['tra sua', 'tra', 'tea', 'bubble'],
       'ca phe': ['ca phe', 'coffee', 'cafe'],
       'ca phe muoi': ['ca phe', 'coffee'],
+      'salted coffee': ['ca phe', 'coffee'],
+      'egg coffee': ['ca phe', 'trung', 'coffee'],
       'lau': ['lau', 'hotpot'],
+      'thai hotpot': ['lau', 'thai', 'hotpot'],
       'nuong': ['nuong', 'bbq'],
+      'hotpot bbq': ['lau', 'nuong', 'bbq', 'hotpot'],
+      'grilled bbq': ['nuong', 'bbq', 'thit'],
+      'spicy noodles': ['mi', 'cay', 'noodle'],
       'banh mi': ['banh mi', 'bread'],
       'banh mi chao': ['banh mi', 'chao', 'pate'],
+      'pan banh mi': ['banh mi', 'chao', 'pate'],
       'ga ran': ['ga', 'ran', 'chicken', 'fastfood', 'lotteria', 'kfc'],
+      'fried chicken': ['ga', 'ran', 'chicken', 'fastfood', 'lotteria', 'kfc'],
       'oc': ['oc', 'hai san', 'seafood'],
       'che': ['che', 'kem'],
+      'lotus coconut dessert': ['che', 'sen', 'dua'],
+      'avocado smoothie': ['sinh to', 'bo', 'smoothie'],
     };
 
     int bonus = 0;
@@ -373,20 +389,35 @@ class _SearchScreenState extends State<SearchScreen> {
     final Color bgColor;
 
     if (isCold) {
-      title = 'Hà Nội se lạnh ($temp°C), làm ấm bụng với:';
-      suggestions = ['Lẩu thái', 'Phở bò tái lăn', 'Mì cay', 'Thịt nướng'];
+      title = trArgs('weather_suggest_cold', {'temp': temp});
+      suggestions = [
+        tr('wx_dish_thai_hotpot'),
+        tr('wx_dish_rare_beef_pho'),
+        tr('wx_dish_spicy_noodles'),
+        tr('wx_dish_grilled_meat'),
+      ];
       iconData = Icons.soup_kitchen_rounded;
       iconColor = const Color(0xFFC2410C);
       bgColor = const Color(0xFFFFF7ED);
     } else if (isHot) {
-      title = 'Trời oi bức ($temp°C), thanh mát giải nhiệt với:';
-      suggestions = ['Trà sữa', 'Chè sen dừa', 'Bún chả', 'Sinh tố bơ'];
+      title = trArgs('weather_suggest_hot', {'temp': temp});
+      suggestions = [
+        tr('tag_tra_sua'),
+        tr('wx_dish_lotus_dessert'),
+        tr('tag_bun_cha'),
+        tr('wx_dish_avocado_smoothie'),
+      ];
       iconData = Icons.local_cafe_rounded;
       iconColor = const Color(0xFF0F766E);
       bgColor = const Color(0xFFF0FDFA);
     } else {
-      title = 'Thời tiết dễ chịu ($temp°C), gợi ý ăn gì hôm nay:';
-      suggestions = ['Cơm tấm', 'Bún riêu cua', 'Bánh mì chảo', 'Cà phê trứng'];
+      title = trArgs('weather_suggest_mild', {'temp': temp});
+      suggestions = [
+        tr('wx_dish_broken_rice'),
+        tr('wx_dish_crab_noodle'),
+        tr('tag_banh_mi_chao'),
+        tr('wx_dish_egg_coffee'),
+      ];
       iconData = Icons.restaurant_menu_rounded;
       iconColor = const Color(0xFF2563EB);
       bgColor = const Color(0xFFEFF6FF);
@@ -545,7 +576,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       foregroundColor: kPrimary,
                     ),
                     child: Text(
-                      'Tìm',
+                      tr('btn_search'),
                       style: GoogleFonts.nunito(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
@@ -612,7 +643,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     child: Text(
-                      'Xoá tất cả',
+                      tr('clear_all'),
                       style: GoogleFonts.nunito(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -628,6 +659,7 @@ class _SearchScreenState extends State<SearchScreen> {
               spacing: 8,
               runSpacing: 8,
               children: historyList.map((item) {
+                final displayItem = DisplayFormat.searchTagLabel(item);
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -637,7 +669,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () => _selectSearchTerm(item),
+                      onTap: () => _selectSearchTerm(displayItem),
                       borderRadius: BorderRadius.circular(20),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -645,7 +677,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              item,
+                              displayItem,
                               style: GoogleFonts.nunito(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -678,7 +710,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const Text('🔥', style: TextStyle(fontSize: 16)),
               const SizedBox(width: 6),
               Text(
-                'Xu hướng tìm kiếm hôm nay',
+                tr('search_trending_title'),
                 style: GoogleFonts.nunito(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
@@ -752,7 +784,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Không tìm thấy kết quả phù hợp',
+                tr('search_no_results'),
                 style: GoogleFonts.nunito(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
@@ -761,7 +793,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Hãy thử tìm kiếm với từ khóa khác (ví dụ: Phở, Bún, Cơm, Trà sữa...)',
+                tr('search_try_another'),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.nunito(
                   fontSize: 13.5,
@@ -781,7 +813,9 @@ class _SearchScreenState extends State<SearchScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Text(
-            'Tìm thấy ${_filteredRestaurants.length} kết quả phù hợp',
+            _filteredRestaurants.length == 1
+                ? trArgs('search_found_one', {'n': 1})
+                : trArgs('search_found_other', {'n': _filteredRestaurants.length}),
             style: GoogleFonts.nunito(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
@@ -902,7 +936,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          open ? 'Đang mở' : 'Đã đóng',
+                          open ? tr('status_open') : tr('status_closed'),
                           style: GoogleFonts.nunito(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,

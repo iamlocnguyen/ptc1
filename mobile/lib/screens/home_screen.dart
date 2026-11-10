@@ -52,9 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentHintIndex = 0;
   List<String> get _searchHints => [
     tr('search_place_dish'),
-    'Hôm nay ăn gì? Cơm tấm, bún chả...',
-    'Thèm trà sữa, cà phê muối...',
-    'Gợi ý quán ăn ngon quanh đây...',
+    tr('home_hint_1'),
+    tr('home_hint_2'),
+    tr('home_hint_3'),
   ];
 
   @override
@@ -186,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Text(
-                  'Hôm nay chưa biết ăn gì?',
+                  tr('home_gacha_title'),
                   style: GoogleFonts.nunito(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
@@ -195,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Lắc quán ngẫu nhiên & AI chốt đơn 5s',
+                  tr('home_gacha_desc'),
                   style: GoogleFonts.nunito(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Thử ngay',
+                      tr('btn_try_now'),
                       style: GoogleFonts.nunito(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -409,9 +409,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final weatherTemp = _currentWeather != null ? '${_currentWeather!.temperature.round()}°C' : '28°C';
-    final weatherDesc = _currentWeather != null && _currentWeather!.description.isNotEmpty
+    final rawWeatherDesc = _currentWeather != null && _currentWeather!.description.isNotEmpty
         ? _currentWeather!.description
         : tr('weather_cloudy');
+    final weatherDesc = DisplayFormat.weatherDescription(rawWeatherDesc);
 
     final nearbyList = List<Restaurant>.from(_restaurants)
       ..sort((a, b) => (a.distanceKm ?? 999.0).compareTo(b.distanceKm ?? 999.0));
@@ -554,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   children: [
                                     Row(
                                       children: [
-                                        WeatherSunCloudArt(width: 46, height: 42, condition: weatherDesc),
+                                        WeatherSunCloudArt(width: 46, height: 42, condition: rawWeatherDesc),
                                         const SizedBox(width: 8),
                                         Flexible(
                                           child: FittedBox(
@@ -731,7 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                'Tìm kiếm',
+                                tr('btn_search_pill'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
@@ -832,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Quán gần bạn nhất',
+                    tr('nearest_places'),
                     style: GoogleFonts.nunito(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -904,7 +905,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      r.address ?? 'Hà Nội',
+                                      r.address ?? tr('hanoi_default'),
                                       style: GoogleFonts.nunito(
                                         fontSize: 13,
                                         color: const Color(0xFF64748B),

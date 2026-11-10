@@ -424,7 +424,12 @@ class _AccountScreenState extends State<AccountScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '• Mục tiêu: ${_formatGoal(_profile?.targetGoal)} • Dị ứng: ${_profile?.allergies.isNotEmpty == true ? _profile!.allergies.map(_formatAllergyLabel).join(', ') : "Không"}',
+                          trArgs('account_profile_summary', {
+                            'goal': _formatGoal(_profile?.targetGoal),
+                            'allergies': _profile?.allergies.isNotEmpty == true
+                                ? _profile!.allergies.map(_formatAllergyLabel).join(', ')
+                                : tr('none_short'),
+                          }),
                           style: GoogleFonts.nunito(
                             fontSize: 12,
                             color: const Color(0xFF64748B),
@@ -488,7 +493,9 @@ class _AccountScreenState extends State<AccountScreen> {
                                     text: '$targetCalo kcal',
                                     style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
                                   ),
-                                  TextSpan(text: ' theo mục tiêu $goalText'),
+                                  TextSpan(
+                                    text: trArgs('recommend_intake_goal_suffix', {'goal': goalText}),
+                                  ),
                                 ],
                               ),
                             );
@@ -1024,7 +1031,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                     onPressed: () => _openAuthSheet(false),
                     child: Text(
-                      'Đăng nhập / Đăng ký',
+                      tr('btn_login_register'),
                       style: GoogleFonts.nunito(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -1060,7 +1067,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     label: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '⚡ Đăng nhập 1 chạm (user@example.com)',
+                        tr('btn_quick_login_guest'),
                         style: GoogleFonts.nunito(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -1097,7 +1104,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '• Đồng bộ món ăn yêu thích trên mọi thiết bị\n• Đánh giá và nhận xét quán ăn chuẩn ATTP\n• Nhận thông báo ưu đãi và giảm giá giờ vàng',
+                  tr('member_benefits_bullets'),
                   style: GoogleFonts.nunito(
                     fontSize: 13,
                     color: kTextSecondary,

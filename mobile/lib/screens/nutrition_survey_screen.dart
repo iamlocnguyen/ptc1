@@ -31,16 +31,16 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   int _age = 25;
   String _gender = 'female'; // 'male' or 'female'
 
-  String _selectedGoal = 'Duy trì vóc dáng';
-  final List<String> _goals = [
-    'Duy trì vóc dáng',
-    'Giảm cân',
-    'Tăng cơ',
-    'Ăn lành mạnh',
+  String _selectedGoal = 'maintain';
+  final List<String> _goals = const [
+    'maintain',
+    'lose_weight',
+    'gain_muscle',
+    'eat_healthy',
   ];
 
   int _spiceLevel = 4; // 1 to 5 chilies
-  String _budget = 'Tầm trung'; // 'Tiết kiệm', 'Tầm trung', 'Cao cấp'
+  String _budget = 'moderate'; // 'budget', 'moderate', 'premium'
 
   @override
   void initState() {
@@ -66,17 +66,26 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             if (p.gender != null && p.gender!.isNotEmpty) {
               _gender = p.gender!;
             }
-            if (p.targetGoal != null) {
-              _selectedGoal = DisplayFormat.goalLabel(p.targetGoal);
-            }
-            if (p.budgetRange != null) {
-              final b = DisplayFormat.budgetLabel(p.budgetRange);
-              if (b.contains('Tiết kiệm')) {
-                _budget = 'Tiết kiệm';
-              } else if (b.contains('Cao cấp')) {
-                _budget = 'Cao cấp';
+            if (p.targetGoal != null && p.targetGoal!.isNotEmpty) {
+              final g = p.targetGoal!.toLowerCase();
+              if (g.contains('lose') || g.contains('weight_loss') || g.contains('giảm')) {
+                _selectedGoal = 'lose_weight';
+              } else if (g.contains('gain') || g.contains('muscle') || g.contains('tăng')) {
+                _selectedGoal = 'gain_muscle';
+              } else if (g.contains('healthy') || g.contains('lành')) {
+                _selectedGoal = 'eat_healthy';
               } else {
-                _budget = 'Tầm trung';
+                _selectedGoal = 'maintain';
+              }
+            }
+            if (p.budgetRange != null && p.budgetRange!.isNotEmpty) {
+              final b = p.budgetRange!.toLowerCase();
+              if (b.contains('budget') || b.contains('tiết kiệm')) {
+                _budget = 'budget';
+              } else if (b.contains('premium') || b.contains('cao cấp')) {
+                _budget = 'premium';
+              } else {
+                _budget = 'moderate';
               }
             }
             if (p.spicyTolerance != null) {
@@ -150,7 +159,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Cùng chúng tôi tìm hiểu một chút nhé ♡',
+                    tr('survey_subtitle_heart'),
                     textAlign: TextAlign.center,
                     style: GoogleFonts.nunito(
                       fontSize: 13.5,
@@ -167,34 +176,34 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 16),
 
                   // 1. THÔNG TIN CƠ BẢN (4 Ô CARD)
-                  _buildSectionHeader('Thông tin cơ bản'),
+                  _buildSectionHeader(tr('survey_basic_info')),
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.straighten_rounded,
-                          title: 'Chiều cao\n(cm)',
+                          title: tr('survey_height_multiline'),
                           value: '$_height',
-                          onTap: () => _editNumber('Chiều cao (cm)', _height, (v) => setState(() => _height = v)),
+                          onTap: () => _editNumber(tr('survey_height_cm'), _height, (v) => setState(() => _height = v)),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.scale_rounded,
-                          title: 'Cân nặng\n(kg)',
+                          title: tr('survey_weight_multiline'),
                           value: '$_weight',
-                          onTap: () => _editNumber('Cân nặng (kg)', _weight, (v) => setState(() => _weight = v)),
+                          onTap: () => _editNumber(tr('survey_weight_kg'), _weight, (v) => setState(() => _weight = v)),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.cake_outlined,
-                          title: 'Tuổi\n ',
+                          title: tr('survey_age_multiline'),
                           value: '$_age',
-                          onTap: () => _editNumber('Tuổi', _age, (v) => setState(() => _age = v)),
+                          onTap: () => _editNumber(tr('survey_age'), _age, (v) => setState(() => _age = v)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -206,15 +215,15 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 2. MỤC TIÊU DINH DƯỠNG
-                  _buildSectionHeader('Mục tiêu dinh dưỡng'),
+                  _buildSectionHeader(tr('survey_nutrition_goal')),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _goals.map((goal) {
-                      final isSelected = _selectedGoal == goal;
+                    children: _goals.map((goalCode) {
+                      final isSelected = _selectedGoal == goalCode;
                       return GestureDetector(
-                        onTap: () => setState(() => _selectedGoal = goal),
+                        onTap: () => setState(() => _selectedGoal = goalCode),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                           decoration: BoxDecoration(
@@ -226,7 +235,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                             ),
                           ),
                           child: Text(
-                            goal,
+                            DisplayFormat.goalLabel(goalCode),
                             style: GoogleFonts.nunito(
                               fontSize: 12.5,
                               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -240,7 +249,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 3. KHẨU VỊ CAY
-                  _buildSectionHeader('Khẩu vị cay'),
+                  _buildSectionHeader(tr('survey_spicy_taste')),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -272,15 +281,15 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 4. NGÂN SÁCH
-                  _buildSectionHeader('Ngân sách'),
+                  _buildSectionHeader(tr('survey_budget')),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _buildBudgetChip('Tiết kiệm', '🪙')),
+                      Expanded(child: _buildBudgetChip('budget', tr('budget_saving_short'), '🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('Tầm trung', '🪙🪙')),
+                      Expanded(child: _buildBudgetChip('moderate', tr('budget_tier_moderate_title'), '🪙🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('Cao cấp', '🪙🪙🪙')),
+                      Expanded(child: _buildBudgetChip('premium', tr('budget_tier_premium_title'), '🪙🪙🪙')),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -308,7 +317,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Tiếp tục',
+                        tr('btn_continue'),
                         style: GoogleFonts.nunito(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
@@ -438,10 +447,10 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     );
   }
 
-  Widget _buildBudgetChip(String label, String icon) {
-    final isSelected = _budget == label;
+  Widget _buildBudgetChip(String keyVal, String label, String icon) {
+    final isSelected = _budget == keyVal;
     return GestureDetector(
-      onTap: () => setState(() => _budget = label),
+      onTap: () => setState(() => _budget = keyVal),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
@@ -472,19 +481,14 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
 
   Future<void> _submitSurvey() async {
     if (widget.currentUser != null) {
-      String goalCode = 'maintain';
-      if (_selectedGoal.contains('Giảm')) goalCode = 'lose_weight';
-      if (_selectedGoal.contains('Tăng')) goalCode = 'gain_muscle';
-      if (_selectedGoal.contains('lành mạnh')) goalCode = 'eat_healthy';
+      final goalCode = _selectedGoal;
 
       String spicyCode = 'medium';
       if (_spiceLevel <= 1) spicyCode = 'none';
       else if (_spiceLevel == 2) spicyCode = 'mild';
       else if (_spiceLevel >= 4) spicyCode = 'hot';
 
-      String budgetCode = 'moderate';
-      if (_budget.contains('Tiết kiệm')) budgetCode = 'budget';
-      if (_budget.contains('Cao cấp')) budgetCode = 'premium';
+      final budgetCode = _budget;
 
       try {
         await widget.api.updateUserProfile(widget.currentUser!.id, {
@@ -503,7 +507,11 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Đã lưu thể trạng: $_height cm, $_weight kg, $_selectedGoal'),
+          content: Text(trArgs('survey_saved_body', {
+            'h': _height,
+            'w': _weight,
+            'goal': DisplayFormat.goalLabel(_selectedGoal),
+          })),
           backgroundColor: kPrimaryTeal,
         ),
       );
@@ -517,16 +525,16 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Nhập $title', style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+        title: Text(trArgs('enter_prefix', {'title': title}), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: 'Nhập $title'),
+          decoration: InputDecoration(hintText: trArgs('enter_prefix', {'title': title})),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
+            child: Text(tr('cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kPrimaryTeal),
@@ -535,7 +543,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               if (val != null) onSaved(val);
               Navigator.pop(ctx);
             },
-            child: const Text('Lưu'),
+            child: Text(tr('save_btn')),
           ),
         ],
       ),

@@ -38,3 +38,12 @@ class AppLanguage extends ChangeNotifier {
 
 /// Hàm tiện ích toàn cục tra cứu văn bản đa ngôn ngữ siêu ngắn gọn
 String tr(String key) => AppStrings.get(AppLanguage.instance.locale.languageCode, key);
+
+/// Tra cứu chuỗi đa ngôn ngữ có chèn tham số dạng `{name}`
+String trArgs(String key, Map<String, Object> args) {
+  var value = tr(key);
+  args.forEach((k, v) {
+    value = value.replaceAll('{$k}', '$v');
+  });
+  return value;
+}

@@ -1,3 +1,5 @@
+import '../l10n/app_language.dart';
+
 class Restaurant {
   final int id;
   final String name;
@@ -155,7 +157,7 @@ class GeocodePlace {
 
   factory GeocodePlace.fromJson(Map<String, dynamic> json) {
     return GeocodePlace(
-      displayName: json['display_name'] as String? ?? json['address'] as String? ?? 'Địa điểm',
+      displayName: json['display_name'] as String? ?? json['address'] as String? ?? tr('place_default'),
       latitude: (json['latitude'] ?? json['lat'] as num).toDouble(),
       longitude: (json['longitude'] ?? json['lon'] as num).toDouble(),
     );
@@ -227,7 +229,7 @@ class CurrentWeather {
       feelsLike: (json['feels_like'] as num?)?.toDouble(),
       humidity: (json['humidity'] as num?)?.toInt(),
       condition: json['condition'] as String? ?? 'Clear',
-      description: json['description'] as String? ?? 'Trời đẹp',
+      description: json['description'] as String? ?? tr('wx.troi_dep'),
       icon: json['icon'] as String?,
       iconUrl: json['icon_url'] as String?,
       latitude: (json['latitude'] as num).toDouble(),
@@ -628,7 +630,7 @@ class LuckyPickResponse {
       restaurant: json['restaurant'] != null && json['restaurant'] is Map
           ? Restaurant.fromJson(json['restaurant'] as Map<String, dynamic>)
           : null,
-      quote: json['quote'] as String? ?? 'Vũ trụ đã gọi tên quán này, xách xe đi ăn thôi!',
+      quote: json['quote'] as String? ?? tr('lucky_pick_quote_default'),
     );
   }
 }

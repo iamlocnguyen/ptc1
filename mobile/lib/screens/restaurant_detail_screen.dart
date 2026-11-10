@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
 /// "Nhà hàng Phố Nướng" - Hero ảnh nướng, Badges, Tabs (Thực đơn / Đánh giá / Thông tin), Calo & Giá
@@ -45,7 +46,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     _res = widget.restaurant ??
         Restaurant(
           id: 1,
-          name: 'Quán ăn',
+          name: tr('restaurant_default'),
           latitude: 21.0285,
           longitude: 105.8542,
           isSponsor: true,
@@ -104,7 +105,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     setState(() => _isSaved = !_isSaved);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(_isSaved ? 'Đã thêm quán vào danh sách yêu thích' : 'Đã xóa quán khỏi danh sách yêu thích'),
+        content: Text(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -130,19 +131,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     }
   }
 
-  String _formatCurrency(double price) {
-    final intPrice = price.round();
-    if (intPrice >= 1000) {
-      final s = intPrice.toString();
-      final parts = <String>[];
-      for (int i = s.length; i > 0; i -= 3) {
-        final start = i - 3 > 0 ? i - 3 : 0;
-        parts.insert(0, s.substring(start, i));
-      }
-      return '${parts.join(".")}đ';
-    }
-    return '$intPriceđ';
-  }
+  String _formatCurrency(double price) => DisplayFormat.priceShort(price);
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +290,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           runSpacing: 6,
                           children: [
                             if (res.isSponsor)
-                              _buildTagBadge(Icons.star_rounded, 'Nhà tài trợ', const Color(0xFFF59E0B), const Color(0xFFFEF3C7)),
+                              _buildTagBadge(Icons.star_rounded, tr('badge_sponsor_label'), const Color(0xFFF59E0B), const Color(0xFFFEF3C7)),
                             for (final license in res.serviceLicenses)
                               _buildTagBadge(
                                 Icons.verified_rounded,
@@ -323,11 +312,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         const SizedBox(height: 14),
 
                         // Thông tin chi tiết: Giờ mở cửa, Điện thoại, Địa chỉ
-                        _buildInfoRow(Icons.access_time_rounded, 'Mở cửa: ${res.openingHours ?? "Đang mở cửa"}'),
+                        _buildInfoRow(
+                          Icons.access_time_rounded,
+                          trArgs('opening_hours_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
+                        ),
                         const SizedBox(height: 6),
-                        _buildInfoRow(Icons.phone_outlined, res.phone ?? 'Chưa cập nhật số điện thoại'),
+                        _buildInfoRow(Icons.phone_outlined, res.phone ?? tr('phone_not_updated_long')),
                         const SizedBox(height: 6),
-                        _buildInfoRow(Icons.location_on_outlined, res.address ?? 'Hà Nội'),
+                        _buildInfoRow(Icons.location_on_outlined, res.address ?? tr('hanoi_default')),
                         const SizedBox(height: 14),
                       ],
                     ),
@@ -463,11 +455,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         children: [
                           Text(tr('detail_info'), style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 12),
-                          _buildInfoRow(Icons.place_rounded, res.address ?? 'Hà Nội'),
+                          _buildInfoRow(Icons.place_rounded, res.address ?? tr('hanoi_default')),
                           const SizedBox(height: 8),
-                          _buildInfoRow(Icons.phone_rounded, res.phone ?? 'Chưa cập nhật số điện thoại'),
+                          _buildInfoRow(Icons.phone_rounded, res.phone ?? tr('phone_not_updated_long')),
                           const SizedBox(height: 8),
-                          _buildInfoRow(Icons.access_time_filled_rounded, 'Giờ mở cửa: ${res.openingHours ?? "Đang mở cửa"}'),
+                          _buildInfoRow(
+                            Icons.access_time_filled_rounded,
+                            trArgs('opening_hours_detail_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
+                          ),
                           if (res.description != null && res.description!.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Text(res.description!, style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4)),
@@ -544,7 +539,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Chỉ đường tới ${_res.name}'),
+                              content: Text(trArgs('directions_to_place', {'name': _res.name})),
                               backgroundColor: kPrimaryTeal,
                             ),
                           );
@@ -630,7 +625,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         PreferenceTracker.instance.recordDishClick(dish);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Đã chọn món: ${dish.name}'),
+            content: Text(trArgs('selected_dish_msg', {'name': dish.name})),
             duration: const Duration(seconds: 1),
           ),
         );

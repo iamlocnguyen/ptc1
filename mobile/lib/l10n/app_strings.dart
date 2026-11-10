@@ -424,12 +424,490 @@ class AppStrings {
       'vi': 'Vui lòng liên hệ ban quản trị hệ thống ${AppConstants.brandName} hoặc gửi email hỗ trợ đến hotro@ptc1.vn để được hỗ trợ cấp lại mật khẩu an toàn.',
       'en': 'Please contact the ${AppConstants.brandName} administration team or email hotro@ptc1.vn for assistance with account password recovery.',
     },
+
+    // ----------------------------------------------------
+    // HOME SCREEN & SEARCH SCREEN & HISTORY
+    // ----------------------------------------------------
+    'home_hint_1': {'vi': 'Hôm nay ăn gì? Cơm tấm, bún chả...', 'en': 'What to eat today? Broken rice, bun cha...'},
+    'home_hint_2': {'vi': 'Thèm trà sữa, cà phê muối...', 'en': 'Craving milk tea, salted coffee...'},
+    'home_hint_3': {'vi': 'Gợi ý quán ăn ngon quanh đây...', 'en': 'Delicious dining spots near you...'},
+    'home_gacha_title': {'vi': 'Hôm nay chưa biết ăn gì?', 'en': "Not sure what to eat today?"},
+    'home_gacha_desc': {'vi': 'Lắc quán ngẫu nhiên & AI chốt đơn 5s', 'en': 'Random spin & 5s AI restaurant pick'},
+    'btn_try_now': {'vi': 'Thử ngay', 'en': 'Try now'},
+    'btn_search_pill': {'vi': 'Tìm kiếm', 'en': 'Search'},
+    'nearest_places': {'vi': 'Quán gần bạn nhất', 'en': 'Nearest Places'},
+    'hanoi_default': {'vi': 'Hà Nội', 'en': 'Hanoi'},
+    'hanoi_vn_default': {'vi': 'Hà Nội, Việt Nam', 'en': 'Hanoi, Vietnam'},
+    'place_default': {'vi': 'Địa điểm', 'en': 'Place'},
+    'restaurant_default': {'vi': 'Quán ăn', 'en': 'Restaurant'},
+    'clear_all': {'vi': 'Xoá tất cả', 'en': 'Clear all'},
+    'clear_history': {'vi': 'Xoá lịch sử', 'en': 'Clear history'},
+    'search_trending_title': {'vi': 'Xu hướng tìm kiếm hôm nay', 'en': "Today's Trending Searches"},
+    'search_no_results': {'vi': 'Không tìm thấy kết quả phù hợp', 'en': 'No matching results found'},
+    'search_try_another': {
+      'vi': 'Hãy thử tìm kiếm với từ khóa khác (ví dụ: Phở, Bún, Cơm, Trà sữa...)',
+      'en': 'Try searching with another keyword (e.g., Pho, Noodles, Rice, Milk tea...)',
+    },
+    'search_found_one': {'vi': 'Tìm thấy {n} kết quả phù hợp', 'en': 'Found {n} matching result'},
+    'search_found_other': {'vi': 'Tìm thấy {n} kết quả phù hợp', 'en': 'Found {n} matching results'},
+    'status_open': {'vi': 'Đang mở', 'en': 'Open'},
+    'status_closed': {'vi': 'Đã đóng', 'en': 'Closed'},
+    'weather_suggest_cold': {
+      'vi': 'Hà Nội se lạnh ({temp}°C), làm ấm bụng với:',
+      'en': 'Chilly weather ({temp}°C), warm up with:',
+    },
+    'weather_suggest_hot': {
+      'vi': 'Trời oi bức ({temp}°C), thanh mát giải nhiệt với:',
+      'en': 'Hot weather ({temp}°C), cool down with:',
+    },
+    'weather_suggest_mild': {
+      'vi': 'Thời tiết dễ chịu ({temp}°C), gợi ý ăn gì hôm nay:',
+      'en': 'Pleasant weather ({temp}°C), today\'s meal ideas:',
+    },
+    'tag_pho_bo': {'vi': 'Phở bò', 'en': 'Beef Pho'},
+    'hist.pho': {'vi': 'Phở', 'en': 'Pho'},
+    'hist.bun_bo': {'vi': 'Bún bò', 'en': 'Beef Noodle'},
+    'hist.com_tam': {'vi': 'Cơm tấm', 'en': 'Broken Rice'},
+    'hist.lau': {'vi': 'Lẩu', 'en': 'Hotpot'},
+    'hist.ca_phe': {'vi': 'Cà phê', 'en': 'Coffee'},
+    'tag_bun_cha': {'vi': 'Bún chả', 'en': 'Bun Cha'},
+    'tag_com_tam': {'vi': 'Cơm tấm sườn', 'en': 'Broken Rice'},
+    'tag_tra_sua': {'vi': 'Trà sữa', 'en': 'Milk Tea'},
+    'tag_ga_ran': {'vi': 'Gà rán', 'en': 'Fried Chicken'},
+    'tag_bun_bo_hue': {'vi': 'Bún bò Huế', 'en': 'Hue Beef Noodle'},
+    'tag_lau_nuong': {'vi': 'Lẩu & Nướng', 'en': 'Hotpot & BBQ'},
+    'tag_ca_phe_muoi': {'vi': 'Cà phê muối', 'en': 'Salted Coffee'},
+    'tag_banh_mi_chao': {'vi': 'Bánh mì chảo', 'en': 'Pan Banh Mi'},
+    'wx_dish_thai_hotpot': {'vi': 'Lẩu thái', 'en': 'Thai Hotpot'},
+    'wx_dish_rare_beef_pho': {'vi': 'Phở bò tái lăn', 'en': 'Sauteed Beef Pho'},
+    'wx_dish_spicy_noodles': {'vi': 'Mì cay', 'en': 'Spicy Noodles'},
+    'wx_dish_grilled_meat': {'vi': 'Thịt nướng', 'en': 'Grilled BBQ'},
+    'wx_dish_lotus_dessert': {'vi': 'Chè sen dừa', 'en': 'Lotus Coconut Dessert'},
+    'wx_dish_avocado_smoothie': {'vi': 'Sinh tố bơ', 'en': 'Avocado Smoothie'},
+    'wx_dish_broken_rice': {'vi': 'Cơm tấm', 'en': 'Broken Rice'},
+    'wx_dish_crab_noodle': {'vi': 'Bún riêu cua', 'en': 'Crab Noodle Soup'},
+    'wx_dish_egg_coffee': {'vi': 'Cà phê trứng', 'en': 'Egg Coffee'},
+
+    // ----------------------------------------------------
+    // EXPLORE SCREEN & GACHA
+    // ----------------------------------------------------
+    'explore_subtitle_default': {'vi': 'Gợi ý quán phù hợp với bạn', 'en': 'Curated places tailored for you'},
+    'allergy_filter_prefix': {'vi': 'Lọc dị ứng: {list}', 'en': 'Allergy shield: {list}'},
+    'gacha_title': {'vi': 'Ăn Gì Cũng Được!', 'en': 'Anything Works!'},
+    'gacha_subtitle': {'vi': 'Để AI chọn ngẫu nhiên 1 quán cho bạn', 'en': 'Let AI randomly pick a spot for you'},
+    'gacha_spin_btn': {'vi': 'Lắc Ngay', 'en': 'Spin Now'},
+    'top3_ai_title': {'vi': 'Top 3 AI Chốt Đơn Cấp Tốc', 'en': 'Top 3 AI Quick Picks'},
+    'nutrition_section_title': {'vi': 'Chuẩn Thể Trạng & Calo', 'en': 'Body & Calorie Match'},
+    'target_kcal_prefix': {'vi': 'Mục tiêu: {kcal}', 'en': 'Target: {kcal}'},
+    'match_nutrition_sub': {'vi': 'Khớp nhu cầu dinh dưỡng', 'en': 'Matches your nutritional needs'},
+    'guest_nutrition_title': {'vi': 'Gợi ý theo thể trạng', 'en': 'Body-based Picks'},
+    'guest_nutrition_desc': {
+      'vi': 'Đăng nhập để tính Calo và lọc dị ứng.',
+      'en': 'Log in to calculate calories and filter allergens.',
+    },
+    'empty_nutrition_msg': {
+      'vi': 'Đang cập nhật thực đơn dinh dưỡng quanh bạn.',
+      'en': 'Updating nutrition-friendly menus near you.',
+    },
+    'critic_section_title': {'vi': 'Thẩm Định Viên Khuyên Thử', 'en': 'Critic Picks'},
+    'critic_section_sub': {
+      'vi': 'Điểm chuyên gia cao & chuẩn ATTP',
+      'en': 'High expert score & food safety certified',
+    },
+    'badge_high_score': {'vi': '⭐ Điểm cao', 'en': '⭐ Top Rated'},
+    'budget_section_title': {'vi': 'Bữa Ăn Tiết Kiệm (< 50k)', 'en': 'Budget Meals (< 50k)'},
+    'budget_section_sub': {
+      'vi': 'Món ngon giá bình dân dưới 50.000đ',
+      'en': 'Tasty affordable dishes under 50,000 VND',
+    },
+    'gacha_spinning_title': {'vi': 'Đang chọn quán...', 'en': 'Picking a place...'},
+    'gacha_spinning_sub': {'vi': 'Tìm quán phù hợp nhất quanh bạn', 'en': 'Finding the best match near you'},
+    'gacha_badge_for_you': {'vi': 'Gợi ý cho bạn', 'en': 'Picked for you'},
+    'gacha_quote_default': {
+      'vi': 'Quán ngon được chọn cho bạn!',
+      'en': 'A great spot picked just for you!',
+    },
+    'lucky_pick_quote_default': {
+      'vi': 'Vũ trụ đã gọi tên quán này, xách xe đi ăn thôi!',
+      'en': 'The universe picked this spot — let\'s go eat!',
+    },
+    'btn_view_menu': {'vi': 'Xem menu', 'en': 'View menu'},
+    'btn_spin_again': {'vi': 'Lắc Quán Khác', 'en': 'Spin Another'},
+    'gacha_empty_msg': {
+      'vi': 'Chưa tìm thấy quán phù hợp quanh đây!',
+      'en': 'No suitable restaurants found nearby!',
+    },
+
+    // ----------------------------------------------------
+    // ACCOUNT SCREEN & AUTH MODAL
+    // ----------------------------------------------------
+    'account_profile_summary': {
+      'vi': '• Mục tiêu: {goal} • Dị ứng: {allergies}',
+      'en': '• Goal: {goal} • Allergies: {allergies}',
+    },
+    'none_short': {'vi': 'Không', 'en': 'None'},
+    'recommend_intake_goal_suffix': {'vi': ' theo mục tiêu {goal}', 'en': ' for goal: {goal}'},
+    'btn_login_register': {'vi': 'Đăng nhập / Đăng ký', 'en': 'Log in / Sign up'},
+    'btn_quick_login_guest': {
+      'vi': '⚡ Đăng nhập 1 chạm (user@example.com)',
+      'en': '⚡ 1-Tap Login (user@example.com)',
+    },
+    'member_benefits_bullets': {
+      'vi': '• Đồng bộ món ăn yêu thích trên mọi thiết bị\n• Đánh giá và nhận xét quán ăn chuẩn ATTP\n• Nhận thông báo ưu đãi và giảm giá giờ vàng',
+      'en': '• Sync favorite dishes across all devices\n• Rate and review food safety certified places\n• Receive deals and happy-hour alerts',
+    },
+    'err_fill_email_pwd': {
+      'vi': 'Vui lòng nhập đầy đủ Email và Mật khẩu',
+      'en': 'Please enter both Email and Password',
+    },
+    'quick_login_title': {
+      'vi': 'Tài khoản có sẵn (1 chạm vào luôn):',
+      'en': 'Demo accounts (1-tap sign in):',
+    },
+    'role_admin_badge': {'vi': 'Quản trị', 'en': 'Admin'},
+    'sample_fullname_hint': {'vi': 'Nguyễn Hoàng Minh', 'en': 'Alex Nguyen'},
+    'email_valid_hint': {
+      'vi': 'Email hợp lệ, dùng để nhận lịch gợi ý vi chất bữa ăn',
+      'en': 'Valid email, used for personalized nutrition schedules',
+    },
+    'forgot_pwd_link': {'vi': 'Quên mật khẩu?', 'en': 'Forgot password?'},
+    'pwd_strength_label': {'vi': 'Độ an toàn sinh học: ', 'en': 'Password strength: '},
+    'pwd_very_strong': {'vi': 'Mật khẩu rất mạnh', 'en': 'Very strong'},
+    'pwd_good': {'vi': 'Mật khẩu tốt', 'en': 'Good'},
+    'pwd_short': {'vi': 'Mật khẩu ngắn', 'en': 'Too short'},
+    'label_confirm_pwd_plain': {'vi': 'Xác nhận mật khẩu', 'en': 'Confirm password'},
+    'pwd_match_ok': {'vi': 'Khớp mật khẩu bảo vệ', 'en': 'Passwords match'},
+    'remember_login': {'vi': 'Ghi nhớ đăng nhập', 'en': 'Remember me'},
+    'safe_session_30d': {'vi': 'Phiên an toàn 30 ngày', 'en': '30-day secure session'},
+    'agree_terms_text': {
+      'vi': 'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của NutriFood PTC1.',
+      'en': 'I agree to NutriFood PTC1 Terms of Service & Nutrition Privacy Policy.',
+    },
+    'must_agree_terms': {
+      'vi': 'Vui lòng đồng ý với điều khoản sử dụng để tiếp tục',
+      'en': 'Please agree to the terms of service to continue',
+    },
+
+    // ----------------------------------------------------
+    // FAVOURITES, DETAIL & MENU WIDGET
+    // ----------------------------------------------------
+    'dish_id_fallback': {'vi': 'Món #{id}', 'en': 'Dish #{id}'},
+    'removed_place_fav': {'vi': 'Đã xóa quán khỏi danh sách yêu thích', 'en': 'Removed restaurant from favorites'},
+    'badge_sponsor_label': {'vi': 'Nhà tài trợ', 'en': 'Sponsored'},
+    'badge_sponsor_star': {'vi': '⭐ Tài trợ', 'en': '⭐ Sponsored'},
+    'opening_hours_prefix': {'vi': 'Mở cửa: {hours}', 'en': 'Open: {hours}'},
+    'opening_hours_detail_prefix': {'vi': 'Giờ mở cửa: {hours}', 'en': 'Opening hours: {hours}'},
+    'opening_now_fallback': {'vi': 'Đang mở cửa', 'en': 'Open now'},
+    'phone_not_updated_long': {'vi': 'Chưa cập nhật số điện thoại', 'en': 'Phone number not updated'},
+    'directions_to_place': {'vi': 'Chỉ đường tới {name}', 'en': 'Directions to {name}'},
+    'selected_dish_msg': {'vi': 'Đã chọn món: {name}', 'en': 'Selected dish: {name}'},
+    'tooltip_like_dish': {'vi': 'Thích món này', 'en': 'Like this dish'},
+    'err_with_detail': {'vi': 'Lỗi: {err}', 'en': 'Error: {err}'},
+    'no_dish_matching_query': {
+      'vi': 'Không tìm thấy món ăn nào khớp với "{q}"',
+      'en': 'No dishes found matching "{q}"',
+    },
+    'no_dish_in_category': {
+      'vi': 'Quán chưa có món trong danh mục này',
+      'en': 'No dishes in this category yet',
+    },
+    'opening_directions_map': {
+      'vi': 'Đang mở bản đồ chỉ đường đến quán...',
+      'en': 'Opening map directions to restaurant...',
+    },
+
+    // ----------------------------------------------------
+    // MAP SCREEN
+    // ----------------------------------------------------
+    'duration_under_1m': {'vi': 'Dưới 1 phút', 'en': '< 1 min'},
+    'duration_mins': {'vi': '{m} phút', 'en': '{m} min'},
+    'duration_hours': {'vi': '{h} giờ', 'en': '{h} hr'},
+    'duration_hours_mins': {'vi': '{h} giờ {m} phút', 'en': '{h} hr {m} min'},
+    'map_route_timeout': {
+      'vi': 'Yêu cầu tìm đường quá thời gian (10s), vui lòng thử lại',
+      'en': 'Route request timed out (10s), please try again',
+    },
+    'map_no_network': {
+      'vi': 'Không có kết nối mạng, vui lòng kiểm tra Wifi/4G',
+      'en': 'No network connection, please check Wi-Fi/4G',
+    },
+    'map_system_error': {
+      'vi': 'Lỗi hệ thống hoặc kết nối, vui lòng thử lại sau',
+      'en': 'System or connection error, please try again later',
+    },
+    'gps_outside_gialam_route': {
+      'vi': 'Vị trí GPS của bạn nằm ngoài Gia Lâm. Tuyến đường vẫn sẽ được tính từ toạ độ thực tế của bạn.',
+      'en': 'Your GPS location is outside Gia Lam. The route will still be calculated from your actual coordinates.',
+    },
+    'gps_permission_browser': {
+      'vi': 'Chưa lấy được toạ độ GPS. Vui lòng cho phép quyền vị trí trên trình duyệt!',
+      'en': 'Could not get GPS coordinates. Please allow location permission!',
+    },
+    'out_of_bounds_district': {
+      'vi': 'Vị trí nằm ngoài vùng phủ sóng Huyện Gia Lâm!',
+      'en': 'Location is outside Gia Lam coverage area!',
+    },
+    'place_out_of_bounds_district': {
+      'vi': 'Địa điểm này nằm ngoài vùng phủ sóng Huyện Gia Lâm!',
+      'en': 'This place is outside Gia Lam coverage area!',
+    },
+    'your_location_with_name': {'vi': 'Vị trí của bạn: {name}', 'en': 'Your location: {name}'},
+    'device_gps': {'vi': 'GPS thiết bị', 'en': 'Device GPS'},
+    'coordinates_label': {'vi': 'Toạ độ: {lat}, {lon}', 'en': 'Coordinates: {lat}, {lon}'},
+    'legend_tooltip': {'vi': 'Chú thích biểu tượng', 'en': 'Map Legend'},
+    'legend_btn': {'vi': 'Chú thích', 'en': 'Legend'},
+    'legend_modal_title': {'vi': 'Chú thích biểu tượng bản đồ', 'en': 'Map Icon Legend'},
+    'legend_sponsor_place': {'vi': 'Quán nổi bật (Tài trợ)', 'en': 'Featured Place (Sponsored)'},
+    'legend_selected_place': {'vi': 'Địa điểm đang chọn', 'en': 'Selected Location'},
+    'shortest_walking_to': {
+      'vi': 'tuyến đường đi bộ ngắn nhất đến {name}',
+      'en': 'shortest walking route to {name}',
+    },
+    'via_address': {'vi': 'qua {addr}', 'en': 'via {addr}'},
+    'straight_estimate_warn': {
+      'vi': '⚠️ Tuyến đường ước tính thẳng (máy chủ dẫn đường đang ngoại tuyến)',
+      'en': '⚠️ Straight-line estimated route (routing server offline)',
+    },
+    'far_distance_warn': {
+      'vi': '⚠️ Quán ở xa (>15km), hãy cân nhắc phương tiện khác',
+      'en': '⚠️ Restaurant is far (>15km), consider another transport',
+    },
+    'walk_mins_distance': {'vi': '~{m} phút ({dist})', 'en': '~{m} min ({dist})'},
+    'nearby_places_label': {'vi': 'Quán lân cận', 'en': 'Nearby Places'},
+    'distance_away_prefix': {'vi': '• Cách {dist}', 'en': '• {dist} away'},
+
+    // ----------------------------------------------------
+    // NUTRITION SURVEY & ONBOARDING SURVEY
+    // ----------------------------------------------------
+    'survey_subtitle_heart': {
+      'vi': 'Cùng chúng tôi tìm hiểu một chút nhé ♡',
+      'en': 'Let us learn a bit about you ♡',
+    },
+    'survey_subtitle_plain': {
+      'vi': 'Cùng chúng tôi tìm hiểu một chút nhé',
+      'en': 'Let us learn a bit about you',
+    },
+    'survey_basic_info': {'vi': 'Thông tin cơ bản', 'en': 'Basic Info'},
+    'survey_height_multiline': {'vi': 'Chiều cao\n(cm)', 'en': 'Height\n(cm)'},
+    'survey_weight_multiline': {'vi': 'Cân nặng\n(kg)', 'en': 'Weight\n(kg)'},
+    'survey_age_multiline': {'vi': 'Tuổi\n ', 'en': 'Age\n '},
+    'survey_height_cm': {'vi': 'Chiều cao (cm)', 'en': 'Height (cm)'},
+    'survey_weight_kg': {'vi': 'Cân nặng (kg)', 'en': 'Weight (kg)'},
+    'survey_age': {'vi': 'Tuổi', 'en': 'Age'},
+    'survey_birth_year': {'vi': 'Năm sinh', 'en': 'Birth year'},
+    'survey_gender_plain': {'vi': 'Giới tính', 'en': 'Gender'},
+    'survey_nutrition_goal': {'vi': 'Mục tiêu dinh dưỡng', 'en': 'Nutrition Goal'},
+    'survey_spicy_taste': {'vi': 'Khẩu vị cay', 'en': 'Spice Preference'},
+    'survey_spicy_level': {'vi': 'Mức độ cay', 'en': 'Spiciness Level'},
+    'survey_budget': {'vi': 'Ngân sách', 'en': 'Budget'},
+    'survey_budget_per_meal': {'vi': 'Ngân sách mỗi bữa', 'en': 'Budget per meal'},
+    'survey_saved_body': {
+      'vi': 'Đã lưu thể trạng: {h} cm, {w} kg, {goal}',
+      'en': 'Saved profile: {h} cm, {w} kg, {goal}',
+    },
+    'enter_prefix': {'vi': 'Nhập {title}', 'en': 'Enter {title}'},
+    'save_btn': {'vi': 'Lưu', 'en': 'Save'},
+    'onboarding_optional_hint': {
+      'vi': 'Không bắt buộc. Chọn phần nào trước cũng được, bỏ qua phần nào cũng được.',
+      'en': 'Optional. Pick any section first or skip anything you prefer.',
+    },
+    'step_category': {'vi': 'Thể loại', 'en': 'Cuisine'},
+    'step_body': {'vi': 'Thể chất', 'en': 'Body'},
+    'step_taste': {'vi': 'Khẩu vị', 'en': 'Taste'},
+    'step_selecting': {'vi': 'Đang chọn', 'en': 'Active'},
+    'step_filled': {'vi': 'Đã điền', 'en': 'Filled'},
+    'step_empty': {'vi': 'Chưa điền', 'en': 'Empty'},
+    'tab_food_question': {'vi': 'Bạn thích loại món nào?', 'en': 'What dishes do you enjoy?'},
+    'tab_food_multi_hint': {'vi': 'Chọn được nhiều loại', 'en': 'Multiple choices allowed'},
+    'body_metrics_title': {'vi': 'Chỉ số cơ thể', 'en': 'Body Metrics'},
+    'goal_lose_weight_burn': {'vi': 'Giảm cân / Đốt mỡ', 'en': 'Weight loss / Fat burn'},
+    'goal_gain_muscle_weight': {'vi': 'Tăng cân / Tăng cơ', 'en': 'Weight gain / Muscle'},
+    'privacy_note_survey': {
+      'vi': 'Thông tin chỉ dùng để gợi ý món phù hợp. Bạn có thể thay đổi bất kỳ lúc nào trong mục Cá nhân.',
+      'en': 'Used only for meal recommendations. You can update this anytime in Account.',
+    },
+    'allergy_section_title': {'vi': 'Dị ứng thực phẩm (nếu có)', 'en': 'Food allergies (if any)'},
+    'see_more_allergies': {
+      'vi': 'Xem thêm {n} dị ứng khác',
+      'en': 'Show {n} more allergens',
+    },
+    'budget_saving_short': {'vi': 'Tiết kiệm', 'en': 'Budget'},
+    'budget_moderate_short': {'vi': 'Vừa phải', 'en': 'Moderate'},
+    'budget_comfortable_short': {'vi': 'Thoải mái', 'en': 'Flexible'},
+    'budget_tier_moderate_title': {'vi': 'Tầm trung', 'en': 'Moderate'},
+    'budget_tier_premium_title': {'vi': 'Cao cấp', 'en': 'Premium'},
+    'sub_under_40k': {'vi': 'Dưới 40k', 'en': 'Under 40k'},
+    'sub_40k_80k': {'vi': '40k – 80k', 'en': '40k – 80k'},
+    'sub_over_80k': {'vi': 'Trên 80k', 'en': 'Over 80k'},
+    'btn_save_complete': {'vi': 'Lưu & Hoàn tất', 'en': 'Save & Finish'},
+    'range_height_err': {'vi': 'Từ 50 - 260 cm', 'en': '50 - 260 cm'},
+    'range_weight_err': {'vi': 'Từ 10 - 300 kg', 'en': '10 - 300 kg'},
+    'range_birth_year_err': {'vi': 'Từ 1920 - {y}', 'en': '1920 - {y}'},
+    'msg_height_err': {'vi': 'Chiều cao phải là số từ 50 đến 260 cm.', 'en': 'Height must be between 50 and 260 cm.'},
+    'msg_weight_err': {'vi': 'Cân nặng phải là số từ 10 đến 300 kg.', 'en': 'Weight must be between 10 and 300 kg.'},
+    'msg_birth_year_err': {'vi': 'Năm sinh phải từ 1920 đến {y}.', 'en': 'Birth year must be between 1920 and {y}.'},
+
+    // ----------------------------------------------------
+    // API & SYSTEM ERROR MESSAGES
+    // ----------------------------------------------------
+    'err_backend_offline': {
+      'vi': 'Chưa kết nối được tới máy chủ Backend (Cổng 8001/8000).\nVui lòng kiểm tra và chạy file "CHAY_SERVER.bat" để khởi động Backend!',
+      'en': 'Could not connect to Backend server (Port 8001/8000).\nPlease check and run "CHAY_SERVER.bat" to start the Backend!',
+    },
+    'err_load_restaurants': {'vi': 'Lỗi tải danh sách quán: {code}', 'en': 'Failed to load restaurants: {code}'},
+    'err_search_nearby': {'vi': 'Lỗi tìm kiếm quán lân cận: {code}', 'en': 'Failed to search nearby places: {code}'},
+    'err_fetch_weather': {'vi': 'Không thể lấy thông tin thời tiết', 'en': 'Could not fetch weather information'},
+    'err_forbidden': {'vi': 'Bạn không có quyền thực hiện thao tác này', 'en': 'You do not have permission for this action'},
+    'err_not_found': {'vi': 'Không tìm thấy dữ liệu yêu cầu', 'en': 'Requested data not found'},
+    'err_server_5xx': {
+      'vi': 'Máy chủ đang gặp sự cố ({code}), vui lòng thử lại sau',
+      'en': 'Server error ({code}), please try again later',
+    },
+    'err_server_generic': {'vi': 'Lỗi máy chủ ({code})', 'en': 'Server error ({code})'},
+
+    // ----------------------------------------------------
+    // DỮ LIỆU BÁN-ĐỘNG (CATEGORIES, ALLERGENS, WEATHER, SPICY, MEAL, DIET)
+    // ----------------------------------------------------
+    'cat.tat_ca': {'vi': 'Tất cả', 'en': 'All'},
+    'cat.pho_bun_mon_nuoc': {'vi': 'Phở, Bún & Món nước', 'en': 'Noodles & Soups'},
+    'cat.pho_bun': {'vi': 'Phở/Bún', 'en': 'Noodles'},
+    'cat.com_xoi': {'vi': 'Cơm & Xôi', 'en': 'Rice & Sticky Rice'},
+    'cat.banh_mi': {'vi': 'Bánh mì', 'en': 'Vietnamese Banh Mi'},
+    'cat.banh_truyen_thong_mon_cuon': {'vi': 'Bánh truyền thống & Món cuốn', 'en': 'Traditional Cakes & Rolls'},
+    'cat.lau_nuong': {'vi': 'Lẩu & Nướng', 'en': 'Hotpot & BBQ'},
+    'cat.oc_quan_lai_rai': {'vi': 'Ốc & Quán lai rai', 'en': 'Seafood & Street Bites'},
+    'cat.oc_hai_san': {'vi': 'Ốc & Hải sản', 'en': 'Seafood'},
+    'cat.do_an_vat': {'vi': 'Đồ ăn vặt', 'en': 'Snacks'},
+    'cat.che_trang_mieng': {'vi': 'Chè & Tráng miệng', 'en': 'Desserts & Sweet Soups'},
+    'cat.ca_phe_thuc_uong_giai_khat': {'vi': 'Cà phê & Thức uống giải khát', 'en': 'Coffee & Drinks'},
+    'cat.ca_phe_thuc_uong': {'vi': 'Cà phê & Thức uống', 'en': 'Coffee & Drinks'},
+    'cat.ca_phe_tra': {'vi': 'Cà phê & Trà', 'en': 'Coffee & Tea'},
+    'cat.ca_phe_tra_sua': {'vi': 'Cà phê & Trà sữa', 'en': 'Coffee & Milk Tea'},
+    'cat.am_thuc_chay_thuc_duong': {'vi': 'Ẩm thực Chay & Thực dưỡng', 'en': 'Vegetarian & Healthy'},
+    'cat.am_thuc_chay': {'vi': 'Ẩm thực Chay', 'en': 'Vegetarian'},
+    'cat.am_thuc': {'vi': 'Ẩm thực', 'en': 'Cuisine'},
+
+    'alg.hai_san': {'vi': 'Hải sản', 'en': 'Seafood'},
+    'alg.seafood': {'vi': 'Hải sản', 'en': 'Seafood'},
+    'alg.dau_phong': {'vi': 'Đậu phộng', 'en': 'Peanuts'},
+    'alg.peanut': {'vi': 'Đậu phộng', 'en': 'Peanuts'},
+    'alg.peanuts': {'vi': 'Đậu phộng', 'en': 'Peanuts'},
+    'alg.lac': {'vi': 'Đậu phộng', 'en': 'Peanuts'},
+    'alg.trung': {'vi': 'Trứng', 'en': 'Eggs'},
+    'alg.egg': {'vi': 'Trứng', 'en': 'Eggs'},
+    'alg.eggs': {'vi': 'Trứng', 'en': 'Eggs'},
+    'alg.sua_bo': {'vi': 'Sữa bò', 'en': 'Cow Milk'},
+    'alg.sua_lactose': {'vi': 'Sữa & Lactose', 'en': 'Milk & Lactose'},
+    'alg.milk': {'vi': 'Sữa & Lactose', 'en': 'Milk & Lactose'},
+    'alg.dairy': {'vi': 'Sữa & Lactose', 'en': 'Milk & Lactose'},
+    'alg.gluten': {'vi': 'Gluten', 'en': 'Gluten'},
+    'alg.wheat': {'vi': 'Gluten', 'en': 'Gluten'},
+    'alg.lua_mi': {'vi': 'Gluten', 'en': 'Gluten'},
+    'alg.dau_nanh': {'vi': 'Đậu nành', 'en': 'Soybeans'},
+    'alg.soy': {'vi': 'Đậu nành', 'en': 'Soybeans'},
+    'alg.soybean': {'vi': 'Đậu nành', 'en': 'Soybeans'},
+    'alg.soybeans': {'vi': 'Đậu nành', 'en': 'Soybeans'},
+    'alg.dong_vat_co_vo': {'vi': 'Động vật có vỏ', 'en': 'Shellfish'},
+    'alg.giap_xac': {'vi': 'Giáp xác', 'en': 'Shellfish'},
+    'alg.shellfish': {'vi': 'Giáp xác', 'en': 'Shellfish'},
+    'alg.tom': {'vi': 'Tôm', 'en': 'Shrimp'},
+    'alg.shrimp': {'vi': 'Tôm', 'en': 'Shrimp'},
+    'alg.ca': {'vi': 'Cá', 'en': 'Fish'},
+    'alg.fish': {'vi': 'Cá', 'en': 'Fish'},
+    'alg.muc': {'vi': 'Mực', 'en': 'Squid'},
+    'alg.squid': {'vi': 'Mực', 'en': 'Squid'},
+    'alg.oc': {'vi': 'Ốc', 'en': 'Snails'},
+    'alg.cac_loai_hat': {'vi': 'Các loại hạt', 'en': 'Tree Nuts'},
+    'alg.nuts': {'vi': 'Các loại hạt', 'en': 'Tree Nuts'},
+    'alg.tree_nuts': {'vi': 'Các loại hạt', 'en': 'Tree Nuts'},
+    'alg.pho_mai': {'vi': 'Phô mai', 'en': 'Cheese'},
+    'alg.cheese': {'vi': 'Phô mai', 'en': 'Cheese'},
+    'alg.bo_sua': {'vi': 'Bơ (sữa)', 'en': 'Butter'},
+    'alg.butter': {'vi': 'Bơ (sữa)', 'en': 'Butter'},
+    'alg.me_vung': {'vi': 'Mè (vừng)', 'en': 'Sesame'},
+    'alg.sesame': {'vi': 'Mè (vừng)', 'en': 'Sesame'},
+    'alg.trai_cay': {'vi': 'Trái cây', 'en': 'Fruits'},
+    'alg.thit_bo': {'vi': 'Thịt bò', 'en': 'Beef'},
+    'alg.beef': {'vi': 'Thịt bò', 'en': 'Beef'},
+    'alg.bot_ngot_mi_chinh': {'vi': 'Bột ngọt (mì chính)', 'en': 'MSG'},
+    'alg.msg': {'vi': 'Bột ngọt (mì chính)', 'en': 'MSG'},
+    'alg.duong_mia': {'vi': 'Đường mía', 'en': 'Cane Sugar'},
+    'alg.nam': {'vi': 'Nấm', 'en': 'Mushroom'},
+    'alg.mushroom': {'vi': 'Nấm', 'en': 'Mushroom'},
+
+    'spicy.none': {'vi': 'Không cay', 'en': 'Not spicy'},
+    'spicy.khong_cay': {'vi': 'Không cay', 'en': 'Not spicy'},
+    'spicy.mild': {'vi': 'Cay nhẹ', 'en': 'Mild'},
+    'spicy.cay_nhe': {'vi': 'Cay nhẹ', 'en': 'Mild'},
+    'spicy.medium': {'vi': 'Cay vừa', 'en': 'Medium'},
+    'spicy.cay_vua': {'vi': 'Cay vừa', 'en': 'Medium'},
+    'spicy.hot': {'vi': 'Rất cay', 'en': 'Very spicy'},
+    'spicy.rat_cay': {'vi': 'Rất cay', 'en': 'Very spicy'},
+
+    'meal.breakfast': {'vi': 'Bữa sáng', 'en': 'Breakfast'},
+    'meal.sang': {'vi': 'Sáng', 'en': 'Breakfast'},
+    'meal.bua_sang': {'vi': 'Bữa sáng', 'en': 'Breakfast'},
+    'meal.lunch': {'vi': 'Bữa trưa', 'en': 'Lunch'},
+    'meal.trua': {'vi': 'Trưa', 'en': 'Lunch'},
+    'meal.bua_trua': {'vi': 'Bữa trưa', 'en': 'Lunch'},
+    'meal.afternoon': {'vi': 'Bữa chiều', 'en': 'Afternoon'},
+    'meal.chieu': {'vi': 'Chiều', 'en': 'Afternoon'},
+    'meal.dinner': {'vi': 'Bữa tối', 'en': 'Dinner'},
+    'meal.toi': {'vi': 'Tối', 'en': 'Dinner'},
+    'meal.bua_toi': {'vi': 'Bữa tối', 'en': 'Dinner'},
+    'meal.snack': {'vi': 'Ăn vặt', 'en': 'Snack'},
+    'meal.an_nhe': {'vi': 'Ăn nhẹ', 'en': 'Snack'},
+    'meal.an_vat': {'vi': 'Ăn vặt', 'en': 'Snack'},
+    'meal.all_day': {'vi': 'Cả ngày', 'en': 'All day'},
+    'meal.ca_ngay': {'vi': 'Cả ngày', 'en': 'All day'},
+    'meal.bua_an': {'vi': 'Bữa ăn', 'en': 'Meal'},
+    'meal.supper': {'vi': 'Đêm khuya', 'en': 'Late night'},
+    'meal.khuya': {'vi': 'Khuya', 'en': 'Late night'},
+
+    'wx.troi_dep': {'vi': 'Trời đẹp', 'en': 'Nice weather'},
+    'wx.troi_quang': {'vi': 'Trời quang', 'en': 'Clear sky'},
+    'wx.quang_dang': {'vi': 'Quang đãng', 'en': 'Clear sky'},
+    'wx.nang_nhe': {'vi': 'Nắng nhẹ', 'en': 'Light sun'},
+    'wx.troi_nang_nhe': {'vi': 'Trời nắng nhẹ', 'en': 'Light sunshine'},
+    'wx.troi_nang': {'vi': 'Trời nắng', 'en': 'Sunny'},
+    'wx.may_thua': {'vi': 'Mây thưa', 'en': 'Few clouds'},
+    'wx.it_may': {'vi': 'Ít mây', 'en': 'Partly cloudy'},
+    'wx.co_may': {'vi': 'Có mây', 'en': 'Cloudy'},
+    'wx.nhieu_may': {'vi': 'Nhiều mây', 'en': 'Overcast'},
+    'wx.may_cum': {'vi': 'Mây cụm', 'en': 'Scattered clouds'},
+    'wx.mat_me': {'vi': 'Mát mẻ', 'en': 'Cool & pleasant'},
+    'wx.thoi_tiet_mat_me': {'vi': 'Thời tiết mát mẻ', 'en': 'Pleasant weather'},
+    'wx.dem_mat_me': {'vi': 'Đêm mát mẻ', 'en': 'Cool night'},
+    'wx.troi_se_lanh': {'vi': 'Trời se lạnh', 'en': 'Chilly weather'},
+    'wx.se_lanh': {'vi': 'Se lạnh', 'en': 'Chilly'},
+    'wx.troi_diu_mat': {'vi': 'Trời dịu mát', 'en': 'Mild weather'},
+    'wx.troi_oi_nong': {'vi': 'Trời oi nóng', 'en': 'Hot & humid'},
+    'wx.mua_nhe': {'vi': 'Mưa nhẹ', 'en': 'Light rain'},
+    'wx.mua_phun': {'vi': 'Mưa phùn', 'en': 'Drizzle'},
+    'wx.mua_vua': {'vi': 'Mưa vừa', 'en': 'Moderate rain'},
+    'wx.mua_to': {'vi': 'Mưa to', 'en': 'Heavy rain'},
+    'wx.mua_rao': {'vi': 'Mưa rào', 'en': 'Rain showers'},
+    'wx.co_mua': {'vi': 'Có mưa', 'en': 'Rainy'},
+    'wx.giong': {'vi': 'Giông', 'en': 'Thunderstorm'},
+    'wx.dong': {'vi': 'Dông', 'en': 'Thunderstorm'},
+    'wx.suong_mu': {'vi': 'Sương mù', 'en': 'Foggy'},
   };
+
+  /// Toàn bộ tập key đang khai báo (phục vụ kiểm thử đối chiếu song ngữ)
+  static Iterable<String> get keys => _strings.keys;
+
+  /// Truy cập raw map {'vi': ..., 'en': ...} theo key (phục vụ unit test)
+  static Map<String, String>? entry(String key) => _strings[key];
+
+  /// Tra cứu chuỗi theo mã ngôn ngữ; trả về null nếu chưa có key
+  static String? maybe(String langCode, String key) {
+    final entry = _strings[key];
+    if (entry == null) return null;
+    return entry[langCode] ?? entry['vi'];
+  }
 
   /// Tra cứu chuỗi theo mã ngôn ngữ và key. Nếu không có mã thì fallback sang Tiếng Việt ('vi').
   static String get(String langCode, String key) {
-    final entry = _strings[key];
-    if (entry == null) return key;
-    return entry[langCode] ?? entry['vi'] ?? key;
+    return maybe(langCode, key) ?? key;
   }
 }

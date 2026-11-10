@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
+import '../utils/display_format.dart';
 
 class SearchHistoryManager {
   static final List<String> history = [
@@ -87,7 +88,7 @@ class SearchHistoryBlock extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Text(
-                    'Xoá lịch sử',
+                    tr('clear_history'),
                     style: GoogleFonts.nunito(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -103,8 +104,9 @@ class SearchHistoryBlock extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: SearchHistoryManager.history.map((query) {
+              final displayLabel = DisplayFormat.searchTagLabel(query);
               return InkWell(
-                onTap: () => onSelectQuery(query),
+                onTap: () => onSelectQuery(displayLabel),
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -114,7 +116,7 @@ class SearchHistoryBlock extends StatelessWidget {
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Text(
-                    query,
+                    displayLabel,
                     style: GoogleFonts.nunito(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,

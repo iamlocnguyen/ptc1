@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_top_bar.dart';
 
@@ -424,7 +425,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 itemCount: _favourites.length,
                 itemBuilder: (context, index) {
                   final fav = _favourites[index];
-                  final name = fav.dish?.name ?? 'Món #${fav.dishId}';
+                  final name = fav.dish?.name ?? trArgs('dish_id_fallback', {'id': fav.dishId});
                   final rating = fav.dish?.rating ?? 4.8;
                   final icon = Icons.restaurant_rounded;
 
@@ -512,7 +513,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                                   if (fav.dish?.price != null && fav.dish!.price > 0) ...[
                                     const Spacer(),
                                     Text(
-                                      '${fav.dish!.price.round()}đ',
+                                      DisplayFormat.priceShort(fav.dish!.price),
                                       style: GoogleFonts.nunito(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w800,
