@@ -23,4 +23,5 @@ e2e_flows/reports/
 /test_*.png
 mobile/capture_all.py
 mobile/update_screens.py
+playwright_audit/
 

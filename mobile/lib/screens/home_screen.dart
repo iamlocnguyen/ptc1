@@ -43,11 +43,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showSearchHistory = false;
   bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
-
-  ContextualRecommendation? _contextualRec;
   bool _isListExpanded = false;
   static const int _previewLimit = 3;
-  String _selectedCity = 'Hà Nội';
   CurrentWeather? _currentWeather;
   double? _userLat;
   double? _userLon;
@@ -69,26 +66,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    
     try {
-      final listFuture = widget.api.getRestaurants(limit: 50);
-      final list = await listFuture;
-
-      ContextualRecommendation? rec;
-      try {
-        rec = await widget.api.getContextualRecommendations(
-          lat: _userLat ?? 21.0046,
-          lon: _userLon ?? 105.9387,
-          userId: widget.currentUser?.id,
-          temp: _currentWeather?.temperature,
-        );
-      } catch (_) {}
+      final list = await widget.api.getRestaurants(limit: 50);
 
       if (mounted) {
         setState(() {
           _restaurants = list;
-          _contextualRec = rec;
-                  });
+        });
       }
     } catch (_) {}
   }
@@ -165,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Text(
                     tr('today_suggestions'),
                     style: GoogleFonts.nunito(
-                      fontSize: 10.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
@@ -323,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     restaurant.name,
                     style: GoogleFonts.nunito(
-                      fontSize: 13.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w800,
                       color: kTextDark,
                     ),
@@ -339,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           DisplayFormat.rating(restaurant.rating)!,
                           style: GoogleFonts.nunito(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF475569),
                           ),
@@ -348,7 +332,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           tr('badge_new'),
                           style: GoogleFonts.nunito(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F766E),
                           ),
@@ -359,7 +343,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           '• ${DisplayFormat.distanceDisplay(restaurant.distanceKm, distanceMeters: restaurant.distanceMeters)}',
                           style: GoogleFonts.nunito(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF64748B),
                           ),
@@ -377,7 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       tr('explore_now'),
                       style: GoogleFonts.nunito(
-                        fontSize: 10,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
@@ -448,57 +432,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    GestureDetector(
-                                      onTap: _showCityPicker,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(0.90),
-                                          borderRadius: BorderRadius.circular(16),
-                                          border: Border.all(color: Colors.white, width: 1.2),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withOpacity(0.04),
-                                              blurRadius: 6,
-                                              offset: const Offset(0, 2),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const Icon(Icons.location_on_rounded, color: Color(0xFF0F766E), size: 16),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              _selectedCity,
-                                              style: GoogleFonts.nunito(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(0xFF1E293B),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 3),
-                                            const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 16),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      DisplayFormat.greetingByTime(),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w900,
-                                        color: const Color(0xFF0F172A),
-                                        height: 1.15,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                child: Text(
+                                  DisplayFormat.greetingByTime(),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF0F172A),
+                                    height: 1.15,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -600,34 +543,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 3),
+                                    const SizedBox(height: 6),
                                     Padding(
                                       padding: const EdgeInsets.only(left: 4),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            _capitalize(weatherDesc),
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF334155),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _contextualRec?.context.weatherDesc.isNotEmpty == true
-                                                ? '${tr('weather_suitable_prefix')} ${_contextualRec!.context.weatherDesc}'
-                                                : tr('weather_suitable_default'),
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF475569),
-                                            ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
+                                      child: Text(
+                                        _capitalize(weatherDesc),
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF334155),
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ],
@@ -948,7 +875,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Text(
                                       r.address ?? 'Hà Nội',
                                       style: GoogleFonts.nunito(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: const Color(0xFF64748B),
                                       ),
                                       maxLines: 1,
@@ -962,17 +889,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                         Text(
                                           DisplayFormat.ratingOrNew(r.rating),
                                           style: GoogleFonts.nunito(
-                                            fontSize: 12.5,
+                                            fontSize: 13.5,
                                             fontWeight: FontWeight.w700,
                                             color: const Color(0xFF334155),
                                           ),
                                         ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          '• ${r.openTime ?? "08:00"} - ${r.closeTime ?? "22:00"}',
-                                          style: GoogleFonts.nunito(
-                                            fontSize: 11.5,
-                                            color: const Color(0xFF64748B),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '• ${r.openTime ?? "08:00"} - ${r.closeTime ?? "22:00"}',
+                                            style: GoogleFonts.nunito(
+                                              fontSize: 11.5,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ],
@@ -1074,41 +1005,6 @@ class _HomeScreenState extends State<HomeScreen> {
   // Bottom Sheet "Danh mục món"
 
 
-  void _showCityPicker() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        final cities = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ'];
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  tr('select_city'),
-                  style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-              ),
-              ...cities.map(
-                (c) => ListTile(
-                  title: Text(c, style: GoogleFonts.nunito(fontWeight: FontWeight.w600)),
-                  trailing: _selectedCity == c ? const Icon(Icons.check, color: kPrimaryTeal) : null,
-                  onTap: () {
-                    setState(() => _selectedCity = c);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }
 
 

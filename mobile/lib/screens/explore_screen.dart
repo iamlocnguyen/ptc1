@@ -774,12 +774,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       if (dish?.calories != null) ...[
                         const SizedBox(width: 6),
-                        Text(
-                          '🔥 ${dish!.calories} kcal',
-                          style: GoogleFonts.nunito(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFFD97706),
+                        Flexible(
+                          child: Text(
+                            '🔥 ${dish!.calories} kcal',
+                            style: GoogleFonts.nunito(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFD97706),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -840,7 +844,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       child: Text(
                         badgeOverride,
-                        style: GoogleFonts.nunito(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                     ),
                   )
@@ -856,7 +860,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       child: Text(
                         '🔥 ${dish!.calories} kcal',
-                        style: GoogleFonts.nunito(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                     ),
                   ),
@@ -870,7 +874,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   Text(
                     dish?.name ?? r.name,
                     style: GoogleFonts.nunito(
-                      fontSize: 13.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF0F172A),
                     ),
@@ -880,7 +884,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(height: 2),
                   Text(
                     r.name,
-                    style: GoogleFonts.nunito(fontSize: 11, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                    style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -892,7 +896,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Text(
                           '${dish.price.toInt().toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]}.")}đ',
                           style: GoogleFonts.nunito(
-                            fontSize: 12,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: isBudget ? const Color(0xFF059669) : const Color(0xFF0F766E),
                           ),
@@ -903,7 +907,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           const SizedBox(width: 2),
                           Text(
                             dist,
-                            style: GoogleFonts.nunito(fontSize: 10.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w700),
+                            style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),

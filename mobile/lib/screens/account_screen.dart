@@ -691,7 +691,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             ),
                             child: Text(
                               bmiCategory,
-                              style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w800, color: kPrimary),
+                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w800, color: kPrimary),
                             ),
                           ),
                         ],
@@ -731,7 +731,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 child: Text(
                                   DisplayFormat.dietaryLabel(_profile?.dietaryPreferences),
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
+                                  style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
                                 ),
                               ),
                             ],
@@ -1028,6 +1028,44 @@ class _AccountScreenState extends State<AccountScreen> {
                       style: GoogleFonts.nunito(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 42,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: const Color(0xFFF0FDF4),
+                      foregroundColor: const Color(0xFF15803D),
+                      side: const BorderSide(color: Color(0xFF86EFAC), width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(21),
+                      ),
+                    ),
+                    onPressed: () async {
+                      try {
+                        final res = await widget.api.loginUser('user@example.com', '123456');
+                        if (mounted) {
+                          widget.onLoginSuccess(res);
+                          _loadRoleData();
+                        }
+                      } catch (_) {
+                        if (mounted) _openAuthSheet(false);
+                      }
+                    },
+                    icon: const Icon(Icons.flash_on_rounded, size: 17, color: Color(0xFF15803D)),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '⚡ Đăng nhập 1 chạm (user@example.com)',
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF15803D),
+                        ),
                       ),
                     ),
                   ),

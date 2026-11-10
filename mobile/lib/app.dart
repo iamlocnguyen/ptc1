@@ -40,19 +40,19 @@ class Ptc1App extends StatelessWidget {
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             final insets = mq.viewInsets;
-            if (insets.bottom < 0 || insets.top < 0 || insets.left < 0 || insets.right < 0) {
-              final clampedInsets = EdgeInsets.only(
-                left: insets.left < 0 ? 0.0 : insets.left,
-                top: insets.top < 0 ? 0.0 : insets.top,
-                right: insets.right < 0 ? 0.0 : insets.right,
-                bottom: insets.bottom < 0 ? 0.0 : insets.bottom,
-              );
-              return MediaQuery(
-                data: mq.copyWith(viewInsets: clampedInsets),
-                child: child ?? const SizedBox.shrink(),
-              );
-            }
-            return child ?? const SizedBox.shrink();
+            final clampedInsets = EdgeInsets.only(
+              left: insets.left < 0 ? 0.0 : insets.left,
+              top: insets.top < 0 ? 0.0 : insets.top,
+              right: insets.right < 0 ? 0.0 : insets.right,
+              bottom: insets.bottom < 0 ? 0.0 : insets.bottom,
+            );
+            return MediaQuery(
+              data: mq.copyWith(
+                viewInsets: clampedInsets,
+                textScaler: mq.textScaler.clamp(minScaleFactor: 1.08, maxScaleFactor: 1.30),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
           },
           theme: ThemeData(
             useMaterial3: true,

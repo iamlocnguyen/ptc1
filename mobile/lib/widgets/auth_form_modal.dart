@@ -174,6 +174,18 @@ class _AuthFormModalState extends State<AuthFormModal> {
     }
   }
 
+  void _quickLogin(String email, String pwd) {
+    if (_isRegister) {
+      setState(() {
+        _isRegister = false;
+        _generalError = null;
+      });
+    }
+    _emailCtrl.text = email;
+    _passwordCtrl.text = pwd;
+    _submit();
+  }
+
   void _showForgotPassword() {
     showDialog(
       context: context,
@@ -371,6 +383,113 @@ class _AuthFormModalState extends State<AuthFormModal> {
                 ),
               ],
               const SizedBox(height: 14),
+
+              // 4.5. Quick Login Card: Tài khoản mẫu ấn cái vào luôn (chỉ khi đăng nhập)
+              if (!_isRegister) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF4),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF86EFAC), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.flash_on_rounded, color: Color(0xFF15803D), size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Tài khoản có sẵn (1 chạm vào luôn):',
+                            style: GoogleFonts.nunito(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF166534),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Material(
+                              color: const Color(0xFF15803D),
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                onTap: _loading ? null : () => _quickLogin('user@example.com', '123456'),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.person_rounded, size: 15, color: Colors.white),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Thực khách',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                onTap: _loading ? null : () => _quickLogin('admin@example.com', 'admin123'),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.admin_panel_settings_outlined, size: 15, color: Color(0xFF475569)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Admin',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF334155),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               // 5. White Form Card chứa các trường nhập liệu
               Container(
