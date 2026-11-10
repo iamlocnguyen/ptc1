@@ -21,6 +21,10 @@ class SearchHistoryManager {
     }
   }
 
+  static void remove(String query) {
+    history.remove(query);
+  }
+
   static void clear() {
     history.clear();
   }

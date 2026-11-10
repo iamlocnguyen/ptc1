@@ -1,0 +1,923 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
+import '../utils/helpers.dart';
+import '../widgets/search_history_block.dart';
+import 'restaurant_detail_screen.dart';
+
+class SearchScreen extends StatefulWidget {
+  final ApiService api;
+  final RoleLoginResponse? currentUser;
+  final VoidCallback onRequireLogin;
+  final void Function(double lat, double lon, [Restaurant? restaurant])? onNavigateToMap;
+  final CurrentWeather? currentWeather;
+  final double? userLat;
+  final double? userLon;
+  final List<Restaurant>? initialRestaurants;
+  final String? initialQuery;
+
+  const SearchScreen({
+    super.key,
+    required this.api,
+    this.currentUser,
+    required this.onRequireLogin,
+    this.onNavigateToMap,
+    this.currentWeather,
+    this.userLat,
+    this.userLon,
+    this.initialRestaurants,
+    this.initialQuery,
+  });
+
+  @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  late final TextEditingController _searchController;
+  final FocusNode _focusNode = FocusNode();
+  Timer? _debounceTimer;
+
+  List<Restaurant> _allRestaurants = [];
+  List<Restaurant> _filteredRestaurants = [];
+  bool _isLoading = false;
+  String _currentQuery = '';
+
+  // Danh sách từ khóa xu hướng F&B nổi bật
+  final List<String> _trendingTags = const [
+    'Phở bò',
+    'Bún chả',
+    'Cơm tấm sườn',
+    'Trà sữa',
+    'Gà rán',
+    'Bún bò Huế',
+    'Lẩu & Nướng',
+    'Cà phê muối',
+    'Bánh mì chảo',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _currentQuery = widget.initialQuery ?? '';
+    _searchController = TextEditingController(text: _currentQuery);
+
+    if (widget.initialRestaurants != null && widget.initialRestaurants!.isNotEmpty) {
+      _allRestaurants = List.from(widget.initialRestaurants!);
+      if (_currentQuery.trim().isNotEmpty) {
+        _applyFilter(_currentQuery);
+      }
+    }
+    // Luôn tải danh sách đầy đủ toàn bộ quán (200 quán) để tìm kiếm không bao giờ bị sót
+    _fetchRestaurants();
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchRestaurants() async {
+    if (_allRestaurants.isEmpty) {
+      setState(() => _isLoading = true);
+    }
+    try {
+      final list = await widget.api.getRestaurants(limit: 50);
+      if (mounted) {
+        setState(() {
+          _allRestaurants = list;
+          _isLoading = false;
+          if (_currentQuery.trim().isNotEmpty) {
+            _applyFilter(_currentQuery);
+          }
+        });
+      }
+    } catch (_) {
+      if (mounted && _allRestaurants.isEmpty) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  void _onQueryChanged(String val) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+      setState(() {
+        _currentQuery = val.trim();
+        _applyFilter(_currentQuery);
+      });
+    });
+  }
+
+  void _applyFilter(String query) {
+    final cleanQuery = query.trim();
+    if (cleanQuery.isEmpty) {
+      _filteredRestaurants = [];
+      return;
+    }
+
+    final queryLower = cleanQuery.toLowerCase();
+    final queryNorm = _normalizeText(cleanQuery);
+    final queryTokens = queryNorm.split(' ').where((t) => t.isNotEmpty).toList();
+
+    final scoredList = <MapEntry<Restaurant, int>>[];
+
+    for (final r in _allRestaurants) {
+      final rawName = r.name.toLowerCase();
+      final rawDesc = (r.description ?? '').toLowerCase();
+      final nameNorm = _normalizeText(r.name);
+      final descNorm = _normalizeText(r.description ?? '');
+
+      // 1. Phân biệt khớp nguyên bản có dấu (rất quan trọng để tránh "phở" nhầm với "phố")
+      bool hasOriginalMatch = rawName.contains(queryLower) || rawDesc.contains(queryLower);
+
+      int score = 0;
+      if (hasOriginalMatch) {
+        score += 150;
+      }
+
+      // Khớp cả cụm từ không dấu trong tên quán
+      if (nameNorm.contains(queryNorm)) {
+        // Loại trừ trường hợp từ khóa là "pho" nhưng tên quán là "phố" (street)
+        if (queryNorm == 'pho' && rawName.contains('phố') && !rawName.contains('phở')) {
+          // Bỏ qua
+        } else {
+          score += 100;
+          if (nameNorm.startsWith(queryNorm)) score += 20;
+        }
+      } else if (descNorm.contains(queryNorm)) {
+        if (!(queryNorm == 'pho' && rawDesc.contains('phố') && !rawDesc.contains('phở'))) {
+          score += 50;
+        }
+      }
+
+      // Khớp theo từng từ khóa (Tokens)
+      if (queryTokens.isNotEmpty) {
+        int tokenMatchesInName = 0;
+        int tokenMatchesInDesc = 0;
+
+        for (final token in queryTokens) {
+          if (nameNorm.contains(token)) {
+            if (!(token == 'pho' && rawName.contains('phố') && !rawName.contains('phở'))) {
+              tokenMatchesInName++;
+            }
+          }
+          if (descNorm.contains(token)) {
+            tokenMatchesInDesc++;
+          }
+        }
+
+        if (tokenMatchesInName == queryTokens.length) {
+          score += 60;
+        } else if (tokenMatchesInName > 0) {
+          score += 30 * tokenMatchesInName;
+        }
+
+        if (tokenMatchesInDesc > 0) {
+          score += 15 * tokenMatchesInDesc;
+        }
+
+        score += _categorySynonymScore(queryNorm, nameNorm, descNorm);
+      }
+
+      if (score > 0) {
+        if (r.rating != null && r.rating! > 0) {
+          score += (r.rating! * 2).toInt();
+        }
+        scoredList.add(MapEntry(r, score));
+      }
+    }
+
+    // Sắp xếp các quán theo độ khớp giảm dần và giới hạn tối đa 50 quán
+    scoredList.sort((a, b) => b.value.compareTo(a.value));
+    _filteredRestaurants = scoredList.map((e) => e.key).take(50).toList();
+  }
+
+  int _categorySynonymScore(String queryNorm, String nameNorm, String descNorm) {
+    const synonyms = {
+      'pho bo': ['pho', 'bo'],
+      'bun cha': ['bun', 'cha'],
+      'bun bo': ['bun', 'bo', 'hue'],
+      'com tam': ['com', 'tam', 'suon'],
+      'com tam suon': ['com', 'tam', 'suon'],
+      'tra sua': ['tra sua', 'tra', 'tea', 'bubble'],
+      'ca phe': ['ca phe', 'coffee', 'cafe'],
+      'ca phe muoi': ['ca phe', 'coffee'],
+      'lau': ['lau', 'hotpot'],
+      'nuong': ['nuong', 'bbq'],
+      'banh mi': ['banh mi', 'bread'],
+      'banh mi chao': ['banh mi', 'chao', 'pate'],
+      'ga ran': ['ga', 'ran', 'chicken', 'fastfood', 'lotteria', 'kfc'],
+      'oc': ['oc', 'hai san', 'seafood'],
+      'che': ['che', 'kem'],
+    };
+
+    int bonus = 0;
+    synonyms.forEach((key, terms) {
+      if (queryNorm == key || queryNorm.contains(key)) {
+        for (final t in terms) {
+          if (nameNorm.contains(t) || descNorm.contains(t)) {
+            bonus += 25;
+            break;
+          }
+        }
+      }
+    });
+    return bonus;
+  }
+
+  String _normalizeText(String str) {
+    if (str.isEmpty) return '';
+    var result = str.toLowerCase();
+    const withDia = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const withoutDia = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+    for (int i = 0; i < withDia.length; i++) {
+      result = result.replaceAll(withDia[i], withoutDia[i]);
+    }
+    return result.replaceAll(RegExp(r'[^a-z0-9\s]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  String _resolveRestaurantImageUrl(Restaurant r) {
+    if (r.imageUrl != null && r.imageUrl!.isNotEmpty) {
+      return r.imageUrl!;
+    }
+    final text = '${r.name} ${r.description ?? ''}'.toLowerCase();
+    if (text.contains('phở') || text.contains('bún') || text.contains('miến') || text.contains('mì')) {
+      return 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('cơm') || text.contains('xôi') || text.contains('tấm') || text.contains('niêu')) {
+      return 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('lẩu') || text.contains('nướng') || text.contains('bbq') || text.contains('bò')) {
+      return 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('trà sữa') || text.contains('cà phê') || text.contains('coffee') || text.contains('tea')) {
+      return 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('bánh mì')) {
+      return 'https://images.unsplash.com/photo-1509722747041-616f39b57569?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('ốc') || text.contains('hải sản')) {
+      return 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('gà')) {
+      return 'https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?w=800&auto=format&fit=crop&q=80';
+    }
+    if (text.contains('chè') || text.contains('kem')) {
+      return 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800&auto=format&fit=crop&q=80';
+    }
+    return 'https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=80';
+  }
+
+  Widget _buildSafeImage({
+    required double width,
+    required double height,
+    BorderRadius? borderRadius,
+    required Restaurant restaurant,
+  }) {
+    final clipRadius = borderRadius ?? BorderRadius.circular(12);
+    final url = _resolveRestaurantImageUrl(restaurant);
+
+    return ClipRRect(
+      borderRadius: clipRadius,
+      child: Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Image.asset(
+          'assets/images/featured_food.jpg',
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+            width: width,
+            height: height,
+            color: const Color(0xFFFED7AA),
+            child: const Icon(Icons.restaurant_rounded, color: Color(0xFFC2410C), size: 28),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _selectSearchTerm(String term) {
+    _searchController.text = term;
+    _searchController.selection = TextSelection.fromPosition(
+      TextPosition(offset: term.length),
+    );
+    _focusNode.unfocus();
+    SearchHistoryManager.add(term);
+    setState(() {
+      _currentQuery = term;
+      _applyFilter(term);
+    });
+  }
+
+  void _submitSearch(String term) {
+    final trimmed = term.trim();
+    if (trimmed.isNotEmpty) {
+      SearchHistoryManager.add(trimmed);
+    }
+    _focusNode.unfocus();
+    setState(() {
+      _currentQuery = trimmed;
+      _applyFilter(trimmed);
+    });
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {
+      _currentQuery = '';
+      _filteredRestaurants = [];
+    });
+    _focusNode.requestFocus();
+  }
+
+  void _openRestaurantDetail(Restaurant restaurant) {
+    SearchHistoryManager.add(restaurant.name);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RestaurantDetailScreen(
+          api: widget.api,
+          restaurant: restaurant,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
+          onNavigateToMap: widget.onNavigateToMap,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWeatherSuggestionCard() {
+    if (widget.currentWeather == null) return const SizedBox.shrink();
+
+    final temp = widget.currentWeather?.temperature ?? 26.0;
+    final isCold = temp < 22;
+    final isHot = temp >= 30;
+
+    final String title;
+    final List<String> suggestions;
+    final IconData iconData;
+    final Color iconColor;
+    final Color bgColor;
+
+    if (isCold) {
+      title = 'Hà Nội se lạnh ($temp°C), làm ấm bụng với:';
+      suggestions = ['Lẩu thái', 'Phở bò tái lăn', 'Mì cay', 'Thịt nướng'];
+      iconData = Icons.soup_kitchen_rounded;
+      iconColor = const Color(0xFFC2410C);
+      bgColor = const Color(0xFFFFF7ED);
+    } else if (isHot) {
+      title = 'Trời oi bức ($temp°C), thanh mát giải nhiệt với:';
+      suggestions = ['Trà sữa', 'Chè sen dừa', 'Bún chả', 'Sinh tố bơ'];
+      iconData = Icons.local_cafe_rounded;
+      iconColor = const Color(0xFF0F766E);
+      bgColor = const Color(0xFFF0FDFA);
+    } else {
+      title = 'Thời tiết dễ chịu ($temp°C), gợi ý ăn gì hôm nay:';
+      suggestions = ['Cơm tấm', 'Bún riêu cua', 'Bánh mì chảo', 'Cà phê trứng'];
+      iconData = Icons.restaurant_menu_rounded;
+      iconColor = const Color(0xFF2563EB);
+      bgColor = const Color(0xFFEFF6FF);
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: iconColor.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(iconData, size: 20, color: iconColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: suggestions.map((dish) {
+              return InkWell(
+                onTap: () => _selectSearchTerm(dish),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: iconColor.withOpacity(0.3)),
+                  ),
+                  child: Text(
+                    dish,
+                    style: GoogleFonts.nunito(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: iconColor,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+
+
+  @override
+  Widget build(BuildContext context) {
+    final hasQuery = _currentQuery.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: kScaffoldBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // TOP BAR: Nút Back + Search Input Box
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: Color(0xFF1E293B)),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  Expanded(
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              focusNode: _focusNode,
+                              autofocus: true,
+                              style: GoogleFonts.nunito(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF0F172A),
+                              ),
+                              decoration: InputDecoration(
+                                hintText: tr('search_place_dish'),
+                                hintStyle: GoogleFonts.nunito(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF94A3B8),
+                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                              ),
+                              onChanged: _onQueryChanged,
+                              onSubmitted: _submitSearch,
+                            ),
+                          ),
+                          if (_searchController.text.isNotEmpty)
+                            GestureDetector(
+                              onTap: _clearSearch,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFCBD5E1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton(
+                    onPressed: () => _submitSearch(_searchController.text),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      foregroundColor: kPrimary,
+                    ),
+                    child: Text(
+                      'Tìm',
+                      style: GoogleFonts.nunito(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: kPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // BODY: Lịch sử/Trending HOẶC Kết quả tìm kiếm
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator(color: kPrimary))
+                  : hasQuery
+                      ? _buildSearchResults()
+                      : _buildDefaultSuggestions(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultSuggestions() {
+    final historyList = SearchHistoryManager.history;
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Gợi ý theo thời tiết
+          _buildWeatherSuggestionCard(),
+
+          // 2. Lịch sử tìm kiếm gần đây
+          if (historyList.isNotEmpty) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.history_rounded, size: 18, color: Color(0xFF64748B)),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('search_history'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+                InkWell(
+                  onTap: () {
+                    setState(() {
+                      SearchHistoryManager.clear();
+                    });
+                  },
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Text(
+                      'Xoá tất cả',
+                      style: GoogleFonts.nunito(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFEF4444),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: historyList.map((item) {
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _selectSearchTerm(item),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item,
+                              style: GoogleFonts.nunito(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF334155),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  SearchHistoryManager.remove(item);
+                                });
+                              },
+                              child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF94A3B8)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 24),
+          ],
+
+          // 3. Xu hướng tìm kiếm hôm nay
+          Row(
+            children: [
+              const Text('🔥', style: TextStyle(fontSize: 16)),
+              const SizedBox(width: 6),
+              Text(
+                'Xu hướng tìm kiếm hôm nay',
+                style: GoogleFonts.nunito(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: _trendingTags.map((tag) {
+              return InkWell(
+                onTap: () => _selectSearchTerm(tag),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE2EBE9)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.trending_up_rounded, size: 15, color: Color(0xFF0F766E)),
+                      const SizedBox(width: 6),
+                      Text(
+                        tag,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchResults() {
+    if (_filteredRestaurants.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF1F5F9),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.search_off_rounded, size: 36, color: Color(0xFF94A3B8)),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Không tìm thấy kết quả phù hợp',
+                style: GoogleFonts.nunito(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Hãy thử tìm kiếm với từ khóa khác (ví dụ: Phở, Bún, Cơm, Trà sữa...)',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Text(
+            'Tìm thấy ${_filteredRestaurants.length} kết quả phù hợp',
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            physics: const BouncingScrollPhysics(),
+            itemCount: _filteredRestaurants.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final restaurant = _filteredRestaurants[index];
+              return _buildRestaurantResultCard(restaurant);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRestaurantResultCard(Restaurant restaurant) {
+    final open = isOpenNow(restaurant.openTime, restaurant.closeTime);
+    final rating = DisplayFormat.rating(restaurant.rating);
+    final distanceText = DisplayFormat.distanceDisplay(
+      restaurant.distanceKm,
+      distanceMeters: restaurant.distanceMeters,
+    );
+
+    return InkWell(
+      onTap: () => _openRestaurantDetail(restaurant),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2EBE9)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSafeImage(
+              width: 82,
+              height: 82,
+              borderRadius: BorderRadius.circular(12),
+              restaurant: restaurant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    restaurant.name,
+                    style: GoogleFonts.nunito(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0F172A),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  if (restaurant.address != null && restaurant.address!.isNotEmpty)
+                    Text(
+                      restaurant.address!,
+                      style: GoogleFonts.nunito(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF64748B),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (rating != null) ...[
+                        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
+                        const SizedBox(width: 2),
+                        Text(
+                          rating,
+                          style: GoogleFonts.nunito(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (distanceText.isNotEmpty) ...[
+                        const Icon(Icons.place_rounded, size: 14, color: Color(0xFF64748B)),
+                        const SizedBox(width: 2),
+                        Text(
+                          distanceText,
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: open ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          open ? 'Đang mở' : 'Đã đóng',
+                          style: GoogleFonts.nunito(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: open ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

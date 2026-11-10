@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import 'restaurant_detail_screen.dart';
+import 'search_screen.dart';
 import '../widgets/search_history_block.dart';
 import '../widgets/app_header.dart';
 
@@ -39,8 +41,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final FocusNode _searchFocusNode = FocusNode();
-  bool _showSearchHistory = false;
   bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
   bool _isListExpanded = false;
@@ -48,12 +48,24 @@ class _HomeScreenState extends State<HomeScreen> {
   CurrentWeather? _currentWeather;
   double? _userLat;
   double? _userLon;
+  Timer? _hintTimer;
+  int _currentHintIndex = 0;
+  List<String> get _searchHints => [
+    tr('search_place_dish'),
+    'Hôm nay ăn gì? Cơm tấm, bún chả...',
+    'Thèm trà sữa, cà phê muối...',
+    'Gợi ý quán ăn ngon quanh đây...',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _searchFocusNode.addListener(() {
-      if (mounted) setState(() => _showSearchHistory = _searchFocusNode.hasFocus);
+    _hintTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted) {
+        setState(() {
+          _currentHintIndex = (_currentHintIndex + 1) % _searchHints.length;
+        });
+      }
     });
     _loadData();
     _loadWeatherAndLocation();
@@ -61,8 +73,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _searchFocusNode.dispose();
+    _hintTimer?.cancel();
     super.dispose();
+  }
+
+  void _openSearchScreen([String? query]) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SearchScreen(
+          api: widget.api,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
+          onNavigateToMap: widget.onNavigateToMap,
+          currentWeather: _currentWeather,
+          userLat: _userLat,
+          userLon: _userLon,
+          initialRestaurants: _restaurants,
+          initialQuery: query,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadData() async {
@@ -634,85 +664,86 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // 3. STICKY SEARCH BAR: Dính ở top khi cuộn, cao ~44px, viền đơn không viền kép, shadow nhẹ khi cuộn
+              // 3. STICKY TRIGGER SEARCH BAR: Dính ở top khi cuộn, mở SearchScreen toàn màn hình
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _HomeStickySearchBarDelegate(
                   isScrolled: _isStickyScrolled,
-                  showSearchHistory: _showSearchHistory && SearchHistoryManager.history.isNotEmpty,
-                  searchBar: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(25),
-                      border: Border.all(color: const Color(0xFFE2EBE9)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 22),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            focusNode: _searchFocusNode,
-                            style: GoogleFonts.nunito(
-                              fontSize: 14.5,
-                              color: const Color(0xFF1E293B),
-                              fontWeight: FontWeight.w600,
+                  searchBar: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _openSearchScreen(),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFFE2EBE9)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 2),
                             ),
-                            decoration: InputDecoration(
-                              hintText: tr('search_place_dish'),
-                              hintStyle: GoogleFonts.nunito(
-                                fontSize: 14.5,
-                                color: const Color(0xFF94A3B8),
-                                fontWeight: FontWeight.w500,
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.search_rounded, color: Color(0xFF0F766E), size: 22),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 350),
+                                transitionBuilder: (Widget child, Animation<double> animation) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0.0, 0.25),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  key: ValueKey<int>(_currentHintIndex),
+                                  child: Text(
+                                    _searchHints[_currentHintIndex],
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 14,
+                                      color: const Color(0xFF94A3B8),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              errorBorder: InputBorder.none,
-                              filled: false,
-                              fillColor: Colors.transparent,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
                             ),
-                            onSubmitted: (val) {
-                              if (val.trim().isNotEmpty) {
-                                SearchHistoryManager.add(val);
-                              }
-                              widget.onNavigateToExplore?.call();
-                            },
-                          ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                'Tìm kiếm',
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F766E),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        if (_searchFocusNode.hasFocus)
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
-                            onPressed: () => _searchFocusNode.unfocus(),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
-                  searchHistoryBlock: (_showSearchHistory && SearchHistoryManager.history.isNotEmpty)
-                      ? SearchHistoryBlock(
-                          onSelectQuery: (q) {
-                            _searchFocusNode.unfocus();
-                            widget.onNavigateToExplore?.call();
-                          },
-                          onClear: () {
-                            setState(() {
-                              SearchHistoryManager.clear();
-                            });
-                          },
-                        )
-                      : null,
                 ),
               ),
 
@@ -1010,22 +1041,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _HomeStickySearchBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget searchBar;
-  final Widget? searchHistoryBlock;
   final bool isScrolled;
-  final bool showSearchHistory;
 
   const _HomeStickySearchBarDelegate({
     required this.searchBar,
-    this.searchHistoryBlock,
     required this.isScrolled,
-    required this.showSearchHistory,
   });
 
   @override
-  double get minExtent => showSearchHistory ? 210.0 : 56.0;
+  double get minExtent => 56.0;
 
   @override
-  double get maxExtent => showSearchHistory ? 210.0 : 56.0;
+  double get maxExtent => 56.0;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -1045,31 +1072,13 @@ class _HomeStickySearchBarDelegate extends SliverPersistentHeaderDelegate {
               : null,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            searchBar,
-            if (showSearchHistory && searchHistoryBlock != null) ...[
-              const SizedBox(height: 6),
-              Expanded(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  child: searchHistoryBlock!,
-                ),
-              ),
-            ],
-          ],
-        ),
+        child: searchBar,
       ),
     );
   }
 
   @override
   bool shouldRebuild(covariant _HomeStickySearchBarDelegate oldDelegate) {
-    return oldDelegate.isScrolled != isScrolled ||
-        oldDelegate.showSearchHistory != showSearchHistory ||
-        oldDelegate.searchBar != searchBar ||
-        oldDelegate.searchHistoryBlock != searchHistoryBlock;
+    return oldDelegate.isScrolled != isScrolled || oldDelegate.searchBar != searchBar;
   }
 }
