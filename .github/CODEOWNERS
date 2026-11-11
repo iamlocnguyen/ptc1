@@ -1,3 +1,4 @@
-# Chỉ định @iamlocnguyen và @ducmanh1705 là Code Owners của toàn bộ dự án
-# Mọi Pull Request muốn merge vào main bắt buộc phải được một trong hai người phê duyệt
-* @iamlocnguyen @ducmanh1705
+# Chỉ định @iamlocnguyen, @ducmanh1705, @TrnThanh và @mailan04 là Code Owners của toàn bộ dự án
+# Mọi Pull Request muốn merge vào main bắt buộc phải được một trong các Code Owner phê duyệt
+* @iamlocnguyen @ducmanh1705 @TrnThanh @mailan04
+
