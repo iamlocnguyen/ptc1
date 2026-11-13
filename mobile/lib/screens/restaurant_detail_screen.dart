@@ -535,7 +535,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       onPressed: () {
                         if (widget.onNavigateToMap != null) {
                           widget.onNavigateToMap!(_res.lat, _res.lon, _res);
-                          Navigator.of(context).maybePop();
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

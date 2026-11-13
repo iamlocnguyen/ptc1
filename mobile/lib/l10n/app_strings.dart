@@ -279,6 +279,8 @@ class AppStrings {
     // ----------------------------------------------------
     'map_title': {'vi': 'Bản đồ & quán ăn Gia Lâm', 'en': 'Map & Dining in Gia Lâm'},
     'map_search_hint': {'vi': 'Tìm tên quán hoặc địa điểm...', 'en': 'Search restaurant or place...'},
+    'search_section_restaurants': {'vi': 'Quán ăn PTC1', 'en': 'PTC1 Restaurants'},
+    'search_section_places': {'vi': 'Địa điểm trên bản đồ', 'en': 'Map Locations'},
     'search_location_hint': {'vi': 'Tìm địa điểm...', 'en': 'Search location...'},
     'radius_filter': {'vi': 'Chọn bán kính tìm quán', 'en': 'Select Search Radius'},
     'walking_route': {'vi': 'Chỉ đường đi bộ', 'en': 'Walking Route'},

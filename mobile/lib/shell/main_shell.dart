@@ -39,6 +39,19 @@ class _MainShellState extends State<MainShell> {
   double? _targetLat;
   double? _targetLon;
   Restaurant? _targetRestaurant;
+  int _routeRequestId = 0;
+
+  void _onNavigateToMap(double lat, double lon, [Restaurant? restaurant]) {
+    setState(() {
+      _targetLat = lat;
+      _targetLon = lon;
+      _targetRestaurant = restaurant;
+      _routeRequestId++;
+      _currentIndex = 2;
+    });
+    // Đóng toàn bộ các route phủ (SearchScreen, RestaurantDetailScreen...) để về thẳng MainShell
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
   static const _secureStorageKey = 'ptc1_mobile_auth_session';
   final _secureStorage = const FlutterSecureStorage();
@@ -178,14 +191,7 @@ class _MainShellState extends State<MainShell> {
         scrollController: _homeScrollController,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToExplore: () => setState(() => _currentIndex = 1),
-        onNavigateToMap: (lat, lon, [restaurant]) {
-          setState(() {
-            _targetLat = lat;
-            _targetLon = lon;
-            _targetRestaurant = restaurant;
-            _currentIndex = 2;
-          });
-        },
+        onNavigateToMap: _onNavigateToMap,
         onNavigateToAccount: () => setState(() => _currentIndex = 4),
       ),
 
@@ -196,14 +202,7 @@ class _MainShellState extends State<MainShell> {
         currentUser: _currentUser,
         scrollController: _exploreScrollController,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
-        onNavigateToMap: (lat, lon, [restaurant]) {
-          setState(() {
-            _targetLat = lat;
-            _targetLon = lon;
-            _targetRestaurant = restaurant;
-            _currentIndex = 2;
-          });
-        },
+        onNavigateToMap: _onNavigateToMap,
         onNavigateToAccount: () => setState(() => _currentIndex = 4),
       ),
 
@@ -214,6 +213,7 @@ class _MainShellState extends State<MainShell> {
         initialLat: _targetLat,
         initialLon: _targetLon,
         initialRestaurant: _targetRestaurant,
+        routeRequestId: _routeRequestId,
         currentUser: _currentUser,
         onRequireLogin: () {
           _openAuthModal(isRegister: false, showSkip: true);
