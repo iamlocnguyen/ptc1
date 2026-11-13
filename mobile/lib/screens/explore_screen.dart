@@ -344,14 +344,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
+                        colors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(22),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFFF6B6B).withOpacity(0.32),
+                          color: const Color(0xFF0F766E).withOpacity(0.32),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -408,7 +408,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 style: GoogleFonts.nunito(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
-                                  color: const Color(0xFFFF6B6B),
+                                  color: const Color(0xFF0F766E),
                                 ),
                               ),
                             ),

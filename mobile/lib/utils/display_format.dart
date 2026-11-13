@@ -186,6 +186,7 @@ class DisplayFormat {
     if (preferences == null || preferences.isEmpty) return tr('not_set');
     final labels = preferences.map((p) {
       switch (p.toLowerCase()) {
+        case 'clean_eating':
         case 'eat_clean':
           return tr('diet_eat_clean');
         case 'low_carb':
