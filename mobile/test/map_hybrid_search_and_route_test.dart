@@ -37,7 +37,7 @@ class MockHybridApiService extends ApiService {
   ];
 
   int walkingRouteCalls = 0;
-  int searchMapCalls = 0;
+  int reverseMapCalls = 0;
 
   @override
   Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 500}) async {
@@ -54,18 +54,9 @@ class MockHybridApiService extends ApiService {
   }
 
   @override
-  Future<List<GeocodePlace>> searchMap(String query) async {
-    searchMapCalls++;
-    if (query.toLowerCase().contains('nông nghiệp') || query.toLowerCase().contains('nong nghiep')) {
-      return [
-        GeocodePlace(
-          displayName: 'Học viện Nông nghiệp Việt Nam, Trâu Quỳ, Gia Lâm, Hà Nội',
-          latitude: 21.0046,
-          longitude: 105.9387,
-        ),
-      ];
-    }
-    return [];
+  Future<String> reverseMap(double lat, double lon) async {
+    reverseMapCalls++;
+    return 'Số 10 Đường Trâu Quỳ, Gia Lâm, Hà Nội';
   }
 
   @override
@@ -112,8 +103,8 @@ void main() {
     LocationService.debugProvider = null;
   });
 
-  group('MapScreen Hybrid Search & Auto-Routing Tests', () {
-    testWidgets('Guest (currentUser == null) search quán chỉ thấy quán isSponsor == true', (tester) async {
+  group('MapScreen Read-only Location Bar & Auto-Routing Tests', () {
+    testWidgets('Ô vị trí trên MapScreen là readOnly và hiển thị placeholder chọn vị trí', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -127,7 +118,7 @@ void main() {
           home: Scaffold(
             body: MapScreen(
               api: mockApi,
-              currentUser: null, // Khách vãng lai
+              currentUser: null,
               onRequireLogin: () {},
             ),
           ),
@@ -135,27 +126,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Nhập từ khóa 'bún' (khớp với Quán Thường id 102 nhưng isSponsor == false)
-      final searchField = find.byType(TextField);
-      expect(searchField, findsOneWidget);
-      await tester.enterText(searchField, 'bún');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+      final textFieldFinder = find.byType(TextField);
+      expect(textFieldFinder, findsOneWidget);
 
-      // Kết quả không được hiển thị quán không tài trợ (Quán 102) vì là Guest
-      expect(find.text('Bún Chả Cầu Cổng Trâu Quỳ'), findsNothing);
-
-      // Nhập từ khóa 'phở' (khớp với Quán Sponsor id 101 có isSponsor == true)
-      await tester.enterText(searchField, 'phở');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-
-      // Quán sponsor phải xuất hiện trong dropdown kết quả
-      expect(find.text('Phở Bò Gia Truyền Đặng Xá'), findsOneWidget);
-      expect(find.byIcon(Icons.storefront_rounded), findsOneWidget);
+      final textFieldWidget = tester.widget<TextField>(textFieldFinder);
+      // Xác nhận ô input không cho nhập bàn phím (readOnly == true)
+      expect(textFieldWidget.readOnly, isTrue);
+      expect(textFieldWidget.enableInteractiveSelection, isFalse);
+      expect(find.byIcon(Icons.location_on_rounded), findsWidgets);
     });
 
-    testWidgets('User đã đăng nhập search quán ăn và địa danh hiển thị cả 2 nhóm Hybrid', (tester) async {
+    testWidgets('Khi nhận initialRestaurant hoặc chọn quán, ô vị trí hiển thị tên quán', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -164,20 +145,16 @@ void main() {
       });
 
       final mockApi = MockHybridApiService();
-      final loggedInUser = RoleLoginResponse(
-        role: 'user',
-        id: 999,
-        email: 'test@example.com',
-        sessionId: 'sess_123',
-        accessToken: 'token_123',
-      );
+      final targetRestaurant = mockApi.mockRestaurants[0];
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: MapScreen(
               api: mockApi,
-              currentUser: loggedInUser,
+              initialLat: targetRestaurant.latitude,
+              initialLon: targetRestaurant.longitude,
+              initialRestaurant: targetRestaurant,
               onRequireLogin: () {},
             ),
           ),
@@ -185,22 +162,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tìm kiếm 'Bún chả' (Quán thường)
-      final searchField = find.byType(TextField);
-      await tester.enterText(searchField, 'bún chả');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      final textFieldFinder = find.byType(TextField);
+      final textFieldWidget = tester.widget<TextField>(textFieldFinder);
+
+      // Ô vị trí tự động hiển thị tên quán mục tiêu
+      expect(textFieldWidget.controller?.text, targetRestaurant.name);
+
+      // Nút xoá vị trí xuất hiện khi có nội dung
+      expect(find.byIcon(Icons.clear_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.clear_rounded));
       await tester.pumpAndSettle();
 
-      // Phải hiển thị quán bún chả khi đã đăng nhập
-      expect(find.text('Bún Chả Cầu Cổng Trâu Quỳ'), findsOneWidget);
-
-      // Tìm kiếm địa danh Nominatim 'Nông nghiệp'
-      await tester.enterText(searchField, 'Nông nghiệp');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-
-      // Hiển thị kết quả địa danh từ OpenStreetMap
-      expect(find.textContaining('Học viện Nông nghiệp'), findsOneWidget);
+      // Sau khi bấm xoá, ô vị trí trở về rỗng
+      expect(textFieldWidget.controller?.text, isEmpty);
     });
 
     testWidgets('MapScreen tự động kích hoạt _fetchWalkingRoute khi nhận routeRequestId mới', (tester) async {

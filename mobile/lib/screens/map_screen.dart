@@ -11,7 +11,6 @@ import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../widgets/restaurant_menu_widget.dart';
-import '../widgets/search_history_block.dart';
 
 class MapScreen extends StatefulWidget {
   final ApiService api;
@@ -99,8 +98,6 @@ class _MapScreenState extends State<MapScreen> {
   }
   late final MapController _mapController;
   final _searchCtrl = TextEditingController();
-  final FocusNode _searchFocusNode = FocusNode();
-  bool _showSearchHistory = false;
 
   // Quản lý TileProvider dùng chung, bật silenceExceptions = true để triệt tiêu ClientException ra console khi huỷ/lỗi tile mạng
   late final TileProvider _tileProvider = NetworkTileProvider(
@@ -181,8 +178,6 @@ class _MapScreenState extends State<MapScreen> {
   String? _userLocationName;
   bool _detectingLocation = false;
 
-  List<GeocodePlace> _places = [];
-  List<Restaurant> _matchedRestaurants = [];
   List<Restaurant> _nearbyRestaurants = [];
   List<Restaurant> _allRestaurants = [];
   Restaurant? _selectedRestaurant;
@@ -433,7 +428,7 @@ class _MapScreenState extends State<MapScreen> {
         onTap: () {
           setState(() {
             _selectedRestaurant = r;
-            _showSearchResults = false;
+            _searchCtrl.text = r.name;
             _sheetSize = 0.28;
           });
           _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
@@ -617,7 +612,6 @@ class _MapScreenState extends State<MapScreen> {
 
   bool _loading = false;
   String? _error;
-  bool _showSearchResults = false;
 
   // Trạng thái tìm đường đi bộ (Walking Route)
   List<LatLng> _routePoints = [];
@@ -778,7 +772,6 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     _draggableSheetController.dispose();
-    _searchFocusNode.dispose();
     _searchCtrl.dispose();
     _tileProvider.dispose();
     super.dispose();
@@ -800,9 +793,6 @@ class _MapScreenState extends State<MapScreen> {
         }
       }
     });
-    _searchFocusNode.addListener(() {
-      if (mounted) setState(() => _showSearchHistory = _searchFocusNode.hasFocus);
-    });
     _mapController = MapController();
     _loadAllRestaurants();
     if (widget.initialLat != null && widget.initialLon != null) {
@@ -810,6 +800,7 @@ class _MapScreenState extends State<MapScreen> {
       if (widget.initialRestaurant != null) {
         if (widget.currentUser != null || widget.initialRestaurant!.isSponsor) {
           _selectedRestaurant = widget.initialRestaurant;
+          _searchCtrl.text = widget.initialRestaurant!.name;
         }
       }
       _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
@@ -934,6 +925,7 @@ class _MapScreenState extends State<MapScreen> {
           _pinnedLocation = newPos;
         } else {
           _selectedRestaurant = widget.initialRestaurant;
+          _searchCtrl.text = widget.initialRestaurant!.name;
           // Nếu _pinnedLocation trước đó bị trùng với quán thì bỏ đi để tránh tự điều hướng về chính mình
           if (_pinnedLocation != null) {
             final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, newPos);
@@ -985,90 +977,6 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  String _normalizeQuery(String str) {
-    if (str.isEmpty) return '';
-    var result = str.toLowerCase();
-    const withDia = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
-    const withoutDia = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
-    for (int i = 0; i < withDia.length; i++) {
-      result = result.replaceAll(withDia[i], withoutDia[i]);
-    }
-    return result.replaceAll(RegExp(r'[^a-z0-9\s]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-  }
-
-  Future<void> _search() async {
-    final q = _searchCtrl.text.trim();
-    if (q.isEmpty) return;
-
-    final qNorm = _normalizeQuery(q);
-    final qLower = q.toLowerCase();
-
-    // 1. Tìm kiếm quán ăn PTC1 từ danh sách _allRestaurants (tuân thủ REQ-016: Guest chỉ tìm thấy quán isSponsor)
-    final candidateRestaurants = widget.currentUser == null
-        ? _allRestaurants.where((r) => r.isSponsor).toList()
-        : _allRestaurants;
-
-    final matched = candidateRestaurants.where((r) {
-      final nameNorm = _normalizeQuery(r.name);
-      final descNorm = _normalizeQuery(r.description ?? '');
-      final addrNorm = _normalizeQuery(r.address ?? '');
-      return nameNorm.contains(qNorm) ||
-          r.name.toLowerCase().contains(qLower) ||
-          descNorm.contains(qNorm) ||
-          addrNorm.contains(qNorm);
-    }).take(5).toList();
-
-    setState(() {
-      _loading = true;
-      _error = null;
-      _matchedRestaurants = matched;
-      _showSearchResults = true;
-    });
-
-    try {
-      final res = await widget.api.searchMap(q);
-      final inGiaLam = res.where((p) => isPointInGiaLam(LatLng(p.latitude, p.longitude))).toList();
-      if (mounted) {
-        setState(() {
-          _places = inGiaLam.isNotEmpty ? inGiaLam : res.take(5).toList();
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = formatErrorMessage(e);
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  void _selectRestaurantFromSearch(Restaurant r) {
-    _clearRoute();
-    final pos = LatLng(r.latitude, r.longitude);
-    setState(() {
-      _selectedRestaurant = r;
-      _pinnedLocation = null;
-      _showSearchResults = false;
-      _searchCtrl.text = r.name;
-      _currentCenter = pos;
-    });
-    _mapController.move(pos, 16.0);
-    _loadNearby(r.latitude, r.longitude);
-    if (_draggableSheetController.isAttached) {
-      _draggableSheetController.animateTo(
-        0.32,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    }
-  }
-
   Future<void> _onMapTap(LatLng point) async {
     if (_routePoints.isNotEmpty) {
       _clearRoute();
@@ -1087,7 +995,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() {
       _pinnedLocation = point;
       _selectedRestaurant = null;
-      _showSearchResults = false;
+      _searchCtrl.text = '${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}';
     });
 
     _loadNearby(point.latitude, point.longitude);
@@ -1099,32 +1007,7 @@ class _MapScreenState extends State<MapScreen> {
           _searchCtrl.text = addr;
         });
       }
-    } catch (_) {
-    }
-  }
-
-  void _selectPlace(GeocodePlace p) {
-    _clearRoute();
-    final pos = LatLng(p.latitude, p.longitude);
-    if (!isPointInGiaLam(pos)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('place_out_of_bounds_district')),
-          backgroundColor: const Color(0xFFE65100),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-    setState(() {
-      _pinnedLocation = pos;
-      _selectedRestaurant = null;
-      _matchedRestaurants = [];
-      _showSearchResults = false;
-      _searchCtrl.text = p.displayName;
-    });
-    _mapController.move(pos, 15.0);
-    _loadNearby(p.latitude, p.longitude);
+    } catch (_) {}
   }
 
 
@@ -1159,7 +1042,6 @@ class _MapScreenState extends State<MapScreen> {
                   onNavigateToMap: (lat, lon, [res]) {
                     setState(() {
                       _selectedRestaurant = res ?? r;
-                      _showSearchResults = false;
                     });
                     _mapController.move(LatLng(lat, lon), 16.0);
                   },
@@ -1570,24 +1452,19 @@ class _MapScreenState extends State<MapScreen> {
                       children: [
                         const Padding(
                           padding: EdgeInsets.only(left: 14, right: 10),
-                          child: Icon(Icons.search, color: Color(0xFF64748B), size: 22),
+                          child: Icon(Icons.location_on_rounded, color: Color(0xFF0F766E), size: 22),
                         ),
                         Expanded(
                           child: TextField(
                             controller: _searchCtrl,
-                            focusNode: _searchFocusNode,
+                            readOnly: true,
+                            enableInteractiveSelection: false,
                             style: GoogleFonts.nunito(
                               fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF1E293B),
                             ),
-                            decoration: InputDecoration(
-                              hintText: tr('map_search_hint'),
-                              hintStyle: GoogleFonts.nunito(
-                                color: const Color(0xFF94A3B8),
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            decoration: const InputDecoration(
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
                               focusedBorder: InputBorder.none,
@@ -1596,14 +1473,8 @@ class _MapScreenState extends State<MapScreen> {
                               filled: false,
                               fillColor: Colors.transparent,
                               isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                              contentPadding: EdgeInsets.symmetric(vertical: 12),
                             ),
-                            onSubmitted: (_) {
-                              if (_searchCtrl.text.trim().isNotEmpty) {
-                                SearchHistoryManager.add(_searchCtrl.text.trim());
-                              }
-                              _search();
-                            },
                           ),
                         ),
                         if (_searchCtrl.text.isNotEmpty)
@@ -1612,9 +1483,9 @@ class _MapScreenState extends State<MapScreen> {
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() {
-                                _places = [];
-                                _matchedRestaurants = [];
-                                _showSearchResults = false;
+                                _pinnedLocation = null;
+                                _selectedRestaurant = null;
+                                _clearRoute();
                               });
                             },
                           ),
@@ -1629,20 +1500,6 @@ class _MapScreenState extends State<MapScreen> {
                       ],
                     ),
                   ),
-
-                  if (_showSearchHistory && SearchHistoryManager.history.isNotEmpty)
-                    SearchHistoryBlock(
-                      onSelectQuery: (q) {
-                        _searchCtrl.text = q;
-                        _searchFocusNode.unfocus();
-                        _search();
-                      },
-                      onClear: () {
-                        setState(() {
-                          SearchHistoryManager.clear();
-                        });
-                      },
-                    ),
 
                   const SizedBox(height: 8),
 
@@ -1713,152 +1570,6 @@ class _MapScreenState extends State<MapScreen> {
                           );
                         }),
                       ],
-                    ),
-                  ),
-
-                  if (_showSearchResults && (_matchedRestaurants.isNotEmpty || _places.isNotEmpty || _loading))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Material(
-                        color: Colors.white,
-                        elevation: 4,
-                        shadowColor: Colors.black26,
-                        borderRadius: BorderRadius.circular(16),
-                        clipBehavior: Clip.antiAlias,
-                        child: Container(
-                          constraints: const BoxConstraints(maxHeight: 280),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: ListView(
-                            shrinkWrap: true,
-                            padding: EdgeInsets.zero,
-                          children: [
-                            if (_loading && _matchedRestaurants.isEmpty && _places.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Center(
-                                  child: SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0F766E)),
-                                  ),
-                                ),
-                              ),
-                            if (_matchedRestaurants.isNotEmpty) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                color: const Color(0xFFF0FDFA),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.storefront_rounded, size: 16, color: Color(0xFF0F766E)),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      tr('search_section_restaurants'),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: const Color(0xFF0F766E),
-                                        letterSpacing: 0.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ..._matchedRestaurants.map((r) => Material(
-                                color: Colors.transparent,
-                                child: ListTile(
-                                  dense: true,
-                                  leading: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFCCFBF1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(Icons.restaurant_rounded, color: Color(0xFF0F766E), size: 18),
-                                  ),
-                                  title: Text(
-                                    r.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5, color: const Color(0xFF1E293B)),
-                                  ),
-                                  subtitle: Text(
-                                    r.address ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B)),
-                                  ),
-                                  trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
-                                  onTap: () => _selectRestaurantFromSearch(r),
-                                ),
-                              )),
-                            ],
-                            if (_places.isNotEmpty) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                color: const Color(0xFFF8FAFC),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.map_rounded, size: 16, color: Color(0xFF64748B)),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      tr('search_section_places'),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: const Color(0xFF64748B),
-                                        letterSpacing: 0.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ..._places.map((p) => Material(
-                                color: Colors.transparent,
-                                child: ListTile(
-                                  dense: true,
-                                  leading: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(Icons.location_on_rounded, color: Color(0xFF64748B), size: 18),
-                                  ),
-                                  title: Text(
-                                    p.displayName,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.nunito(fontWeight: FontWeight.w600, fontSize: 13, color: const Color(0xFF334155)),
-                                  ),
-                                  subtitle: Text(
-                                    trArgs('coordinates_label', {
-                                      'lat': p.latitude.toStringAsFixed(4),
-                                      'lon': p.longitude.toStringAsFixed(4),
-                                    }),
-                                    style: GoogleFonts.nunito(fontSize: 11, color: const Color(0xFF94A3B8)),
-                                  ),
-                                  onTap: () => _selectPlace(p),
-                                ),
-                              )),
-                            ],
-                            if (!_loading && _matchedRestaurants.isEmpty && _places.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Center(
-                                  child: Text(
-                                    tr('search_no_results'),
-                                    style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
                     ),
                   ),
 

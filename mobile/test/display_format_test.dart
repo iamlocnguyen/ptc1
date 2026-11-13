@@ -67,7 +67,7 @@ void main() {
     test('dietaryLabel và allergyLabel xử lý danh sách rỗng và danh sách thật', () {
       expect(DisplayFormat.dietaryLabel(null), 'Chưa thiết lập');
       expect(DisplayFormat.dietaryLabel([]), 'Chưa thiết lập');
-      expect(DisplayFormat.dietaryLabel(['eat_clean', 'keto']), 'Ăn sạch (Eat Clean), Keto');
+      expect(DisplayFormat.dietaryLabel(['eat_clean', 'keto']), 'Ăn sạch, Keto');
 
       expect(DisplayFormat.allergyLabel(null), 'Không có dị ứng');
       expect(DisplayFormat.allergyLabel([]), 'Không có dị ứng');
