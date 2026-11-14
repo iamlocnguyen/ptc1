@@ -90,6 +90,12 @@ classDiagram
         +bool is_sponsor
         +float rating
         +Optional~float~ admin_rating
+        +str maps_url
+        +str coords_source
+        +int reviews_count
+        +Optional~bool~ is_open
+        +str open_status
+        +str open_status_raw
         +bool is_active
         +datetime created_at
         +datetime updated_at
@@ -225,6 +231,12 @@ classDiagram
         +bool is_sponsor
         +float rating
         +Optional~float~ admin_rating
+        +str maps_url
+        +str coords_source
+        +int reviews_count
+        +Optional~bool~ is_open
+        +str open_status
+        +str open_status_raw
         +bool is_active
     }
 
@@ -241,6 +253,12 @@ classDiagram
         +bool is_sponsor
         +float rating
         +Optional~float~ admin_rating
+        +str maps_url
+        +str coords_source
+        +int reviews_count
+        +Optional~bool~ is_open
+        +str open_status
+        +str open_status_raw
         +bool is_active
         +datetime created_at
         +datetime updated_at
@@ -390,6 +408,12 @@ classDiagram
   - `+open_time, close_time: time`: Giờ mở cửa và đóng cửa (`HH:MM`).
   - `+service_licenses: List[str]`: **Mảng Giấy phép dịch vụ:** PostgreSQL `ARRAY(Text)` + GIN Index (ATTP, PCCC, GPKD...).
   - `+is_sponsor: bool`: **Cờ Nhà tài trợ:** Quán được ưu tiên hiển thị lên đầu kết quả tìm kiếm.
+  - `+maps_url: str`: Đường dẫn Google Maps của quán ăn.
+  - `+coords_source: str`: Nguồn dữ liệu tọa độ (place...).
+  - `+reviews_count: int`: Số lượng đánh giá trên Google Maps (Check >= 0).
+  - `+is_open: bool`: Trạng thái mở cửa crawler (snapshot).
+  - `+open_status: str`: Trạng thái mở cửa (open / closed).
+  - `+open_status_raw: str`: Chuỗi trạng thái mở cửa gốc.
   - `+is_active: bool`: Trạng thái hoạt động.
 
 #### `Category` (`server/app/models/category.py`)

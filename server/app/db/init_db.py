@@ -99,6 +99,22 @@ def apply_schema_patches(conn) -> None:
             END IF;
         END $$;
     """))
+
+    # --- TASK-042: Bổ sung 6 cột metadata crawler Google Maps cho bảng restaurants ---
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS maps_url TEXT;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS coords_source VARCHAR(50);"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS reviews_count INTEGER NOT NULL DEFAULT 0;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS is_open BOOLEAN;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS open_status VARCHAR(100);"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS open_status_raw TEXT;"))
+    conn.execute(text("""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_restaurant_reviews_count') THEN
+                ALTER TABLE restaurants ADD CONSTRAINT ck_restaurant_reviews_count CHECK (reviews_count >= 0);
+            END IF;
+        END $$;
+    """))
     conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS spicy_level SMALLINT NOT NULL DEFAULT 0;"))
     conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS dietary_tags TEXT[] NOT NULL DEFAULT '{}';"))
     conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS meal_types TEXT[] NOT NULL DEFAULT '{}';"))
@@ -385,5 +401,6 @@ def init_database() -> None:
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
             InitialSeedService.sync_restaurant_ratings(db)
+            InitialSeedService.sync_restaurant_metadata(db)
             IngredientSeedService.seed_master_ingredients(db)
             RestaurantMenuAlignService.align_menus_for_all_restaurants(db)

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, time
 from typing import Any, Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column
+from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column, Integer
 from sqlalchemy.dialects.postgresql import ARRAY
 from geoalchemy2 import Geography
 from sqlmodel import Field, Relationship
@@ -19,6 +19,7 @@ class Restaurant(Base, table=True):
         CheckConstraint("longitude >= -180.0 AND longitude <= 180.0", name="ck_restaurant_longitude"),
         CheckConstraint("rating IS NULL OR (rating >= 0.0 AND rating <= 5.0)", name="ck_restaurant_rating"),
         CheckConstraint("admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0)", name="ck_restaurant_admin_rating"),
+        CheckConstraint("reviews_count >= 0", name="ck_restaurant_reviews_count"),
         Index("ix_restaurants_lat_lon", "latitude", "longitude"),
         Index("ix_restaurants_is_sponsor", "is_sponsor"),
         Index("ix_restaurants_service_licenses_gin", "service_licenses", postgresql_using="gin"),
@@ -45,6 +46,30 @@ class Restaurant(Base, table=True):
     admin_rating: Optional[float] = Field(
         default=None,
         sa_column=Column(Float, nullable=True),
+    )
+    maps_url: Optional[str] = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
+    )
+    coords_source: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(50), nullable=True),
+    )
+    reviews_count: int = Field(
+        default=0,
+        sa_column=Column(Integer, nullable=False, server_default="0"),
+    )
+    is_open: Optional[bool] = Field(
+        default=None,
+        sa_column=Column(Boolean, nullable=True),
+    )
+    open_status: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(100), nullable=True),
+    )
+    open_status_raw: Optional[str] = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
     )
     is_active: bool = Field(default=True, sa_column=Column(Boolean, default=True, nullable=False))
     created_at: datetime = Field(

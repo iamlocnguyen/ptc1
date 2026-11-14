@@ -22,6 +22,12 @@ export interface Restaurant {
   is_sponsor?: boolean;
   rating?: number | null;
   admin_rating?: number | null;
+  maps_url?: string | null;
+  coords_source?: string | null;
+  reviews_count?: number;
+  is_open?: boolean | null;
+  open_status?: string | null;
+  open_status_raw?: string | null;
   is_active: boolean;
   distance_meters?: number | null;
   distance_km?: number | null;

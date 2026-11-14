@@ -17,6 +17,12 @@ class Restaurant {
   final double? distanceMeters;
   final double? distanceKm;
   final List<String> serviceLicenses;
+  final String? mapsUrl;
+  final String? coordsSource;
+  final int reviewsCount;
+  final bool? isOpen;
+  final String? openStatus;
+  final String? openStatusRaw;
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
@@ -43,6 +49,12 @@ class Restaurant {
     this.distanceMeters,
     this.distanceKm,
     this.serviceLicenses = const [],
+    this.mapsUrl,
+    this.coordsSource,
+    this.reviewsCount = 0,
+    this.isOpen,
+    this.openStatus,
+    this.openStatusRaw,
     this.recommendation,
   });
 
@@ -81,6 +93,12 @@ class Restaurant {
       distanceMeters: distM,
       distanceKm: distKm,
       serviceLicenses: licensesList,
+      mapsUrl: json['maps_url'] as String?,
+      coordsSource: json['coords_source'] as String?,
+      reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
+      isOpen: json['is_open'] as bool?,
+      openStatus: json['open_status'] as String?,
+      openStatusRaw: json['open_status_raw'] as String?,
       recommendation: json['recommendation'] != null && json['recommendation'] is Map
           ? RestaurantRecommendation.fromJson(json['recommendation'] as Map<String, dynamic>)
           : null,

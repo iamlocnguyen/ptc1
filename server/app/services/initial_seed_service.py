@@ -199,12 +199,19 @@ class InitialSeedService:
     def get_json_data_path() -> Path:
         """Tìm đường dẫn tới file dữ liệu JSON ẩm thực Gia Lâm."""
         base_dir = Path(__file__).resolve().parent.parent.parent.parent
+        # Ưu tiên file root quan_an_Gia_Lam_Ha_Noi_full.json nếu có
+        root_path = base_dir / "quan_an_Gia_Lam_Ha_Noi_full.json"
+        if root_path.exists():
+            return root_path
         json_path = base_dir / "scripts" / "quan_an_Gia_Lam_Ha_Noi_full.json"
-        if not json_path.exists():
-            # Thử đường dẫn tương đối từ working directory
-            alt = Path("scripts/quan_an_Gia_Lam_Ha_Noi_full.json")
-            if alt.exists():
-                return alt
+        if json_path.exists():
+            return json_path
+        alt = Path("quan_an_Gia_Lam_Ha_Noi_full.json")
+        if alt.exists():
+            return alt
+        alt_scripts = Path("scripts/quan_an_Gia_Lam_Ha_Noi_full.json")
+        if alt_scripts.exists():
+            return alt_scripts
         return json_path
 
     @staticmethod
@@ -333,6 +340,18 @@ class InitialSeedService:
                 except (ValueError, TypeError):
                     parsed_rating = None
 
+            # Lấy metadata crawler mới từ JSON
+            maps_url = item.get("maps_url") or None
+            coords_source = item.get("coords_source") or None
+            try:
+                raw_rev = item.get("reviews_count")
+                reviews_count = max(int(raw_rev), 0) if raw_rev is not None else 0
+            except (ValueError, TypeError):
+                reviews_count = 0
+            is_open = item.get("is_open") if isinstance(item.get("is_open"), bool) else None
+            open_status = item.get("open_status") or None
+            open_status_raw = item.get("open_status_raw") or None
+
             # Tạo đối tượng Restaurant (cột location là GENERATED ALWAYS từ lat/lon)
             restaurant = Restaurant(
                 name=name,
@@ -346,6 +365,12 @@ class InitialSeedService:
                 service_licenses=licenses,
                 is_sponsor=is_sponsor,
                 rating=parsed_rating,
+                maps_url=maps_url,
+                coords_source=coords_source,
+                reviews_count=reviews_count,
+                is_open=is_open,
+                open_status=open_status,
+                open_status_raw=open_status_raw,
             )
             db.add(restaurant)
             db.flush()
@@ -475,5 +500,141 @@ class InitialSeedService:
             logger.info("Đồng bộ rating quán ăn hoàn tất: %d matched, %d updated.", matched_count, updated_count)
         else:
             logger.debug("Rating quán ăn đã được đồng bộ từ trước (idempotent): %d matched.", matched_count)
+
+        return {"total": len(items), "matched": matched_count, "updated": updated_count}
+
+    @staticmethod
+    def sync_restaurant_metadata(db: Session) -> Dict[str, int]:
+        """
+        Đồng bộ toàn bộ metadata từ file JSON mới (maps_url, coords_source, reviews_count,
+        is_open, open_status, open_status_raw, rating) vào CSDL PostgreSQL hiện tại.
+        - Khớp quán theo maps_url, tên chuẩn hóa hoặc khoảng cách tọa độ.
+        - Idempotent: Chỉ UPDATE khi dữ liệu thực sự thay đổi.
+        - BẢO TOÀN DỮ LIỆU USER & DISHES: Tuyệt đối không thay đổi admin_rating, is_sponsor, is_active,
+          dishes, users hay bất kỳ bảng nào khác.
+        """
+        json_path = InitialSeedService.get_json_data_path()
+        if not json_path.exists():
+            logger.warning("Không tìm thấy file JSON ẩm thực tại %s để đồng bộ metadata.", json_path)
+            return {"total": 0, "matched": 0, "updated": 0}
+
+        try:
+            with open(json_path, encoding="utf-8") as f:
+                items = json.load(f)
+        except Exception as err:
+            logger.error("Lỗi khi đọc file JSON đồng bộ metadata: %s", err)
+            return {"total": 0, "matched": 0, "updated": 0}
+
+        db_restaurants = db.query(Restaurant).all()
+        if not db_restaurants:
+            return {"total": len(items), "matched": 0, "updated": 0}
+
+        def _normalize_name(s: str) -> str:
+            s = unicodedata.normalize("NFKD", (s or "").lower())
+            s = "".join(c for c in s if not unicodedata.combining(c)).replace("đ", "d")
+            return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+        matched_count = 0
+        updated_count = 0
+
+        for r in db_restaurants:
+            r_norm = _normalize_name(r.name)
+            target_item = None
+
+            # 1. Khớp theo maps_url nếu r đã có
+            if getattr(r, "maps_url", None):
+                for it in items:
+                    if it.get("maps_url") and it["maps_url"] == r.maps_url:
+                        target_item = it
+                        break
+
+            # 2. Khớp theo tên chuẩn hóa
+            if not target_item:
+                for it in items:
+                    it_norm = _normalize_name(it.get("name", ""))
+                    if it_norm and (it_norm == r_norm or it_norm in r_norm or r_norm in it_norm):
+                        target_item = it
+                        break
+
+            # 3. Dự phòng: Khớp theo khoảng cách tọa độ gần nhất (bán kính <= 150m)
+            if not target_item:
+                min_dist = 999999.0
+                best_it = None
+                for it in items:
+                    try:
+                        it_lat = float(it.get("latitude", 0))
+                        it_lon = float(it.get("longitude", 0))
+                    except (ValueError, TypeError):
+                        continue
+                    d = math.hypot((it_lat - r.latitude) * 111000, (it_lon - r.longitude) * 100000)
+                    if d <= 150 and d < min_dist:
+                        min_dist = d
+                        best_it = it
+                if best_it:
+                    target_item = best_it
+
+            if target_item:
+                matched_count += 1
+                row_changed = False
+
+                # maps_url
+                new_maps = target_item.get("maps_url") or None
+                if new_maps and r.maps_url != new_maps:
+                    r.maps_url = new_maps
+                    row_changed = True
+
+                # coords_source
+                new_coords = target_item.get("coords_source") or None
+                if new_coords and r.coords_source != new_coords:
+                    r.coords_source = new_coords
+                    row_changed = True
+
+                # reviews_count
+                if target_item.get("reviews_count") is not None:
+                    try:
+                        new_rev = max(int(target_item["reviews_count"]), 0)
+                        if r.reviews_count != new_rev:
+                            r.reviews_count = new_rev
+                            row_changed = True
+                    except (ValueError, TypeError):
+                        pass
+
+                # is_open
+                if target_item.get("is_open") is not None:
+                    new_open = bool(target_item["is_open"])
+                    if r.is_open != new_open:
+                        r.is_open = new_open
+                        row_changed = True
+
+                # open_status
+                new_open_status = target_item.get("open_status") or None
+                if new_open_status and r.open_status != new_open_status:
+                    r.open_status = new_open_status
+                    row_changed = True
+
+                # open_status_raw
+                new_raw_status = target_item.get("open_status_raw") or None
+                if new_raw_status and r.open_status_raw != new_raw_status:
+                    r.open_status_raw = new_raw_status
+                    row_changed = True
+
+                # rating
+                if target_item.get("rating") is not None:
+                    try:
+                        val = round(float(target_item["rating"]), 1)
+                        if 0.0 <= val <= 5.0 and r.rating != val:
+                            r.rating = val
+                            row_changed = True
+                    except (ValueError, TypeError):
+                        pass
+
+                if row_changed:
+                    updated_count += 1
+
+        if updated_count > 0:
+            db.commit()
+            logger.info("Đồng bộ metadata quán ăn hoàn tất: %d matched, %d updated.", matched_count, updated_count)
+        else:
+            logger.debug("Metadata quán ăn đã được đồng bộ từ trước (idempotent): %d matched.", matched_count)
 
         return {"total": len(items), "matched": matched_count, "updated": updated_count}

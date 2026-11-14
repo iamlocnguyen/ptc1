@@ -34,6 +34,12 @@ class RestaurantBase(BaseModel):
     is_sponsor: bool = Field(False, description="Đánh dấu quán ăn là nhà tài trợ")
     rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá chất lượng quán ăn (0.0 đến 5.0)")
     admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá thẩm định của Quản trị viên (0.0 đến 5.0)")
+    maps_url: Optional[str] = Field(None, description="Đường dẫn Google Maps của quán ăn")
+    coords_source: Optional[str] = Field(None, max_length=50, description="Nguồn dữ liệu tọa độ")
+    reviews_count: int = Field(0, ge=0, description="Số lượng lượt đánh giá trên Google Maps")
+    is_open: Optional[bool] = Field(None, description="Trạng thái mở cửa hiện thời")
+    open_status: Optional[str] = Field(None, max_length=100, description="Mô tả trạng thái mở cửa")
+    open_status_raw: Optional[str] = Field(None, description="Chuỗi trạng thái mở cửa gốc")
 
     @field_validator("name")
     @classmethod
@@ -93,6 +99,12 @@ class RestaurantUpdate(BaseModel):
     is_sponsor: Optional[bool] = Field(None, description="Đánh dấu quán ăn là nhà tài trợ")
     rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá chất lượng quán ăn (0.0 đến 5.0)")
     admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá thẩm định của Quản trị viên (0.0 đến 5.0)")
+    maps_url: Optional[str] = Field(None, description="Đường dẫn Google Maps của quán ăn")
+    coords_source: Optional[str] = Field(None, max_length=50, description="Nguồn dữ liệu tọa độ")
+    reviews_count: Optional[int] = Field(None, ge=0, description="Số lượng lượt đánh giá trên Google Maps")
+    is_open: Optional[bool] = Field(None, description="Trạng thái mở cửa hiện thời")
+    open_status: Optional[str] = Field(None, max_length=100, description="Mô tả trạng thái mở cửa")
+    open_status_raw: Optional[str] = Field(None, description="Chuỗi trạng thái mở cửa gốc")
     is_active: Optional[bool] = Field(None, description="Trạng thái hoạt động")
 
     @field_validator("name")

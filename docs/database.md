@@ -72,6 +72,12 @@ erDiagram
         boolean is_sponsor "Nhà tài trợ (Default: false, Index)"
         float rating "Điểm đánh giá chất lượng 0.0-5.0 (Nullable)"
         float admin_rating "Điểm Admin thẩm định 0.0-5.0 (Nullable)"
+        string maps_url "Đường dẫn Google Maps (Nullable)"
+        string coords_source "Nguồn dữ liệu tọa độ (Nullable)"
+        int reviews_count "Số lượng lượt đánh giá (Default: 0, Check >= 0)"
+        boolean is_open "Trạng thái mở cửa crawler (Nullable)"
+        string open_status "Mô tả trạng thái mở cửa (Nullable)"
+        string open_status_raw "Chuỗi trạng thái mở cửa gốc (Nullable)"
         boolean is_active "Trạng thái hoạt động (Default: true)"
         timestamp created_at "Thời điểm tạo quán (UTC)"
         geography location "PostGIS POINT(SRID 4326) - Cột tính toán tự động"
@@ -275,6 +281,12 @@ Model ORM: `server/app/models/restaurant.py`.
 | `is_sponsor` | `BOOLEAN` | `NOT NULL`, Default: `FALSE`, `INDEX` | Đánh dấu quán là nhà tài trợ (ưu tiên hiển thị) |
 | `rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (rating IS NULL OR (rating >= 0.0 AND rating <= 5.0))` | Điểm đánh giá chất lượng quán ăn (0.0 - 5.0, NULL nếu chưa có) |
 | `admin_rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0))` | Điểm đánh giá thẩm định của Quản trị viên (0.0 - 5.0, NULL nếu chưa có) |
+| `maps_url` | `TEXT` | `NULLABLE`, Default: `NULL` | Đường dẫn Google Maps của quán ăn |
+| `coords_source` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Nguồn dữ liệu tọa độ (place, etc.) |
+| `reviews_count` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (reviews_count >= 0)` | Số lượng lượt đánh giá trên Google Maps |
+| `is_open` | `BOOLEAN` | `NULLABLE`, Default: `NULL` | Trạng thái mở cửa hiện thời từ crawler |
+| `open_status` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Mô tả trạng thái mở cửa (open / closed) |
+| `open_status_raw` | `TEXT` | `NULLABLE`, Default: `NULL` | Chuỗi trạng thái mở cửa gốc (vd: "Đang mở cửa · Đóng cửa vào 23:00") |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Ngày tạo quán |
 | `location` | `GEOGRAPHY(POINT, 4326)` | `GENERATED ALWAYS AS (...) STORED`, `SPATIAL INDEX` | Tọa độ PostGIS phục vụ tìm quán lân cận |
 
@@ -589,6 +601,12 @@ CREATE TABLE IF NOT EXISTS restaurants (
     close_time TIME DEFAULT NULL,
     rating DOUBLE PRECISION DEFAULT NULL,
     admin_rating DOUBLE PRECISION DEFAULT NULL,
+    maps_url TEXT DEFAULT NULL,
+    coords_source VARCHAR(50) DEFAULT NULL,
+    reviews_count INTEGER NOT NULL DEFAULT 0,
+    is_open BOOLEAN DEFAULT NULL,
+    open_status VARCHAR(100) DEFAULT NULL,
+    open_status_raw TEXT DEFAULT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     location GEOGRAPHY(POINT, 4326) GENERATED ALWAYS AS (
@@ -597,7 +615,8 @@ CREATE TABLE IF NOT EXISTS restaurants (
     CONSTRAINT ck_restaurant_latitude CHECK (latitude >= -90.0 AND latitude <= 90.0),
     CONSTRAINT ck_restaurant_longitude CHECK (longitude >= -180.0 AND longitude <= 180.0),
     CONSTRAINT ck_restaurant_rating CHECK (rating IS NULL OR (rating >= 0.0 AND rating <= 5.0)),
-    CONSTRAINT ck_restaurant_admin_rating CHECK (admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0))
+    CONSTRAINT ck_restaurant_admin_rating CHECK (admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0)),
+    CONSTRAINT ck_restaurant_reviews_count CHECK (reviews_count >= 0)
 );
 
 CREATE INDEX IF NOT EXISTS ix_restaurants_lat_lon ON restaurants (latitude, longitude);
