@@ -250,9 +250,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  _currentWeather != null
-                                      ? '${_currentWeather!.temperature.round()}°C • ${DisplayFormat.weatherDescription(_currentWeather!.description)}'
-                                      : tr('explore_subtitle_default'),
+                                  tr('explore_subtitle_default'),
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
