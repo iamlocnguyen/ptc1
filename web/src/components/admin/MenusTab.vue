@@ -8,6 +8,7 @@ import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import IngredientInput from '../common/IngredientInput.vue';
+import ImageUploadInput from '../common/ImageUploadInput.vue';
 import {
   Plus,
   Search,
@@ -732,12 +733,11 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Đường dẫn ảnh món (Image URL)</label>
-          <input
+          <ImageUploadInput
             v-model="newDishImageUrl"
-            type="url"
-            class="form-input"
-            placeholder="https://..."
+            label="Đường dẫn ảnh món (Image URL)"
+            placeholder="https://... hoặc tải ảnh từ thiết bị"
+            :disabled="newDishSaving"
           />
         </div>
 
@@ -872,11 +872,11 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Đường dẫn ảnh món (Image URL)</label>
-          <input
+          <ImageUploadInput
             v-model="editDishImageUrl"
-            type="url"
-            class="form-input"
+            label="Đường dẫn ảnh món (Image URL)"
+            placeholder="https://... hoặc tải ảnh từ thiết bị"
+            :disabled="editDishSaving"
           />
         </div>
 

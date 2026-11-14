@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/favorite_restaurants_service.dart';
+import '../services/favorite_dishes_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
@@ -33,6 +35,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   late TabController _tabController;
   late Restaurant _res;
   List<Dish> _dishes = [];
+  Set<int> _favDishIds = {};
   bool _loading = false;
   bool _isSaved = false;
 
@@ -43,6 +46,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
+    FavoriteDishesService().addListener(_onFavDishesChanged);
     _res = widget.restaurant ??
         Restaurant(
           id: 1,
@@ -52,16 +56,42 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           isSponsor: true,
           rating: 4.7,
         );
+    if (widget.currentUser != null) {
+      FavoriteRestaurantsService().isFavorite(widget.currentUser!.id, _res.id).then((val) {
+        if (mounted) setState(() => _isSaved = val);
+      });
+      _loadFavDishes();
+    }
     _loadDishes();
+  }
+
+  void _onFavDishesChanged() {
+    if (widget.currentUser != null && mounted) {
+      _loadFavDishes();
+    }
+  }
+
+  Future<void> _loadFavDishes() async {
+    if (widget.currentUser == null) return;
+    final favs = await FavoriteDishesService().getFavorites(
+      widget.currentUser!.id,
+      api: widget.api,
+    );
+    if (mounted) {
+      setState(() {
+        _favDishIds = favs.map((f) => f.dishId).toSet();
+      });
+    }
   }
 
   @override
   void dispose() {
+    FavoriteDishesService().removeListener(_onFavDishesChanged);
     _tabController.dispose();
     super.dispose();
   }
 
-  void _toggleSave() {
+  void _toggleSave() async {
     if (widget.currentUser == null) {
       showDialog(
         context: context,
@@ -102,13 +132,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       );
       return;
     }
-    setState(() => _isSaved = !_isSaved);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
-        duration: const Duration(seconds: 1),
-      ),
-    );
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, _res);
+    if (!mounted) return;
+    setState(() => _isSaved = isAdded);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
+          duration: const Duration(seconds: 1),
+        ),
+      );
   }
 
   Future<void> _loadDishes() async {
@@ -179,42 +213,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             ),
                             child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF1E293B)),
                           ),
-                        ),
-                      ),
-                      // Nút Share & Heart bên phải
-                      Positioned(
-                        top: 40,
-                        right: 16,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.9),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.share_outlined, size: 20, color: Color(0xFF1E293B)),
-                            ),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              key: const ValueKey('btn_detail_bookmark_top'),
-                              onTap: _toggleSave,
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.9),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  _isSaved ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
-                                  size: 20,
-                                  color: _isSaved ? kPrimaryTeal : const Color(0xFF1E293B),
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                       // Badge ảnh quán thực tế
@@ -504,23 +502,27 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       onPressed: _toggleSave,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: kPrimaryTeal,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                            size: 18,
-                            color: kPrimaryTeal,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _isSaved ? tr('saved_place') : tr('save_place'),
-                            style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              size: 18,
+                              color: kPrimaryTeal,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _isSaved ? tr('saved_place') : tr('save_place'),
+                              style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -547,19 +549,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kPrimaryTeal,
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
-                          const SizedBox(width: 6),
-                          Text(
-                            tr('directions_to'),
-                            style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
-                          ),
-                        ],
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text(
+                              tr('directions_to'),
+                              style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -690,6 +696,35 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                 fontWeight: FontWeight.w900,
                 color: const Color(0xFF0F2423),
               ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              icon: Icon(
+                _favDishIds.contains(dish.id) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                color: _favDishIds.contains(dish.id) ? Colors.red : const Color(0xFF94A3B8),
+                size: 22,
+              ),
+              onPressed: () async {
+                if (widget.currentUser == null) {
+                  widget.onRequireLogin?.call();
+                  return;
+                }
+                final isAdded = await FavoriteDishesService().toggleFavorite(
+                  widget.currentUser!.id,
+                  dish,
+                  api: widget.api,
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context)
+                    ..clearSnackBars()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav')),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                }
+              },
             ),
           ],
         ),

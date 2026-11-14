@@ -64,17 +64,29 @@ def test_find_nearby_restaurants_within_radius(client: TestClient):
         },
     )
 
-    # Khách đứng ở Hồ Hoàn Kiếm, tìm quán trong bán kính 3.0 km
+    # Khách đứng ở Hồ Hoàn Kiếm, tìm quán trong bán kính 3000 mét (hoặc 3.0 km)
     response = client.get(
         "/api/v1/restaurants/nearby",
         params={
             "lat": 21.0287,
             "lon": 105.8523,
-            "radius_km": 3.0,
+            "radius": 3000,
         },
     )
     assert response.status_code == status.HTTP_200_OK
     items = response.json()
+
+    # Thử gọi bằng đơn vị km (radius=3.0) -> kết quả cũng phải tương đương
+    response_km = client.get(
+        "/api/v1/restaurants/nearby",
+        params={
+            "lat": 21.0287,
+            "lon": 105.8523,
+            "radius": 3.0,
+        },
+    )
+    assert response_km.status_code == status.HTTP_200_OK
+    assert len(response_km.json()) == 2
 
     # Chỉ có 2 quán tại Hà Nội nằm trong bán kính 3km
     assert len(items) == 2
@@ -95,7 +107,7 @@ def test_find_nearby_restaurants_empty_when_out_of_range(client: TestClient):
         params={
             "lat": 8.6000,
             "lon": 104.7000,
-            "radius_km": 5.0,
+            "radius": 5000,
         },
     )
     assert response.status_code == status.HTTP_200_OK
@@ -151,7 +163,7 @@ def test_nearby_restaurants_include_hours(client: TestClient):
         params={
             "lat": 21.0340,
             "lon": 105.8510,
-            "radius_km": 1.0,
+            "radius": 1000,
         },
     )
     assert response.status_code == status.HTTP_200_OK

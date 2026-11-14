@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/favorite_dishes_service.dart';
+import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
@@ -37,6 +39,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   List<Category> _categories = [];
   List<Dish> _dishes = [];
   Set<int> _favouriteDishIds = {};
+  bool _isRestaurantSaved = false;
   int? _selectedCategoryId;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -46,12 +49,68 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   @override
   void initState() {
     super.initState();
+    FavoriteDishesService().addListener(_onFavDishesChanged);
+    FavoriteRestaurantsService().addListener(_onFavRestaurantsChanged);
+    _checkRestaurantSaved();
     _loadMenu();
     _loadUserFavourites();
   }
 
+  void _onFavDishesChanged() {
+    if (widget.currentUser != null && mounted) {
+      FavoriteDishesService().getFavorites(widget.currentUser!.id).then((favs) {
+        if (mounted) {
+          setState(() {
+            _favouriteDishIds = favs.map((f) => f.dishId).toSet();
+          });
+        }
+      });
+    }
+  }
+
+  void _onFavRestaurantsChanged() {
+    if (widget.currentUser != null && mounted) {
+      _checkRestaurantSaved();
+    }
+  }
+
+  Future<void> _checkRestaurantSaved() async {
+    if (widget.currentUser == null) return;
+    final isSaved = await FavoriteRestaurantsService().isFavorite(
+      widget.currentUser!.id,
+      widget.restaurant.id,
+    );
+    if (mounted) {
+      setState(() => _isRestaurantSaved = isSaved);
+    }
+  }
+
+  Future<void> _toggleSaveRestaurant() async {
+    if (widget.currentUser == null) {
+      widget.onRequireLogin();
+      return;
+    }
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
+      widget.currentUser!.id,
+      widget.restaurant,
+    );
+    if (mounted) {
+      setState(() => _isRestaurantSaved = isAdded);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(isAdded ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+    }
+  }
+
   @override
   void dispose() {
+    FavoriteDishesService().removeListener(_onFavDishesChanged);
+    FavoriteRestaurantsService().removeListener(_onFavRestaurantsChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -82,9 +141,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   }
 
   Future<void> _loadUserFavourites() async {
-    if (widget.currentUser == null || widget.currentUser!.role != 'user') return;
+    if (widget.currentUser == null) return;
     try {
-      final favs = await widget.api.getUserFavourites(widget.currentUser!.id);
+      final favs = await FavoriteDishesService().getFavorites(
+        widget.currentUser!.id,
+        api: widget.api,
+      );
       if (mounted) {
         setState(() {
           _favouriteDishIds = favs.map((f) => f.dishId).toSet();
@@ -94,7 +156,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   }
 
   Future<void> _toggleFavourite(Dish dish) async {
-    if (widget.currentUser == null || widget.currentUser!.role != 'user') {
+    if (widget.currentUser == null) {
       // Auth Gate: Yêu cầu đăng nhập
       showDialog(
         context: context,
@@ -136,31 +198,30 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       return;
     }
 
-    final isFav = _favouriteDishIds.contains(dish.id);
     try {
-      if (isFav) {
-        await widget.api.removeFavouriteDish(widget.currentUser!.id, dish.id);
-        if (!mounted) return;
-        setState(() => _favouriteDishIds.remove(dish.id));
-        ScaffoldMessenger.of(context).showSnackBar(
+      final isAdded = await FavoriteDishesService().toggleFavorite(
+        widget.currentUser!.id,
+        dish,
+        api: widget.api,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (isAdded) {
+          _favouriteDishIds.add(dish.id);
+        } else {
+          _favouriteDishIds.remove(dish.id);
+        }
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
           SnackBar(
-            content: Text(tr('dish_removed_fav')),
+            content: Text(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav')),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 1),
           ),
         );
-      } else {
-        await widget.api.addFavouriteDish(widget.currentUser!.id, dish.id);
-        if (!mounted) return;
-        setState(() => _favouriteDishIds.add(dish.id));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('dish_added_fav')),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
-      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -727,29 +788,41 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           '• ${DisplayFormat.distanceDisplay(widget.restaurant.distanceKm, distanceMeters: widget.restaurant.distanceMeters)}',
                           style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
                         ),
-                      const Spacer(),
-                      if (widget.restaurant.isSponsor) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(6),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          reverse: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.restaurant.isSponsor) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              for (final license in widget.restaurant.serviceLicenses) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE6F4F1),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text('🛡️ $license', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kPrimaryTeal)),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                            ],
                           ),
-                          child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
                         ),
-                        const SizedBox(width: 4),
-                      ],
-                      for (final license in widget.restaurant.serviceLicenses) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE6F4F1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text('🛡️ $license', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kPrimaryTeal)),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
+                      ),
                     ],
                   ),
                 ],
@@ -1161,19 +1234,15 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
-                    icon: const Icon(Icons.favorite_border_rounded, size: 18),
+                    icon: Icon(
+                      _isRestaurantSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                      size: 18,
+                    ),
                     label: Text(
-                      tr('save_place'),
+                      _isRestaurantSaved ? tr('saved_place') : tr('save_place'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(tr('saved_restaurant_fav')),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    },
+                    onPressed: _toggleSaveRestaurant,
                   ),
                 ),
                 const SizedBox(width: 12),

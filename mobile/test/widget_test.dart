@@ -537,7 +537,7 @@ void main() {
 
     expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
     expect(find.byIcon(Icons.tune), findsOneWidget);
-    expect(find.byIcon(Icons.search), findsWidgets);
+    expect(find.byIcon(Icons.location_on_rounded), findsWidgets);
   });
 
   testWidgets('Kiểm thử Chỉ đường đi bộ trên MapScreen hiển thị nút và banner', (WidgetTester tester) async {

@@ -119,14 +119,12 @@ def delete_restaurant(
 # ==============================================================================
 
 # [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/restaurants/nearby?lat=21.0046&lon=105.9387&radius_km=3.0&skip=0&limit=50
+# GET http://localhost:8001/api/v1/restaurants/nearby?lat=21.0046&lon=105.9387&radius=2000
 # Headers: (Không yêu cầu)
 # Đầu vào (Query Params):
-#   - lat       : 21.0046 (float -90 đến 90, bắt buộc)
-#   - lon       : 105.9387 (float -180 đến 180, bắt buộc)
-#   - radius_km : 3.0    (float > 0 đến 100, default: 5.0)
-#   - skip      : 0      (int, default: 0)
-#   - limit     : 50     (int 1-500, default: 100)
+#   - lat    : 21.0046 (float -90 đến 90, bắt buộc)
+#   - lon    : 105.9387 (float -180 đến 180, bắt buộc)
+#   - radius : 2000.0 (float > 0, bắt buộc - hỗ trợ đơn vị mét ví dụ: 2000 hoặc km ví dụ: 2.0)
 # Status Code gợi ý:
 #   - 200 OK                   : Tìm kiếm quán ăn xung quanh thành công
 #   - 422 Unprocessable Content: Toạ độ hoặc bán kính không hợp lệ
@@ -139,14 +137,15 @@ def delete_restaurant(
 def find_nearby_restaurants(
     lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ hiện tại của khách hàng"),
     lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ hiện tại của khách hàng"),
-    radius_km: float = Query(5.0, gt=0, le=100.0, description="Bán kính tìm kiếm (km)"),
-    skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: int = Query(100, ge=1, le=500, description="Số lượng bản ghi tối đa"),
+    radius: float = Query(..., gt=0, description="Bán kính tìm kiếm (ví dụ: 2000 mét hoặc 2.0 km)"),
     db: Session = Depends(get_db),
 ) -> List[NearbyRestaurantResponse]:
+    # Quy đổi bán kính: nếu > 100 coi là đơn vị mét (chuyển sang km), nếu <= 100 coi là km
+    radius_km = (radius / 1000.0) if radius > 100.0 else radius
+
     # Uỷ thác cho RestaurantService thực thi câu lệnh SQL không gian và tính khoảng cách
     return RestaurantService.get_nearby_restaurants(
-        db=db, lat=lat, lon=lon, radius_km=radius_km, skip=skip, limit=limit
+        db=db, lat=lat, lon=lon, radius_km=radius_km, limit=200
     )
 
 

@@ -1,10 +1,11 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, Path, status
+from fastapi import APIRouter, Depends, Query, Path, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
 from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
 from server.app.services.dish_service import DishService
+from server.app.services.image_upload_service import ImageUploadService
 
 router = APIRouter()
 
@@ -313,3 +314,24 @@ def get_user_favourite_dishes(
         )
         for f in favs
     ]
+
+
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/dishes/upload-image
+# Headers:
+#   Content-Type: multipart/form-data
+# Đầu vào (form-data):
+#   file: [tập tin ảnh từ thiết bị]
+# Status Code gợi ý:
+#   - 200 OK: Trả về URL ảnh (Cloudinary CDN hoặc lưu trữ cục bộ)
+#   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
+@router.post(
+    "/dishes/upload-image",
+    summary="Tải ảnh món ăn từ thiết bị lên hệ thống (Cloudinary CDN / Local Fallback)",
+)
+async def upload_dish_image(
+    request: Request,
+    file: UploadFile = File(..., description="Tập tin ảnh món ăn tải lên từ thiết bị"),
+) -> dict:
+    return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
+

@@ -104,6 +104,32 @@ class Restaurant {
           : null,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'address': address,
+    'phone': phone,
+    'description': description,
+    'open_time': openTime,
+    'close_time': closeTime,
+    'latitude': latitude,
+    'longitude': longitude,
+    'is_sponsor': isSponsor,
+    'rating': rating,
+    'admin_rating': adminRating,
+    'is_active': isActive,
+    'distance_meters': distanceMeters,
+    'distance_km': distanceKm,
+    'service_licenses': serviceLicenses,
+    'maps_url': mapsUrl,
+    'coords_source': coordsSource,
+    'reviews_count': reviewsCount,
+    'is_open': isOpen,
+    'open_status': openStatus,
+    'open_status_raw': openStatusRaw,
+    if (recommendation != null) 'recommendation': recommendation!.toJson(),
+  };
 }
 
 class RoleLoginResponse {
@@ -390,6 +416,29 @@ class Dish {
       isAvailable: json['is_available'] as bool? ?? true,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'restaurant_id': restaurantId,
+    if (categoryId != null) 'category_id': categoryId,
+    if (category != null) 'category': category,
+    if (categoryName != null) 'category_name': categoryName,
+    if (mealTypeId != null) 'meal_type_id': mealTypeId,
+    if (mealTypeName != null) 'meal_type_name': mealTypeName,
+    'name': name,
+    'price': price,
+    if (calories != null) 'calories': calories,
+    if (description != null) 'description': description,
+    if (imageUrl != null) 'image_url': imageUrl,
+    'spicy_level': spicyLevel,
+    'dietary_tags': dietaryTags,
+    'meal_types': mealTypes,
+    'allergens': allergens,
+    'meal_type': mealType,
+    'ingredients': ingredients,
+    'is_available': isAvailable,
+    if (rating != null) 'rating': rating,
+  };
 }
 
 class FavouriteDish {
@@ -416,6 +465,14 @@ class FavouriteDish {
       dish: json['dish'] != null ? Dish.fromJson(json['dish'] as Map<String, dynamic>) : null,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'dish_id': dishId,
+    'created_at': createdAt,
+    if (dish != null) 'dish': dish!.toJson(),
+  };
 }
 
 class OptionUser {
@@ -578,6 +635,16 @@ class FeaturedDish {
       dietaryTags: (json['dietary_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'price': price,
+    'calories': calories,
+    'image_url': imageUrl,
+    'category_id': categoryId,
+    'dietary_tags': dietaryTags,
+  };
 }
 
 class RestaurantRecommendation {
@@ -601,6 +668,13 @@ class RestaurantRecommendation {
       explanation: json['explanation'] as String?,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'score': score,
+    'featured_dish': featuredDish.toJson(),
+    'badges': badges,
+    'explanation': explanation,
+  };
 }
 
 class RecommendationContext {

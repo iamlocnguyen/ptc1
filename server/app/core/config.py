@@ -33,5 +33,11 @@ class Settings(BaseSettings):
     DEFAULT_WEATHER_LON: float = 105.9387
     DEFAULT_WEATHER_LOCATION_NAME: str = "Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội)"
 
+    # Cloudinary & Upload Settings
+    CLOUDINARY_CLOUD_NAME: Optional[str] = "xorb9yvs"
+    CLOUDINARY_API_KEY: Optional[str] = "398559215524827"
+    CLOUDINARY_API_SECRET: Optional[str] = "49JfkaFm8T0MCOxVthNweFn2l64"
+    UPLOAD_DIR: str = "uploads"
+
 
 settings = Settings()

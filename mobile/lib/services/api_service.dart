@@ -66,7 +66,7 @@ class ApiService {
     required double radiusKm,
   }) async {
     final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants/nearby?lat=$lat&lon=$lon&radius_km=$radiusKm&limit=200');
+      final uri = Uri.parse('$base/restaurants/nearby?lat=$lat&lon=$lon&radius=$radiusKm');
       return _client.get(uri).timeout(const Duration(seconds: 10));
     });
 

@@ -39,6 +39,7 @@ FIELD_NAME_MAP = {
     "longitude": "Kinh độ (longitude)",
     "lat": "Vĩ độ (lat)",
     "lon": "Kinh độ (lon)",
+    "radius": "Bán kính tìm kiếm",
     "radius_km": "Bán kính tìm kiếm (km)",
     "limit": "Giới hạn số lượng",
     "skip": "Số bản ghi bỏ qua",
@@ -152,6 +153,12 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Phục vụ thư mục static lưu ảnh cục bộ dự phòng
+    import os
+    from fastapi.staticfiles import StaticFiles
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
     # Đăng ký tập hợp các endpoint API phiên bản 1 (v1) với tiền tố /api/v1
     app.include_router(api_router, prefix="/api/v1")

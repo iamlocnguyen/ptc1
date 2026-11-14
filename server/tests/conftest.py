@@ -2,6 +2,7 @@ from typing import Generator
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import sessionmaker, Session
 
 from server.app.main import app
@@ -16,7 +17,7 @@ from server.app.services.season_service import SeasonService
 
 test_engine = create_engine(
     settings.TEST_DATABASE_URL,
-    pool_pre_ping=True,
+    poolclass=NullPool,
 )
 
 TestingSessionLocal = sessionmaker(
@@ -41,6 +42,7 @@ def setup_test_db():
         CategoryService.seed_default_categories(session)
         SeasonService.seed_default_seasons(session)
         WeatherService.seed_weather_patterns(session)
+        session.commit()
     yield
     Base.metadata.drop_all(bind=test_engine)
     test_engine.dispose()

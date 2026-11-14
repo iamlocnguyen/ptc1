@@ -10,7 +10,10 @@ import 'package:mobile/screens/nutrition_survey_screen.dart';
 import 'package:mobile/screens/restaurant_detail_screen.dart';
 import 'package:mobile/screens/welcome_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/services/favorite_restaurants_service.dart';
+import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/location_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockTestApiService extends ApiService {
   @override
@@ -97,6 +100,9 @@ class MockTestApiService extends ApiService {
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FavoriteRestaurantsService().clearCache();
+    FavoriteDishesService().clearCache();
     LocationService.debugProvider = () async => null;
   });
 

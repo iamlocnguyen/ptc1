@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/map_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
 import 'package:mobile/shell/main_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MockHybridApiService extends ApiService {
   final List<Restaurant> mockRestaurants = [
@@ -265,6 +267,161 @@ void main() {
       // Cả 2 màn hình modal phải biến mất, quay về giao diện chính
       expect(find.text('DetailScreen Mock'), findsNothing);
       expect(find.text('SearchScreen Mock'), findsNothing);
+    });
+
+    testWidgets('Kiểm thử nút Báo cáo quán đóng cửa hiển thị trong BottomSheet và kích hoạt dialog báo cáo', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final mockApi = MockHybridApiService();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            initialRestaurant: mockApi.mockRestaurants.first,
+            initialLat: mockApi.mockRestaurants.first.latitude,
+            initialLon: mockApi.mockRestaurants.first.longitude,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Kiểm tra nút cờ báo cáo quán xuất hiện trong BottomSheet chi tiết quán
+      expect(find.byIcon(Icons.outlined_flag_rounded), findsOneWidget);
+
+      // Nhấn vào nút cờ báo cáo
+      await tester.tap(find.byIcon(Icons.outlined_flag_rounded));
+      await tester.pumpAndSettle();
+
+      // Kiểm tra dialog báo cáo mở ra với tiêu đề xác nhận đóng cửa
+      expect(find.text('Báo cáo quán đã đóng cửa'), findsOneWidget);
+      expect(find.text('Báo cáo đóng cửa'), findsOneWidget);
+
+      // Nhấn gửi báo cáo
+      await tester.tap(find.text('Báo cáo đóng cửa'));
+      await tester.pumpAndSettle();
+
+      // Kiểm tra dialog đóng lại và toast cảm ơn xuất hiện
+      expect(find.text('Đã ghi nhận báo cáo quán đã đóng cửa. Cảm ơn bạn!'), findsOneWidget);
+    });
+
+    testWidgets('Khách chưa đăng nhập bấm nút lưu yêu thích trên MapScreen sẽ hiển thị Auth Gate và kích hoạt onRequireLogin', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final mockApi = MockHybridApiService();
+      bool loginTriggered = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            initialRestaurant: mockApi.mockRestaurants.first,
+            initialLat: mockApi.mockRestaurants.first.latitude,
+            initialLon: mockApi.mockRestaurants.first.longitude,
+            currentUser: null,
+            onRequireLogin: () {
+              loginTriggered = true;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Kiểm tra nút bookmark xuất hiện
+      final bookmarkBtn = find.byKey(const ValueKey('restaurant_bookmark_btn'));
+      expect(bookmarkBtn, findsOneWidget);
+
+      // Khách bấm lưu yêu thích
+      await tester.tap(bookmarkBtn);
+      await tester.pumpAndSettle();
+
+      // KHÔNG ĐƯỢC hiển thị thông báo đã thêm yêu thích
+      expect(find.text('Đã thêm quán vào danh sách yêu thích'), findsNothing);
+
+      // BẮT BUỘC hiển thị Dialog Yêu cầu đăng nhập
+      expect(find.text('Yêu cầu đăng nhập'), findsOneWidget);
+      expect(find.text('Đăng nhập ngay'), findsOneWidget);
+
+      // Bấm nút Đăng nhập ngay
+      await tester.tap(find.text('Đăng nhập ngay'));
+      await tester.pumpAndSettle();
+
+      // Callback onRequireLogin phải được gọi
+      expect(loginTriggered, isTrue);
+    });
+
+    testWidgets('Người dùng đã đăng nhập bấm lưu yêu thích trên MapScreen sẽ toggle yêu thích thành công', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      FavoriteRestaurantsService().clearCache();
+
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final mockApi = MockHybridApiService();
+      final loggedInUser = RoleLoginResponse(
+        role: 'user',
+        id: 99,
+        email: 'user@example.com',
+        fullName: 'Thực khách Test',
+        sessionId: 'sess-1',
+        accessToken: 'token-abc',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            initialRestaurant: mockApi.mockRestaurants.first,
+            initialLat: mockApi.mockRestaurants.first.latitude,
+            initialLon: mockApi.mockRestaurants.first.longitude,
+            currentUser: loggedInUser,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bookmarkBtn = find.byKey(const ValueKey('restaurant_bookmark_btn'));
+      expect(bookmarkBtn, findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+
+      // Bấm lưu
+      await tester.tap(bookmarkBtn);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Hiển thị thông báo đã thêm yêu thích và đổi icon sang bookmark_rounded
+      expect(find.text('Đã thêm quán vào danh sách yêu thích'), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+
+      // Chờ SnackBar 1 tự đóng
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      // Bấm bỏ lưu
+      await tester.tap(bookmarkBtn);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Hiển thị thông báo đã xóa quán khỏi yêu thích và đổi icon về bookmark_border_rounded
+      expect(find.text('Đã xóa quán khỏi danh sách yêu thích'), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
     });
   });
 }

@@ -3,10 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/favorite_restaurants_service.dart';
+import '../services/favorite_dishes_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_top_bar.dart';
+import 'restaurant_detail_screen.dart';
 
 /// Screen 7 trong thiết kế: Màn hình Yêu thích của tôi (Favourites Screen)
 class FavouritesScreen extends StatefulWidget {
@@ -31,6 +34,7 @@ class FavouritesScreen extends StatefulWidget {
 
 class _FavouritesScreenState extends State<FavouritesScreen> {
   List<FavouriteDish> _favourites = [];
+  List<Restaurant> _favRestaurants = [];
   bool _loading = false;
   String? _error;
   int _selectedTabIndex = 0; // 0: Món ăn, 1: Quán ăn
@@ -39,7 +43,48 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   @override
   void initState() {
     super.initState();
+    FavoriteRestaurantsService().addListener(_onFavServiceChanged);
+    FavoriteDishesService().addListener(_onFavDishesChanged);
     _loadFavourites();
+  }
+
+  void _onFavServiceChanged() {
+    if (widget.currentUser != null && mounted) {
+      _loadFavRestaurantsOnly();
+    }
+  }
+
+  void _onFavDishesChanged() {
+    if (widget.currentUser != null && mounted) {
+      _loadFavDishesOnly();
+    }
+  }
+
+  Future<void> _loadFavRestaurantsOnly() async {
+    if (widget.currentUser == null) return;
+    final resList = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+    if (mounted) {
+      setState(() {
+        _favRestaurants = resList;
+      });
+    }
+  }
+
+  Future<void> _loadFavDishesOnly() async {
+    if (widget.currentUser == null) return;
+    final list = await FavoriteDishesService().getFavorites(widget.currentUser!.id);
+    if (mounted) {
+      setState(() {
+        _favourites = list;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
+    FavoriteDishesService().removeListener(_onFavDishesChanged);
+    super.dispose();
   }
 
   @override
@@ -51,16 +96,38 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   }
 
   Future<void> _loadFavourites() async {
-    if (widget.currentUser == null) return;
+    if (widget.currentUser == null) {
+      if (mounted) {
+        setState(() {
+          _favourites = [];
+          _favRestaurants = [];
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final list = await widget.api.getUserFavourites(widget.currentUser!.id);
+      final list = await FavoriteDishesService().getFavorites(
+        widget.currentUser!.id,
+        api: widget.api,
+      );
       if (mounted) {
         setState(() {
           _favourites = list;
+        });
+      }
+      List<Restaurant> resList = [];
+      try {
+        resList = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+      } catch (e2) {
+        debugPrint('Error getting favorite restaurants: $e2');
+      }
+      if (mounted) {
+        setState(() {
+          _favRestaurants = resList;
         });
       }
     } catch (e) {
@@ -78,11 +145,14 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     }
   }
 
-  Future<void> _removeFavourite(int favId) async {
+  Future<void> _removeFavourite(int dishId) async {
     if (widget.currentUser == null) return;
     try {
-      await widget.api.removeFavourite(widget.currentUser!.id, favId);
-      _loadFavourites();
+      await FavoriteDishesService().removeFavorite(
+        widget.currentUser!.id,
+        dishId,
+        api: widget.api,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -97,6 +167,21 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           SnackBar(content: Text('Error: ${formatErrorMessage(e)}')),
         );
       }
+    }
+  }
+
+  Future<void> _removeFavoriteRestaurant(Restaurant r) async {
+    if (widget.currentUser == null) return;
+    await FavoriteRestaurantsService().removeFavorite(widget.currentUser!.id, r.id);
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(tr('removed_place_fav')),
+            duration: const Duration(seconds: 2),
+          ),
+        );
     }
   }
 
@@ -172,7 +257,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${_favourites.length} ${tr('dishes_count')}',
+                    _selectedTabIndex == 0
+                        ? '${_favourites.length} ${tr('dishes_count')}'
+                        : '${_favRestaurants.length} ${tr('tab_restaurants')}',
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
@@ -259,58 +346,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
             const SizedBox(height: 16),
 
             // 3. DANH SÁCH MÓN ĂN HOẶC QUÁN ĂN
-            if (_selectedTabIndex == 1) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE0F2FE),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.storefront_rounded, size: 40, color: kPrimaryTeal),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        tr('empty_fav_restaurants'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: kTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tr('empty_fav_restaurants_desc'),
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: kPrimaryTeal,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        ),
-                        onPressed: widget.onExplore,
-                        child: Text(
-                          tr('explore_places_now'),
-                          style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ] else if (widget.currentUser == null) ...[
+            if (widget.currentUser == null) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
                 child: Center(
@@ -361,6 +397,71 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   ),
                 ),
               ),
+            ] else if (_selectedTabIndex == 1) ...[
+              // TAB QUÁN ĂN
+              if (_favRestaurants.isEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFE0F2FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.storefront_rounded, size: 40, color: kPrimaryTeal),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          tr('empty_fav_restaurants'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: kTextDark,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          tr('empty_fav_restaurants_desc'),
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: kPrimaryTeal,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          ),
+                          onPressed: widget.onExplore,
+                          child: Text(
+                            tr('explore_places_now'),
+                            style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _favRestaurants.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final r = _favRestaurants[index];
+                    return _buildFavRestaurantCard(r);
+                  },
+                ),
+              ],
             ] else if (_favourites.isEmpty) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
@@ -458,7 +559,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               top: 8,
                               right: 8,
                               child: GestureDetector(
-                                onTap: () => _removeFavourite(fav.id),
+                                onTap: () => _removeFavourite(fav.dishId),
                                 child: Container(
                                   width: 28,
                                   height: 28,
@@ -539,4 +640,157 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     ),
   );
 }
+
+  Widget _buildFavRestaurantCard(Restaurant r) {
+    final distStr = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final rating = r.rating != null && r.rating! > 0 ? r.rating!.toStringAsFixed(1) : '4.5';
+    final isOpen = isOpenNow(r.openTime, r.closeTime);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2EBE9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(6),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => RestaurantDetailScreen(
+                  api: widget.api,
+                  restaurant: r,
+                  currentUser: widget.currentUser,
+                  onRequireLogin: widget.onRequireLogin,
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                // Ảnh quán
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: _buildRestaurantThumb(r),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Thông tin quán
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.name,
+                        style: GoogleFonts.nunito(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: kTextDark,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      if (r.address != null && r.address!.isNotEmpty)
+                        Text(
+                          r.address!,
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            color: const Color(0xFF64748B),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(Icons.star_rounded, color: kStarYellow, size: 15),
+                          const SizedBox(width: 3),
+                          Text(
+                            rating,
+                            style: GoogleFonts.nunito(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF334155),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: isOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isOpen ? tr('open_now') : tr('closed_now'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: isOpen ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                              ),
+                            ),
+                          ),
+                          if (distStr.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              distStr,
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                color: const Color(0xFF64748B),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                // Nút Xóa yêu thích
+                IconButton(
+                  icon: const Icon(Icons.bookmark_rounded, color: kPrimaryTeal, size: 22),
+                  tooltip: tr('removed_place_fav'),
+                  onPressed: () => _removeFavoriteRestaurant(r),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRestaurantThumb(Restaurant r) {
+    final imgUrl = r.imageUrl;
+    if (imgUrl != null && imgUrl.isNotEmpty) {
+      return Image.network(
+        imgUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildFallbackThumb(),
+      );
+    }
+    return _buildFallbackThumb();
+  }
+
+  Widget _buildFallbackThumb() {
+    return Container(
+      color: kPrimarySoft,
+      alignment: Alignment.center,
+      child: const Icon(Icons.storefront_rounded, size: 28, color: kPrimaryTeal),
+    );
+  }
 }

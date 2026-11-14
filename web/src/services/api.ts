@@ -173,7 +173,7 @@ export const api = {
     signal?: AbortSignal,
   ) =>
     request<Restaurant[]>(
-      `/restaurants/nearby?lat=${lat}&lon=${lon}&radius_km=${radiusKm}`,
+      `/restaurants/nearby?lat=${lat}&lon=${lon}&radius=${radiusKm}`,
       {
         signal,
       },
@@ -368,6 +368,21 @@ export const api = {
     request<{ message: string }>(`/dishes/${dishId}`, {
       method: "DELETE",
     }),
+
+  uploadImage: async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<{
+      url: string;
+      filename: string;
+      size: number;
+      storage: string;
+      public_id?: string;
+    }>("/admin/upload-image", {
+      method: "POST",
+      body: formData,
+    });
+  },
   // --- FAVOURITES ---
 
   addFavouriteDish: (userId: number, dishId: number) =>

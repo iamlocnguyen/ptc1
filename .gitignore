@@ -25,3 +25,21 @@ mobile/capture_all.py
 mobile/update_screens.py
 playwright_audit/
 
+# Food Image Crawler & Audit Tools (Local only)
+CHAY_*.bat
+scripts/auto_crawl_all_dishes.py
+scripts/auto_resolve_duplicates.py
+scripts/vary_ingredients.py
+scripts/ai_vision_evaluator.py
+scripts/cong_cu_crawl_anh_playwright.py
+scripts/ai_score_cache.json
+scripts/used_crawler_urls.json
+scripts/used_images.json
+scripts/pending_dishes.json
+scripts/pending_review_dishes.json
+scripts/nhat_ky_anh_mon_an.csv
+scripts/bo_sung_du_lieu_mon_an.sql
+test_check_existing.py
+uploads/
+
+

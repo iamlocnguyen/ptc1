@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
@@ -12,6 +12,7 @@ from server.app.schemas.admin import (
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
 from server.app.services.admin_service import AdminService
 from server.app.services.restaurant_service import RestaurantService
+from server.app.services.image_upload_service import ImageUploadService
 
 router = APIRouter()
 
@@ -252,3 +253,24 @@ def delete_restaurant_as_admin(
         )
     # 3. Trả về thông báo thành công
     return {"message": "Đã xoá quán ăn thành công.", "restaurant_id": restaurant_id}
+
+
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/admin/upload-image
+# Headers:
+#   Content-Type: multipart/form-data
+# Đầu vào (form-data):
+#   file: [tập tin ảnh từ thiết bị]
+# Status Code gợi ý:
+#   - 200 OK: Trả về URL ảnh (Cloudinary CDN hoặc lưu trữ cục bộ)
+#   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
+@router.post(
+    "/upload-image",
+    summary="Tải ảnh từ thiết bị lên hệ thống (Cloudinary CDN / Local Fallback)",
+)
+async def upload_image_as_admin(
+    request: Request,
+    file: UploadFile = File(..., description="Tập tin ảnh cần tải lên từ thiết bị"),
+) -> dict:
+    return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
+
