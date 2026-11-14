@@ -785,7 +785,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               const Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xFF0D9488)),
                               const SizedBox(width: 4),
                               Text(
-                                tr('safe_session_30d'),
+                                tr('safe_session_7d'),
                                 style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF0D9488)),
                               ),
                             ],

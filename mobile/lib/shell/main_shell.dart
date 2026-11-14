@@ -68,9 +68,26 @@ class _MainShellState extends State<MainShell> {
       final raw = await _secureStorage.read(key: _secureStorageKey);
       if (raw != null && raw.isNotEmpty) {
         final Map<String, dynamic> data = jsonDecode(raw);
+        final user = RoleLoginResponse.fromJson(data);
+
+        // Kiểm tra hết hạn phiên an toàn (7 ngày)
+        if (user.expiresAt != null && DateTime.now().isAfter(user.expiresAt!)) {
+          await _secureStorage.delete(key: _secureStorageKey);
+          return;
+        }
+
+        // Gia hạn thêm 7 ngày kể từ lần mở app này (Sliding Session)
+        final refreshedUser = user.copyWith(
+          expiresAt: DateTime.now().add(const Duration(days: 7)),
+        );
+        _secureStorage.write(
+          key: _secureStorageKey,
+          value: jsonEncode(refreshedUser.toJson()),
+        ).ignore();
+
         if (mounted) {
           setState(() {
-            _currentUser = RoleLoginResponse.fromJson(data);
+            _currentUser = refreshedUser;
           });
         }
       }
@@ -114,13 +131,17 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _onLoginSuccess(RoleLoginResponse user) async {
+    // Đặt hạn phiên an toàn 7 ngày cho thực khách mobile
+    final userWithExpiry = user.copyWith(
+      expiresAt: user.expiresAt ?? DateTime.now().add(const Duration(days: 7)),
+    );
     setState(() {
-      _currentUser = user;
+      _currentUser = userWithExpiry;
     });
     try {
       await _secureStorage.write(
         key: _secureStorageKey,
-        value: jsonEncode(user.toJson()),
+        value: jsonEncode(userWithExpiry.toJson()),
       );
     } catch (e) {
       debugPrint('Error saving session to secure storage: $e');
@@ -128,7 +149,7 @@ class _MainShellState extends State<MainShell> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${tr('welcome_back')} ${user.fullName ?? user.email}!'),
+          content: Text('${tr('welcome_back')} ${userWithExpiry.fullName ?? userWithExpiry.email}!'),
           backgroundColor: Colors.black,
         ),
       );

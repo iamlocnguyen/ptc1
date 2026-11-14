@@ -50,6 +50,7 @@ export interface RoleLoginResponse {
   full_name?: string | null;
   session_id: string;
   access_token?: string;
+  expires_at?: number;
 }
 
 export interface Category {

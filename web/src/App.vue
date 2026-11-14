@@ -7,12 +7,20 @@ import AdminLogin from './components/AdminLogin.vue';
 
 const currentUser = ref<RoleLoginResponse | null>(null);
 const STORAGE_KEY = 'ptc1_admin_auth_session';
+// Thời hạn phiên Admin: 8 tiếng (milliseconds)
+const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
 function restoreSession() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
       const user = JSON.parse(saved);
+      // Kiểm tra hết hạn phiên 8 tiếng
+      if (user?.expires_at && Date.now() > user.expires_at) {
+        localStorage.removeItem(STORAGE_KEY);
+        currentUser.value = null;
+        return;
+      }
       if (user?.role === 'admin') {
         currentUser.value = user;
       } else {
@@ -25,8 +33,12 @@ function restoreSession() {
 }
 
 function handleLoginSuccess(user: RoleLoginResponse) {
-  currentUser.value = user;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+  const sessionWithExpiry: RoleLoginResponse = {
+    ...user,
+    expires_at: user.expires_at || (Date.now() + ADMIN_SESSION_DURATION_MS),
+  };
+  currentUser.value = sessionWithExpiry;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionWithExpiry));
 }
 
 function handleLogout() {

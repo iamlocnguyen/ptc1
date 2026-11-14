@@ -115,6 +115,7 @@ class RoleLoginResponse {
   final String? phone;
   final String sessionId;
   final String accessToken;
+  final DateTime? expiresAt;
 
   RoleLoginResponse({
     required this.role,
@@ -125,6 +126,7 @@ class RoleLoginResponse {
     this.phone,
     required this.sessionId,
     String? accessToken,
+    this.expiresAt,
   }) : accessToken = accessToken ?? sessionId;
 
   factory RoleLoginResponse.fromJson(Map<String, dynamic> json) {
@@ -138,6 +140,13 @@ class RoleLoginResponse {
         data['access_token'] ??
         '') as String;
 
+    DateTime? parsedExpiresAt;
+    if (json['expires_at'] != null) {
+      parsedExpiresAt = DateTime.tryParse(json['expires_at'].toString());
+    } else if (data['expires_at'] != null) {
+      parsedExpiresAt = DateTime.tryParse(data['expires_at'].toString());
+    }
+
     return RoleLoginResponse(
       role: json['role'] as String? ?? 'user',
       id: (data['id'] ?? json['id'] ?? 0) as int,
@@ -147,6 +156,31 @@ class RoleLoginResponse {
       phone: (data['phone'] ?? json['phone']) as String?,
       sessionId: sid,
       accessToken: sid,
+      expiresAt: parsedExpiresAt,
+    );
+  }
+
+  RoleLoginResponse copyWith({
+    String? role,
+    int? id,
+    String? email,
+    String? fullName,
+    String? shopName,
+    String? phone,
+    String? sessionId,
+    String? accessToken,
+    DateTime? expiresAt,
+  }) {
+    return RoleLoginResponse(
+      role: role ?? this.role,
+      id: id ?? this.id,
+      email: email ?? this.email,
+      fullName: fullName ?? this.fullName,
+      shopName: shopName ?? this.shopName,
+      phone: phone ?? this.phone,
+      sessionId: sessionId ?? this.sessionId,
+      accessToken: accessToken ?? this.accessToken,
+      expiresAt: expiresAt ?? this.expiresAt,
     );
   }
 
@@ -159,6 +193,7 @@ class RoleLoginResponse {
     'phone': phone,
     'session_id': sessionId,
     'access_token': accessToken,
+    'expires_at': expiresAt?.toIso8601String(),
   };
 }
 
