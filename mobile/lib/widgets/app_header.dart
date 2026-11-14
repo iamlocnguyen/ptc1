@@ -130,12 +130,13 @@ class AppNotificationBell extends StatelessWidget {
   }
 }
 
-/// Cụm Action Buttons góc phải Header: Chuông thông báo + Avatar
+/// Cụm Action Buttons góc phải Header: Avatar (chuông thông báo ẩn mặc định)
 class AppHeaderActions extends StatelessWidget {
   final RoleLoginResponse? currentUser;
   final VoidCallback? onNotificationTap;
   final VoidCallback? onAvatarTap;
   final bool hasNotification;
+  final bool showNotification;
 
   const AppHeaderActions({
     super.key,
@@ -143,10 +144,17 @@ class AppHeaderActions extends StatelessWidget {
     this.onNotificationTap,
     this.onAvatarTap,
     this.hasNotification = true,
+    this.showNotification = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (!showNotification) {
+      return AppUserAvatar(
+        currentUser: currentUser,
+        onTap: onAvatarTap,
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -167,7 +175,7 @@ class AppHeaderActions extends StatelessWidget {
 /// Component AppHeader chuẩn dùng chung:
 /// - Logo Brand + Tiêu đề
 /// - Hoặc custom leading / title
-/// - Cụm chuông + avatar đồng bộ góc phải
+/// - Cụm chuông (tùy chọn) + avatar đồng bộ góc phải
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
   final Widget? titleWidget;
@@ -176,6 +184,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onNotificationTap;
   final VoidCallback? onAvatarTap;
   final bool hasNotification;
+  final bool showNotification;
   final Color backgroundColor;
 
   const AppHeader({
@@ -187,6 +196,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     this.onNotificationTap,
     this.onAvatarTap,
     this.hasNotification = true,
+    this.showNotification = false,
     this.backgroundColor = Colors.white,
   });
 
@@ -257,6 +267,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
               onNotificationTap: onNotificationTap,
               onAvatarTap: onAvatarTap,
               hasNotification: hasNotification,
+              showNotification: showNotification,
             ),
           ],
         ),

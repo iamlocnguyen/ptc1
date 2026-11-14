@@ -476,10 +476,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              AppHeaderActions(
+                              AppUserAvatar(
                                 currentUser: widget.currentUser,
-                                onNotificationTap: () {},
-                                onAvatarTap: widget.onNavigateToAccount,
+                                onTap: widget.onNavigateToAccount,
                               ),
                             ],
                           ),

@@ -12,6 +12,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onAvatarTap;
   final Widget? leading;
   final List<Widget>? actions;
+  final bool showNotification;
 
   const AppTopBar({
     super.key,
@@ -21,6 +22,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onAvatarTap,
     this.leading,
     this.actions,
+    this.showNotification = false,
   });
 
   @override
@@ -36,6 +38,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         leading: leading,
         onNotificationTap: onNotificationTap,
         onAvatarTap: onAvatarTap,
+        showNotification: showNotification,
       );
     }
     return AppHeader(
@@ -44,6 +47,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       leading: leading,
       onNotificationTap: onNotificationTap,
       onAvatarTap: onAvatarTap,
+      showNotification: showNotification,
     );
   }
 }
