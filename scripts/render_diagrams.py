@@ -18,15 +18,39 @@ def extract_mermaid(markdown_file):
         raise ValueError(f"Không tìm thấy khối mermaid trong {markdown_file}")
     return match.group(1)
 
-def render_diagrams():
-    docs_dir = os.path.abspath("docs")
-    erd_mermaid = extract_mermaid(os.path.join(docs_dir, "database.md"))
-    class_mermaid = extract_mermaid(os.path.join(docs_dir, "class-diagram.md"))
+def extract_all_mermaid(markdown_file):
+    with open(markdown_file, "r", encoding="utf-8") as f:
+        content = f.read()
+    return re.findall(r"```mermaid\s*\n(.*?)\n```", content, re.DOTALL)
 
-    diagrams = [
-        ("ERD", erd_mermaid, "erd-diagram.svg", "erd-diagram.png"),
-        ("Class Diagram", class_mermaid, "class-diagram.svg", "class-diagram.png"),
-    ]
+def render_diagrams(target=None):
+    docs_dir = os.path.abspath("docs")
+    diagrams = []
+
+    if target in (None, "all", "erd"):
+        erd_mermaid = extract_mermaid(os.path.join(docs_dir, "database.md"))
+        diagrams.append(("ERD", erd_mermaid, "erd-diagram.svg", "erd-diagram.png"))
+
+    if target in (None, "all", "class"):
+        class_mermaid = extract_mermaid(os.path.join(docs_dir, "class-diagram.md"))
+        diagrams.append(("Class Diagram", class_mermaid, "class-diagram.svg", "class-diagram.png"))
+
+    if target in (None, "all", "activity"):
+        act_file = os.path.join(docs_dir, "activity-diagram.md")
+        if os.path.exists(act_file):
+            act_mermaids = extract_all_mermaid(act_file)
+            act_configs = [
+                ("Sơ đồ 1 - Hoạt động Tổng thể", "act-overall.svg", "act-overall.png"),
+                ("Sơ đồ 2 - Khởi động & Phân quyền", "act-auth-nav.svg", "act-auth-nav.png"),
+                ("Sơ đồ 3 - Thuật toán Gợi ý CARS", "act-cars-recommendation.svg", "act-cars-recommendation.png"),
+                ("Sơ đồ 4 - Bản đồ & Dẫn đường OSRM", "act-map-routing.svg", "act-map-routing.png"),
+                ("Sơ đồ 5 - Khảo sát Onboarding & BMI", "act-nutrition-survey.svg", "act-nutrition-survey.png"),
+                ("Sơ đồ 6 - Quản trị Cổng Web Admin", "act-web-admin.svg", "act-web-admin.png"),
+                ("Sơ đồ 7 - Hệ thống Tin nhắn Thông báo", "act-notifications.svg", "act-notifications.png"),
+            ]
+            for idx, (title, svg_name, png_name) in enumerate(act_configs):
+                if idx < len(act_mermaids):
+                    diagrams.append((title, act_mermaids[idx], svg_name, png_name))
 
     base_html = """<!DOCTYPE html>
 <html>
@@ -108,4 +132,5 @@ def render_diagrams():
     print("\n🎉 HOÀN THÀNH VẼ VÀ XUẤT TOÀN BỘ SƠ ĐỒ THÀNH CÔNG!")
 
 if __name__ == "__main__":
-    render_diagrams()
+    target_arg = sys.argv[1].lower() if len(sys.argv) > 1 else None
+    render_diagrams(target_arg)
