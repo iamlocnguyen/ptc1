@@ -51,7 +51,7 @@ class MockAllTabsBellApiService extends ApiService {
 }
 
 void main() {
-  testWidgets('Tất cả các tab điều hướng không có nút chuông thông báo (AppNotificationBell)', (WidgetTester tester) async {
+  testWidgets('Chỉ HomeScreen có nút chuông thông báo, các tab khác (Explore, Map, Fav, Account) không có', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -61,11 +61,11 @@ void main() {
 
     final api = MockAllTabsBellApiService();
 
-    // TAB 0: Trang chủ (HomeScreen)
+    // TAB 0: Trang chủ (HomeScreen) - Đã được thêm chuông thông báo theo REQ-034
     await tester.pumpWidget(MaterialApp(home: HomeScreen(api: api, currentUser: null, onRequireLogin: () {})));
     await tester.pumpAndSettle();
-    expect(find.byType(AppNotificationBell), findsNothing, reason: 'HomeScreen không được có chuông');
-    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
+    expect(find.byType(AppNotificationBell), findsOneWidget, reason: 'HomeScreen có chuông thông báo');
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
     // TAB 1: Khám phá (ExploreScreen)
     await tester.pumpWidget(MaterialApp(home: ExploreScreen(api: api, currentUser: null, onRequireLogin: () {})));

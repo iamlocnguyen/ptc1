@@ -20,6 +20,7 @@ from server.app.api.v1.endpoints import (
     seasons,
     ingredients,
     ingredient_groups,
+    notifications,
 )
 
 api_router = APIRouter()
@@ -114,6 +115,12 @@ api_router.include_router(
     ingredient_groups.router,
     prefix="/ingredient-groups",
     tags=["Ingredient Groups Management"],
+)
+
+api_router.include_router(
+    notifications.router,
+    prefix="/notifications",
+    tags=["Notifications"],
 )
 
 @api_router.get(

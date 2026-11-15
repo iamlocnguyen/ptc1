@@ -12,6 +12,8 @@ import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
+import 'notification_screen.dart';
+import '../services/notification_service.dart';
 import '../widgets/search_history_block.dart';
 import '../widgets/app_header.dart';
 
@@ -95,8 +97,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotificationScreen(api: widget.api),
+      ),
+    );
+  }
+
   Future<void> _loadData() async {
     try {
+      NotificationService().fetchNotifications(widget.api).ignore();
       final list = await widget.api.getRestaurants(limit: 50);
 
       if (mounted) {
@@ -474,6 +485,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
+                              const SizedBox(width: 8),
+                              AppNotificationBell(
+                                onTap: _openNotifications,
                               ),
                               const SizedBox(width: 8),
                               AppUserAvatar(

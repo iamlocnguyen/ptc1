@@ -14,6 +14,7 @@ from server.app.models.season import Season
 from server.app.models.option_user import OptionUser
 from server.app.models.weather_category import WeatherCategory
 from server.app.models.seed_meta import SeedMeta
+from server.app.models.notification import Notification
 
 __all__ = [
     "User",
@@ -31,4 +32,5 @@ __all__ = [
     "OptionUser",
     "WeatherCategory",
     "SeedMeta",
+    "Notification",
 ]

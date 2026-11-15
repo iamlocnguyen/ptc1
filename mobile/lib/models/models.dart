@@ -834,3 +834,37 @@ class RestaurantRouteData {
     );
   }
 }
+
+class AppNotification {
+  final int id;
+  final String title;
+  final String message;
+  final bool isActive;
+  final String createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.message,
+    this.isActive = true,
+    required this.createdAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    return AppNotification(
+      id: json['id'] as int? ?? 0,
+      title: json['title'] as String? ?? '',
+      message: json['message'] as String? ?? '',
+      isActive: json['is_active'] as bool? ?? true,
+      createdAt: json['created_at'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'message': message,
+    'is_active': isActive,
+    'created_at': createdAt,
+  };
+}

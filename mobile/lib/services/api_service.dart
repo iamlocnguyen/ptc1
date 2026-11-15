@@ -513,4 +513,17 @@ class ApiService {
     return [];
   }
 
+  // --- NOTIFICATIONS ---
+  Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/notifications?skip=$skip&limit=$limit');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
+      return data.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    return [];
+  }
+
 }

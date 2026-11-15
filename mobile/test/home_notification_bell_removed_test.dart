@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/home_screen.dart';
+import 'package:mobile/screens/notification_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/widgets/app_header.dart';
 
@@ -39,10 +40,22 @@ class MockHomeBellTestApiService extends ApiService {
       locationName: 'Gia Lâm',
     );
   }
+
+  @override
+  Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async {
+    return [
+      const AppNotification(
+        id: 1,
+        title: 'Chào mừng bạn!',
+        message: 'Khám phá ẩm thực PTC1 ngay hôm nay.',
+        createdAt: '2026-11-15T12:00:00Z',
+      ),
+    ];
+  }
 }
 
 void main() {
-  testWidgets('HomeScreen không còn hiển thị chuông thông báo trên top bar và giữ nguyên Avatar', (WidgetTester tester) async {
+  testWidgets('HomeScreen hiển thị chuông thông báo trên top bar và điều hướng tới NotificationScreen', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -67,14 +80,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Kiểm tra KHÔNG còn chuông thông báo
-    expect(find.byType(AppNotificationBell), findsNothing);
-    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
+    // 1. Kiểm tra CÓ chuông thông báo và icon chuông
+    expect(find.byType(AppNotificationBell), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
     // 2. Kiểm tra VẪN hiển thị Avatar người dùng
     expect(find.byType(AppUserAvatar), findsOneWidget);
 
-    // 3. Kiểm tra chạm vào Avatar kích hoạt callback chuyển sang trang tài khoản
+    // 3. Chạm vào chuông thông báo mở NotificationScreen
+    await tester.tap(find.byType(AppNotificationBell));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(NotificationScreen), findsOneWidget);
+
+    // Quay lại HomeScreen
+    final NavigatorState navigator = tester.state(find.byType(Navigator));
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // 4. Kiểm tra chạm vào Avatar kích hoạt callback chuyển sang trang tài khoản
     await tester.tap(find.byType(AppUserAvatar));
     await tester.pumpAndSettle();
     expect(navigatedToAccount, isTrue);

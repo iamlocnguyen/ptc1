@@ -212,6 +212,13 @@ erDiagram
         int dish_id FK "Khóa ngoại trỏ về DISHES(id) ON DELETE CASCADE"
         timestamp created_at "Thời điểm yêu thích món (UTC)"
     }
+    NOTIFICATIONS {
+        int id PK "Khóa chính tự tăng"
+        string title "Tiêu đề thông báo"
+        string message "Nội dung thông báo"
+        boolean is_active "Trạng thái kích hoạt (Default: true)"
+        timestamp created_at "Thời điểm tạo thông báo (UTC, Index)"
+    }
 ```
 </details>
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
+import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 
 /// Component Avatar người dùng dùng chung toàn app:
@@ -77,55 +78,61 @@ class AppUserAvatar extends StatelessWidget {
 /// Cùng kích thước và hiệu ứng với Avatar
 class AppNotificationBell extends StatelessWidget {
   final VoidCallback? onTap;
-  final bool hasNotification;
+  final bool? hasNotification;
   final double size;
 
   const AppNotificationBell({
     super.key,
     this.onTap,
-    this.hasNotification = true,
+    this.hasNotification,
     this.size = 38,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
-            if (hasNotification)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEA580C),
-                    shape: BoxShape.circle,
-                  ),
+    return AnimatedBuilder(
+      animation: NotificationService(),
+      builder: (context, _) {
+        final bool showBadge = hasNotification ?? (NotificationService().unreadCount > 0);
+        return GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.9),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
                 ),
-              ),
-          ],
-        ),
-      ),
+              ],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
+                if (showBadge)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEA580C),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
