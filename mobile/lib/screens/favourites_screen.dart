@@ -8,7 +8,6 @@ import '../services/favorite_dishes_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
-import '../widgets/app_top_bar.dart';
 import 'restaurant_detail_screen.dart';
 
 /// Screen 7 trong thiết kế: Màn hình Yêu thích của tôi (Favourites Screen)
@@ -225,10 +224,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kScaffoldBg,
-      appBar: AppTopBar(
-        title: tr('tab_favourites'),
-        currentUser: widget.currentUser,
-      ),
       body: SafeArea(
         child: RefreshIndicator(
         color: kPrimaryTeal,

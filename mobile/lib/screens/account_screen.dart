@@ -1,4 +1,3 @@
-import '../widgets/app_top_bar.dart';
 import '../utils/display_format.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -317,14 +316,11 @@ class _AccountScreenState extends State<AccountScreen> {
 
       return Scaffold(
         backgroundColor: const Color(0xFFF7FAF7),
-        appBar: AppTopBar(
-          title: tr('account_title'),
-          currentUser: widget.currentUser,
-        ),
-        body: ListView(
-          controller: widget.scrollController,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
+        body: SafeArea(
+          child: ListView(
+            controller: widget.scrollController,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            children: [
             // Tiêu đề Trang + Nút đăng xuất tròn viền hồng (Image 4)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -908,8 +904,9 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 30),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
     // ----------------------------------------------------
     // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP)
