@@ -52,7 +52,7 @@ def list_weathers(
     active_only: bool = True,
     pattern_code: Optional[str] = Query(None, description="Lọc theo mã mẫu (vd: SPRING_PATTERN_0001)"),
     hour: Optional[int] = Query(None, ge=0, le=23, description="Lọc theo khung giờ (0-23)"),
-    limit: Optional[int] = Query(None, ge=1, le=100000, description="Giới hạn số lượng bản ghi"),
+    limit: Optional[int] = Query(None, ge=1, le=100000, description="Giới hạn số lượng bản ghi (để trống để lấy tất cả)"),
     offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
     db: Session = Depends(get_db),
 ):

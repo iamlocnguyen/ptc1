@@ -165,7 +165,7 @@ def find_nearby_restaurants(
 )
 def list_public_restaurants(
     skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: Optional[int] = Query(None, description="Số lượng bản ghi tối đa (để trống để lấy tất cả)"),
+    limit: int = Query(50, ge=1, le=500, description="Số lượng bản ghi tối đa (mặc định: 50, tối đa: 500)"),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:
     # Lấy danh sách tất cả quán có cờ is_active = True

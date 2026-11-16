@@ -6,6 +6,7 @@ import httpx
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from server.app.core.config import settings
@@ -153,6 +154,9 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Nén tự động mọi response JSON có kích thước từ 1000 bytes trở lên (giảm 70-85% payload mạng)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     # Phục vụ thư mục static lưu ảnh cục bộ dự phòng
     import os

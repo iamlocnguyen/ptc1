@@ -34,7 +34,7 @@ router = APIRouter()
 )
 def get_all_restaurants_for_admin(
     skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: Optional[int] = Query(None, description="Số lượng bản ghi tối đa (để trống hoặc 0 để lấy tất cả)"),
+    limit: int = Query(50, ge=1, le=500, description="Số lượng bản ghi tối đa (mặc định: 50, tối đa: 500)"),
     active_only: bool = Query(False, description="Chỉ lấy quán đang hoạt động"),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:
@@ -106,9 +106,13 @@ def get_system_stats(db: Session = Depends(get_db)) -> SystemStatsResponse:
     response_model=List[AdminUserItem],
     summary="Lấy danh sách toàn bộ người dùng / Thực khách (Dành cho Admin)",
 )
-def get_all_users(db: Session = Depends(get_db)) -> List[AdminUserItem]:
-    # Truy vấn danh sách người dùng
-    return AdminService.get_all_users(db=db)
+def get_all_users(
+    skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
+    limit: int = Query(100, ge=1, le=1000, description="Số lượng bản ghi tối đa (mặc định: 100, tối đa: 1000)"),
+    db: Session = Depends(get_db),
+) -> List[AdminUserItem]:
+    # Truy vấn danh sách người dùng có phân trang
+    return AdminService.get_all_users(db=db, skip=skip, limit=limit)
 
 
 # [POSTMAN GUIDE]

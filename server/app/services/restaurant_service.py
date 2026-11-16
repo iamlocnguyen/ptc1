@@ -158,7 +158,7 @@ class RestaurantService:
         # 5. Sắp xếp quán từ gần nhất đến xa nhất và phân trang
         stmt = stmt.order_by(distance_meters_expr.asc()).offset(skip).limit(limit)
 
-        # 6. Đóng gói danh sách kết quả kèm khoảng cách
+        # 6. Đóng gói danh sách kết quả kèm khoảng cách và đầy đủ thông tin định danh / thẩm định
         results = []
         for restaurant, dist_m in db.execute(stmt).all():
             data = {
@@ -171,6 +171,16 @@ class RestaurantService:
                 "description": restaurant.description,
                 "open_time": restaurant.open_time,
                 "close_time": restaurant.close_time,
+                "service_licenses": restaurant.service_licenses or [],
+                "is_sponsor": restaurant.is_sponsor,
+                "rating": restaurant.rating,
+                "admin_rating": restaurant.admin_rating,
+                "maps_url": restaurant.maps_url,
+                "coords_source": restaurant.coords_source,
+                "reviews_count": restaurant.reviews_count or 0,
+                "is_open": restaurant.is_open,
+                "open_status": restaurant.open_status,
+                "open_status_raw": restaurant.open_status_raw,
                 "is_active": restaurant.is_active,
                 "created_at": restaurant.created_at,
                 "distance_meters": round(float(dist_m), 1),

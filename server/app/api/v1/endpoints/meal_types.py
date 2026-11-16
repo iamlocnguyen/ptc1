@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Response
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
@@ -23,9 +23,11 @@ router = APIRouter()
     description="Truy vấn danh sách bữa ăn (Sáng, Trưa, Tối, Ăn vặt, Cả ngày) kèm khung giờ gợi ý.",
 )
 def list_meal_types(
+    response: Response,
     active_only: bool = True,
     db: Session = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "public, max-age=1800"
     # 1. Khởi tạo các loại bữa ăn mặc định nếu chưa tồn tại
     MealTypeService.seed_default_meal_types(db)
     # 2. Truy vấn danh sách từ cơ sở dữ liệu

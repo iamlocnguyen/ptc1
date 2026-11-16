@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, Path, status
+from fastapi import APIRouter, Depends, Query, Path, status, Response
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
@@ -59,10 +59,13 @@ def create_category(
     summary="Lấy danh sách các nhóm danh mục món ăn toàn cục",
 )
 def get_categories(
+    response: Response,
     is_active_only: bool = Query(False, description="Chỉ lấy danh mục đang hoạt động"),
     restaurant_id: Optional[int] = Query(None, description="Lọc danh mục có món thuộc quán ăn này"),
     db: Session = Depends(get_db),
 ):
+    # Thiết lập cache header cho master categories
+    response.headers["Cache-Control"] = "public, max-age=1800"
     # Lấy danh sách danh mục theo trạng thái và quán ăn
     return CategoryService.get_categories(
         db=db,

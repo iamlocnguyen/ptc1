@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
@@ -16,9 +16,11 @@ router = APIRouter()
     description="Truy vấn danh sách 4 mùa (Xuân, Hạ, Thu, Đông) ứng với 4 ID cố định (1..4).",
 )
 def list_seasons(
+    response: Response,
     active_only: bool = True,
     db: Session = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "public, max-age=1800"
     return SeasonService.get_all_seasons(db, active_only=active_only)
 
 

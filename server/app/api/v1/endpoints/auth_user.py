@@ -46,13 +46,6 @@ def register_user(
     # 2. Tạo tài khoản người dùng mới
     user = UserService.create_user(db=db, user_in=user_in)
     session_id = uuid.uuid4().hex
-    user_dict = {
-        "id": user.id,
-        "email": user.email,
-        "full_name": user.full_name,
-        "phone": user.phone,
-        "created_at": user.created_at.isoformat(),
-    }
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -62,7 +55,7 @@ def register_user(
         session_id=session_id,
         role="user",
         message="User registered successfully",
-        data=user_dict,
+        data=None,
     )
 
 

@@ -43,33 +43,36 @@ class CategoryService:
         res.dish_count = 0
         return res
 
-    # Lấy danh sách toàn bộ các danh mục kèm số lượng món ăn tương ứng
+    # Lấy danh sách toàn bộ các danh mục kèm số lượng món ăn tương ứng (Đã tối ưu 1 query GROUP BY, loại bỏ hoàn toàn N+1 query)
     @staticmethod
     def get_categories(
         db: Session, restaurant_id: Optional[int] = None, is_active_only: bool = False
     ) -> List[CategoryResponse]:
-        """Lấy danh sách các nhóm danh mục (toàn cục hoặc theo quán ăn)."""
-        # 1. Khởi tạo câu truy vấn danh mục
-        query = select(Category)
-        # 2. Lọc các danh mục mà quán này đang có món ăn phục vụ nếu truyền restaurant_id
+        """Lấy danh sách các nhóm danh mục (toàn cục hoặc theo quán ăn) kèm số lượng món ăn."""
+        # 1. Truy vấn gộp Category và đếm số lượng món qua GROUP BY trong đúng 1 query
         if restaurant_id is not None:
-            query = query.join(Dish, Dish.category_id == Category.id).where(Dish.restaurant_id == restaurant_id).distinct()
-        # 3. Lọc theo trạng thái hoạt động nếu yêu cầu
+            query = (
+                select(Category, func.count(Dish.id).label("dish_count"))
+                .join(Dish, (Dish.category_id == Category.id) & (Dish.restaurant_id == restaurant_id))
+            )
+        else:
+            query = (
+                select(Category, func.count(Dish.id).label("dish_count"))
+                .outerjoin(Dish, Dish.category_id == Category.id)
+            )
+
+        # 2. Lọc theo trạng thái hoạt động nếu yêu cầu
         if is_active_only:
             query = query.where(Category.is_active == True)  # noqa: E712
-        query = query.order_by(Category.display_order.asc(), Category.id.asc())
-        categories = db.execute(query).scalars().all()
 
-        # 4. Đếm số lượng món ăn thuộc từng danh mục
+        query = query.group_by(Category.id).order_by(Category.display_order.asc(), Category.id.asc())
+        rows = db.execute(query).all()
+
+        # 3. Đóng gói kết quả
         results: List[CategoryResponse] = []
-        for cat in categories:
-            dish_count_query = select(func.count(Dish.id)).where(Dish.category_id == cat.id)
-            if restaurant_id is not None:
-                dish_count_query = dish_count_query.where(Dish.restaurant_id == restaurant_id)
-            dish_count = db.execute(dish_count_query).scalar() or 0
-
+        for cat, dish_count in rows:
             cat_res = CategoryResponse.model_validate(cat)
-            cat_res.dish_count = dish_count
+            cat_res.dish_count = dish_count or 0
             results.append(cat_res)
         return results
 

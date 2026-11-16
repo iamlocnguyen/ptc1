@@ -76,12 +76,15 @@ class AdminService:
             "total_users": total_users,
         }
 
-    # Lấy danh sách toàn bộ người dùng đã đăng ký trong hệ thống
+    # Lấy danh sách người dùng đã đăng ký trong hệ thống theo phân trang
     @staticmethod
-    def get_all_users(db: Session) -> List[User]:
-        """Lấy danh sách toàn bộ người dùng (User/Thực khách) trong hệ thống."""
+    def get_all_users(db: Session, skip: int = 0, limit: Optional[int] = 100) -> List[User]:
+        """Lấy danh sách người dùng (User/Thực khách) trong hệ thống có phân trang an toàn."""
         # Truy vấn danh sách người dùng sắp xếp theo ID giảm dần
-        return list(db.scalars(select(User).order_by(User.id.desc())).all())
+        stmt = select(User).order_by(User.id.desc()).offset(skip)
+        if limit is not None and limit > 0:
+            stmt = stmt.limit(limit)
+        return list(db.scalars(stmt).all())
 
     # Xoá vĩnh viễn tài khoản người dùng khỏi hệ thống theo quyền quản trị viên
     @staticmethod
