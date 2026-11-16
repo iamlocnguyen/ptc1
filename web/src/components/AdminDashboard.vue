@@ -376,9 +376,9 @@ async function loadAccounts() {
 
 
 onMounted(() => {
+  // Chỉ nạp các dữ liệu cần thiết cho Tab Dashboard ban đầu, các tab khác (Accounts, Menus, Weather) sẽ lazy-load khi click
   loadStats();
   loadRestaurants();
-  loadAccounts();
   loadMasterCategories();
 });
 </script>

@@ -78,19 +78,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final lat = _userLat ?? 21.0046;
     final lon = _userLon ?? 105.9387;
 
+    // Tối ưu tốc độ tải trang: Khởi chạy song song tải Thời tiết và Hồ sơ thể trạng
     try {
-      final w = await widget.api.getCurrentWeather(lat: lat, lon: lon);
-      if (mounted) setState(() => _currentWeather = w);
-    } catch (_) {}
+      final weatherFuture = widget.api
+          .getCurrentWeather(lat: lat, lon: lon)
+          .then<CurrentWeather?>((v) => v)
+          .catchError((_) => null);
+      final profileFuture = widget.currentUser != null
+          ? widget.api
+              .getUserProfile(widget.currentUser!.id)
+              .then<UserProfile?>((v) => v)
+              .catchError((_) => null)
+          : Future<UserProfile?>.value(null);
 
-    if (widget.currentUser != null) {
-      try {
-        final p = await widget.api.getUserProfile(widget.currentUser!.id);
-        if (mounted) setState(() => _userProfile = p);
-      } catch (_) {}
-    } else {
-      if (mounted) setState(() => _userProfile = null);
-    }
+      final results = await Future.wait([weatherFuture, profileFuture]);
+      final w = results[0] as CurrentWeather?;
+      final p = results[1] as UserProfile?;
+
+      if (mounted) {
+        setState(() {
+          if (w != null) _currentWeather = w;
+          _userProfile = p;
+        });
+      }
+    } catch (_) {}
 
     CuratedHubResponse? hub;
     try {
