@@ -79,6 +79,8 @@ class _MapScreenState extends State<MapScreen> {
   // 1.4 Danh sách quán ăn & Bộ lọc đang kích hoạt
   List<Restaurant> _nearbyRestaurants = [];
   List<Restaurant> _allRestaurants = [];
+  double _lastNearbyLat = 0;
+  double _lastNearbyLon = 0;
   Restaurant? _selectedRestaurant;
   String _selectedCategory = 'Tất cả';
   bool _onlyOpenNow = false;
@@ -382,6 +384,8 @@ class _MapScreenState extends State<MapScreen> {
 
 
   Future<void> _loadNearby(double lat, double lon) async {
+    _lastNearbyLat = lat;
+    _lastNearbyLon = lon;
     try {
       final list = await widget.api.getNearbyRestaurants(lat: lat, lon: lon, radiusKm: _radiusKm);
       if (mounted) {
@@ -780,7 +784,7 @@ class _MapScreenState extends State<MapScreen> {
       return [];
     }
 
-    final sourceList = _allRestaurants.isNotEmpty ? _allRestaurants : _nearbyRestaurants;
+    final sourceList = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
     final availableList = widget.currentUser == null
         ? sourceList.where((r) => r.isSponsor).toList()
         : sourceList;
@@ -843,7 +847,7 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
 
-    // 3. Quán Thường (luôn hiển thị đầy đủ mọi mức zoom, không bỏ bớt quán khi zoom out):
+    // 3. Quán Thường (sắp xếp theo khoảng cách tới tâm, giới hạn số lượng trên màn hình để tối ưu hiệu năng mượt mà):
     final centerLat = _currentCenter.latitude;
     final centerLon = _currentCenter.longitude;
     inViewRegulars.sort((a, b) {
@@ -852,7 +856,10 @@ class _MapScreenState extends State<MapScreen> {
       return da.compareTo(db);
     });
 
-    for (final r in inViewRegulars) {
+    final maxRegularMarkers = _currentZoom >= 15.0 ? 35 : 20;
+    final displayedRegulars = inViewRegulars.take(maxRegularMarkers);
+
+    for (final r in displayedRegulars) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
       // Quyết định hiện tên: Zoom >= 15.0 VÀ không đè chữ với nhãn khác
@@ -939,17 +946,7 @@ class _MapScreenState extends State<MapScreen> {
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(235),
-                    borderRadius: BorderRadius.circular(4),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x1F000000),
-                        blurRadius: 2.0,
-                        offset: Offset(0, 1),
-                      ),
-                    ],
-                  ),
+                  color: Colors.transparent,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -965,6 +962,13 @@ class _MapScreenState extends State<MapScreen> {
                               ? const Color(0xFFD93025)
                               : const Color(0xFF202124),
                           height: 1.15,
+                          shadows: const [
+                            Shadow(offset: Offset(-1, -1), color: Colors.white, blurRadius: 2.0),
+                            Shadow(offset: Offset(1, -1), color: Colors.white, blurRadius: 2.0),
+                            Shadow(offset: Offset(1, 1), color: Colors.white, blurRadius: 2.0),
+                            Shadow(offset: Offset(-1, 1), color: Colors.white, blurRadius: 2.0),
+                            Shadow(offset: Offset(0, 1), color: Colors.white, blurRadius: 3.0),
+                          ],
                         ),
                       ),
                       if (r.rating != null && r.rating! > 0) ...[
@@ -976,6 +980,9 @@ class _MapScreenState extends State<MapScreen> {
                               Icons.star,
                               size: 11,
                               color: Color(0xFFF9AB00),
+                              shadows: [
+                                Shadow(offset: Offset(0, 0.5), color: Colors.white, blurRadius: 2.0),
+                              ],
                             ),
                             const SizedBox(width: 1.5),
                             Text(
@@ -985,6 +992,12 @@ class _MapScreenState extends State<MapScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF3C4043),
                                 height: 1.1,
+                                shadows: [
+                                  Shadow(offset: Offset(-1, -1), color: Colors.white, blurRadius: 2.0),
+                                  Shadow(offset: Offset(1, -1), color: Colors.white, blurRadius: 2.0),
+                                  Shadow(offset: Offset(1, 1), color: Colors.white, blurRadius: 2.0),
+                                  Shadow(offset: Offset(-1, 1), color: Colors.white, blurRadius: 2.0),
+                                ],
                               ),
                             ),
                           ],
@@ -1242,6 +1255,10 @@ class _MapScreenState extends State<MapScreen> {
                     _currentZoom = z;
                     _currentCenter = c;
                   });
+                  final dist = _calculateDistanceKm(_lastNearbyLat, _lastNearbyLon, c.latitude, c.longitude);
+                  if (dist > 0.8 && isPointInGiaLam(c)) {
+                    _loadNearby(c.latitude, c.longitude);
+                  }
                 }
               },
               onTap: (tapPosition, point) => _onMapTap(point),
@@ -2351,7 +2368,7 @@ class _MapScreenState extends State<MapScreen> {
 
 
   Widget _buildNearbyRestaurantsSection() {
-    final all = _allRestaurants.isNotEmpty ? _allRestaurants : _nearbyRestaurants;
+    final all = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
     final others = all.where((r) => r.id != _selectedRestaurant?.id).toList();
 
     if (_selectedRestaurant != null) {
