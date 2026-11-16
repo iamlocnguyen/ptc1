@@ -510,18 +510,25 @@ class _HomeScreenState extends State<HomeScreen> {
     final showSkeleton = _isLoading && _restaurants.isEmpty;
     final sourceRestaurants = showSkeleton ? _dummySkeletonList : _restaurants;
 
-    final nearbyList = sourceRestaurants
+    var nearbyList = sourceRestaurants
         .where((r) {
           if (showSkeleton) return true;
           final d = _getRestaurantDistance(r);
           return d != null && d <= _nearbyRadiusKm;
         })
-        .toList()
-      ..sort((a, b) {
-        final distA = _getRestaurantDistance(a) ?? 999.0;
-        final distB = _getRestaurantDistance(b) ?? 999.0;
-        return distA.compareTo(distB);
-      });
+        .toList();
+
+    // Auto-expand: Nếu người dùng ở xa (> 2km) hoặc không có quán trong bán kính 2km,
+    // tự động lấy các quán gần vị trí người dùng nhất thay vì trả về danh sách rỗng
+    if (nearbyList.isEmpty && sourceRestaurants.isNotEmpty && !showSkeleton) {
+      nearbyList = List<Restaurant>.from(sourceRestaurants);
+    }
+
+    nearbyList.sort((a, b) {
+      final distA = _getRestaurantDistance(a) ?? 999.0;
+      final distB = _getRestaurantDistance(b) ?? 999.0;
+      return distA.compareTo(distB);
+    });
     final hotList = sourceRestaurants
         .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
         .toList();

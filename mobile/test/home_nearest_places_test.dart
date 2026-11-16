@@ -127,7 +127,7 @@ void main() {
     LocationService.debugProvider = null;
   });
 
-  testWidgets('HomeScreen hiển thị empty state khi không có quán nào trong vòng 2km', (tester) async {
+  testWidgets('HomeScreen tự động mở rộng lấy quán gần nhất khi không có quán nào trong vòng 2km', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -159,16 +159,45 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Quán ngoài 2km không xuất hiện trong danh mục Quán gần bạn nhất
+    // Tự động mở rộng lấy quán gần nhất thay vì để danh sách rỗng
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('home_nearest_places_list')),
         matching: find.text('Quán Ngoài 5km'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
 
-    // Hiển thị thông báo không tìm thấy quán ăn phù hợp trong danh mục Quán gần bạn nhất
+    // Không hiển thị empty state khi hệ thống có quán ăn
+    expect(find.text('Không tìm thấy quán ăn phù hợp'), findsNothing);
+
+    LocationService.debugProvider = null;
+  });
+
+  testWidgets('HomeScreen hiển thị empty state khi hệ thống hoàn toàn không có quán ăn nào', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      LocationService.debugProvider = null;
+    });
+
+    LocationService.debugProvider = () async => {'lat': 21.0046, 'lon': 105.9387};
+
+    final api = MockNearestApiService([]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: api,
+          currentUser: null,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Không tìm thấy quán ăn phù hợp'), findsOneWidget);
 
     LocationService.debugProvider = null;
