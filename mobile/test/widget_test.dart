@@ -567,11 +567,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Quán ban đầu được chọn -> nút "Chỉ đường" hiển thị
-    expect(find.text('Đường đi'), findsOneWidget);
+    expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Thực đơn'), findsOneWidget);
 
     // 2. Nhấn nút "Chỉ đường"
-    await tester.tap(find.text('Đường đi'));
+    await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
 
     // 3. Vì _pinnedLocation đã có toạ độ nên app lập tức gọi route và hiển thị Sheet điều hướng đi bộ Google Maps
@@ -582,18 +582,18 @@ void main() {
     // 4. Bấm nút X trên sheet điều hướng -> trở về chi tiết quán và tuyến đường bị xóa
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
-    expect(find.text('Đường đi'), findsOneWidget);
+    expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Đi bộ'), findsNothing);
 
-    // 5. Bấm lại 'Đường đi' và test chạm vào bản đồ -> cũng xóa đường đi và quay về chi tiết quán
-    await tester.tap(find.text('Đường đi'));
+    // 5. Bấm lại 'Chỉ đường' và test chạm vào bản đồ -> cũng xóa đường đi và quay về chi tiết quán
+    await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
     expect(find.text('Đi bộ'), findsOneWidget);
 
     // 5. Nút 'Chi tiết quán' trên sheet cũng xóa tuyến đường và quay về chi tiết quán
     await tester.tap(find.text('Chi tiết quán'));
     await tester.pumpAndSettle();
-    expect(find.text('Đường đi'), findsOneWidget);
+    expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Đi bộ'), findsNothing);
   });
 
@@ -727,6 +727,23 @@ void main() {
     final closeDetailBtn = find.byIcon(Icons.close_rounded).last;
     await tester.tap(closeDetailBtn);
     await tester.pumpAndSettle();
+
+    // 5. Kiểm tra chuyển tab Đánh giá và Thông tin
+    expect(find.byKey(const ValueKey('tab_reviews')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tab_reviews')));
+    await tester.pumpAndSettle();
+    expect(find.text('Đánh giá thực khách'), findsOneWidget);
+
+    expect(find.byKey(const ValueKey('tab_info')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tab_info')));
+    await tester.pumpAndSettle();
+    expect(find.text('Thông tin chi tiết'), findsOneWidget);
+    expect(find.text('13 Lò Đúc, Hai Bà Trưng, Hà Nội'), findsOneWidget);
+
+    // Chuyển lại tab Thực đơn
+    await tester.tap(find.byKey(const ValueKey('tab_menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Phở Tái Lăn'), findsOneWidget);
   });
 
   testWidgets('Kiểm thử MapScreen hiển thị số rating của quán ăn trên bản đồ và BottomSheet', (WidgetTester tester) async {

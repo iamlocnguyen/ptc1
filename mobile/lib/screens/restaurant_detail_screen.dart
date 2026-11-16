@@ -267,17 +267,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 color: const Color(0xFF334155),
                               ),
                             ),
-                            if (res.distanceKm != null) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                '• ${res.distanceKm! < 1 ? '${(res.distanceKm! * 1000).round()} m' : '${res.distanceKm!.toStringAsFixed(1)} km'}',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                         const SizedBox(height: 10),

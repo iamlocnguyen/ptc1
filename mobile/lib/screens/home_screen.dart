@@ -105,6 +105,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
+    const p = 0.017453292519943295;
+    final a = 0.5 - math.cos((lat2 - lat1) * p) / 2 +
+        math.cos(lat1 * p) * math.cos(lat2 * p) *
+        (1 - math.cos((lon2 - lon1) * p)) / 2;
+    return (12742.0 * math.asin(math.sqrt(a))).toDouble();
+  }
+
+  List<Restaurant> _applyDistances(List<Restaurant> list, double? userLat, double? userLon) {
+    final lat = userLat ?? 21.0046;
+    final lon = userLon ?? 105.9387;
+    return list.map((r) {
+      if (r.latitude == 0.0 && r.longitude == 0.0) return r;
+      final distKm = _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
+      return r.copyWith(
+        distanceKm: distKm,
+        distanceMeters: distKm * 1000.0,
+      );
+    }).toList();
+  }
+
   Future<void> _loadData() async {
     try {
       NotificationService().fetchNotifications(widget.api).ignore();
@@ -112,15 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (mounted) {
         setState(() {
-          _restaurants = list;
+          _restaurants = _applyDistances(list, _userLat, _userLon);
         });
       }
     } catch (_) {}
   }
-
-
-
-
 
   Future<void> _loadWeatherAndLocation() async {
     try {
@@ -129,14 +146,15 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           _userLat = loc['lat'];
           _userLon = loc['lon'];
+          _restaurants = _applyDistances(_restaurants, _userLat, _userLon);
         });
       }
     } catch (_) {}
 
     try {
       final w = await widget.api.getCurrentWeather(
-        lat: _userLat ?? 21.0285,
-        lon: _userLon ?? 105.8542,
+        lat: _userLat ?? 21.0046,
+        lon: _userLon ?? 105.9387,
       );
       if (mounted) {
         setState(() => _currentWeather = w);
@@ -376,17 +394,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F766E),
-                          ),
-                        ),
-                      ],
-                      if (restaurant.distanceKm != null || restaurant.distanceMeters != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          '• ${DisplayFormat.distanceDisplay(restaurant.distanceKm, distanceMeters: restaurant.distanceMeters)}',
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF64748B),
                           ),
                         ),
                       ],

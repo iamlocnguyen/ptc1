@@ -58,6 +58,58 @@ class Restaurant {
     this.recommendation,
   });
 
+  Restaurant copyWith({
+    int? id,
+    String? name,
+    String? address,
+    String? phone,
+    String? description,
+    String? openTime,
+    String? closeTime,
+    double? latitude,
+    double? longitude,
+    bool? isSponsor,
+    double? rating,
+    double? adminRating,
+    bool? isActive,
+    double? distanceMeters,
+    double? distanceKm,
+    List<String>? serviceLicenses,
+    String? mapsUrl,
+    String? coordsSource,
+    int? reviewsCount,
+    bool? isOpen,
+    String? openStatus,
+    String? openStatusRaw,
+    RestaurantRecommendation? recommendation,
+  }) {
+    return Restaurant(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      address: address ?? this.address,
+      phone: phone ?? this.phone,
+      description: description ?? this.description,
+      openTime: openTime ?? this.openTime,
+      closeTime: closeTime ?? this.closeTime,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      isSponsor: isSponsor ?? this.isSponsor,
+      rating: rating ?? this.rating,
+      adminRating: adminRating ?? this.adminRating,
+      isActive: isActive ?? this.isActive,
+      distanceMeters: distanceMeters ?? this.distanceMeters,
+      distanceKm: distanceKm ?? this.distanceKm,
+      serviceLicenses: serviceLicenses ?? this.serviceLicenses,
+      mapsUrl: mapsUrl ?? this.mapsUrl,
+      coordsSource: coordsSource ?? this.coordsSource,
+      reviewsCount: reviewsCount ?? this.reviewsCount,
+      isOpen: isOpen ?? this.isOpen,
+      openStatus: openStatus ?? this.openStatus,
+      openStatusRaw: openStatusRaw ?? this.openStatusRaw,
+      recommendation: recommendation ?? this.recommendation,
+    );
+  }
+
   factory Restaurant.fromJson(Map<String, dynamic> json) {
     double? distKm;
     double? distM;

@@ -35,7 +35,7 @@ class LanguageTestMockApiService extends ApiService {
   }
 
   @override
-  Future<List<Category>> getAllCategories({bool isActiveOnly = true}) async {
+  Future<List<Category>> getAllCategories({bool isActiveOnly = true, bool forceRefresh = false}) async {
     return [
       Category(id: 1, name: 'Phở, Bún & Món nước'),
       Category(id: 2, name: 'Cơm & Xôi'),
@@ -70,7 +70,7 @@ class LanguageTestMockApiService extends ApiService {
   }
 
   @override
-  Future<List<String>> getAllergens() async {
+  Future<List<String>> getAllergens({bool forceRefresh = false}) async {
     return ['Hải sản', 'Đậu phộng', 'Trứng', 'Sữa bò', 'Gluten', 'Đậu nành', 'Tôm'];
   }
 

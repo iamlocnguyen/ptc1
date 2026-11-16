@@ -32,7 +32,7 @@ class MockTestApiService extends ApiService {
   }
 
   @override
-  Future<List<Category>> getAllCategories({bool isActiveOnly = true}) async {
+  Future<List<Category>> getAllCategories({bool isActiveOnly = true, bool forceRefresh = false}) async {
     return [
       Category(id: 1, name: 'Món Việt'),
       Category(id: 2, name: 'Món Âu'),

@@ -45,6 +45,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   final TextEditingController _searchController = TextEditingController();
   bool _loading = true;
   String? _error;
+  int _selectedTabIndex = 0;
 
   @override
   void initState() {
@@ -702,6 +703,161 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     );
   }
 
+  Widget _buildTabItem(int index, String label, {Key? key}) {
+    final isSelected = _selectedTabIndex == index;
+    return InkWell(
+      key: key,
+      onTap: () => setState(() => _selectedTabIndex = index),
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isSelected ? kPrimaryTeal : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.nunito(
+            fontSize: 13.5,
+            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            color: isSelected ? kPrimaryTeal : const Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: const Color(0xFF64748B)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              color: const Color(0xFF334155),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReviewsTab() {
+    final res = widget.restaurant;
+    final rating = res.rating != null ? res.rating!.toStringAsFixed(1) : '4.5';
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+      children: [
+        Row(
+          children: [
+            Text(
+              rating,
+              style: GoogleFonts.nunito(fontSize: 32, fontWeight: FontWeight.w900, color: kPrimaryTeal),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: List.generate(
+                    5,
+                    (i) => Icon(
+                      Icons.star_rounded,
+                      size: 16,
+                      color: i < (res.rating ?? 4.5).round() ? kStarYellow : Colors.grey.shade300,
+                    ),
+                  ),
+                ),
+                Text(
+                  tr('diner_reviews'),
+                  style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('review_prompt'),
+                  style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoTab() {
+    final res = widget.restaurant;
+    return ListView(
+      controller: widget.scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+      children: [
+        Text(tr('detail_info'), style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        _buildInfoRow(Icons.place_rounded, res.address ?? tr('hanoi_default')),
+        const SizedBox(height: 10),
+        _buildInfoRow(Icons.phone_rounded, res.phone ?? tr('phone_not_updated_long')),
+        const SizedBox(height: 10),
+        _buildInfoRow(
+          Icons.access_time_filled_rounded,
+          trArgs('opening_hours_detail_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
+        ),
+        if (res.description != null && res.description!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+            res.description!,
+            style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4),
+          ),
+        ],
+        if (res.serviceLicenses != null && res.serviceLicenses!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: res.serviceLicenses!.map((license) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE6F4F1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '🛡️ $license',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kPrimaryTeal),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayed = _displayedDishes;
@@ -834,31 +990,17 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: kPrimaryTeal, width: 2.5)),
-                    ),
-                    child: Text(
-                      tr('menu_tab'),
-                      style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w800, color: kPrimaryTeal),
-                    ),
-                  ),
+                  _buildTabItem(0, tr('menu_tab'), key: const ValueKey('tab_menu')),
                   const SizedBox(width: 20),
-                  Text(
-                    tr('reviews_tab'),
-                    style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w600, color: const Color(0xFF94A3B8)),
-                  ),
+                  _buildTabItem(1, tr('reviews_tab'), key: const ValueKey('tab_reviews')),
                   const SizedBox(width: 20),
-                  Text(
-                    tr('info_tab'),
-                    style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w600, color: const Color(0xFF94A3B8)),
-                  ),
+                  _buildTabItem(2, tr('info_tab'), key: const ValueKey('tab_info')),
                 ],
               ),
             ),
             const SizedBox(height: 6),
-            // Search Bar cho thực đơn
+            if (_selectedTabIndex == 0) ...[
+              // Search Bar cho thực đơn
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
@@ -1203,6 +1345,11 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                               },
                             ),
             ),
+            ] else if (_selectedTabIndex == 1) ...[
+              Expanded(child: _buildReviewsTab()),
+            ] else ...[
+              Expanded(child: _buildInfoTab()),
+            ],
           ],
         ),
 
@@ -1255,9 +1402,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
-                    icon: const Icon(Icons.table_restaurant_rounded, size: 18),
+                    icon: const Icon(Icons.directions_rounded, size: 18),
                     label: Text(
-                      tr('reserve_table'),
+                      tr('directions_to'),
                       style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                     onPressed: () {

@@ -62,4 +62,35 @@ void main() {
     expect(find.textContaining('28°C'), findsNothing);
     expect(find.textContaining('Mây thưa'), findsNothing);
   });
+
+  testWidgets('ExploreScreen không hiển thị dòng Lọc dị ứng khi người dùng đã đăng nhập và có dị ứng', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final api = MockExploreWeatherTestApiService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExploreScreen(
+          api: api,
+          currentUser: RoleLoginResponse(
+            role: 'user',
+            id: 1,
+            email: 'test@example.com',
+            sessionId: 'sess',
+          ),
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Xác nhận không còn widget khiên bảo vệ và dòng 'Lọc dị ứng'
+    expect(find.byIcon(Icons.shield_rounded), findsNothing);
+    expect(find.textContaining('Lọc dị ứng:'), findsNothing);
+  });
 }

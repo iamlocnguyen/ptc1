@@ -223,7 +223,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final hub = _curatedHub;
-    final allergies = _userProfile?.allergies ?? [];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -293,39 +292,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ),
                         ],
                       ),
-
-                      // Tấm khiên bảo vệ Dị ứng nếu có khai báo
-                      if (allergies.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFA7F3D0)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.shield_rounded, color: Color(0xFF059669), size: 16),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  trArgs('allergy_filter_prefix', {
-                                    'list': allergies.map(DisplayFormat.allergyItemLabel).join(', '),
-                                  }),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF065F46),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

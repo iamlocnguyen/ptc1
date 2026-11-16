@@ -1163,10 +1163,12 @@ class _MapScreenState extends State<MapScreen> {
                   currentUser: widget.currentUser,
                   onRequireLogin: widget.onRequireLogin,
                   onNavigateToMap: (lat, lon, [res]) {
+                    final target = res ?? r;
                     setState(() {
-                      _selectedRestaurant = res ?? r;
+                      _selectedRestaurant = target;
                     });
                     _mapController.move(LatLng(lat, lon), 16.0);
+                    _fetchWalkingRoute(target);
                   },
                 ),
               );
@@ -2370,94 +2372,115 @@ class _MapScreenState extends State<MapScreen> {
           ),
           const SizedBox(height: 10),
 
-          // 4. PEEK VIEW: Hàng nút [Chỉ đường (primary, chiếm rộng nhất)] [Gọi quán] [Xem chi tiết]
+          // 4. PEEK VIEW: Nút chính [Chỉ đường] nổi bật + Các nút phụ tròn [Gọi quán] [Thực đơn/Chi tiết]
           Row(
             children: [
-              // Nút 1: Chỉ đường (Primary, chiếm rộng nhất flex: 5)
+              // Nút chính: Chỉ đường (Primary CTA - To, nổi bật, dễ bấm)
               Expanded(
-                flex: 5,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F766E),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: _isLoadingRoute
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.navigation_rounded, size: 16),
-                  label: Text(
-                    tr('directions'),
-                    style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onPressed: _isLoadingRoute ? null : () => _fetchWalkingRoute(_selectedRestaurant!),
-                ),
-              ),
-              const SizedBox(width: 6),
-
-              // Nút 2: Gọi quán (flex: 3)
-              Expanded(
-                flex: 3,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFF1F5F9),
-                    foregroundColor: const Color(0xFF1E293B),
-                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: const Icon(Icons.phone_rounded, size: 15, color: Color(0xFF0F766E)),
-                  label: Text(
-                    tr('call_restaurant'),
-                    style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onPressed: () {
-                    final phone = DisplayFormat.phone(_selectedRestaurant!.phone);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${tr('contact_phone')}$phone'),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 6),
-
-              // Nút 3: Xem chi tiết (flex: 4)
-              Expanded(
-                flex: 4,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F766E),
-                    side: const BorderSide(color: Color(0xFF99F6E4), width: 1.2),
-                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: const Icon(Icons.restaurant_menu_rounded, size: 15),
-                  label: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Text(
-                        tr('view_details'),
-                        style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 12),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const Opacity(
-                        opacity: 0,
-                        child: Text('Thực đơn', style: TextStyle(fontSize: 1)),
+                child: Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F766E).withOpacity(0.22),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
-                  onPressed: () => _showMenuBottomSheet(_selectedRestaurant!),
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F766E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: _isLoadingRoute
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.navigation_rounded, size: 18, color: Colors.white),
+                    label: Text(
+                      tr('directions'),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: _isLoadingRoute ? null : () => _fetchWalkingRoute(_selectedRestaurant!),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Nút phụ 1: Gọi quán (Nút vuông bo tròn 44x44, icon điện thoại)
+              Tooltip(
+                message: tr('call_restaurant'),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      final phone = DisplayFormat.phone(_selectedRestaurant!.phone);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${tr('contact_phone')}$phone'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: const Center(
+                        child: Icon(Icons.phone_rounded, color: Color(0xFF0F766E), size: 19),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Nút phụ 2: Thực đơn & Chi tiết (Nút vuông bo tròn 44x44, icon menu)
+              Tooltip(
+                message: tr('view_details'),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _showMenuBottomSheet(_selectedRestaurant!),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE6F4F1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFCCECE6)),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const Icon(Icons.restaurant_menu_rounded, color: Color(0xFF0F766E), size: 19),
+                          const Opacity(
+                            opacity: 0,
+                            child: Text('Thực đơn', style: TextStyle(fontSize: 1)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],

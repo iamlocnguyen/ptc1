@@ -302,7 +302,7 @@ class AppStrings {
     'mostly_flat': {'vi': 'Hầu như bằng phẳng', 'en': 'Mostly flat'},
     'your_location': {'vi': 'Vị trí của bạn', 'en': 'Your location'},
     'destination': {'vi': 'Điểm đến', 'en': 'Destination'},
-    'directions': {'vi': 'Đường đi', 'en': 'Directions'},
+    'directions': {'vi': 'Chỉ đường', 'en': 'Directions'},
     'call_restaurant': {'vi': 'Gọi quán', 'en': 'Call'},
     'view_details': {'vi': 'Xem chi tiết', 'en': 'View Details'},
     'menu': {'vi': 'Thực đơn', 'en': 'Menu'},
