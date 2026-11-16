@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import type { AdminUser, UserProfile, Category, FavouriteDish } from '../../types';
 import { api } from '../../services/api';
@@ -41,20 +41,20 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
-// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
+// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and Ä‘)
 function normalizeText(str: string): string {
   if (!str) return '';
   return str
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
+    .replace(/Ä‘/g, 'd')
     .trim();
 }
 
 // Format local date: dd/MM/yyyy HH:mm (day first, time after, local browser time, never UTC)
 function formatLocalDateTime(dateStr?: string | null): string {
-  if (!dateStr) return '—';
+  if (!dateStr) return 'â€”';
   try {
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
@@ -74,52 +74,52 @@ function formatLocalDateTime(dateStr?: string | null): string {
 // LABEL MAPPINGS
 // ====================================================
 const TARGET_GOAL_MAP: Record<string, string> = {
-  maintain: 'Duy trì vóc dáng',
-  lose_weight: 'Giảm cân',
-  gain_muscle: 'Tăng cơ',
-  eat_healthy: 'Ăn lành mạnh',
+  maintain: 'Duy trÃ¬ vÃ³c dÃ¡ng',
+  lose_weight: 'Giáº£m cÃ¢n',
+  gain_muscle: 'TÄƒng cÆ¡',
+  eat_healthy: 'Ä‚n lÃ nh máº¡nh',
 };
 
 const DIETARY_MAP: Record<string, string> = {
   clean_eating: 'Clean eating',
-  vegetarian: 'Ăn chay',
-  vegan: 'Thuần chay',
+  vegetarian: 'Ä‚n chay',
+  vegan: 'Thuáº§n chay',
   low_carb: 'Low carb',
   keto: 'Keto',
 };
 
 const GENDER_MAP: Record<string, string> = {
   male: 'Nam',
-  female: 'Nữ',
-  other: 'Khác',
+  female: 'Ná»¯',
+  other: 'KhÃ¡c',
 };
 
 const ACTIVITY_LEVEL_MAP: Record<string, string> = {
-  sedentary: 'Ít vận động',
-  light: 'Vận động nhẹ',
-  moderate: 'Vận động vừa',
-  active: 'Năng động',
-  very_active: 'Rất năng động',
+  sedentary: 'Ãt váº­n Ä‘á»™ng',
+  light: 'Váº­n Ä‘á»™ng nháº¹',
+  moderate: 'Váº­n Ä‘á»™ng vá»«a',
+  active: 'NÄƒng Ä‘á»™ng',
+  very_active: 'Ráº¥t nÄƒng Ä‘á»™ng',
 };
 
 const SPICY_MAP: Record<string, string> = {
-  none: 'Không ăn cay',
-  mild: 'Cay nhẹ',
-  medium: 'Cay vừa',
-  hot: 'Cay nhiều',
+  none: 'KhÃ´ng Äƒn cay',
+  mild: 'Cay nháº¹',
+  medium: 'Cay vá»«a',
+  hot: 'Cay nhiá»u',
 };
 
 const BUDGET_MAP: Record<string, string> = {
-  budget: 'Tiết kiệm',
-  moderate: 'Vừa phải',
-  premium: 'Cao cấp',
+  budget: 'Tiáº¿t kiá»‡m',
+  moderate: 'Vá»«a pháº£i',
+  premium: 'Cao cáº¥p',
 };
 
 const BMI_CATEGORY_MAP: Record<string, string> = {
-  underweight: 'Thiếu cân / Gầy',
-  normal: 'Bình thường',
-  overweight: 'Thừa cân',
-  obese: 'Béo phì',
+  underweight: 'Thiáº¿u cÃ¢n / Gáº§y',
+  normal: 'BÃ¬nh thÆ°á»ng',
+  overweight: 'Thá»«a cÃ¢n',
+  obese: 'BÃ©o phÃ¬',
 };
 
 // Map favorite category IDs to category names
@@ -289,7 +289,7 @@ const filteredUsers = computed(() => {
   const activeChip = selectedFilterChip.value;
 
   return props.users.filter((u) => {
-    // 1. Text Search (email and full_name, unaccented with đ/Đ handling)
+    // 1. Text Search (email and full_name, unaccented with Ä‘/Ä handling)
     if (q) {
       const targetText = normalizeText(`${u.email} ${u.full_name || ''}`);
       if (!targetText.includes(q)) return false;
@@ -380,7 +380,7 @@ async function handleRefreshClick() {
   await preloadProfilesIfNeeded();
   await fetchProfilesForPage();
   refreshing.value = false;
-  showToast('Đã làm mới danh sách người dùng và hồ sơ!');
+  showToast('ÄÃ£ lÃ m má»›i danh sÃ¡ch ngÆ°á»i dÃ¹ng vÃ  há»“ sÆ¡!');
 }
 
 // ====================================================
@@ -406,7 +406,7 @@ async function fetchUserFavourites(userId: number) {
     favouritesCache.set(userId, list || []);
     userFavourites.value = list || [];
   } catch (err: any) {
-    favouritesError.value = err?.message || 'Không thể nạp danh sách món yêu thích';
+    favouritesError.value = err?.message || 'KhÃ´ng thá»ƒ náº¡p danh sÃ¡ch mÃ³n yÃªu thÃ­ch';
   } finally {
     favouritesLoading.value = false;
   }
@@ -435,23 +435,23 @@ const editAllergies = ref<string[]>([]);
 let initialEditSnapshot = '';
 
 const AVAILABLE_DIETS = [
-  { key: 'clean_eating', label: 'Ăn sạch' },
-  { key: 'light', label: 'Ăn thanh đạm' },
-  { key: 'less_oil', label: 'Ít dầu mỡ' },
-  { key: 'low_carb', label: 'Ít tinh bột' },
-  { key: 'keto', label: 'Chế độ Keto' },
-  { key: 'vegetarian', label: 'Ăn chay' },
-  { key: 'vegan', label: 'Thuần chay' },
-  { key: 'high_protein', label: 'Nhiều đạm' },
+  { key: 'clean_eating', label: 'Ä‚n sáº¡ch' },
+  { key: 'light', label: 'Ä‚n thanh Ä‘áº¡m' },
+  { key: 'less_oil', label: 'Ãt dáº§u má»¡' },
+  { key: 'low_carb', label: 'Ãt tinh bá»™t' },
+  { key: 'keto', label: 'Cháº¿ Ä‘á»™ Keto' },
+  { key: 'vegetarian', label: 'Ä‚n chay' },
+  { key: 'vegan', label: 'Thuáº§n chay' },
+  { key: 'high_protein', label: 'Nhiá»u Ä‘áº¡m' },
 ];
 
 const AVAILABLE_ALLERGIES = [
-  { key: 'seafood', label: 'Hải sản' },
-  { key: 'peanut', label: 'Đậu phộng' },
-  { key: 'egg', label: 'Trứng' },
-  { key: 'milk', label: 'Sữa bò' },
-  { key: 'gluten', label: 'Gluten / Lúa mì' },
-  { key: 'soy', label: 'Đậu nành' },
+  { key: 'seafood', label: 'Háº£i sáº£n' },
+  { key: 'peanut', label: 'Äáº­u phá»™ng' },
+  { key: 'egg', label: 'Trá»©ng' },
+  { key: 'milk', label: 'Sá»¯a bÃ²' },
+  { key: 'gluten', label: 'Gluten / LÃºa mÃ¬' },
+  { key: 'soy', label: 'Äáº­u nÃ nh' },
 ];
 
 function startEditUser() {
@@ -542,15 +542,15 @@ async function saveUserChanges() {
 
   // Validation: numbers cannot be negative or NaN
   if (editHeightCm.value != null && (isNaN(Number(editHeightCm.value)) || Number(editHeightCm.value) < 0)) {
-    showToast('Chiều cao không hợp lệ');
+    showToast('Chiá»u cao khÃ´ng há»£p lá»‡');
     return;
   }
   if (editWeightKg.value != null && (isNaN(Number(editWeightKg.value)) || Number(editWeightKg.value) < 0)) {
-    showToast('Cân nặng không hợp lệ');
+    showToast('CÃ¢n náº·ng khÃ´ng há»£p lá»‡');
     return;
   }
   if (editBirthYear.value != null && (isNaN(Number(editBirthYear.value)) || Number(editBirthYear.value) < 1900)) {
-    showToast('Năm sinh không hợp lệ');
+    showToast('NÄƒm sinh khÃ´ng há»£p lá»‡');
     return;
   }
 
@@ -590,9 +590,9 @@ async function saveUserChanges() {
     }
 
     isEditingUser.value = false;
-    showToast('Cập nhật hồ sơ người dùng thành công!');
+    showToast('Cáº­p nháº­t há»“ sÆ¡ ngÆ°á»i dÃ¹ng thÃ nh cÃ´ng!');
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật hồ sơ người dùng');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t há»“ sÆ¡ ngÆ°á»i dÃ¹ng');
   } finally {
     userSaving.value = false;
   }
@@ -640,7 +640,7 @@ async function handleDeleteUserSubmit() {
   const target = deletingUser.value;
   try {
     await api.deleteUserAsAdmin(target.id);
-    showToast(`Đã xóa tài khoản "${target.email}" thành công!`);
+    showToast(`ÄÃ£ xÃ³a tÃ i khoáº£n "${target.email}" thÃ nh cÃ´ng!`);
     showDeleteUserConfirm.value = false;
     if (selectedUser.value?.id === target.id) {
       showDetailModal.value = false;
@@ -651,7 +651,7 @@ async function handleDeleteUserSubmit() {
     }
     emit('refresh');
   } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa tài khoản người dùng');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ xÃ³a tÃ i khoáº£n ngÆ°á»i dÃ¹ng');
   } finally {
     deleteUserLoading.value = false;
   }
@@ -667,19 +667,19 @@ function getInitialLetter(name?: string | null, email?: string): string {
 <template>
   <div class="users-tab">
     <PageHeader
-      title="Người dùng &amp; Hồ sơ dinh dưỡng"
-      subtitle="Quản lý danh sách thực khách, thể trạng và mục tiêu ăn uống cá nhân hóa"
+      title="NgÆ°á»i dÃ¹ng &amp; Há»“ sÆ¡ dinh dÆ°á»¡ng"
+      subtitle="Quáº£n lÃ½ danh sÃ¡ch thá»±c khÃ¡ch, thá»ƒ tráº¡ng vÃ  má»¥c tiÃªu Äƒn uá»‘ng cÃ¡ nhÃ¢n hÃ³a"
     >
       <template #actions>
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="loading || refreshing"
-          aria-label="Làm mới danh sách người dùng"
+          aria-label="LÃ m má»›i danh sÃ¡ch ngÆ°á»i dÃ¹ng"
           @click="handleRefreshClick"
         >
           <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading || refreshing }" />
-          <span>{{ loading || refreshing ? 'Đang nạp...' : 'Làm mới' }}</span>
+          <span>{{ loading || refreshing ? 'Äang náº¡p...' : 'LÃ m má»›i' }}</span>
         </button>
       </template>
     </PageHeader>
@@ -688,12 +688,12 @@ function getInitialLetter(name?: string | null, email?: string): string {
       v-model:current-page="currentPage"
       :total-items="filteredUsers.length"
       :page-size="pageSize"
-      item-name="người dùng"
+      item-name="ngÆ°á»i dÃ¹ng"
       :loading="loading"
       :error="error"
       :empty="filteredUsers.length === 0"
-      empty-message="Không tìm thấy người dùng nào phù hợp với bộ lọc."
-      empty-action="Đặt lại bộ lọc"
+      empty-message="KhÃ´ng tÃ¬m tháº¥y ngÆ°á»i dÃ¹ng nÃ o phÃ¹ há»£p vá»›i bá»™ lá»c."
+      empty-action="Äáº·t láº¡i bá»™ lá»c"
       @empty-action-click="handleResetFilters"
       @retry="emit('retry')"
     >
@@ -701,18 +701,18 @@ function getInitialLetter(name?: string | null, email?: string): string {
       <template #toolbar>
         <div class="users-toolbar">
           <!-- Unaccented search box -->
-          <label class="srch" aria-label="Tìm kiếm người dùng">
+          <label class="srch" aria-label="TÃ¬m kiáº¿m ngÆ°á»i dÃ¹ng">
             <Search class="srch-icon" />
             <input
               v-model="searchQuery"
               type="text"
-              placeholder="Tìm theo email, họ tên (không dấu)..."
+              placeholder="TÃ¬m theo email, há» tÃªn (khÃ´ng dáº¥u)..."
             />
           </label>
 
           <!-- Dynamic filter chips (Single-select) -->
           <div v-if="users.length <= 100 && dynamicFilterChips.length > 0" class="filter-chips-bar">
-            <span class="filter-label">Lọc theo tag:</span>
+            <span class="filter-label">Lá»c theo tag:</span>
             <div class="chips-scroll">
               <button
                 type="button"
@@ -720,7 +720,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
                 :class="{ on: selectedFilterChip === null }"
                 @click="selectedFilterChip = null; currentPage = 1"
               >
-                Tất cả
+                Táº¥t cáº£
               </button>
 
               <button
@@ -739,7 +739,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
 
           <!-- Note if users > 100 -->
           <div v-else-if="users.length > 100" class="filter-notice">
-            <small>Bộ lọc tag nâng cao tạm ẩn do số lượng người dùng vượt quá 100.</small>
+            <small>Bá»™ lá»c tag nÃ¢ng cao táº¡m áº©n do sá»‘ lÆ°á»£ng ngÆ°á»i dÃ¹ng vÆ°á»£t quÃ¡ 100.</small>
           </div>
         </div>
       </template>
@@ -747,31 +747,31 @@ function getInitialLetter(name?: string | null, email?: string): string {
       <!-- Table headers in default slot -->
       <thead>
         <tr>
-          <th style="width: 320px;">Người dùng</th>
-          <th>Hồ sơ sức khỏe &amp; Chế độ ăn</th>
-          <th style="width: 170px;">Ngày tạo</th>
-          <th style="width: 120px; text-align: right;">Thao tác</th>
+          <th style="width: 320px;">NgÆ°á»i dÃ¹ng</th>
+          <th>Há»“ sÆ¡ sá»©c khá»e &amp; Cháº¿ Ä‘á»™ Äƒn</th>
+          <th style="width: 170px;">NgÃ y táº¡o</th>
+          <th style="width: 120px; text-align: right;">Thao tÃ¡c</th>
         </tr>
       </thead>
 
       <!-- Table body rows in default slot -->
       <tbody>
         <tr v-for="u in pagedUsers" :key="u.id">
-          <!-- Cột 1: Người dùng (Avatar chữ cái, full_name đậm, email nhỏ) -->
+          <!-- Cá»™t 1: NgÆ°á»i dÃ¹ng (Avatar chá»¯ cÃ¡i, full_name Ä‘áº­m, email nhá») -->
           <td>
             <div class="user-cell">
               <div class="user-avatar">
                 {{ getInitialLetter(u.full_name, u.email) }}
               </div>
               <div class="user-meta">
-                <span class="user-name">{{ u.full_name || 'Chưa đặt họ tên' }}</span>
+                <span class="user-name">{{ u.full_name || 'ChÆ°a Ä‘áº·t há» tÃªn' }}</span>
                 <span class="user-email">{{ u.email }}</span>
                 <span v-if="u.phone" class="user-phone">{{ u.phone }}</span>
               </div>
             </div>
           </td>
 
-          <!-- Cột 2: Hồ sơ sức khỏe & ăn uống -->
+          <!-- Cá»™t 2: Há»“ sÆ¡ sá»©c khá»e & Äƒn uá»‘ng -->
           <td>
             <!-- Skeleton while profile is loading -->
             <div v-if="profileLoadingMap[u.id]" class="profile-chips-skeleton">
@@ -781,10 +781,10 @@ function getInitialLetter(name?: string | null, email?: string): string {
 
             <!-- Error chip if network error occurred -->
             <div v-else-if="profileErrorMap[u.id]" class="profile-chips-wrap">
-              <span class="error-chip">Không tải được</span>
+              <span class="error-chip">KhÃ´ng táº£i Ä‘Æ°á»£c</span>
             </div>
 
-            <!-- Chips or Chưa khai báo -->
+            <!-- Chips or ChÆ°a khai bÃ¡o -->
             <div v-else class="profile-chips-wrap">
               <template v-if="getUserChips(u.id).length > 0">
                 <Chip
@@ -796,35 +796,35 @@ function getInitialLetter(name?: string | null, email?: string): string {
                 </Chip>
               </template>
               <span v-else class="unonboarded-hint">
-                Chưa khai báo
+                ChÆ°a khai bÃ¡o
               </span>
             </div>
           </td>
 
-          <!-- Cột 3: Ngày tạo (Local time dd/MM/yyyy HH:mm) -->
+          <!-- Cá»™t 3: NgÃ y táº¡o (Local time dd/MM/yyyy HH:mm) -->
           <td>
             <span class="date-cell">
               {{ formatLocalDateTime(u.created_at) }}
             </span>
           </td>
 
-          <!-- Cột 4: Thao tác (Nút Xem chi tiết & Xóa) -->
+          <!-- Cá»™t 4: Thao tÃ¡c (NÃºt Xem chi tiáº¿t & XÃ³a) -->
           <td style="text-align: right;">
             <div class="user-actions-row">
               <button
                 type="button"
                 class="btn-detail"
-                aria-label="Xem chi tiết hồ sơ người dùng"
+                aria-label="Xem chi tiáº¿t há»“ sÆ¡ ngÆ°á»i dÃ¹ng"
                 @click="openUserDetail(u)"
               >
                 <Eye class="detail-icon" />
-                <span>Xem chi tiết</span>
+                <span>Xem chi tiáº¿t</span>
               </button>
               <button
                 type="button"
                 class="btn-delete-user"
-                title="Xóa người dùng"
-                aria-label="Xóa người dùng"
+                title="XÃ³a ngÆ°á»i dÃ¹ng"
+                aria-label="XÃ³a ngÆ°á»i dÃ¹ng"
                 @click="confirmDeleteUser(u)"
               >
                 <Trash2 class="trash-icon" />
@@ -835,11 +835,11 @@ function getInitialLetter(name?: string | null, email?: string): string {
       </tbody>
     </DataTable>
 
-    <!-- BaseModal: Chi tiết & Chỉnh sửa hồ sơ người dùng -->
+    <!-- BaseModal: Chi tiáº¿t & Chá»‰nh sá»­a há»“ sÆ¡ ngÆ°á»i dÃ¹ng -->
     <BaseModal
       v-model="showDetailModal"
-      :title="isEditingUser ? 'Chỉnh sửa hồ sơ người dùng' : 'Chi tiết hồ sơ người dùng'"
-      :subtitle="selectedUser ? `ID: #${selectedUser.id} · ${selectedUser.email}` : ''"
+      :title="isEditingUser ? 'Chá»‰nh sá»­a há»“ sÆ¡ ngÆ°á»i dÃ¹ng' : 'Chi tiáº¿t há»“ sÆ¡ ngÆ°á»i dÃ¹ng'"
+      :subtitle="selectedUser ? `ID: #${selectedUser.id} Â· ${selectedUser.email}` : ''"
       max-width="640px"
       :close-on-backdrop="!isEditingUser"
       :close-on-esc="!isEditingUser"
@@ -847,16 +847,16 @@ function getInitialLetter(name?: string | null, email?: string): string {
     >
       <div v-if="isModalProfileLoading && !isEditingUser" class="modal-loading-state">
         <RefreshCw class="spin-icon modal-spin" />
-        <span>Đang nạp thông tin hồ sơ...</span>
+        <span>Äang náº¡p thÃ´ng tin há»“ sÆ¡...</span>
       </div>
 
-      <!-- CHẾ ĐỘ 1: XEM CHI TIẾT (READ-ONLY) -->
+      <!-- CHáº¾ Äá»˜ 1: XEM CHI TIáº¾T (READ-ONLY) -->
       <div v-else-if="selectedUser && !isEditingUser" class="modal-detail-content">
-        <!-- 1. Thông tin cơ bản -->
+        <!-- 1. ThÃ´ng tin cÆ¡ báº£n -->
         <section class="detail-section">
           <div class="section-heading">
             <User class="section-icon" />
-            <h4>Thông tin tài khoản</h4>
+            <h4>ThÃ´ng tin tÃ i khoáº£n</h4>
           </div>
           <div class="field-grid">
             <div class="field-item">
@@ -864,72 +864,72 @@ function getInitialLetter(name?: string | null, email?: string): string {
               <b class="field-val">{{ selectedUser.email }}</b>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Họ và tên</span>
-              <b class="field-val">{{ selectedUser.full_name || '—' }}</b>
+              <span class="field-lbl">Há» vÃ  tÃªn</span>
+              <b class="field-val">{{ selectedUser.full_name || 'â€”' }}</b>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Số điện thoại</span>
-              <b class="field-val">{{ selectedUser.phone || activeProfile?.phone || '—' }}</b>
+              <span class="field-lbl">Sá»‘ Ä‘iá»‡n thoáº¡i</span>
+              <b class="field-val">{{ selectedUser.phone || activeProfile?.phone || 'â€”' }}</b>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Ngày tạo tài khoản</span>
+              <span class="field-lbl">NgÃ y táº¡o tÃ i khoáº£n</span>
               <span class="field-val">{{ formatLocalDateTime(selectedUser.created_at) }}</span>
             </div>
           </div>
         </section>
 
-        <!-- 2. Thể trạng & Chỉ số BMI -->
+        <!-- 2. Thá»ƒ tráº¡ng & Chá»‰ sá»‘ BMI -->
         <section class="detail-section">
           <div class="section-heading">
             <Activity class="section-icon" />
-            <h4>Thể trạng &amp; Chỉ số thể chất</h4>
+            <h4>Thá»ƒ tráº¡ng &amp; Chá»‰ sá»‘ thá»ƒ cháº¥t</h4>
           </div>
           <div class="field-grid">
             <div class="field-item">
-              <span class="field-lbl">Chiều cao</span>
+              <span class="field-lbl">Chiá»u cao</span>
               <span class="field-val">
-                {{ activeProfile?.height_cm ? `${activeProfile.height_cm} cm` : '—' }}
+                {{ activeProfile?.height_cm ? `${activeProfile.height_cm} cm` : 'â€”' }}
               </span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Cân nặng</span>
+              <span class="field-lbl">CÃ¢n náº·ng</span>
               <span class="field-val">
-                {{ activeProfile?.weight_kg ? `${activeProfile.weight_kg} kg` : '—' }}
+                {{ activeProfile?.weight_kg ? `${activeProfile.weight_kg} kg` : 'â€”' }}
               </span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Chỉ số BMI</span>
+              <span class="field-lbl">Chá»‰ sá»‘ BMI</span>
               <span class="field-val bmi-val">
-                <b>{{ activeProfile?.bmi != null ? activeProfile.bmi : '—' }}</b>
+                <b>{{ activeProfile?.bmi != null ? activeProfile.bmi : 'â€”' }}</b>
                 <Chip v-if="activeProfile?.bmi_category" variant="default">
                   {{ BMI_CATEGORY_MAP[activeProfile.bmi_category] || activeProfile.bmi_category }}
                 </Chip>
               </span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Giới tính</span>
+              <span class="field-lbl">Giá»›i tÃ­nh</span>
               <span class="field-val">
-                {{ activeProfile?.gender ? (GENDER_MAP[activeProfile.gender] || activeProfile.gender) : '—' }}
+                {{ activeProfile?.gender ? (GENDER_MAP[activeProfile.gender] || activeProfile.gender) : 'â€”' }}
               </span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Năm sinh</span>
-              <span class="field-val">{{ activeProfile?.birth_year || '—' }}</span>
+              <span class="field-lbl">NÄƒm sinh</span>
+              <span class="field-val">{{ activeProfile?.birth_year || 'â€”' }}</span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Mức độ vận động</span>
+              <span class="field-lbl">Má»©c Ä‘á»™ váº­n Ä‘á»™ng</span>
               <span class="field-val">
-                {{ activeProfile?.activity_level ? (ACTIVITY_LEVEL_MAP[activeProfile.activity_level] || activeProfile.activity_level) : '—' }}
+                {{ activeProfile?.activity_level ? (ACTIVITY_LEVEL_MAP[activeProfile.activity_level] || activeProfile.activity_level) : 'â€”' }}
               </span>
             </div>
           </div>
         </section>
 
-        <!-- 2.5 Món ăn yêu thích (Tách biệt lỗi, có Thử lại riêng) -->
+        <!-- 2.5 MÃ³n Äƒn yÃªu thÃ­ch (TÃ¡ch biá»‡t lá»—i, cÃ³ Thá»­ láº¡i riÃªng) -->
         <section class="detail-section">
           <div class="section-heading">
             <Heart class="section-icon text-warn" />
-            <h4>Món ăn yêu thích ({{ userFavourites.length }})</h4>
+            <h4>MÃ³n Äƒn yÃªu thÃ­ch ({{ userFavourites.length }})</h4>
           </div>
 
           <div v-if="favouritesLoading" class="fav-loading">
@@ -944,47 +944,47 @@ function getInitialLetter(name?: string | null, email?: string): string {
               class="btn btn-secondary btn-sm"
               @click="fetchUserFavourites(selectedUser.id)"
             >
-              Thử lại
+              Thá»­ láº¡i
             </button>
           </div>
 
           <div v-else-if="userFavourites.length === 0" class="text-mut">
-            Chưa có món yêu thích
+            ChÆ°a cÃ³ mÃ³n yÃªu thÃ­ch
           </div>
 
           <div v-else class="fav-dishes-grid">
             <div v-for="fav in userFavourites" :key="fav.id" class="fav-dish-card">
-              <b class="fav-dish-name">{{ fav.dish?.name || `Món ăn #${fav.dish_id}` }}</b>
+              <b class="fav-dish-name">{{ fav.dish?.name || `MÃ³n Äƒn #${fav.dish_id}` }}</b>
               <div class="fav-dish-meta">
                 <span v-if="fav.dish?.price" class="fav-dish-price">
-                  {{ fav.dish.price.toLocaleString('vi-VN') }} đ
+                  {{ fav.dish.price.toLocaleString('vi-VN') }} Ä‘
                 </span>
                 <span class="fav-dish-date">
-                  Đã lưu: {{ formatLocalDateTime(fav.created_at) }}
+                  ÄÃ£ lÆ°u: {{ formatLocalDateTime(fav.created_at) }}
                 </span>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 3. Mục tiêu & Chế độ ăn -->
+        <!-- 3. Má»¥c tiÃªu & Cháº¿ Ä‘á»™ Äƒn -->
         <section class="detail-section">
           <div class="section-heading">
             <Heart class="section-icon" />
-            <h4>Mục tiêu sức khỏe &amp; Chế độ ăn</h4>
+            <h4>Má»¥c tiÃªu sá»©c khá»e &amp; Cháº¿ Ä‘á»™ Äƒn</h4>
           </div>
           <div class="field-grid">
             <div class="field-item full-width">
-              <span class="field-lbl">Mục tiêu dinh dưỡng</span>
+              <span class="field-lbl">Má»¥c tiÃªu dinh dÆ°á»¡ng</span>
               <div class="field-val">
                 <Chip v-if="activeProfile?.target_goal" variant="ok">
                   {{ TARGET_GOAL_MAP[activeProfile.target_goal] || activeProfile.target_goal }}
                 </Chip>
-                <span v-else class="text-mut">—</span>
+                <span v-else class="text-mut">â€”</span>
               </div>
             </div>
             <div class="field-item full-width">
-              <span class="field-lbl">Chế độ ăn kiêng / Sở thích</span>
+              <span class="field-lbl">Cháº¿ Ä‘á»™ Äƒn kiÃªng / Sá»Ÿ thÃ­ch</span>
               <div class="field-val chip-list">
                 <template v-if="activeProfile?.dietary_preferences && activeProfile.dietary_preferences.length > 0">
                   <Chip
@@ -995,17 +995,17 @@ function getInitialLetter(name?: string | null, email?: string): string {
                     {{ DIETARY_MAP[d] || d }}
                   </Chip>
                 </template>
-                <span v-else class="text-mut">—</span>
+                <span v-else class="text-mut">â€”</span>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 4. Dị ứng -->
+        <!-- 4. Dá»‹ á»©ng -->
         <section class="detail-section">
           <div class="section-heading">
             <ShieldAlert class="section-icon text-warn" />
-            <h4>Thành phần dị ứng</h4>
+            <h4>ThÃ nh pháº§n dá»‹ á»©ng</h4>
           </div>
           <div class="chip-list">
             <template v-if="activeProfile?.allergies && activeProfile.allergies.length > 0">
@@ -1017,27 +1017,27 @@ function getInitialLetter(name?: string | null, email?: string): string {
                 {{ a }}
               </Chip>
             </template>
-            <span v-else class="text-mut">Không có ghi nhận thành phần dị ứng</span>
+            <span v-else class="text-mut">KhÃ´ng cÃ³ ghi nháº­n thÃ nh pháº§n dá»‹ á»©ng</span>
           </div>
         </section>
 
-        <!-- 5. Khẩu vị & Ngân sách -->
+        <!-- 5. Kháº©u vá»‹ & NgÃ¢n sÃ¡ch -->
         <section class="detail-section">
           <div class="section-heading">
             <UtensilsCrossed class="section-icon" />
-            <h4>Khẩu vị &amp; Ngân sách</h4>
+            <h4>Kháº©u vá»‹ &amp; NgÃ¢n sÃ¡ch</h4>
           </div>
           <div class="field-grid">
             <div class="field-item">
-              <span class="field-lbl">Độ cay thích hợp</span>
+              <span class="field-lbl">Äá»™ cay thÃ­ch há»£p</span>
               <span class="field-val">
-                {{ activeProfile?.spicy_tolerance ? (SPICY_MAP[activeProfile.spicy_tolerance] || activeProfile.spicy_tolerance) : '—' }}
+                {{ activeProfile?.spicy_tolerance ? (SPICY_MAP[activeProfile.spicy_tolerance] || activeProfile.spicy_tolerance) : 'â€”' }}
               </span>
             </div>
             <div class="field-item">
-              <span class="field-lbl">Khung chi tiêu</span>
+              <span class="field-lbl">Khung chi tiÃªu</span>
               <span class="field-val">
-                {{ activeProfile?.budget_range ? (BUDGET_MAP[activeProfile.budget_range] || activeProfile.budget_range) : '—' }}
+                {{ activeProfile?.budget_range ? (BUDGET_MAP[activeProfile.budget_range] || activeProfile.budget_range) : 'â€”' }}
               </span>
             </div>
             <!-- Favorite categories if matched -->
@@ -1045,14 +1045,14 @@ function getInitialLetter(name?: string | null, email?: string): string {
               v-if="activeProfile?.favorite_category_ids && activeProfile.favorite_category_ids.length > 0"
               class="field-item full-width"
             >
-              <span class="field-lbl">Nhóm món yêu thích</span>
+              <span class="field-lbl">NhÃ³m mÃ³n yÃªu thÃ­ch</span>
               <div class="field-val chip-list">
                 <Chip
                   v-for="cid in activeProfile.favorite_category_ids"
                   :key="cid"
                   variant="default"
                 >
-                  {{ categoryMap.get(cid) || `Nhóm #${cid}` }}
+                  {{ categoryMap.get(cid) || `NhÃ³m #${cid}` }}
                 </Chip>
               </div>
             </div>
@@ -1060,66 +1060,66 @@ function getInitialLetter(name?: string | null, email?: string): string {
         </section>
       </div>
 
-      <!-- CHẾ ĐỘ 2: CHỈNH SỬA HỒ SƠ (FORM EDIT) -->
+      <!-- CHáº¾ Äá»˜ 2: CHá»ˆNH Sá»¬A Há»’ SÆ  (FORM EDIT) -->
       <form v-else id="editUserForm" class="modal-detail-content" @submit.prevent="saveUserChanges">
-        <!-- 1. Thông tin cơ bản -->
+        <!-- 1. ThÃ´ng tin cÆ¡ báº£n -->
         <section class="detail-section">
           <div class="section-heading">
             <User class="section-icon" />
-            <h4>Thông tin cơ bản</h4>
+            <h4>ThÃ´ng tin cÆ¡ báº£n</h4>
           </div>
           <div class="field-grid">
             <div class="field-item">
-              <label class="field-lbl">Email tài khoản</label>
+              <label class="field-lbl">Email tÃ i khoáº£n</label>
               <input
                 :value="selectedUser?.email"
                 type="text"
                 class="form-input"
                 disabled
               />
-              <small class="field-hint">Email đăng nhập không thể thay đổi</small>
+              <small class="field-hint">Email Ä‘Äƒng nháº­p khÃ´ng thá»ƒ thay Ä‘á»•i</small>
             </div>
             <div class="field-item">
-              <label class="field-lbl">Họ và tên</label>
+              <label class="field-lbl">Há» vÃ  tÃªn</label>
               <input
                 v-model="editFullName"
                 type="text"
                 class="form-input"
-                placeholder="Nhập họ và tên..."
+                placeholder="Nháº­p há» vÃ  tÃªn..."
               />
             </div>
             <div class="field-item">
-              <label class="field-lbl">Số điện thoại</label>
+              <label class="field-lbl">Sá»‘ Ä‘iá»‡n thoáº¡i</label>
               <input
                 v-model="editPhone"
                 type="tel"
                 class="form-input"
-                placeholder="Ví dụ: 0912345678"
+                placeholder="VÃ­ dá»¥: 0912345678"
               />
             </div>
           </div>
         </section>
 
-        <!-- 2. Thể chất & Mục tiêu dinh dưỡng -->
+        <!-- 2. Thá»ƒ cháº¥t & Má»¥c tiÃªu dinh dÆ°á»¡ng -->
         <section class="detail-section">
           <div class="section-heading">
             <Activity class="section-icon" />
-            <h4>Thể chất &amp; Mục tiêu dinh dưỡng</h4>
+            <h4>Thá»ƒ cháº¥t &amp; Má»¥c tiÃªu dinh dÆ°á»¡ng</h4>
           </div>
           <div class="field-grid-3">
             <div class="field-item">
-              <label class="field-lbl">Chiều cao (cm)</label>
+              <label class="field-lbl">Chiá»u cao (cm)</label>
               <input
                 v-model.number="editHeightCm"
                 type="number"
                 min="50"
                 max="260"
                 class="form-input"
-                placeholder="Ví dụ: 170"
+                placeholder="VÃ­ dá»¥: 170"
               />
             </div>
             <div class="field-item">
-              <label class="field-lbl">Cân nặng (kg)</label>
+              <label class="field-lbl">CÃ¢n náº·ng (kg)</label>
               <input
                 v-model.number="editWeightKg"
                 type="number"
@@ -1127,87 +1127,87 @@ function getInitialLetter(name?: string | null, email?: string): string {
                 max="500"
                 step="0.5"
                 class="form-input"
-                placeholder="Ví dụ: 65"
+                placeholder="VÃ­ dá»¥: 65"
               />
             </div>
             <div class="field-item">
-              <label class="field-lbl">Năm sinh</label>
+              <label class="field-lbl">NÄƒm sinh</label>
               <input
                 v-model.number="editBirthYear"
                 type="number"
                 min="1920"
                 max="2026"
                 class="form-input"
-                placeholder="Ví dụ: 1998"
+                placeholder="VÃ­ dá»¥: 1998"
               />
             </div>
           </div>
 
           <div class="field-grid-3" style="margin-top: 10px;">
             <div class="field-item">
-              <label class="field-lbl">Giới tính</label>
+              <label class="field-lbl">Giá»›i tÃ­nh</label>
               <select v-model="editGender" class="form-input">
-                <option value="">Chưa chọn</option>
+                <option value="">ChÆ°a chá»n</option>
                 <option value="male">Nam</option>
-                <option value="female">Nữ</option>
-                <option value="other">Khác</option>
+                <option value="female">Ná»¯</option>
+                <option value="other">KhÃ¡c</option>
               </select>
             </div>
             <div class="field-item">
-              <label class="field-lbl">Mức độ vận động</label>
+              <label class="field-lbl">Má»©c Ä‘á»™ váº­n Ä‘á»™ng</label>
               <select v-model="editActivityLevel" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="sedentary">Ít vận động</option>
-                <option value="light">Vận động nhẹ</option>
-                <option value="moderate">Vận động vừa</option>
-                <option value="active">Năng động</option>
-                <option value="very_active">Cường độ cao</option>
+                <option value="">ChÆ°a chá»n</option>
+                <option value="sedentary">Ãt váº­n Ä‘á»™ng</option>
+                <option value="light">Váº­n Ä‘á»™ng nháº¹</option>
+                <option value="moderate">Váº­n Ä‘á»™ng vá»«a</option>
+                <option value="active">NÄƒng Ä‘á»™ng</option>
+                <option value="very_active">CÆ°á»ng Ä‘á»™ cao</option>
               </select>
             </div>
             <div class="field-item">
-              <label class="field-lbl">Mục tiêu dinh dưỡng</label>
+              <label class="field-lbl">Má»¥c tiÃªu dinh dÆ°á»¡ng</label>
               <select v-model="editTargetGoal" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="maintain">Duy trì vóc dáng</option>
-                <option value="lose_weight">Giảm cân &amp; Đốt mỡ</option>
-                <option value="gain_muscle">Tăng cơ &amp; Bổ sung đạm</option>
-                <option value="eat_healthy">Ăn lành mạnh</option>
+                <option value="">ChÆ°a chá»n</option>
+                <option value="maintain">Duy trÃ¬ vÃ³c dÃ¡ng</option>
+                <option value="lose_weight">Giáº£m cÃ¢n &amp; Äá»‘t má»¡</option>
+                <option value="gain_muscle">TÄƒng cÆ¡ &amp; Bá»• sung Ä‘áº¡m</option>
+                <option value="eat_healthy">Ä‚n lÃ nh máº¡nh</option>
               </select>
             </div>
           </div>
         </section>
 
-        <!-- 3. Khẩu vị & Ngân sách -->
+        <!-- 3. Kháº©u vá»‹ & NgÃ¢n sÃ¡ch -->
         <section class="detail-section">
           <div class="section-heading">
             <UtensilsCrossed class="section-icon" />
-            <h4>Khẩu vị &amp; Chế độ ăn uống</h4>
+            <h4>Kháº©u vá»‹ &amp; Cháº¿ Ä‘á»™ Äƒn uá»‘ng</h4>
           </div>
           <div class="field-grid">
             <div class="field-item">
-              <label class="field-lbl">Khẩu vị ăn cay</label>
+              <label class="field-lbl">Kháº©u vá»‹ Äƒn cay</label>
               <select v-model="editSpicyTolerance" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="none">Không ăn cay</option>
-                <option value="mild">Cay nhẹ</option>
-                <option value="medium">Cay vừa</option>
-                <option value="hot">Rất cay</option>
+                <option value="">ChÆ°a chá»n</option>
+                <option value="none">KhÃ´ng Äƒn cay</option>
+                <option value="mild">Cay nháº¹</option>
+                <option value="medium">Cay vá»«a</option>
+                <option value="hot">Ráº¥t cay</option>
               </select>
             </div>
             <div class="field-item">
-              <label class="field-lbl">Ngân sách mỗi bữa</label>
+              <label class="field-lbl">NgÃ¢n sÃ¡ch má»—i bá»¯a</label>
               <select v-model="editBudgetRange" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="budget">Tiết kiệm, dưới 50.000đ</option>
-                <option value="moderate">Vừa phải, 50.000đ - 100.000đ</option>
-                <option value="premium">Cao cấp, trên 100.000đ</option>
+                <option value="">ChÆ°a chá»n</option>
+                <option value="budget">Tiáº¿t kiá»‡m, dÆ°á»›i 50.000Ä‘</option>
+                <option value="moderate">Vá»«a pháº£i, 50.000Ä‘ - 100.000Ä‘</option>
+                <option value="premium">Cao cáº¥p, trÃªn 100.000Ä‘</option>
               </select>
             </div>
           </div>
 
-          <!-- Chế độ ăn kiêng / Sở thích -->
+          <!-- Cháº¿ Ä‘á»™ Äƒn kiÃªng / Sá»Ÿ thÃ­ch -->
           <div class="tag-selector-group" style="margin-top: 12px;">
-            <label class="field-lbl">Chế độ ăn kiêng / Sở thích:</label>
+            <label class="field-lbl">Cháº¿ Ä‘á»™ Äƒn kiÃªng / Sá»Ÿ thÃ­ch:</label>
             <div class="tag-selector-list">
               <button
                 v-for="diet in AVAILABLE_DIETS"
@@ -1222,9 +1222,9 @@ function getInitialLetter(name?: string | null, email?: string): string {
             </div>
           </div>
 
-          <!-- Dị ứng thực phẩm -->
+          <!-- Dá»‹ á»©ng thá»±c pháº©m -->
           <div class="tag-selector-group" style="margin-top: 12px;">
-            <label class="field-lbl">Dị ứng thực phẩm:</label>
+            <label class="field-lbl">Dá»‹ á»©ng thá»±c pháº©m:</label>
             <div class="tag-selector-list">
               <button
                 v-for="alg in AVAILABLE_ALLERGIES"
@@ -1242,24 +1242,24 @@ function getInitialLetter(name?: string | null, email?: string): string {
       </form>
 
       <template #footer>
-        <!-- Footer chế độ Xem chi tiết -->
+        <!-- Footer cháº¿ Ä‘á»™ Xem chi tiáº¿t -->
         <template v-if="!isEditingUser">
           <button
             type="button"
             class="btn btn-danger"
             style="margin-right: auto;"
-            title="Xóa vĩnh viễn tài khoản người dùng này"
+            title="XÃ³a vÄ©nh viá»…n tÃ i khoáº£n ngÆ°á»i dÃ¹ng nÃ y"
             @click="confirmDeleteUser(selectedUser)"
           >
             <Trash2 class="btn-icon" />
-            <span>Xóa tài khoản</span>
+            <span>XÃ³a tÃ i khoáº£n</span>
           </button>
           <button
             type="button"
             class="btn btn-secondary"
             @click="showDetailModal = false"
           >
-            Đóng
+            ÄÃ³ng
           </button>
           <button
             type="button"
@@ -1268,11 +1268,11 @@ function getInitialLetter(name?: string | null, email?: string): string {
             @click="startEditUser"
           >
             <Edit class="btn-icon" />
-            <span>Chỉnh sửa</span>
+            <span>Chá»‰nh sá»­a</span>
           </button>
         </template>
 
-        <!-- Footer chế độ Chỉnh sửa -->
+        <!-- Footer cháº¿ Ä‘á»™ Chá»‰nh sá»­a -->
         <template v-else>
           <button
             type="button"
@@ -1280,7 +1280,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
             :disabled="userSaving"
             @click="handleCancelEditClick"
           >
-            Hủy
+            Há»§y
           </button>
           <button
             type="submit"
@@ -1288,30 +1288,30 @@ function getInitialLetter(name?: string | null, email?: string): string {
             class="btn btn-primary"
             :disabled="userSaving"
           >
-            {{ userSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
+            {{ userSaving ? 'Äang lÆ°u...' : 'LÆ°u thay Ä‘á»•i' }}
           </button>
         </template>
       </template>
     </BaseModal>
 
-    <!-- ConfirmDialog: Xác nhận hủy thay đổi khi đang sửa -->
+    <!-- ConfirmDialog: XÃ¡c nháº­n há»§y thay Ä‘á»•i khi Ä‘ang sá»­a -->
     <ConfirmDialog
       v-model="showCancelEditConfirm"
-      title="Hủy các thay đổi?"
-      message="Bạn đang có các thông tin đã chỉnh sửa nhưng chưa lưu. Bạn có chắc chắn muốn hủy và quay về chế độ xem không?"
-      confirm-text="Hủy thay đổi"
-      cancel-text="Tiếp tục sửa"
+      title="Há»§y cÃ¡c thay Ä‘á»•i?"
+      message="Báº¡n Ä‘ang cÃ³ cÃ¡c thÃ´ng tin Ä‘Ã£ chá»‰nh sá»­a nhÆ°ng chÆ°a lÆ°u. Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n há»§y vÃ  quay vá» cháº¿ Ä‘á»™ xem khÃ´ng?"
+      confirm-text="Há»§y thay Ä‘á»•i"
+      cancel-text="Tiáº¿p tá»¥c sá»­a"
       :danger="true"
       @confirm="confirmCancelEdit"
     />
 
-    <!-- ConfirmDialog: Xác nhận xóa người dùng -->
+    <!-- ConfirmDialog: XÃ¡c nháº­n xÃ³a ngÆ°á»i dÃ¹ng -->
     <ConfirmDialog
       v-model="showDeleteUserConfirm"
-      title="Xác nhận xóa tài khoản người dùng"
-      :message="`Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản '${deletingUser?.email}' (${deletingUser?.full_name || 'Chưa đặt tên'})? Toàn bộ hồ sơ sức khỏe, danh mục yêu thích và tùy chọn của người dùng này sẽ bị xóa khỏi hệ thống.`"
-      confirm-text="Xóa vĩnh viễn"
-      cancel-text="Hủy"
+      title="XÃ¡c nháº­n xÃ³a tÃ i khoáº£n ngÆ°á»i dÃ¹ng"
+      :message="`Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a vÄ©nh viá»…n tÃ i khoáº£n '${deletingUser?.email}' (${deletingUser?.full_name || 'ChÆ°a Ä‘áº·t tÃªn'})? ToÃ n bá»™ há»“ sÆ¡ sá»©c khá»e, danh má»¥c yÃªu thÃ­ch vÃ  tÃ¹y chá»n cá»§a ngÆ°á»i dÃ¹ng nÃ y sáº½ bá»‹ xÃ³a khá»i há»‡ thá»‘ng.`"
+      confirm-text="XÃ³a vÄ©nh viá»…n"
+      cancel-text="Há»§y"
       :danger="true"
       :loading="deleteUserLoading"
       @confirm="handleDeleteUserSubmit"
@@ -1319,505 +1319,5 @@ function getInitialLetter(name?: string | null, email?: string): string {
   </div>
 </template>
 
-<style scoped>
-.user-actions-row {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.btn-delete-user {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--mut);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-delete-user:hover {
-  border-color: var(--bad, #ef4444);
-  color: var(--bad, #ef4444);
-  background: var(--bad-s, #fee2e2);
-}
-
-.trash-icon {
-  width: 15px;
-  height: 15px;
-}
-
-.users-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.btn-icon {
-  width: 15px;
-  height: 15px;
-}
-
-.spin-icon {
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Toolbar */
-.users-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-}
-
-.srch {
-  max-width: 380px;
-}
-
-.srch-icon {
-  width: 15px;
-  height: 15px;
-  color: var(--mut);
-  flex: none;
-}
-
-/* Dynamic filter chips bar */
-.filter-chips-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.filter-label {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--mut);
-  white-space: nowrap;
-}
-
-.chips-scroll {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.filter-chip-btn {
-  border: 1px solid var(--line);
-  background: var(--card);
-  padding: 4px 10px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--mut);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.filter-chip-btn:hover {
-  border-color: var(--pri);
-  color: var(--ink);
-}
-
-.filter-chip-btn.on {
-  background: var(--pri);
-  border-color: var(--pri);
-  color: #fff;
-  font-weight: 600;
-}
-
-.filter-chip-btn.ok.on {
-  background: var(--ok);
-  border-color: var(--ok);
-  color: #fff;
-}
-
-.filter-chip-btn.warn.on {
-  background: var(--warn);
-  border-color: var(--warn);
-  color: #2b1800;
-}
-
-.chip-count {
-  font-size: 10.5px;
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  padding: 1px 5px;
-  border-radius: 99px;
-}
-
-.filter-notice {
-  color: var(--mut);
-  font-style: italic;
-}
-
-/* User cell */
-.user-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.user-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--pri-s);
-  color: var(--pri);
-  font-weight: 700;
-  font-size: 14px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  border: 1px solid color-mix(in srgb, var(--pri) 20%, transparent);
-}
-
-.user-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.user-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.3;
-}
-
-.user-email {
-  font-size: 12px;
-  color: var(--mut);
-  line-height: 1.3;
-}
-
-.user-phone {
-  font-size: 11.5px;
-  color: var(--mut);
-  line-height: 1.3;
-}
-
-/* Profile chips */
-.profile-chips-wrap {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.unonboarded-hint {
-  font-size: 12px;
-  color: var(--mut);
-  font-style: italic;
-  opacity: 0.8;
-}
-
-.error-chip {
-  font-size: 11.5px;
-  color: var(--bad);
-  background: var(--bad-s);
-  padding: 2px 8px;
-  border-radius: 99px;
-  border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
-}
-
-/* Mini skeleton for chips */
-.profile-chips-skeleton {
-  display: flex;
-  gap: 6px;
-}
-
-.mini-skeleton-chip {
-  width: 60px;
-  height: 22px;
-  border-radius: 99px;
-  background: var(--bg);
-  animation: pulse 1.2s infinite ease-in-out;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mini-skeleton-chip {
-    animation: none;
-    opacity: 0.4;
-  }
-}
-
-.date-cell {
-  font-size: 12.5px;
-  color: var(--mut);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Detail button */
-.btn-detail {
-  border: 1px solid var(--line);
-  background: var(--card);
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--mut);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-detail:hover {
-  background: var(--bg);
-  color: var(--pri);
-  border-color: var(--pri);
-}
-
-.detail-icon {
-  width: 13px;
-  height: 13px;
-}
-
-/* Modal detail styling */
-.modal-loading-state {
-  padding: 40px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--mut);
-}
-
-.modal-spin {
-  width: 24px;
-  height: 24px;
-  color: var(--pri);
-}
-
-.modal-detail-content {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.detail-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.section-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.section-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--pri);
-}
-
-.section-icon.text-warn {
-  color: var(--warn);
-}
-
-.section-heading h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.field-item {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.field-item.full-width {
-  grid-column: 1 / -1;
-}
-
-.field-lbl {
-  font-size: 11.5px;
-  color: var(--mut);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-weight: 600;
-}
-
-.field-val {
-  font-size: 13.5px;
-  color: var(--ink);
-}
-
-.field-val.bmi-val {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.chip-list {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.text-mut {
-  color: var(--mut);
-  font-size: 13px;
-}
-
-.field-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-@media (max-width: 600px) {
-  .field-grid-3 {
-    grid-template-columns: 1fr;
-  }
-}
-
-.field-hint {
-  font-size: 11px;
-  color: var(--mut);
-  margin-top: 2px;
-}
-
-.fav-loading {
-  display: flex;
-  gap: 8px;
-}
-
-.fav-error-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--bad);
-  font-size: 12.5px;
-}
-
-.fav-dishes-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
-}
-
-.fav-dish-card {
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fav-dish-name {
-  font-size: 13px;
-  color: var(--ink);
-  line-height: 1.3;
-}
-
-.fav-dish-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11.5px;
-}
-
-.fav-dish-price {
-  font-weight: 600;
-  color: var(--pri);
-}
-
-.fav-dish-date {
-  color: var(--mut);
-}
-
-/* Tag toggle buttons in edit form */
-.tag-selector-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tag-selector-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tag-toggle-btn {
-  border: 1px solid var(--line);
-  background: var(--card);
-  padding: 5px 10px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--mut);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.tag-toggle-btn:hover {
-  border-color: var(--pri);
-  color: var(--ink);
-}
-
-.tag-toggle-btn.active {
-  background: var(--pri);
-  border-color: var(--pri);
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.tag-toggle-btn.tag-allergy-btn.active {
-  background: var(--warn);
-  border-color: var(--warn);
-  color: #2b1800;
-}
-
+<style scoped src="../../assets/users-tab.css">
 </style>

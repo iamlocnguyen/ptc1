@@ -147,7 +147,7 @@ def find_nearby_restaurants(
 
     # Uỷ thác cho RestaurantService thực thi câu lệnh SQL không gian và tính khoảng cách
     results = RestaurantService.get_nearby_restaurants(
-        db=db, lat=lat, lon=lon, radius_km=radius_km, limit=200, auto_expand=auto_expand
+        db=db, lat=lat, lon=lon, radius_km=radius_km, auto_expand=auto_expand
     )
 
     if response is not None and results:

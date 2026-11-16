@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import type { Weather, Category } from '../../types';
 import { api } from '../../services/api';
@@ -52,28 +52,28 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
-// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
+// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and Ä‘)
 function normalizeText(str: string): string {
   if (!str) return '';
   return str
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
+    .replace(/Ä‘/g, 'd')
     .trim();
 }
 
 function getSeasonLabel(season?: string | null): string {
-  if (!season) return 'Quanh năm';
+  if (!season) return 'Quanh nÄƒm';
   const key = season.trim().toLowerCase();
   const map: Record<string, string> = {
-    spring: 'Mùa xuân',
-    summer: 'Mùa hè',
-    autumn: 'Mùa thu',
-    winter: 'Mùa đông',
-    rainy: 'Mùa mưa',
-    dry: 'Mùa khô',
-    all: 'Quanh năm',
+    spring: 'MÃ¹a xuÃ¢n',
+    summer: 'MÃ¹a hÃ¨',
+    autumn: 'MÃ¹a thu',
+    winter: 'MÃ¹a Ä‘Ã´ng',
+    rainy: 'MÃ¹a mÆ°a',
+    dry: 'MÃ¹a khÃ´',
+    all: 'Quanh nÄƒm',
   };
   return map[key] || season;
 }
@@ -240,7 +240,7 @@ const linkedCount = computed(() => {
 });
 
 // ====================================================
-// MODAL: TẠO KIỂU THỜI TIẾT
+// MODAL: Táº O KIá»‚U THá»œI TIáº¾T
 // ====================================================
 const showCreateWeatherModal = ref(false);
 const newWeatherName = ref('');
@@ -267,7 +267,7 @@ function openCreateWeatherModal() {
 
 async function handleCreateWeatherSubmit() {
   if (!newWeatherName.value.trim() || !newWeatherCode.value.trim()) {
-    showToast('Tên và mã định danh thời tiết không được để trống');
+    showToast('TÃªn vÃ  mÃ£ Ä‘á»‹nh danh thá»i tiáº¿t khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng');
     return;
   }
 
@@ -276,7 +276,7 @@ async function handleCreateWeatherSubmit() {
     newWeatherMaxTemp.value != null &&
     Number(newWeatherMinTemp.value) > Number(newWeatherMaxTemp.value)
   ) {
-    showToast('Nhiệt độ tối thiểu không được lớn hơn nhiệt độ tối đa');
+    showToast('Nhiá»‡t Ä‘á»™ tá»‘i thiá»ƒu khÃ´ng Ä‘Æ°á»£c lá»›n hÆ¡n nhiá»‡t Ä‘á»™ tá»‘i Ä‘a');
     return;
   }
 
@@ -285,7 +285,7 @@ async function handleCreateWeatherSubmit() {
     newWeatherMaxHumidity.value != null &&
     Number(newWeatherMinHumidity.value) > Number(newWeatherMaxHumidity.value)
   ) {
-    showToast('Độ ẩm tối thiểu không được lớn hơn độ ẩm tối đa');
+    showToast('Äá»™ áº©m tá»‘i thiá»ƒu khÃ´ng Ä‘Æ°á»£c lá»›n hÆ¡n Ä‘á»™ áº©m tá»‘i Ä‘a');
     return;
   }
 
@@ -293,7 +293,7 @@ async function handleCreateWeatherSubmit() {
     (newWeatherMinHumidity.value != null && (Number(newWeatherMinHumidity.value) < 0 || Number(newWeatherMinHumidity.value) > 100)) ||
     (newWeatherMaxHumidity.value != null && (Number(newWeatherMaxHumidity.value) < 0 || Number(newWeatherMaxHumidity.value) > 100))
   ) {
-    showToast('Độ ẩm phải nằm trong khoảng từ 0% đến 100%');
+    showToast('Äá»™ áº©m pháº£i náº±m trong khoáº£ng tá»« 0% Ä‘áº¿n 100%');
     return;
   }
 
@@ -314,7 +314,7 @@ async function handleCreateWeatherSubmit() {
 
     const created = await api.createWeather(payload);
     emit('weatherCreated', created);
-    showToast(`Đã thêm kiểu thời tiết "${created.name}" thành công!`);
+    showToast(`ÄÃ£ thÃªm kiá»ƒu thá»i tiáº¿t "${created.name}" thÃ nh cÃ´ng!`);
     showCreateWeatherModal.value = false;
     weatherSeasonFilter.value = 'all';
     weatherSearchQuery.value = '';
@@ -322,14 +322,14 @@ async function handleCreateWeatherSubmit() {
       jumpToSelectedWeatherPage();
     });
   } catch (err: any) {
-    showToast(err?.message || 'Không thể tạo kiểu thời tiết');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ táº¡o kiá»ƒu thá»i tiáº¿t');
   } finally {
     newWeatherSaving.value = false;
   }
 }
 
 // ====================================================
-// MODAL: SỬA KIỂU THỜI TIẾT
+// MODAL: Sá»¬A KIá»‚U THá»œI TIáº¾T
 // ====================================================
 const showEditWeatherModal = ref(false);
 const editingWeather = ref<Weather | null>(null);
@@ -359,7 +359,7 @@ function openEditWeatherModal(w: Weather) {
 async function handleEditWeatherSubmit() {
   if (!editingWeather.value) return;
   if (!editWeatherName.value.trim()) {
-    showToast('Tên kiểu thời tiết không được để trống');
+    showToast('TÃªn kiá»ƒu thá»i tiáº¿t khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng');
     return;
   }
 
@@ -368,7 +368,7 @@ async function handleEditWeatherSubmit() {
     editWeatherMaxTemp.value != null &&
     Number(editWeatherMinTemp.value) > Number(editWeatherMaxTemp.value)
   ) {
-    showToast('Nhiệt độ tối thiểu không được lớn hơn nhiệt độ tối đa');
+    showToast('Nhiá»‡t Ä‘á»™ tá»‘i thiá»ƒu khÃ´ng Ä‘Æ°á»£c lá»›n hÆ¡n nhiá»‡t Ä‘á»™ tá»‘i Ä‘a');
     return;
   }
 
@@ -377,7 +377,7 @@ async function handleEditWeatherSubmit() {
     editWeatherMaxHumidity.value != null &&
     Number(editWeatherMinHumidity.value) > Number(editWeatherMaxHumidity.value)
   ) {
-    showToast('Độ ẩm tối thiểu không được lớn hơn độ ẩm tối đa');
+    showToast('Äá»™ áº©m tá»‘i thiá»ƒu khÃ´ng Ä‘Æ°á»£c lá»›n hÆ¡n Ä‘á»™ áº©m tá»‘i Ä‘a');
     return;
   }
 
@@ -385,7 +385,7 @@ async function handleEditWeatherSubmit() {
     (editWeatherMinHumidity.value != null && (Number(editWeatherMinHumidity.value) < 0 || Number(editWeatherMinHumidity.value) > 100)) ||
     (editWeatherMaxHumidity.value != null && (Number(editWeatherMaxHumidity.value) < 0 || Number(editWeatherMaxHumidity.value) > 100))
   ) {
-    showToast('Độ ẩm phải nằm trong khoảng từ 0% đến 100%');
+    showToast('Äá»™ áº©m pháº£i náº±m trong khoáº£ng tá»« 0% Ä‘áº¿n 100%');
     return;
   }
 
@@ -402,17 +402,17 @@ async function handleEditWeatherSubmit() {
 
     const updated = await api.updateWeather(editingWeather.value.id, payload);
     emit('weatherUpdated', updated);
-    showToast(`Đã cập nhật kiểu thời tiết "${updated.name}"!`);
+    showToast(`ÄÃ£ cáº­p nháº­t kiá»ƒu thá»i tiáº¿t "${updated.name}"!`);
     showEditWeatherModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật kiểu thời tiết');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t kiá»ƒu thá»i tiáº¿t');
   } finally {
     editWeatherSaving.value = false;
   }
 }
 
 // ====================================================
-// CONFIRM: XÓA KIỂU THỜI TIẾT
+// CONFIRM: XÃ“A KIá»‚U THá»œI TIáº¾T
 // ====================================================
 const showDeleteWeatherConfirm = ref(false);
 const deletingWeather = ref<Weather | null>(null);
@@ -430,17 +430,17 @@ async function handleDeleteWeatherSubmit() {
   try {
     await api.deleteWeather(target.id);
     emit('weatherDeleted', target.id);
-    showToast(`Đã xóa kiểu thời tiết "${target.name}".`);
+    showToast(`ÄÃ£ xÃ³a kiá»ƒu thá»i tiáº¿t "${target.name}".`);
     showDeleteWeatherConfirm.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa kiểu thời tiết');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ xÃ³a kiá»ƒu thá»i tiáº¿t');
   } finally {
     deleteWeatherLoading.value = false;
   }
 }
 
 // ====================================================
-// MODAL: TẠO DANH MỤC MỚI (GLOBAL CATEGORY)
+// MODAL: Táº O DANH Má»¤C Má»šI (GLOBAL CATEGORY)
 // ====================================================
 const showCreateCatModal = ref(false);
 const newCatName = ref('');
@@ -449,7 +449,7 @@ const newCatSaving = ref(false);
 
 
 // ====================================================
-// MODAL: SỬA DANH MỤC (GLOBAL CATEGORY)
+// MODAL: Sá»¬A DANH Má»¤C (GLOBAL CATEGORY)
 // ====================================================
 const showEditCatModal = ref(false);
 const editingCat = ref<Category | null>(null);
@@ -471,7 +471,7 @@ function openEditCategoryModal(cat: Category) {
 async function handleEditCatSubmit() {
   if (!editingCat.value) return;
   if (!editCatName.value.trim()) {
-    showToast('Tên danh mục không được để trống');
+    showToast('TÃªn danh má»¥c khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng');
     return;
   }
 
@@ -485,17 +485,17 @@ async function handleEditCatSubmit() {
     };
     const updated = await api.updateCategory(editingCat.value.id, payload);
     emit('categoryUpdated', updated);
-    showToast(`Đã cập nhật danh mục "${updated.name}" thành công!`);
+    showToast(`ÄÃ£ cáº­p nháº­t danh má»¥c "${updated.name}" thÃ nh cÃ´ng!`);
     showEditCatModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật danh mục');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t danh má»¥c');
   } finally {
     editCatSaving.value = false;
   }
 }
 
 // ====================================================
-// CONFIRM: XÓA DANH MỤC (GLOBAL CATEGORY)
+// CONFIRM: XÃ“A DANH Má»¤C (GLOBAL CATEGORY)
 // ====================================================
 const showDeleteCatConfirm = ref(false);
 const deletingCat = ref<Category | null>(null);
@@ -513,10 +513,10 @@ async function handleDeleteCatSubmit() {
   try {
     await api.deleteCategory(target.id);
     emit('categoryDeleted', target.id);
-    showToast(`Đã xóa danh mục "${target.name}".`);
+    showToast(`ÄÃ£ xÃ³a danh má»¥c "${target.name}".`);
     showDeleteCatConfirm.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa danh mục');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ xÃ³a danh má»¥c');
   } finally {
     deleteCatLoading.value = false;
   }
@@ -530,7 +530,7 @@ function openCreateCatModal() {
 
 async function handleCreateCatSubmit() {
   if (!newCatName.value.trim()) {
-    showToast('Tên danh mục không được để trống');
+    showToast('TÃªn danh má»¥c khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng');
     return;
   }
 
@@ -543,10 +543,10 @@ async function handleCreateCatSubmit() {
       display_order: props.globalCategories.length,
     });
     emit('categoryCreated', created);
-    showToast(`Đã tạo danh mục "${created.name}" thành công!`);
+    showToast(`ÄÃ£ táº¡o danh má»¥c "${created.name}" thÃ nh cÃ´ng!`);
     showCreateCatModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể tạo danh mục mới');
+    showToast(err?.message || 'KhÃ´ng thá»ƒ táº¡o danh má»¥c má»›i');
   } finally {
     newCatSaving.value = false;
   }
@@ -556,83 +556,83 @@ async function handleCreateCatSubmit() {
 <template>
   <div class="weather-rules-tab">
     <PageHeader
-      title="Luật thời tiết &amp; Gợi ý món"
-      subtitle="Thiết lập liên kết phân nhóm ẩm thực ưu tiên hiển thị theo từng điều kiện thời tiết"
+      title="Luáº­t thá»i tiáº¿t &amp; Gá»£i Ã½ mÃ³n"
+      subtitle="Thiáº¿t láº­p liÃªn káº¿t phÃ¢n nhÃ³m áº©m thá»±c Æ°u tiÃªn hiá»ƒn thá»‹ theo tá»«ng Ä‘iá»u kiá»‡n thá»i tiáº¿t"
     >
       <template #actions>
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="loading"
-          aria-label="Làm mới dữ liệu thời tiết"
+          aria-label="LÃ m má»›i dá»¯ liá»‡u thá»i tiáº¿t"
           @click="emit('refresh')"
         >
           <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
-          <span>Làm mới</span>
+          <span>LÃ m má»›i</span>
         </button>
         <button
           type="button"
           class="btn btn-secondary"
-          aria-label="Thêm kiểu thời tiết mới"
+          aria-label="ThÃªm kiá»ƒu thá»i tiáº¿t má»›i"
           @click="openCreateWeatherModal"
         >
           <Plus class="btn-icon" />
-          <span>Kiểu thời tiết</span>
+          <span>Kiá»ƒu thá»i tiáº¿t</span>
         </button>
         <button
           type="button"
           class="btn btn-primary"
-          aria-label="Thêm danh mục món mới"
+          aria-label="ThÃªm danh má»¥c mÃ³n má»›i"
           @click="openCreateCatModal"
         >
           <Plus class="btn-icon" />
-          <span>Thêm nhóm món</span>
+          <span>ThÃªm nhÃ³m mÃ³n</span>
         </button>
       </template>
     </PageHeader>
 
     <!-- Master-Detail 2 Column Split Layout -->
     <div class="split">
-      <!-- Cột Trái: Danh sách các kiểu thời tiết -->
+      <!-- Cá»™t TrÃ¡i: Danh sÃ¡ch cÃ¡c kiá»ƒu thá»i tiáº¿t -->
       <div class="card master-pane">
-        <label class="srch master-srch" aria-label="Tìm kiểu thời tiết">
+        <label class="srch master-srch" aria-label="TÃ¬m kiá»ƒu thá»i tiáº¿t">
           <Search class="srch-icon" />
           <input
             v-model="weatherSearchQuery"
             type="text"
-            placeholder="Tìm theo tên, mã, mô tả..."
+            placeholder="TÃ¬m theo tÃªn, mÃ£, mÃ´ táº£..."
           />
         </label>
 
-        <!-- Lọc theo mùa -->
+        <!-- Lá»c theo mÃ¹a -->
         <div class="master-season-filter">
           <select
             v-model="weatherSeasonFilter"
             class="master-season-select"
-            aria-label="Lọc theo mùa"
+            aria-label="Lá»c theo mÃ¹a"
           >
-            <option value="all">Tất cả mùa ({{ props.weathers.length }})</option>
-            <option value="spring">Mùa xuân ({{ availableSeasons['spring'] || 0 }})</option>
-            <option value="summer">Mùa hè ({{ availableSeasons['summer'] || 0 }})</option>
-            <option value="autumn">Mùa thu ({{ availableSeasons['autumn'] || 0 }})</option>
-            <option value="winter">Mùa đông ({{ availableSeasons['winter'] || 0 }})</option>
-            <option v-if="availableSeasons['rainy']" value="rainy">Mùa mưa ({{ availableSeasons['rainy'] }})</option>
-            <option v-if="availableSeasons['dry']" value="dry">Mùa khô ({{ availableSeasons['dry'] }})</option>
+            <option value="all">Táº¥t cáº£ mÃ¹a ({{ props.weathers.length }})</option>
+            <option value="spring">MÃ¹a xuÃ¢n ({{ availableSeasons['spring'] || 0 }})</option>
+            <option value="summer">MÃ¹a hÃ¨ ({{ availableSeasons['summer'] || 0 }})</option>
+            <option value="autumn">MÃ¹a thu ({{ availableSeasons['autumn'] || 0 }})</option>
+            <option value="winter">MÃ¹a Ä‘Ã´ng ({{ availableSeasons['winter'] || 0 }})</option>
+            <option v-if="availableSeasons['rainy']" value="rainy">MÃ¹a mÆ°a ({{ availableSeasons['rainy'] }})</option>
+            <option v-if="availableSeasons['dry']" value="dry">MÃ¹a khÃ´ ({{ availableSeasons['dry'] }})</option>
           </select>
         </div>
 
-        <!-- Chỉ dẫn chuyển trang nếu mục đang chọn ở trang khác -->
+        <!-- Chá»‰ dáº«n chuyá»ƒn trang náº¿u má»¥c Ä‘ang chá»n á»Ÿ trang khÃ¡c -->
         <div
           v-if="selectedWeather && !isSelectedWeatherOnCurrentPage"
           class="master-selected-hint"
-          title="Bấm để chuyển đến trang chứa kiểu thời tiết đang chọn"
+          title="Báº¥m Ä‘á»ƒ chuyá»ƒn Ä‘áº¿n trang chá»©a kiá»ƒu thá»i tiáº¿t Ä‘ang chá»n"
           @click="jumpToSelectedWeatherPage"
         >
           <div class="hint-text">
-            <span>Đang chọn:</span>
+            <span>Äang chá»n:</span>
             <b>{{ selectedWeather.name }}</b>
           </div>
-          <span class="hint-jump">Đến trang ›</span>
+          <span class="hint-jump">Äáº¿n trang â€º</span>
         </div>
 
         <div ref="masterListScrollEl" class="master-list-scroll">
@@ -653,47 +653,47 @@ async function handleCreateCatSubmit() {
                 <span v-if="w.hour_display || w.hour != null" class="hour-badge">
                   {{ w.hour_display || formatHour12h(w.hour) }}
                 </span>
-                <span v-if="!w.is_active" class="inactive-badge">Tạm ẩn</span>
+                <span v-if="!w.is_active" class="inactive-badge">Táº¡m áº©n</span>
               </div>
               <small>
                 {{ getSeasonLabel(w.season) }}
                 <span v-if="w.temperature != null">
-                  · {{ w.temperature }}°C
+                  Â· {{ w.temperature }}Â°C
                 </span>
                 <span v-else-if="w.min_temp != null && w.max_temp != null">
-                  · {{ w.min_temp }}–{{ w.max_temp }}°C
+                  Â· {{ w.min_temp }}â€“{{ w.max_temp }}Â°C
                 </span>
                 <span v-if="w.humidity != null">
-                  · {{ w.humidity }}%
+                  Â· {{ w.humidity }}%
                 </span>
                 <span v-else-if="w.min_humidity != null && w.max_humidity != null">
-                  · {{ w.min_humidity }}–{{ w.max_humidity }}%
+                  Â· {{ w.min_humidity }}â€“{{ w.max_humidity }}%
                 </span>
                 <span v-else-if="w.min_humidity != null">
-                  · ≥{{ w.min_humidity }}%
+                  Â· â‰¥{{ w.min_humidity }}%
                 </span>
                 <span v-else-if="w.max_humidity != null">
-                  · ≤{{ w.max_humidity }}%
+                  Â· â‰¤{{ w.max_humidity }}%
                 </span>
               </small>
             </div>
           </button>
 
           <div v-if="filteredWeathers.length === 0" class="master-empty">
-            Không tìm thấy kiểu thời tiết phù hợp
+            KhÃ´ng tÃ¬m tháº¥y kiá»ƒu thá»i tiáº¿t phÃ¹ há»£p
           </div>
         </div>
 
-        <!-- Phân trang danh sách thời tiết -->
+        <!-- PhÃ¢n trang danh sÃ¡ch thá»i tiáº¿t -->
         <div v-if="filteredWeathers.length > 0" class="master-pg">
           <div class="master-pg-top">
             <span class="master-pg-info">
-              {{ weatherFromItem }}–{{ weatherToItem }} / {{ filteredWeathers.length }}
+              {{ weatherFromItem }}â€“{{ weatherToItem }} / {{ filteredWeathers.length }}
             </span>
             <select
               v-model.number="weatherPageSize"
               class="master-pg-size"
-              aria-label="Số bản ghi mỗi trang"
+              aria-label="Sá»‘ báº£n ghi má»—i trang"
             >
               <option :value="10">10 / trang</option>
               <option :value="20">20 / trang</option>
@@ -706,16 +706,16 @@ async function handleCreateCatSubmit() {
               type="button"
               class="master-pg-btn"
               :disabled="weatherCurrentPage <= 1"
-              aria-label="Trang trước"
+              aria-label="Trang trÆ°á»›c"
               @click="setWeatherPage(weatherCurrentPage - 1)"
             >
-              ‹
+              â€¹
             </button>
 
             <select
               v-model.number="weatherCurrentPage"
               class="master-pg-select"
-              aria-label="Chọn trang"
+              aria-label="Chá»n trang"
             >
               <option v-for="p in weatherTotalPages" :key="p" :value="p">
                 Trang {{ p }} / {{ weatherTotalPages }}
@@ -729,38 +729,38 @@ async function handleCreateCatSubmit() {
               aria-label="Trang sau"
               @click="setWeatherPage(weatherCurrentPage + 1)"
             >
-              ›
+              â€º
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Cột Phải: Thông tin chi tiết & danh mục liên kết -->
+      <!-- Cá»™t Pháº£i: ThÃ´ng tin chi tiáº¿t & danh má»¥c liÃªn káº¿t -->
       <div class="card detail-pane">
         <!-- Error State -->
         <div v-if="error" class="error-detail-state">
           <p>{{ error }}</p>
           <button type="button" class="btn btn-secondary btn-sm" @click="emit('retry')">
-            <RefreshCw class="btn-icon" /> Thử lại
+            <RefreshCw class="btn-icon" /> Thá»­ láº¡i
           </button>
         </div>
 
         <!-- Empty Guide if no weather is selected -->
         <div v-else-if="!selectedWeather" class="empty-detail-guide">
           <CloudSun class="guide-icon" />
-          <h4>Chưa chọn kiểu thời tiết</h4>
-          <p>Vui lòng chọn một kiểu thời tiết ở cột bên trái để quản lý các danh mục gợi ý.</p>
+          <h4>ChÆ°a chá»n kiá»ƒu thá»i tiáº¿t</h4>
+          <p>Vui lÃ²ng chá»n má»™t kiá»ƒu thá»i tiáº¿t á»Ÿ cá»™t bÃªn trÃ¡i Ä‘á»ƒ quáº£n lÃ½ cÃ¡c danh má»¥c gá»£i Ã½.</p>
         </div>
 
         <!-- Weather detail content -->
         <div v-else class="detail-container">
-          <!-- Header thời tiết đang chọn -->
+          <!-- Header thá»i tiáº¿t Ä‘ang chá»n -->
           <div class="pad detail-header">
             <div class="header-top-row">
               <div class="detail-titles">
                 <h3>{{ selectedWeather.name }}</h3>
                 <p class="weather-desc">
-                  {{ selectedWeather.description || 'Chưa có ghi chú mô tả cho kiểu thời tiết này.' }}
+                  {{ selectedWeather.description || 'ChÆ°a cÃ³ ghi chÃº mÃ´ táº£ cho kiá»ƒu thá»i tiáº¿t nÃ y.' }}
                 </p>
               </div>
 
@@ -769,20 +769,20 @@ async function handleCreateCatSubmit() {
                 <button
                   type="button"
                   class="btn btn-secondary btn-sm"
-                  aria-label="Chỉnh sửa kiểu thời tiết"
+                  aria-label="Chá»‰nh sá»­a kiá»ƒu thá»i tiáº¿t"
                   @click="openEditWeatherModal(selectedWeather)"
                 >
                   <Edit class="btn-icon" />
-                  <span>Sửa</span>
+                  <span>Sá»­a</span>
                 </button>
                 <button
                   type="button"
                   class="btn btn-secondary btn-sm danger-btn"
-                  aria-label="Xóa kiểu thời tiết"
+                  aria-label="XÃ³a kiá»ƒu thá»i tiáº¿t"
                   @click="confirmDeleteWeather(selectedWeather)"
                 >
                   <Trash2 class="btn-icon" />
-                  <span>Xóa</span>
+                  <span>XÃ³a</span>
                 </button>
               </div>
             </div>
@@ -790,75 +790,75 @@ async function handleCreateCatSubmit() {
             <!-- Meta details row -->
             <div class="meta-row">
               <span class="meta-item">
-                Mã: <b>{{ selectedWeather.code }}</b>
+                MÃ£: <b>{{ selectedWeather.code }}</b>
               </span>
               <span v-if="selectedWeather.hour_display || selectedWeather.hour != null" class="meta-item">
                 <Clock class="inline-icon" />
-                Khung giờ: <b>{{ selectedWeather.hour_display || formatHour12h(selectedWeather.hour) }}</b>
+                Khung giá»: <b>{{ selectedWeather.hour_display || formatHour12h(selectedWeather.hour) }}</b>
               </span>
               <span class="meta-item">
-                Mùa: <b>{{ getSeasonLabel(selectedWeather.season) }}</b>
+                MÃ¹a: <b>{{ getSeasonLabel(selectedWeather.season) }}</b>
               </span>
               <span v-if="selectedWeather.temperature != null" class="meta-item">
                 <Thermometer class="inline-icon" />
-                Nhiệt độ: <b>{{ selectedWeather.temperature }}°C</b>
+                Nhiá»‡t Ä‘á»™: <b>{{ selectedWeather.temperature }}Â°C</b>
               </span>
               <span v-else-if="selectedWeather.min_temp != null && selectedWeather.max_temp != null" class="meta-item">
                 <Thermometer class="inline-icon" />
-                Nhiệt độ: <b>{{ selectedWeather.min_temp }}°C – {{ selectedWeather.max_temp }}°C</b>
+                Nhiá»‡t Ä‘á»™: <b>{{ selectedWeather.min_temp }}Â°C â€“ {{ selectedWeather.max_temp }}Â°C</b>
               </span>
               <span v-if="selectedWeather.humidity != null" class="meta-item">
-                Độ ẩm: <b>{{ selectedWeather.humidity }}%</b>
+                Äá»™ áº©m: <b>{{ selectedWeather.humidity }}%</b>
               </span>
               <span v-else-if="selectedWeather.min_humidity != null && selectedWeather.max_humidity != null" class="meta-item">
-                Độ ẩm: <b>{{ selectedWeather.min_humidity }}% – {{ selectedWeather.max_humidity }}%</b>
+                Äá»™ áº©m: <b>{{ selectedWeather.min_humidity }}% â€“ {{ selectedWeather.max_humidity }}%</b>
               </span>
               <span v-else-if="selectedWeather.min_humidity != null" class="meta-item">
-                Độ ẩm: <b>≥{{ selectedWeather.min_humidity }}%</b>
+                Äá»™ áº©m: <b>â‰¥{{ selectedWeather.min_humidity }}%</b>
               </span>
               <span v-else-if="selectedWeather.max_humidity != null" class="meta-item">
-                Độ ẩm: <b>≤{{ selectedWeather.max_humidity }}%</b>
+                Äá»™ áº©m: <b>â‰¤{{ selectedWeather.max_humidity }}%</b>
               </span>
               <span class="meta-item">
                 <Layers class="inline-icon" />
-                Đang gợi ý: <b>{{ linkedCount }}/{{ globalCategories.length }}</b> nhóm món
+                Äang gá»£i Ã½: <b>{{ linkedCount }}/{{ globalCategories.length }}</b> nhÃ³m mÃ³n
               </span>
             </div>
           </div>
 
           <!-- Category filter & search toolbar -->
           <div class="category-toolbar">
-            <label class="srch cat-srch" aria-label="Tìm nhóm món">
+            <label class="srch cat-srch" aria-label="TÃ¬m nhÃ³m mÃ³n">
               <Search class="srch-icon" />
               <input
                 v-model="categorySearchQuery"
                 type="text"
-                placeholder="Lọc nhóm món ăn..."
+                placeholder="Lá»c nhÃ³m mÃ³n Äƒn..."
               />
             </label>
 
-            <!-- Segmented filter: Tất cả / Đang gợi ý / Chưa gợi ý -->
-            <div class="seg" role="group" aria-label="Lọc trạng thái gợi ý danh mục">
+            <!-- Segmented filter: Táº¥t cáº£ / Äang gá»£i Ã½ / ChÆ°a gá»£i Ã½ -->
+            <div class="seg" role="group" aria-label="Lá»c tráº¡ng thÃ¡i gá»£i Ã½ danh má»¥c">
               <button
                 type="button"
                 :class="{ on: categoryFilterMode === 'all' }"
                 @click="categoryFilterMode = 'all'"
               >
-                Tất cả ({{ globalCategories.length }})
+                Táº¥t cáº£ ({{ globalCategories.length }})
               </button>
               <button
                 type="button"
                 :class="{ on: categoryFilterMode === 'linked' }"
                 @click="categoryFilterMode = 'linked'"
               >
-                Đang gợi ý ({{ linkedCount }})
+                Äang gá»£i Ã½ ({{ linkedCount }})
               </button>
               <button
                 type="button"
                 :class="{ on: categoryFilterMode === 'unlinked' }"
                 @click="categoryFilterMode = 'unlinked'"
               >
-                Chưa gợi ý ({{ globalCategories.length - linkedCount }})
+                ChÆ°a gá»£i Ã½ ({{ globalCategories.length - linkedCount }})
               </button>
             </div>
           </div>
@@ -875,11 +875,11 @@ async function handleCreateCatSubmit() {
                 <div class="rule-title-row">
                   <b class="rule-name">{{ cat.name }}</b>
                   <Chip v-if="weatherCategoryIds.has(cat.id)" variant="ok">
-                    Ưu tiên gợi ý
+                    Æ¯u tiÃªn gá»£i Ã½
                   </Chip>
                 </div>
                 <small class="rule-desc">
-                  {{ cat.description || 'Chưa cập nhật mô tả danh mục món' }}
+                  {{ cat.description || 'ChÆ°a cáº­p nháº­t mÃ´ táº£ danh má»¥c mÃ³n' }}
                 </small>
               </div>
 
@@ -888,31 +888,31 @@ async function handleCreateCatSubmit() {
                 <SwitchToggle
                   :model-value="weatherCategoryIds.has(cat.id)"
                   :loading="!!weatherLinkingMap[cat.id]"
-                  :aria-label="`Gợi ý danh mục ${cat.name}`"
+                  :aria-label="`Gá»£i Ã½ danh má»¥c ${cat.name}`"
                   @change="emit('toggleCategory', cat)"
                 />
-                <RowActionMenu :aria-label="`Tùy chọn danh mục ${cat.name}`">
+                <RowActionMenu :aria-label="`TÃ¹y chá»n danh má»¥c ${cat.name}`">
                   <button type="button" @click="openEditCategoryModal(cat)">
                     <Edit class="menu-item-icon" />
-                    <span>Sửa nhóm món</span>
+                    <span>Sá»­a nhÃ³m mÃ³n</span>
                   </button>
                   <hr />
                   <button type="button" class="danger-action" @click="confirmDeleteCategory(cat)">
                     <Trash2 class="menu-item-icon" />
-                    <span>Xóa nhóm món</span>
+                    <span>XÃ³a nhÃ³m mÃ³n</span>
                   </button>
                 </RowActionMenu>
               </div>
             </div>
 
             <div v-if="filteredCategories.length === 0" class="empty-rules">
-              <p>Không có danh mục nào khớp với bộ lọc.</p>
+              <p>KhÃ´ng cÃ³ danh má»¥c nÃ o khá»›p vá»›i bá»™ lá»c.</p>
               <button
                 type="button"
                 class="btn btn-secondary btn-sm"
                 @click="categorySearchQuery = ''; categoryFilterMode = 'all'"
               >
-                Đặt lại bộ lọc
+                Äáº·t láº¡i bá»™ lá»c
               </button>
             </div>
           </div>
@@ -920,55 +920,55 @@ async function handleCreateCatSubmit() {
       </div>
     </div>
 
-    <!-- BaseModal: Thêm kiểu thời tiết -->
+    <!-- BaseModal: ThÃªm kiá»ƒu thá»i tiáº¿t -->
     <BaseModal
       v-model="showCreateWeatherModal"
-      title="Thêm kiểu thời tiết mới"
-      subtitle="Thiết lập điều kiện khí hậu và ngưỡng nhiệt độ phục vụ gợi ý món"
+      title="ThÃªm kiá»ƒu thá»i tiáº¿t má»›i"
+      subtitle="Thiáº¿t láº­p Ä‘iá»u kiá»‡n khÃ­ háº­u vÃ  ngÆ°á»¡ng nhiá»‡t Ä‘á»™ phá»¥c vá»¥ gá»£i Ã½ mÃ³n"
       max-width="500px"
       :prevent-close="newWeatherSaving"
     >
       <form id="createWeatherForm" @submit.prevent="handleCreateWeatherSubmit">
         <div class="form-group">
-          <label class="form-label">Tên kiểu thời tiết *</label>
+          <label class="form-label">TÃªn kiá»ƒu thá»i tiáº¿t *</label>
           <input
             v-model="newWeatherName"
             type="text"
             class="form-input"
-            placeholder="Ví dụ: Nắng nóng gay gắt"
+            placeholder="VÃ­ dá»¥: Náº¯ng nÃ³ng gay gáº¯t"
             required
           />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Mã định danh (code) *</label>
+            <label class="form-label">MÃ£ Ä‘á»‹nh danh (code) *</label>
             <input
               v-model="newWeatherCode"
               type="text"
               class="form-input"
-              placeholder="Ví dụ: hot, rainy, stormy..."
+              placeholder="VÃ­ dá»¥: hot, rainy, stormy..."
               required
             />
           </div>
 
           <div class="form-group">
-            <label class="form-label">Mùa áp dụng</label>
+            <label class="form-label">MÃ¹a Ã¡p dá»¥ng</label>
             <select v-model="newWeatherSeason" class="form-input">
-              <option value="summer">Mùa hè</option>
-              <option value="winter">Mùa đông</option>
-              <option value="autumn">Mùa thu</option>
-              <option value="spring">Mùa xuân</option>
-              <option value="rainy">Mùa mưa</option>
-              <option value="dry">Mùa khô</option>
-              <option value="all">Quanh năm</option>
+              <option value="summer">MÃ¹a hÃ¨</option>
+              <option value="winter">MÃ¹a Ä‘Ã´ng</option>
+              <option value="autumn">MÃ¹a thu</option>
+              <option value="spring">MÃ¹a xuÃ¢n</option>
+              <option value="rainy">MÃ¹a mÆ°a</option>
+              <option value="dry">MÃ¹a khÃ´</option>
+              <option value="all">Quanh nÄƒm</option>
             </select>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối thiểu (°C)</label>
+            <label class="form-label">Nhiá»‡t Ä‘á»™ tá»‘i thiá»ƒu (Â°C)</label>
             <input
               v-model.number="newWeatherMinTemp"
               type="number"
@@ -978,7 +978,7 @@ async function handleCreateCatSubmit() {
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối đa (°C)</label>
+            <label class="form-label">Nhiá»‡t Ä‘á»™ tá»‘i Ä‘a (Â°C)</label>
             <input
               v-model.number="newWeatherMaxTemp"
               type="number"
@@ -989,7 +989,7 @@ async function handleCreateCatSubmit() {
           </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Độ ẩm tối thiểu (%)</label>
+            <label class="form-label">Äá»™ áº©m tá»‘i thiá»ƒu (%)</label>
             <input
               v-model.number="newWeatherMinHumidity"
               type="number"
@@ -1001,7 +1001,7 @@ async function handleCreateCatSubmit() {
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Độ ẩm tối đa (%)</label>
+            <label class="form-label">Äá»™ áº©m tá»‘i Ä‘a (%)</label>
             <input
               v-model.number="newWeatherMaxHumidity"
               type="number"
@@ -1016,12 +1016,12 @@ async function handleCreateCatSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Mô tả điều kiện &amp; Gợi ý khẩu vị</label>
+          <label class="form-label">MÃ´ táº£ Ä‘iá»u kiá»‡n &amp; Gá»£i Ã½ kháº©u vá»‹</label>
           <textarea
             v-model="newWeatherDesc"
             class="form-input"
             rows="2"
-            placeholder="Nhiệt độ cao, oi bức, thích hợp món mát, giải nhiệt..."
+            placeholder="Nhiá»‡t Ä‘á»™ cao, oi bá»©c, thÃ­ch há»£p mÃ³n mÃ¡t, giáº£i nhiá»‡t..."
           ></textarea>
         </div>
       </form>
@@ -1033,7 +1033,7 @@ async function handleCreateCatSubmit() {
           :disabled="newWeatherSaving"
           @click="showCreateWeatherModal = false"
         >
-          Hủy
+          Há»§y
         </button>
         <button
           type="submit"
@@ -1041,22 +1041,22 @@ async function handleCreateCatSubmit() {
           class="btn btn-primary"
           :disabled="newWeatherSaving"
         >
-          {{ newWeatherSaving ? 'Đang tạo...' : 'Tạo kiểu thời tiết' }}
+          {{ newWeatherSaving ? 'Äang táº¡o...' : 'Táº¡o kiá»ƒu thá»i tiáº¿t' }}
         </button>
       </template>
     </BaseModal>
 
-    <!-- BaseModal: Sửa kiểu thời tiết -->
+    <!-- BaseModal: Sá»­a kiá»ƒu thá»i tiáº¿t -->
     <BaseModal
       v-model="showEditWeatherModal"
-      :title="`Sửa thời tiết: ${editingWeather?.name || ''}`"
-      subtitle="Cập nhật thông số nhiệt độ và mô tả điều kiện thời tiết"
+      :title="`Sá»­a thá»i tiáº¿t: ${editingWeather?.name || ''}`"
+      subtitle="Cáº­p nháº­t thÃ´ng sá»‘ nhiá»‡t Ä‘á»™ vÃ  mÃ´ táº£ Ä‘iá»u kiá»‡n thá»i tiáº¿t"
       max-width="500px"
       :prevent-close="editWeatherSaving"
     >
       <form id="editWeatherForm" @submit.prevent="handleEditWeatherSubmit">
         <div class="form-group">
-          <label class="form-label">Tên kiểu thời tiết *</label>
+          <label class="form-label">TÃªn kiá»ƒu thá»i tiáº¿t *</label>
           <input
             v-model="editWeatherName"
             type="text"
@@ -1067,30 +1067,30 @@ async function handleCreateCatSubmit() {
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Mùa áp dụng</label>
+            <label class="form-label">MÃ¹a Ã¡p dá»¥ng</label>
             <select v-model="editWeatherSeason" class="form-input">
-              <option value="summer">Mùa hè</option>
-              <option value="winter">Mùa đông</option>
-              <option value="autumn">Mùa thu</option>
-              <option value="spring">Mùa xuân</option>
-              <option value="rainy">Mùa mưa</option>
-              <option value="dry">Mùa khô</option>
-              <option value="all">Quanh năm</option>
+              <option value="summer">MÃ¹a hÃ¨</option>
+              <option value="winter">MÃ¹a Ä‘Ã´ng</option>
+              <option value="autumn">MÃ¹a thu</option>
+              <option value="spring">MÃ¹a xuÃ¢n</option>
+              <option value="rainy">MÃ¹a mÆ°a</option>
+              <option value="dry">MÃ¹a khÃ´</option>
+              <option value="all">Quanh nÄƒm</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label class="form-label">Trạng thái hoạt động</label>
+            <label class="form-label">Tráº¡ng thÃ¡i hoáº¡t Ä‘á»™ng</label>
             <select v-model="editWeatherIsActive" class="form-input">
-              <option :value="true">Hoạt động</option>
-              <option :value="false">Tạm ẩn</option>
+              <option :value="true">Hoáº¡t Ä‘á»™ng</option>
+              <option :value="false">Táº¡m áº©n</option>
             </select>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối thiểu (°C)</label>
+            <label class="form-label">Nhiá»‡t Ä‘á»™ tá»‘i thiá»ƒu (Â°C)</label>
             <input
               v-model.number="editWeatherMinTemp"
               type="number"
@@ -1099,7 +1099,7 @@ async function handleCreateCatSubmit() {
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối đa (°C)</label>
+            <label class="form-label">Nhiá»‡t Ä‘á»™ tá»‘i Ä‘a (Â°C)</label>
             <input
               v-model.number="editWeatherMaxTemp"
               type="number"
@@ -1109,7 +1109,7 @@ async function handleCreateCatSubmit() {
           </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Độ ẩm tối thiểu (%)</label>
+            <label class="form-label">Äá»™ áº©m tá»‘i thiá»ƒu (%)</label>
             <input
               v-model.number="editWeatherMinHumidity"
               type="number"
@@ -1121,7 +1121,7 @@ async function handleCreateCatSubmit() {
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Độ ẩm tối đa (%)</label>
+            <label class="form-label">Äá»™ áº©m tá»‘i Ä‘a (%)</label>
             <input
               v-model.number="editWeatherMaxHumidity"
               type="number"
@@ -1136,7 +1136,7 @@ async function handleCreateCatSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Mô tả điều kiện &amp; Gợi ý khẩu vị</label>
+          <label class="form-label">MÃ´ táº£ Ä‘iá»u kiá»‡n &amp; Gá»£i Ã½ kháº©u vá»‹</label>
           <textarea
             v-model="editWeatherDesc"
             class="form-input"
@@ -1152,7 +1152,7 @@ async function handleCreateCatSubmit() {
           :disabled="editWeatherSaving"
           @click="showEditWeatherModal = false"
         >
-          Hủy
+          Há»§y
         </button>
         <button
           type="submit"
@@ -1160,50 +1160,50 @@ async function handleCreateCatSubmit() {
           class="btn btn-primary"
           :disabled="editWeatherSaving"
         >
-          {{ editWeatherSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
+          {{ editWeatherSaving ? 'Äang lÆ°u...' : 'LÆ°u thay Ä‘á»•i' }}
         </button>
       </template>
     </BaseModal>
 
-    <!-- ConfirmDialog: Xóa kiểu thời tiết -->
+    <!-- ConfirmDialog: XÃ³a kiá»ƒu thá»i tiáº¿t -->
     <ConfirmDialog
       v-model="showDeleteWeatherConfirm"
-      title="Xác nhận xóa kiểu thời tiết"
-      :message="`Bạn có chắc chắn muốn xóa kiểu thời tiết '${deletingWeather?.name}'? Toàn bộ các liên kết danh mục với kiểu thời tiết này cũng sẽ bị xóa khỏi hệ thống.`"
-      confirm-text="Xóa thời tiết"
-      cancel-text="Hủy"
+      title="XÃ¡c nháº­n xÃ³a kiá»ƒu thá»i tiáº¿t"
+      :message="`Báº¡n cÃ³ cháº¯c cháº¯n muá»‘n xÃ³a kiá»ƒu thá»i tiáº¿t '${deletingWeather?.name}'? ToÃ n bá»™ cÃ¡c liÃªn káº¿t danh má»¥c vá»›i kiá»ƒu thá»i tiáº¿t nÃ y cÅ©ng sáº½ bá»‹ xÃ³a khá»i há»‡ thá»‘ng.`"
+      confirm-text="XÃ³a thá»i tiáº¿t"
+      cancel-text="Há»§y"
       :danger="true"
       :loading="deleteWeatherLoading"
       @confirm="handleDeleteWeatherSubmit"
     />
 
-    <!-- BaseModal: Thêm danh mục hệ thống mới -->
+    <!-- BaseModal: ThÃªm danh má»¥c há»‡ thá»‘ng má»›i -->
     <BaseModal
       v-model="showCreateCatModal"
-      title="Thêm nhóm món mới"
-      subtitle="Tạo nhóm món ăn chung cho toàn hệ thống để liên kết gợi ý theo thời tiết"
+      title="ThÃªm nhÃ³m mÃ³n má»›i"
+      subtitle="Táº¡o nhÃ³m mÃ³n Äƒn chung cho toÃ n há»‡ thá»‘ng Ä‘á»ƒ liÃªn káº¿t gá»£i Ã½ theo thá»i tiáº¿t"
       max-width="440px"
       :prevent-close="newCatSaving"
     >
       <form id="createCatForm" @submit.prevent="handleCreateCatSubmit">
         <div class="form-group">
-          <label class="form-label">Tên nhóm món *</label>
+          <label class="form-label">TÃªn nhÃ³m mÃ³n *</label>
           <input
             v-model="newCatName"
             type="text"
             class="form-input"
-            placeholder="Ví dụ: Đồ uống giải nhiệt, Lẩu & Nướng..."
+            placeholder="VÃ­ dá»¥: Äá»“ uá»‘ng giáº£i nhiá»‡t, Láº©u & NÆ°á»›ng..."
             required
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label">Mô tả nhóm món</label>
+          <label class="form-label">MÃ´ táº£ nhÃ³m mÃ³n</label>
           <textarea
             v-model="newCatDesc"
             class="form-input"
             rows="2"
-            placeholder="Ghi chú về phân loại món..."
+            placeholder="Ghi chÃº vá» phÃ¢n loáº¡i mÃ³n..."
           ></textarea>
         </div>
       </form>
@@ -1215,7 +1215,7 @@ async function handleCreateCatSubmit() {
           :disabled="newCatSaving"
           @click="showCreateCatModal = false"
         >
-          Hủy
+          Há»§y
         </button>
         <button
           type="submit"
@@ -1223,35 +1223,35 @@ async function handleCreateCatSubmit() {
           class="btn btn-primary"
           :disabled="newCatSaving"
         >
-          {{ newCatSaving ? 'Đang tạo...' : 'Tạo nhóm món' }}
+          {{ newCatSaving ? 'Äang táº¡o...' : 'Táº¡o nhÃ³m mÃ³n' }}
         </button>
       </template>
     </BaseModal>
 
-    <!-- BaseModal: Sửa danh mục món -->
+    <!-- BaseModal: Sá»­a danh má»¥c mÃ³n -->
     <BaseModal
       v-model="showEditCatModal"
-      :title="`Sửa nhóm món: ${editingCat?.name || ''}`"
-      subtitle="Chỉnh sửa thông tin phân loại món dùng chung toàn hệ thống"
+      :title="`Sá»­a nhÃ³m mÃ³n: ${editingCat?.name || ''}`"
+      subtitle="Chá»‰nh sá»­a thÃ´ng tin phÃ¢n loáº¡i mÃ³n dÃ¹ng chung toÃ n há»‡ thá»‘ng"
       max-width="460px"
       :close-on-backdrop="false"
       :prevent-close="editCatSaving"
     >
       <form id="editCatForm" @submit.prevent="handleEditCatSubmit">
         <div class="form-group">
-          <label class="form-label">Tên nhóm món ăn *</label>
+          <label class="form-label">TÃªn nhÃ³m mÃ³n Äƒn *</label>
           <input
             v-model="editCatName"
             type="text"
             class="form-input"
-            placeholder="Ví dụ: Lẩu & Nướng, Đồ uống thanh nhiệt..."
+            placeholder="VÃ­ dá»¥: Láº©u & NÆ°á»›ng, Äá»“ uá»‘ng thanh nhiá»‡t..."
             required
           />
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Thứ tự hiển thị</label>
+            <label class="form-label">Thá»© tá»± hiá»ƒn thá»‹</label>
             <input
               v-model.number="editCatDisplayOrder"
               type="number"
@@ -1259,21 +1259,21 @@ async function handleCreateCatSubmit() {
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Trạng thái hoạt động</label>
+            <label class="form-label">Tráº¡ng thÃ¡i hoáº¡t Ä‘á»™ng</label>
             <select v-model="editCatIsActive" class="form-input">
-              <option :value="true">Hoạt động</option>
-              <option :value="false">Tạm ẩn</option>
+              <option :value="true">Hoáº¡t Ä‘á»™ng</option>
+              <option :value="false">Táº¡m áº©n</option>
             </select>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Mô tả nhóm món</label>
+          <label class="form-label">MÃ´ táº£ nhÃ³m mÃ³n</label>
           <textarea
             v-model="editCatDesc"
             class="form-input"
             rows="3"
-            placeholder="Mô tả nhóm món ăn hoặc đối tượng phục vụ..."
+            placeholder="MÃ´ táº£ nhÃ³m mÃ³n Äƒn hoáº·c Ä‘á»‘i tÆ°á»£ng phá»¥c vá»¥..."
           ></textarea>
         </div>
       </form>
@@ -1285,7 +1285,7 @@ async function handleCreateCatSubmit() {
           :disabled="editCatSaving"
           @click="showEditCatModal = false"
         >
-          Hủy
+          Há»§y
         </button>
         <button
           type="submit"
@@ -1293,18 +1293,18 @@ async function handleCreateCatSubmit() {
           class="btn btn-primary"
           :disabled="editCatSaving"
         >
-          {{ editCatSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
+          {{ editCatSaving ? 'Äang lÆ°u...' : 'LÆ°u thay Ä‘á»•i' }}
         </button>
       </template>
     </BaseModal>
 
-    <!-- ConfirmDialog: Xóa danh mục hệ thống -->
+    <!-- ConfirmDialog: XÃ³a danh má»¥c há»‡ thá»‘ng -->
     <ConfirmDialog
       v-model="showDeleteCatConfirm"
-      title="Xác nhận xóa nhóm món hệ thống"
-      :message="`Xác nhận xóa danh mục '${deletingCat?.name}'? Danh mục này đang gắn với ${deletingCat?.dish_count ?? 0} món ăn (các món ăn sẽ KHÔNG bị xóa mà chuyển về Chưa phân loại) và sẽ bị gỡ bỏ khỏi toàn bộ các kiểu thời tiết liên kết.`"
-      confirm-text="Xóa nhóm món"
-      cancel-text="Hủy"
+      title="XÃ¡c nháº­n xÃ³a nhÃ³m mÃ³n há»‡ thá»‘ng"
+      :message="`XÃ¡c nháº­n xÃ³a danh má»¥c '${deletingCat?.name}'? Danh má»¥c nÃ y Ä‘ang gáº¯n vá»›i ${deletingCat?.dish_count ?? 0} mÃ³n Äƒn (cÃ¡c mÃ³n Äƒn sáº½ KHÃ”NG bá»‹ xÃ³a mÃ  chuyá»ƒn vá» ChÆ°a phÃ¢n loáº¡i) vÃ  sáº½ bá»‹ gá»¡ bá» khá»i toÃ n bá»™ cÃ¡c kiá»ƒu thá»i tiáº¿t liÃªn káº¿t.`"
+      confirm-text="XÃ³a nhÃ³m mÃ³n"
+      cancel-text="Há»§y"
       :danger="true"
       :loading="deleteCatLoading"
       @confirm="handleDeleteCatSubmit"
@@ -1312,569 +1312,5 @@ async function handleCreateCatSubmit() {
   </div>
 </template>
 
-<style scoped>
-.weather-rules-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.btn-icon {
-  width: 15px;
-  height: 15px;
-}
-
-.spin-icon {
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.danger-btn {
-  color: var(--bad);
-}
-
-.danger-btn:hover {
-  background: var(--bad-s);
-  border-color: var(--bad);
-  color: var(--bad);
-}
-
-/* Master-detail 2 column split */
-.split {
-  display: grid;
-  grid-template-columns: 285px 1fr;
-  gap: 14px;
-  align-items: start;
-}
-
-/* Master pane (left) */
-.master-pane {
-  display: flex;
-  flex-direction: column;
-  padding: 10px;
-  gap: 8px;
-}
-
-.master-srch {
-  max-width: 100%;
-  width: 100%;
-}
-
-.srch-icon {
-  width: 15px;
-  height: 15px;
-  color: var(--mut);
-  flex: none;
-}
-
-/* Season filter dropdown */
-.master-season-filter {
-  width: 100%;
-}
-
-.master-season-select {
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 12.5px;
-  outline: none;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.master-season-select:focus {
-  border-color: var(--pri);
-}
-
-/* Selected weather hint when on another page */
-.master-selected-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--pri-s);
-  border: 1px dashed color-mix(in srgb, var(--pri) 40%, transparent);
-  font-size: 11.5px;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.master-selected-hint:hover {
-  background: color-mix(in srgb, var(--pri-s) 80%, var(--pri) 20%);
-}
-
-.hint-text {
-  min-width: 0;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--ink);
-}
-
-.hint-text span {
-  color: var(--mut);
-  white-space: nowrap;
-}
-
-.hint-text b {
-  color: var(--pri);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 120px;
-}
-
-.hint-jump {
-  color: var(--pri);
-  font-weight: 600;
-  white-space: nowrap;
-  font-size: 11px;
-}
-
-.master-list-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  max-height: 520px;
-  min-height: 200px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-/* Master pagination */
-.master-pg {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  margin-top: 4px;
-}
-
-.master-pg-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11.5px;
-  color: var(--mut);
-}
-
-.master-pg-info {
-  font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
-}
-
-.master-pg-size {
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 11px;
-  cursor: pointer;
-  outline: none;
-}
-
-.master-pg-size:focus {
-  border-color: var(--pri);
-}
-
-.master-pg-controls {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.master-pg-btn {
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: 6px;
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: bold;
-  color: var(--ink);
-  cursor: pointer;
-  transition: var(--transition);
-  flex: none;
-}
-
-.master-pg-btn:hover:not(:disabled) {
-  border-color: var(--pri);
-  color: var(--pri);
-}
-
-.master-pg-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.master-pg-select {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 11.5px;
-  cursor: pointer;
-  outline: none;
-  text-align: center;
-}
-
-.master-pg-select:focus {
-  border-color: var(--pri);
-}
-
-.li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: none;
-  text-align: left;
-  transition: all 0.15s ease;
-  cursor: pointer;
-  width: 100%;
-}
-
-.li:hover {
-  background: var(--bg);
-}
-
-.li.on {
-  background: var(--pri-s);
-  color: var(--pri);
-  font-weight: 600;
-  border-color: color-mix(in srgb, var(--pri) 25%, transparent);
-}
-
-.weather-icon-sq {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--bg);
-  display: grid;
-  place-items: center;
-  flex: none;
-  border: 1px solid var(--line);
-}
-
-.li.on .weather-icon-sq {
-  background: #ffffff;
-  border-color: color-mix(in srgb, var(--pri) 30%, transparent);
-}
-
-.w-sq-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--pri);
-}
-
-.master-li-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.w-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: space-between;
-}
-
-.master-li-info b {
-  display: block;
-  font-size: 13.5px;
-  line-height: 1.3;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hour-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: #0284c7;
-  background: #f0f9ff;
-  padding: 1.5px 7px;
-  border-radius: 999px;
-  border: 1px solid #bae6fd;
-  white-space: nowrap;
-  letter-spacing: 0.2px;
-}
-
-.inactive-badge {
-  font-size: 10.5px;
-  color: var(--mut);
-  background: var(--bg);
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  white-space: nowrap;
-}
-
-.master-li-info small {
-  color: var(--mut);
-  font-size: 11.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-  margin-top: 2px;
-}
-
-.li.on .master-li-info small {
-  color: var(--pri);
-  opacity: 0.85;
-}
-
-.master-empty {
-  padding: 24px 12px;
-  text-align: center;
-  color: var(--mut);
-  font-size: 13px;
-}
-
-/* Detail pane (right) */
-.detail-pane {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.empty-detail-guide {
-  padding: 56px 20px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: var(--mut);
-}
-
-.guide-icon {
-  width: 44px;
-  height: 44px;
-  color: var(--pri);
-  opacity: 0.6;
-  margin-bottom: 4px;
-}
-
-.empty-detail-guide h4 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--ink);
-}
-
-.empty-detail-guide p {
-  margin: 0;
-  font-size: 13.5px;
-  max-width: 420px;
-}
-
-/* Header inside detail */
-.detail-header {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
-}
-
-.header-top-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.detail-titles h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.weather-desc {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--mut);
-  line-height: 1.4;
-}
-
-.weather-header-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.meta-row {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--mut);
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.meta-item b {
-  color: var(--ink);
-}
-
-.inline-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--mut);
-}
-
-/* Category filter toolbar */
-.category-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 60%, transparent);
-}
-
-.cat-srch {
-  max-width: 280px;
-}
-
-/* Rules list (prototype: .rule) */
-.rules-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.rule-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-  transition: background 0.15s ease;
-}
-
-.rule-row:first-child {
-  border-top: none;
-}
-
-.rule-row:hover {
-  background: color-mix(in srgb, var(--bg) 50%, transparent);
-}
-
-.rule-row.is-active-rule {
-  background: color-mix(in srgb, var(--pri-s) 40%, transparent);
-}
-
-.rule-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.rule-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.rule-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.rule-desc {
-  color: var(--mut);
-  font-size: 12px;
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-
-.empty-rules {
-  padding: 36px 16px;
-  text-align: center;
-  color: var(--mut);
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.error-detail-state {
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--bad);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Form layout */
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-@media (max-width: 860px) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-  .master-list-scroll {
-    max-height: 240px;
-  }
-  .category-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .cat-srch {
-    max-width: 100%;
-  }
-}
-
-.rule-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.menu-item-icon {
-  width: 14px;
-  height: 14px;
-}
-
+<style scoped src="../../assets/weather-rules-tab.css">
 </style>

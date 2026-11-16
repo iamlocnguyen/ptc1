@@ -15,7 +15,6 @@ import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 import 'notification_screen.dart';
 import '../services/notification_service.dart';
-import '../widgets/search_history_block.dart';
 import '../widgets/app_header.dart';
 
 /// Screen 2 trong thiết kế: Màn hình Trang Chủ (Home Screen)
@@ -49,6 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   bool _isListExpanded = false;
   static const int _previewLimit = 3;
+  static const double _nearbyRadiusKm = 2.0;
   CurrentWeather? _currentWeather;
   double? _userLat;
   double? _userLon;
@@ -154,6 +154,14 @@ class _HomeScreenState extends State<HomeScreen> {
         math.cos(lat1 * p) * math.cos(lat2 * p) *
         (1 - math.cos((lon2 - lon1) * p)) / 2;
     return (12742.0 * math.asin(math.sqrt(a))).toDouble();
+  }
+
+  double? _getRestaurantDistance(Restaurant r) {
+    if (r.distanceKm != null) return r.distanceKm;
+    if (r.latitude == 0.0 && r.longitude == 0.0) return null;
+    final lat = _userLat ?? 21.0046;
+    final lon = _userLon ?? 105.9387;
+    return _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
   }
 
   List<Restaurant> _applyDistances(List<Restaurant> list, double? userLat, double? userLon) {
@@ -481,16 +489,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final showSkeleton = _isLoading && _restaurants.isEmpty;
     final sourceRestaurants = showSkeleton ? _dummySkeletonList : _restaurants;
 
-    final nearbyList = List<Restaurant>.from(sourceRestaurants)
+    final nearbyList = sourceRestaurants
+        .where((r) {
+          if (showSkeleton) return true;
+          final d = _getRestaurantDistance(r);
+          return d != null && d <= _nearbyRadiusKm;
+        })
+        .toList()
       ..sort((a, b) {
-        final distA = a.distanceKm ??
-            (_userLat != null && _userLon != null
-                ? _calculateDistanceKm(_userLat!, _userLon!, a.latitude, a.longitude)
-                : 999.0);
-        final distB = b.distanceKm ??
-            (_userLat != null && _userLon != null
-                ? _calculateDistanceKm(_userLat!, _userLon!, b.latitude, b.longitude)
-                : 999.0);
+        final distA = _getRestaurantDistance(a) ?? 999.0;
+        final distB = _getRestaurantDistance(b) ?? 999.0;
         return distA.compareTo(distB);
       });
     final hotList = sourceRestaurants
@@ -954,8 +962,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               SliverPadding(
+                key: const ValueKey('home_nearest_places_section'),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverList(
+                  key: const ValueKey('home_nearest_places_list'),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final r = nearbyList[index];
@@ -1068,6 +1078,39 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              if (nearbyList.isEmpty && !showSkeleton)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2EBE9)),
+                        boxShadow: kCardShadow,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.location_off_outlined, color: Color(0xFF94A3B8), size: 36),
+                            const SizedBox(height: 8),
+                            Text(
+                              tr('no_restaurant_found'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF64748B),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (nearbyList.length > _previewLimit)
                 SliverToBoxAdapter(
                   child: Padding(

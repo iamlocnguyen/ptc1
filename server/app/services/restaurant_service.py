@@ -134,8 +134,6 @@ class RestaurantService:
         lat: float,
         lon: float,
         radius_km: float = 2.0,
-        skip: int = 0,
-        limit: int = 50,
         active_only: bool = True,
         min_results: int = 5,
         max_fallback_km: float = 10.0,
@@ -151,7 +149,7 @@ class RestaurantService:
         distance_meters_expr = func.ST_Distance(Restaurant.location, user_point).label("distance_meters")
 
         # 3. Hàm nội bộ truy vấn quán trong phạm vi bán kính
-        def _query_within_radius(r_km: float, max_records: int):
+        def _query_within_radius(r_km: float):
             query = select(
                 Restaurant,
                 distance_meters_expr,
@@ -160,11 +158,11 @@ class RestaurantService:
             )
             if active_only:
                 query = query.where(Restaurant.is_active.is_(True))
-            query = query.order_by(distance_meters_expr.asc()).offset(skip).limit(max_records)
+            query = query.order_by(distance_meters_expr.asc())
             return db.execute(query).all()
 
         # 4. Truy vấn nấc ban đầu theo bán kính chỉ định (mặc định 2.0km)
-        records = _query_within_radius(radius_km, limit)
+        records = _query_within_radius(radius_km)
         is_fallback = False
         applied_radius_km = radius_km
 
@@ -172,7 +170,7 @@ class RestaurantService:
         if auto_expand and len(records) < min_results and radius_km < max_fallback_km:
             fallback_steps = [s for s in [5.0, max_fallback_km] if s > radius_km]
             for step_km in fallback_steps:
-                expanded_records = _query_within_radius(step_km, limit)
+                expanded_records = _query_within_radius(step_km)
                 if len(expanded_records) > len(records):
                     records = expanded_records
                     is_fallback = True

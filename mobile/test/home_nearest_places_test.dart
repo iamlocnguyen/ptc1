@@ -55,7 +55,7 @@ class MockNearestApiService extends Fake implements ApiService {
 }
 
 void main() {
-  testWidgets('HomeScreen tính khoảng cách và hiển thị khoảng cách cho Quán gần bạn nhất', (tester) async {
+  testWidgets('HomeScreen chỉ hiển thị quán trong vòng 2km cho Quán gần bạn nhất và ẩn quán ngoài 2km', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -68,7 +68,7 @@ void main() {
     LocationService.debugProvider = () async => {'lat': 21.0046, 'lon': 105.9387};
 
     // Quán 1: Rất gần (~150m)
-    final nearRestaurant = Restaurant(
+    final nearRestaurant1 = Restaurant(
       id: 1,
       name: 'Quán Cực Gần',
       latitude: 21.0055,
@@ -76,17 +76,26 @@ void main() {
       rating: 4.8,
     );
 
-    // Quán 2: Xa hơn (~3.5km)
-    final farRestaurant = Restaurant(
+    // Quán 2: Gần vừa (~1.3km <= 2km)
+    final nearRestaurant2 = Restaurant(
       id: 2,
+      name: 'Quán Gần Vừa',
+      latitude: 21.0150,
+      longitude: 105.9450,
+      rating: 4.2,
+    );
+
+    // Quán 3: Ở xa (~3.5km > 2km)
+    final farRestaurant = Restaurant(
+      id: 3,
       name: 'Quán Ở Xa',
       latitude: 21.0350,
       longitude: 105.9400,
-      rating: 4.5,
+      rating: 4.0,
     );
 
-    // Truyền vào danh sách [farRestaurant, nearRestaurant]
-    final api = MockNearestApiService([farRestaurant, nearRestaurant]);
+    // Truyền vào danh sách [farRestaurant, nearRestaurant2, nearRestaurant1]
+    final api = MockNearestApiService([farRestaurant, nearRestaurant2, nearRestaurant1]);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -99,19 +108,69 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Kiểm tra tên quán xuất hiện
+    // 1. Kiểm tra các quán trong vòng 2km xuất hiện
     expect(find.text('Quán Cực Gần'), findsWidgets);
-    expect(find.text('Quán Ở Xa'), findsWidgets);
+    expect(find.text('Quán Gần Vừa'), findsWidgets);
 
-    // Đảm bảo không hiển thị số km ước tính trên thẻ quán để tránh lệch với khi Chỉ đường (3.1km vs 3.7km)
+    // 2. Kiểm tra quán ngoài 2km tuyệt đối không hiển thị
+    expect(find.text('Quán Ở Xa'), findsNothing);
+
+    // 3. Đảm bảo không hiển thị số km ước tính trên thẻ quán để tránh lệch với khi Chỉ đường (3.1km vs 3.7km)
     expect(find.byIcon(Icons.directions_walk_rounded), findsNothing);
 
-    // Kiểm tra thứ tự hiển thị trong danh mục Quán gần bạn nhất: Quán gần xuất hiện trước quán ở xa
-    final nearPos = tester.getTopLeft(find.text('Quán Cực Gần').last);
-    final farPos = tester.getTopLeft(find.text('Quán Ở Xa').last);
-    expect(nearPos.dy < farPos.dy, isTrue, reason: 'Trong danh sách Quán gần bạn nhất, quán gần phải xuất hiện phía trên quán xa');
+    // 4. Kiểm tra thứ tự hiển thị trong danh mục Quán gần bạn nhất: Quán gần hơn xuất hiện trước
+    final nearPos1 = tester.getTopLeft(find.text('Quán Cực Gần').last);
+    final nearPos2 = tester.getTopLeft(find.text('Quán Gần Vừa').last);
+    expect(nearPos1.dy < nearPos2.dy, isTrue, reason: 'Trong danh sách Quán gần bạn nhất, quán gần phải xuất hiện phía trên quán xa hơn');
 
     // Reset provider sau test
+    LocationService.debugProvider = null;
+  });
+
+  testWidgets('HomeScreen hiển thị empty state khi không có quán nào trong vòng 2km', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      LocationService.debugProvider = null;
+    });
+
+    LocationService.debugProvider = () async => {'lat': 21.0046, 'lon': 105.9387};
+
+    final farRestaurant = Restaurant(
+      id: 99,
+      name: 'Quán Ngoài 5km',
+      latitude: 21.0500,
+      longitude: 105.9500,
+      rating: 4.0,
+    );
+
+    final api = MockNearestApiService([farRestaurant]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: api,
+          currentUser: null,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Quán ngoài 2km không xuất hiện trong danh mục Quán gần bạn nhất
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('home_nearest_places_list')),
+        matching: find.text('Quán Ngoài 5km'),
+      ),
+      findsNothing,
+    );
+
+    // Hiển thị thông báo không tìm thấy quán ăn phù hợp trong danh mục Quán gần bạn nhất
+    expect(find.text('Không tìm thấy quán ăn phù hợp'), findsOneWidget);
+
     LocationService.debugProvider = null;
   });
 }

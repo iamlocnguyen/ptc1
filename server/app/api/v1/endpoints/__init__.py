@@ -1,4 +1,5 @@
-"""V1 Endpoints package."""
-from server.app.api.v1.endpoints import auth_user, auth_admin, map, restaurants
+"""V1 Endpoints (Legacy Shim - Re-exporting from server.app.controllers)."""
+import sys
+from server.app import controllers
 
-__all__ = ["auth_user", "auth_admin", "map", "restaurants"]
+sys.modules[__name__] = controllers

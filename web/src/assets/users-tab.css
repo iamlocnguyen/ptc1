@@ -1,0 +1,499 @@
+﻿.user-actions-row {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.btn-delete-user {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--mut);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-delete-user:hover {
+  border-color: var(--bad, #ef4444);
+  color: var(--bad, #ef4444);
+  background: var(--bad-s, #fee2e2);
+}
+
+.trash-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.users-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.btn-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.spin-icon {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toolbar */
+.users-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.srch {
+  max-width: 380px;
+}
+
+.srch-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--mut);
+  flex: none;
+}
+
+/* Dynamic filter chips bar */
+.filter-chips-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.filter-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mut);
+  white-space: nowrap;
+}
+
+.chips-scroll {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filter-chip-btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mut);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-chip-btn:hover {
+  border-color: var(--pri);
+  color: var(--ink);
+}
+
+.filter-chip-btn.on {
+  background: var(--pri);
+  border-color: var(--pri);
+  color: #fff;
+  font-weight: 600;
+}
+
+.filter-chip-btn.ok.on {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+
+.filter-chip-btn.warn.on {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #2b1800;
+}
+
+.chip-count {
+  font-size: 10.5px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  padding: 1px 5px;
+  border-radius: 99px;
+}
+
+.filter-notice {
+  color: var(--mut);
+  font-style: italic;
+}
+
+/* User cell */
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--pri-s);
+  color: var(--pri);
+  font-weight: 700;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--pri) 20%, transparent);
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.user-email {
+  font-size: 12px;
+  color: var(--mut);
+  line-height: 1.3;
+}
+
+.user-phone {
+  font-size: 11.5px;
+  color: var(--mut);
+  line-height: 1.3;
+}
+
+/* Profile chips */
+.profile-chips-wrap {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.unonboarded-hint {
+  font-size: 12px;
+  color: var(--mut);
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.error-chip {
+  font-size: 11.5px;
+  color: var(--bad);
+  background: var(--bad-s);
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
+}
+
+/* Mini skeleton for chips */
+.profile-chips-skeleton {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-skeleton-chip {
+  width: 60px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--bg);
+  animation: pulse 1.2s infinite ease-in-out;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-skeleton-chip {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+.date-cell {
+  font-size: 12.5px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detail button */
+.btn-detail {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mut);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-detail:hover {
+  background: var(--bg);
+  color: var(--pri);
+  border-color: var(--pri);
+}
+
+.detail-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Modal detail styling */
+.modal-loading-state {
+  padding: 40px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--mut);
+}
+
+.modal-spin {
+  width: 24px;
+  height: 24px;
+  color: var(--pri);
+}
+
+.modal-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--pri);
+}
+
+.section-icon.text-warn {
+  color: var(--warn);
+}
+
+.section-heading h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.field-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.field-lbl {
+  font-size: 11.5px;
+  color: var(--mut);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+}
+
+.field-val {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.field-val.bmi-val {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.text-mut {
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.field-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .field-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field-hint {
+  font-size: 11px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+
+.fav-loading {
+  display: flex;
+  gap: 8px;
+}
+
+.fav-error-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--bad);
+  font-size: 12.5px;
+}
+
+.fav-dishes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.fav-dish-card {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fav-dish-name {
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.fav-dish-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+}
+
+.fav-dish-price {
+  font-weight: 600;
+  color: var(--pri);
+}
+
+.fav-dish-date {
+  color: var(--mut);
+}
+
+/* Tag toggle buttons in edit form */
+.tag-selector-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tag-selector-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-toggle-btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 5px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mut);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tag-toggle-btn:hover {
+  border-color: var(--pri);
+  color: var(--ink);
+}
+
+.tag-toggle-btn.active {
+  background: var(--pri);
+  border-color: var(--pri);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tag-toggle-btn.tag-allergy-btn.active {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #2b1800;
+}

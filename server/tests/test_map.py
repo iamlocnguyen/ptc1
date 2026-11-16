@@ -5,7 +5,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from server.app.main import app
-from server.app.api.v1.endpoints.map import get_map_service
+from server.app.controllers.map import get_map_service
 from server.app.services.map_service import MapService
 
 

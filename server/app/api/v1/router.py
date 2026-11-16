@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.services.ingredient_service import IngredientService
-from server.app.api.v1.endpoints import (
+from server.app.controllers import (
     auth_user,
     auth_admin,
     admin,
