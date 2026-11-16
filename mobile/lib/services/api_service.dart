@@ -7,6 +7,13 @@ import '../models/models.dart';
 class ApiService {
   final http.Client _client;
 
+  // In-memory cache cho master data ít biến động nhằm tối ưu độ trễ (0ms)
+  static List<Category>? _cachedCategories;
+  static DateTime? _categoriesCacheTime;
+  static List<String>? _cachedAllergens;
+  static DateTime? _allergensCacheTime;
+  static const Duration _masterCacheTtl = Duration(minutes: 5);
+
   ApiService({http.Client? client}) : _client = client ?? http.Client();
 
   Map<String, String> _headers([String? token]) => {
@@ -318,16 +325,26 @@ class ApiService {
     return [];
   }
 
-  Future<List<Category>> getAllCategories({bool isActiveOnly = true}) async {
+  Future<List<Category>> getAllCategories({bool isActiveOnly = true, bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedCategories != null &&
+        _categoriesCacheTime != null &&
+        DateTime.now().difference(_categoriesCacheTime!) < _masterCacheTtl) {
+      return _cachedCategories!;
+    }
+
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/categories?is_active_only=$isActiveOnly');
       return _client.get(uri);
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
-      return list.map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
+      final result = list.map((e) => Category.fromJson(e as Map<String, dynamic>)).toList();
+      _cachedCategories = result;
+      _categoriesCacheTime = DateTime.now();
+      return result;
     }
-    return [];
+    return _cachedCategories ?? [];
   }
 
   // --- DISHES ---
@@ -488,7 +505,14 @@ class ApiService {
   }
 
   // --- ALLERGENS ---
-  Future<List<String>> getAllergens() async {
+  Future<List<String>> getAllergens({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedAllergens != null &&
+        _allergensCacheTime != null &&
+        DateTime.now().difference(_allergensCacheTime!) < _masterCacheTtl) {
+      return _cachedAllergens!;
+    }
+
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/allergens');
@@ -496,7 +520,10 @@ class ApiService {
       });
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
-        return data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+        final result = data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+        _cachedAllergens = result;
+        _allergensCacheTime = DateTime.now();
+        return result;
       }
     } catch (_) {
       try {
@@ -506,11 +533,14 @@ class ApiService {
         });
         if (res2.statusCode == 200) {
           final List<dynamic> data = jsonDecode(utf8.decode(res2.bodyBytes));
-          return data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+          final result = data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+          _cachedAllergens = result;
+          _allergensCacheTime = DateTime.now();
+          return result;
         }
       } catch (_) {}
     }
-    return [];
+    return _cachedAllergens ?? [];
   }
 
   // --- NOTIFICATIONS ---

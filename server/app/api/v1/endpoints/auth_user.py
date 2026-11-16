@@ -1,10 +1,11 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.schemas.user import UserRegister, UserLogin, UserResponse
 from server.app.schemas.common import RoleLoginResponse
 from server.app.services.user_service import UserService
+from server.app.core.rate_limit import auth_rate_limiter
 
 router = APIRouter()
 
@@ -33,9 +34,12 @@ router = APIRouter()
     description="Nhận thông tin đăng ký người dùng thông thường và lưu vào bảng users.",
 )
 def register_user(
+    request: Request,
     user_in: UserRegister,
     db: Session = Depends(get_db),
 ) -> UserResponse:
+    # 0. Giới hạn tần suất thao tác chống spam / brute-force
+    auth_rate_limiter.check(request, "auth_user_register")
     # 1. Kiểm tra xem email đã được đăng ký trước đó hay chưa
     existing_user = UserService.get_user_by_email(db, user_in.email)
     if existing_user:
@@ -80,9 +84,12 @@ def register_user(
     description="Kiểm tra email và mật khẩu trong bảng users.",
 )
 def login_user(
+    request: Request,
     user_in: UserLogin,
     db: Session = Depends(get_db),
 ) -> RoleLoginResponse:
+    # 0. Giới hạn tần suất đăng nhập chống brute-force mật khẩu
+    auth_rate_limiter.check(request, "auth_user_login")
     # 1. Xác thực email và mật khẩu người dùng
     user = UserService.authenticate_user(db=db, email=user_in.email, password=user_in.password)
     # 2. Xử lý trường hợp sai thông tin đăng nhập

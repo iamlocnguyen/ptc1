@@ -1,10 +1,11 @@
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.schemas.admin import AdminLogin
 from server.app.schemas.common import RoleLoginResponse
 from server.app.services.admin_service import AdminService
+from server.app.core.rate_limit import auth_rate_limiter
 
 router = APIRouter()
 
@@ -30,9 +31,12 @@ router = APIRouter()
     description="Kiểm tra email và mật khẩu trong bảng admins.",
 )
 def login_admin(
+    request: Request,
     admin_in: AdminLogin,
     db: Session = Depends(get_db),
 ) -> RoleLoginResponse:
+    # 0. Giới hạn tần suất đăng nhập chống brute-force mật khẩu quản trị
+    auth_rate_limiter.check(request, "auth_admin_login")
     # 1. Gọi service xác thực thông tin đăng nhập admin
     admin = AdminService.authenticate_admin(db=db, email=admin_in.email, password=admin_in.password)
     # 2. Kiểm tra nếu thông tin đăng nhập không hợp lệ

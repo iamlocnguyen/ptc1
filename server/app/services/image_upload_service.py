@@ -90,23 +90,57 @@ class ImageUploadService:
                     exc,
                 )
 
-        # 4. Dự phòng lưu trữ cục bộ trên máy chủ (Local Storage)
+        # 4. Dự phòng lưu trữ cục bộ trên máy chủ (Tự động nén WebP tối ưu tải trang)
         upload_dir = settings.UPLOAD_DIR
         os.makedirs(upload_dir, exist_ok=True)
 
-        unique_name = f"{uuid.uuid4().hex[:12]}_{int(time.time())}{ext}"
-        local_path = os.path.join(upload_dir, unique_name)
-
-        with open(local_path, "wb") as f:
-            f.write(contents)
+        unique_name, saved_size = ImageUploadService._optimize_and_save_local(contents, ext, upload_dir)
 
         base_url = str(request.base_url).rstrip("/")
         local_url = f"{base_url}/uploads/{unique_name}"
 
-        logger.info("Lưu ảnh thành công cục bộ: %s", local_url)
+        logger.info("Lưu và tối ưu ảnh thành công cục bộ: %s (kích thước: %s bytes)", local_url, saved_size)
         return {
             "url": local_url,
             "filename": original_filename,
-            "size": file_size,
+            "size": saved_size,
             "storage": "local",
         }
+
+    @staticmethod
+    def _optimize_and_save_local(contents: bytes, ext: str, upload_dir: str) -> tuple[str, int]:
+        """Tự động nén kích thước tối đa 1200px và chuyển đổi sang WebP chất lượng 85% để tối ưu tốc độ tải trang."""
+        unique_base = f"{uuid.uuid4().hex[:12]}_{int(time.time())}"
+        # Giữ nguyên định dạng gốc cho SVG và GIF động
+        if ext in {".svg", ".gif"}:
+            filename = f"{unique_base}{ext}"
+            file_path = os.path.join(upload_dir, filename)
+            with open(file_path, "wb") as f:
+                f.write(contents)
+            return filename, len(contents)
+
+        try:
+            import io
+            from PIL import Image
+
+            img = Image.open(io.BytesIO(contents))
+            # Giới hạn kích thước tối đa 1200x1200px giữ nguyên tỉ lệ
+            max_size = (1200, 1200)
+            img.thumbnail(max_size, Image.Resampling.LANCZOS)
+
+            # Đảm bảo color mode tương thích WebP
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA" if "A" in img.mode else "RGB")
+
+            filename = f"{unique_base}.webp"
+            file_path = os.path.join(upload_dir, filename)
+            img.save(file_path, "WEBP", quality=85, method=6)
+            optimized_size = os.path.getsize(file_path)
+            return filename, optimized_size
+        except Exception as exc:
+            logger.warning("Không thể nén ảnh sang WebP (%s), lưu tệp gốc: %s", type(exc).__name__, exc)
+            filename = f"{unique_base}{ext}"
+            file_path = os.path.join(upload_dir, filename)
+            with open(file_path, "wb") as f:
+                f.write(contents)
+            return filename, len(contents)
