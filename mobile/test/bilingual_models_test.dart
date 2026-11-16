@@ -36,9 +36,9 @@ void main() {
       expect(restaurant.displayName, 'Phở Thìn Lò Đúc');
       expect(restaurant.displayDescription, 'Quán phở lâu đời nức tiếng Hà Thành.');
 
-      // Khi chuyển sang English
+      // Khi chuyển sang English: tên quán luôn giữ 100% tiếng Việt nguyên bản (TASK-052)
       AppLanguage.instance.setLocale(const Locale('en'));
-      expect(restaurant.displayName, 'Pho Thin Lo Duc (Traditional Beef Pho)');
+      expect(restaurant.displayName, 'Phở Thìn Lò Đúc');
       expect(restaurant.displayDescription, 'Renowned traditional Hanoi beef pho noodle restaurant.');
     });
 

@@ -123,7 +123,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           context: RecommendationContext(
             mealPeriod: tr('meal.bua_an'),
             mealTimeRange: '',
-            weatherDesc: _currentWeather?.description ?? tr('wx.mat_me'),
+            weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
             targetCaloriesDisplay: '500 - 650 kcal',
             disclaimer: '',
           ),

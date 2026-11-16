@@ -35,7 +35,7 @@ class Restaurant {
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
   List<String> get specialDiets => serviceLicenses;
-  String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
+  String get displayName => name; // Luôn giữ nguyên 100% tên quán tiếng Việt gốc theo yêu cầu
   String? get displayDescription => (AppLanguage.instance.isEnglish && descriptionEn != null && descriptionEn!.trim().isNotEmpty) ? descriptionEn : description;
 
   bool matchesQuery(String query) {

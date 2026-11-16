@@ -450,9 +450,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             Icons.access_time_filled_rounded,
                             trArgs('opening_hours_detail_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
                           ),
-                          if (res.description != null && res.description!.isNotEmpty) ...[
+                          if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            Text(res.description!, style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4)),
+                            Text(res.displayDescription!, style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4)),
                           ],
                         ],
                       ),

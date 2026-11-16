@@ -40,6 +40,20 @@ class DisplayFormat {
     return _localized('alg', trimmed);
   }
 
+  /// Dịch thẻ đặc trưng món ăn (dietary tags, vd: 'Chuẩn vị', 'Món tươi ngon', 'Đặc sản Gia Lâm')
+  static String dietaryTagLabel(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return _localized('tag', trimmed);
+  }
+
+  /// Dịch tên nguyên liệu ẩm thực F&B chuẩn hóa sang tiếng Anh
+  static String ingredientLabel(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return _localized('ing', trimmed);
+  }
+
   /// Dịch mô tả thời tiết từ Backend (ví dụ 'Mây thưa', 'Mưa nhẹ')
   static String weatherDescription(String? raw) {
     if (raw == null || raw.trim().isEmpty) return tr('wx.troi_dep');

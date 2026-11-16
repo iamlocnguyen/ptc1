@@ -572,7 +572,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF16A34A)),
                                   const SizedBox(width: 5),
                                   Text(
-                                    ing,
+                                    DisplayFormat.ingredientLabel(ing),
                                     style: const TextStyle(fontSize: 12.5, color: Color(0xFF15803D), fontWeight: FontWeight.w500),
                                   ),
                                 ],
@@ -595,7 +595,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 border: Border.all(color: const Color(0xFFE9D5FF)),
                               ),
                               child: Text(
-                                '#$dt',
+                                '#${DisplayFormat.dietaryTagLabel(dt)}',
                                 style: const TextStyle(fontSize: 12, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
                               ),
                             )).toList(),
@@ -828,19 +828,19 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
           Icons.access_time_filled_rounded,
           trArgs('opening_hours_detail_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
         ),
-        if (res.description != null && res.description!.isNotEmpty) ...[
+        if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
           const SizedBox(height: 14),
           Text(
-            res.description!,
+            res.displayDescription!,
             style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4),
           ),
         ],
-        if (res.serviceLicenses != null && res.serviceLicenses!.isNotEmpty) ...[
+        if (res.serviceLicenses.isNotEmpty) ...[
           const SizedBox(height: 14),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: res.serviceLicenses!.map((license) {
+            children: res.serviceLicenses.map((license) {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -1317,7 +1317,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           borderRadius: BorderRadius.circular(6),
                                                         ),
                                                         child: Text(
-                                                          dt,
+                                                          DisplayFormat.dietaryTagLabel(dt),
                                                           style: const TextStyle(fontSize: 10, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
                                                         ),
                                                       )),
