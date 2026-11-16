@@ -34,6 +34,7 @@ class Restaurant(Base, table=True):
     phone: Optional[str] = Field(default=None, sa_type=String(50), nullable=True)
     description: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
     description_en: Optional[str] = Field(default=None, sa_type=Text, nullable=True)
+    image_url: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
     open_time: Optional[time] = Field(default=None, sa_type=Time, nullable=True)
     close_time: Optional[time] = Field(default=None, sa_type=Time, nullable=True)
     service_licenses: List[str] = Field(

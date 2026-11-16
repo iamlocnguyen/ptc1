@@ -716,7 +716,7 @@ void main() {
     expect(find.text('Phở Tái Lăn'), findsNWidgets(2));
 
     // Cuộn xuống để xem chi tiết mô tả, dị ứng và nguyên liệu
-    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
     await tester.pumpAndSettle();
 
     expect(find.text('Mô tả món ăn'), findsOneWidget);
@@ -725,7 +725,7 @@ void main() {
     expect(find.text('Nguyên liệu chính'), findsOneWidget);
 
     // Cuộn lên lại và đóng modal chi tiết món
-    await tester.drag(find.byType(ListView).last, const Offset(0, 300));
+    await tester.drag(find.byType(ListView).last, const Offset(0, 600));
     await tester.pumpAndSettle();
     final closeDetailBtn = find.byIcon(Icons.close_rounded).last;
     await tester.tap(closeDetailBtn);
@@ -868,6 +868,7 @@ void main() {
 
   testWidgets('Kiểm thử cấu hình ThemeData sử dụng font chữ BeVietnamPro', (WidgetTester tester) async {
     await tester.pumpWidget(const Ptc1App());
+    await tester.pumpAndSettle();
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(materialApp.theme?.textTheme.bodyMedium?.fontFamily, 'BeVietnamPro');
   });

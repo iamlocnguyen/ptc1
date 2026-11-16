@@ -1,3 +1,5 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
@@ -482,6 +484,10 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           ],
                         ),
 
+                        // Macro Nutrition Donut Chart
+                        if (dish.calories != null && dish.calories! > 0)
+                          _buildMacroNutritionCard(dish.calories!),
+
                         // Description
                         if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
                           const SizedBox(height: 18),
@@ -667,6 +673,111 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildMacroNutritionCard(int calories) {
+    final carbsGrams = ((calories * 0.50) / 4).round();
+    final proteinGrams = ((calories * 0.25) / 4).round();
+    final fatGrams = ((calories * 0.25) / 9).round();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.pie_chart_rounded, size: 16, color: kPrimaryTeal),
+              const SizedBox(width: 6),
+              Text(
+                'Ước tính dinh dưỡng & Đa lượng',
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1E293B),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              SizedBox(
+                width: 68,
+                height: 68,
+                child: PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 18,
+                    sections: [
+                      PieChartSectionData(
+                        value: 50,
+                        color: kMacroCarbs,
+                        radius: 12,
+                        showTitle: false,
+                      ),
+                      PieChartSectionData(
+                        value: 25,
+                        color: kMacroProtein,
+                        radius: 12,
+                        showTitle: false,
+                      ),
+                      PieChartSectionData(
+                        value: 25,
+                        color: kMacroFat,
+                        radius: 12,
+                        showTitle: false,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildMacroPill('Đường bột (Carbs)', '${carbsGrams}g', kMacroCarbs),
+                    const SizedBox(height: 4),
+                    _buildMacroPill('Chất đạm (Protein)', '${proteinGrams}g', kMacroProtein),
+                    const SizedBox(height: 4),
+                    _buildMacroPill('Chất béo (Fat)', '${fatGrams}g', kMacroFat),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMacroPill(String label, String value, Color color) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF1E293B), fontWeight: FontWeight.w800),
+        ),
+      ],
     );
   }
 

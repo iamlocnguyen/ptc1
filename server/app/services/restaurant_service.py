@@ -27,12 +27,14 @@ class RestaurantService:
             phone=data.phone.strip() if data.phone else None,
             description=data.description.strip() if data.description else None,
             description_en=data.description_en.strip() if data.description_en else None,
+            image_url=data.image_url.strip() if data.image_url else None,
             open_time=data.open_time,
             close_time=data.close_time,
             service_licenses=data.service_licenses,
             is_sponsor=data.is_sponsor,
             rating=data.rating,
             admin_rating=data.admin_rating,
+            maps_url=data.maps_url,
             is_active=True,
         )
         # 2. Lưu vào CSDL và làm mới dữ liệu

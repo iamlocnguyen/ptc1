@@ -2033,43 +2033,6 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
     final open = isOpenNow(_selectedRestaurant!.openTime, _selectedRestaurant!.closeTime);
 
-    // Xác định toạ độ xuất phát từ vị trí GPS thực tế / điểm ghim / tâm bản đồ Gia Lâm
-    final origin = _userLocation ??
-        _pinnedLocation ??
-        (isPointInGiaLam(_currentCenter) ? _currentCenter : const LatLng(21.0046, 105.9387));
-
-    int distanceMeters;
-    int walkMinutes;
-
-    if (_routeDistanceMeters != null && _routeDurationSeconds != null && _routeDistanceMeters! > 0) {
-      // 1. Tuyến đường thực tế đã tính qua OSRM
-      distanceMeters = _routeDistanceMeters!.round();
-      walkMinutes = ((_routeDurationSeconds! + 30) ~/ 60).clamp(1, 999);
-    } else {
-      // 2. Tính khoảng cách thực tế từ vị trí người dùng đến quán
-      final straightMeters = const Distance().as(
-        LengthUnit.Meter,
-        origin,
-        LatLng(_selectedRestaurant!.latitude, _selectedRestaurant!.longitude),
-      );
-
-      if (_selectedRestaurant!.distanceKm != null && _selectedRestaurant!.distanceKm! > 0) {
-        distanceMeters = (_selectedRestaurant!.distanceKm! * 1000).round();
-      } else if (straightMeters < 50) {
-        distanceMeters = straightMeters.round();
-      } else {
-        // Hệ số uốn lượn đường sá đô thị thực tế (~1.2x đường chim bay)
-        distanceMeters = (straightMeters * 1.2).round();
-      }
-
-      // Tốc độ đi bộ trung bình ~75m/phút (~4.5 km/h)
-      walkMinutes = (distanceMeters / 75).ceil().clamp(1, 999);
-    }
-
-    final distanceLabel = distanceMeters < 1000
-        ? '${distanceMeters}m'
-        : '${(distanceMeters / 1000).toStringAsFixed(1)}km';
-
     return SingleChildScrollView(
       controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -2233,36 +2196,6 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
                 ],
-              ),
-
-              // Khoảng cách & thời gian di chuyển
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.directions_walk_rounded, size: 12, color: Color(0xFF0F766E)),
-                    const SizedBox(width: 3),
-                    Text(
-                      walkMinutes < 60
-                          ? trArgs('walk_mins_distance', {
-                              'm': walkMinutes,
-                              'dist': distanceLabel,
-                            })
-                          : '~${DisplayFormat.durationLabel(walkMinutes)} ($distanceLabel)',
-                      style: GoogleFonts.nunito(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F766E),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),

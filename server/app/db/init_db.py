@@ -408,6 +408,7 @@ def apply_schema_patches(conn) -> None:
     conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS name_en VARCHAR(255) DEFAULT NULL;"))
     conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS description_en TEXT DEFAULT NULL;"))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_restaurants_name_en ON restaurants (name_en);"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000) DEFAULT NULL;"))
 
     conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS name_en VARCHAR(255) DEFAULT NULL;"))
     conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS description_en TEXT DEFAULT NULL;"))

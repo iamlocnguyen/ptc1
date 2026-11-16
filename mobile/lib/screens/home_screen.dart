@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -45,6 +46,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
+  bool _isLoading = true;
   bool _isListExpanded = false;
   static const int _previewLimit = 3;
   CurrentWeather? _currentWeather;
@@ -52,6 +54,47 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _userLon;
   Timer? _hintTimer;
   int _currentHintIndex = 0;
+
+  static final List<Restaurant> _dummySkeletonList = [
+    Restaurant(
+      id: -1,
+      name: 'Quán cơm niêu Singapore',
+      address: '123 Ngô Xuân Quảng, Gia Lâm, Hà Nội',
+      rating: 4.8,
+      reviewsCount: 120,
+      serviceLicenses: const ['ATTP', 'HACCP'],
+      latitude: 21.0046,
+      longitude: 105.9387,
+      openTime: '08:00',
+      closeTime: '22:00',
+      isSponsor: true,
+    ),
+    Restaurant(
+      id: -2,
+      name: 'Phở bò gia truyền Cổ Bi',
+      address: '45 Cổ Bi, Gia Lâm, Hà Nội',
+      rating: 4.6,
+      reviewsCount: 85,
+      serviceLicenses: const ['ATTP'],
+      latitude: 21.0046,
+      longitude: 105.9387,
+      openTime: '06:00',
+      closeTime: '21:00',
+    ),
+    Restaurant(
+      id: -3,
+      name: 'Bún chả nướng than hoa Trâu Quỳ',
+      address: '89 Trâu Quỳ, Gia Lâm, Hà Nội',
+      rating: 4.9,
+      reviewsCount: 210,
+      serviceLicenses: const ['ATTP'],
+      latitude: 21.0046,
+      longitude: 105.9387,
+      openTime: '09:00',
+      closeTime: '21:30',
+    ),
+  ];
+
   List<String> get _searchHints => [
     tr('search_place_dish'),
     tr('home_hint_1'),
@@ -134,9 +177,12 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() {
           _restaurants = _applyDistances(list, _userLat, _userLon);
+          _isLoading = false;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _loadWeatherAndLocation() async {
@@ -432,7 +478,10 @@ class _HomeScreenState extends State<HomeScreen> {
         : tr('weather_cloudy');
     final weatherDesc = DisplayFormat.weatherDescription(rawWeatherDesc);
 
-    final nearbyList = List<Restaurant>.from(_restaurants)
+    final showSkeleton = _isLoading && _restaurants.isEmpty;
+    final sourceRestaurants = showSkeleton ? _dummySkeletonList : _restaurants;
+
+    final nearbyList = List<Restaurant>.from(sourceRestaurants)
       ..sort((a, b) {
         final distA = a.distanceKm ??
             (_userLat != null && _userLon != null
@@ -444,11 +493,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 : 999.0);
         return distA.compareTo(distB);
       });
-    final hotList = _restaurants
+    final hotList = sourceRestaurants
         .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
         .toList();
-    if (hotList.isEmpty && _restaurants.isNotEmpty) {
-      hotList.addAll(_restaurants.take(5));
+    if (hotList.isEmpty && sourceRestaurants.isNotEmpty) {
+      hotList.addAll(sourceRestaurants.take(5));
     }
 
     return Scaffold(
@@ -854,7 +903,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   scrollDirection: Axis.horizontal,
                   itemCount: hotList.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, idx) => _buildHotCard(hotList[idx]),
+                  itemBuilder: (context, idx) {
+                    final card = _buildHotCard(hotList[idx]);
+                    if (showSkeleton) {
+                      return card
+                          .animate()
+                          .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(0.6));
+                    }
+                    return card
+                        .animate(delay: (idx * 50).ms)
+                        .fadeIn(duration: 250.ms)
+                        .slideX(begin: 0.08, end: 0, curve: Curves.easeOutCubic);
+                  },
                 ),
               ),
               const SizedBox(height: 24),
@@ -899,20 +959,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final r = nearbyList[index];
-                      return Container(
+                      final card = Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFE2EBE9)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(5),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          boxShadow: kCardShadow,
                         ),
                         child: InkWell(
                           onTap: () => _openRestaurantDetail(r),
@@ -996,10 +1050,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       );
+
+                      if (showSkeleton) {
+                        return card
+                            .animate()
+                            .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(0.6));
+                      }
+
+                      return card
+                          .animate(delay: (index * 40).ms)
+                          .fadeIn(duration: 250.ms)
+                          .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic);
                     },
-                    childCount: _isListExpanded
-                        ? nearbyList.length
-                        : math.min(_previewLimit, nearbyList.length),
+                    childCount: showSkeleton
+                        ? _dummySkeletonList.length
+                        : (_isListExpanded ? nearbyList.length : math.min(_previewLimit, nearbyList.length)),
                   ),
                 ),
               ),

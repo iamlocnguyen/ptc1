@@ -12,6 +12,7 @@ import RowActionMenu from '../common/RowActionMenu.vue';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
+import ImageUploadInput from '../common/ImageUploadInput.vue';
 import {
   Plus,
   Search,
@@ -43,6 +44,8 @@ const emit = defineEmits<{
 }>();
 
 const { showToast } = useToast();
+
+const failedImageMap = ref<Record<number, boolean>>({});
 
 // Toolbar state
 const searchQuery = ref('');
@@ -130,6 +133,7 @@ const newName = ref('');
 const newAddress = ref('');
 const newPhone = ref('');
 const newDesc = ref('');
+const newImageUrl = ref('');
 const newOpenTime = ref('08:00');
 const newCloseTime = ref('22:00');
 const newLat = ref(21.0055);
@@ -146,6 +150,7 @@ function openCreateModal() {
   newAddress.value = '';
   newPhone.value = '';
   newDesc.value = '';
+  newImageUrl.value = '';
   newOpenTime.value = '08:00';
   newCloseTime.value = '22:00';
   newLat.value = 21.0055;
@@ -226,6 +231,7 @@ async function handleCreateSubmit() {
       address: newAddress.value.trim(),
       phone: newPhone.value.trim() || undefined,
       description: newDesc.value.trim() || undefined,
+      image_url: newImageUrl.value.trim() || undefined,
       open_time: newOpenTime.value || null,
       close_time: newCloseTime.value || null,
       latitude: Number(newLat.value),
@@ -255,6 +261,7 @@ const editName = ref('');
 const editAddress = ref('');
 const editPhone = ref('');
 const editDesc = ref('');
+const editImageUrl = ref('');
 const editOpenTime = ref('');
 const editCloseTime = ref('');
 const editLat = ref(21.0055);
@@ -273,6 +280,7 @@ function openEditModal(r: Restaurant) {
   editAddress.value = r.address || '';
   editPhone.value = r.phone || '';
   editDesc.value = r.description || '';
+  editImageUrl.value = r.image_url || '';
   editOpenTime.value = r.open_time || '';
   editCloseTime.value = r.close_time || '';
   editLat.value = r.latitude;
@@ -356,6 +364,7 @@ async function handleEditSubmit() {
       address: editAddress.value.trim(),
       phone: editPhone.value.trim() || undefined,
       description: editDesc.value.trim() || undefined,
+      image_url: editImageUrl.value.trim() || undefined,
       open_time: editOpenTime.value || null,
       close_time: editCloseTime.value || null,
       latitude: Number(editLat.value),
@@ -487,10 +496,18 @@ async function handleDeleteSubmit() {
       <!-- Table body -->
       <tbody>
         <tr v-for="r in paginatedRestaurants" :key="r.id">
-          <!-- Cột 1: Cơ sở (Avatar chữ cái, Tên, Hotline, Chip chứng nhận) -->
+          <!-- Cột 1: Cơ sở (Ảnh / Avatar chữ cái, Tên, Hotline, Chip chứng nhận) -->
           <td>
             <div class="ent">
-              <div class="sq">{{ r.name.charAt(0).toUpperCase() }}</div>
+              <img
+                v-if="r.image_url && !failedImageMap[r.id]"
+                :src="r.image_url"
+                :alt="r.name"
+                class="sq-img"
+                loading="lazy"
+                @error="failedImageMap[r.id] = true"
+              />
+              <div v-else class="sq">{{ r.name.charAt(0).toUpperCase() }}</div>
               <div class="rest-details">
                 <div class="rest-name-row">
                   <b class="rest-name">{{ r.name }}</b>
@@ -702,6 +719,15 @@ async function handleDeleteSubmit() {
         </div>
 
         <div class="form-group">
+          <ImageUploadInput
+            v-model="newImageUrl"
+            label="Ảnh đại diện cơ sở (Image URL)"
+            placeholder="https://... hoặc tải ảnh từ thiết bị"
+            :disabled="createSaving"
+          />
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Mô tả ngắn</label>
           <textarea
             v-model="newDesc"
@@ -890,6 +916,15 @@ async function handleDeleteSubmit() {
         </div>
 
         <div class="form-group">
+          <ImageUploadInput
+            v-model="editImageUrl"
+            label="Ảnh đại diện cơ sở (Image URL)"
+            placeholder="https://... hoặc tải ảnh từ thiết bị"
+            :disabled="editSaving"
+          />
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Mô tả quán</label>
           <textarea
             v-model="editDesc"
@@ -961,6 +996,16 @@ async function handleDeleteSubmit() {
   height: 15px;
   color: var(--mut);
   flex: none;
+}
+
+.sq-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+  background-color: var(--line, #e2e8f0);
+  border: 1px solid var(--line, #e2e8f0);
 }
 
 .rest-details {

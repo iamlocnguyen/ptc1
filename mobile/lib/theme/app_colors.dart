@@ -44,3 +44,37 @@ const Color kLimeGreen = Color(0xFF8CE32C);
 const Color kWarmCreamBg = Color(0xFFFBF9F4);
 const Color kLightMint = kPrimarySoft;
 const Color kFlameBg = Color(0xFFFFF1E8);
+
+// Nutrition Macro colors (Dinh dưỡng Đạm - Đường - Béo)
+const Color kMacroProtein = Color(0xFF10B981); // Emerald Green
+const Color kMacroCarbs = Color(0xFFF59E0B);   // Warm Amber
+const Color kMacroFat = Color(0xFFF97316);     // Vivid Orange
+const Color kMacroCalo = Color(0xFFE11D48);    // Rose Red
+
+// BMI Category colors (WHO / Tiêu chuẩn thể chất Châu Á)
+const Color kBmiUnderweight = Color(0xFF38BDF8); // Sky Blue (< 18.5)
+const Color kBmiNormal = Color(0xFF10B981);      // Emerald Green (18.5 - 22.9)
+const Color kBmiOverweight = Color(0xFFF59E0B);  // Amber (23.0 - 24.9)
+const Color kBmiObese = Color(0xFFEF4444);       // Red (>= 25.0)
+
+// Design System Standard Radii
+const double kRadiusSmall = 10.0;
+const double kRadiusMedium = 16.0;
+const double kRadiusLarge = 24.0;
+
+// Modern Soft Shadows (thay thế bóng đen thô)
+final List<BoxShadow> kCardShadow = [
+  BoxShadow(
+    color: const Color(0xFF0F2423).withOpacity(0.04),
+    blurRadius: 12,
+    offset: const Offset(0, 3),
+  ),
+];
+
+final List<BoxShadow> kElevatedShadow = [
+  BoxShadow(
+    color: const Color(0xFF0F2423).withOpacity(0.07),
+    blurRadius: 16,
+    offset: const Offset(0, 6),
+  ),
+];

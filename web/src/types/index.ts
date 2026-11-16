@@ -14,6 +14,7 @@ export interface Restaurant {
   address?: string | null;
   phone?: string | null;
   description?: string | null;
+  image_url?: string | null;
   open_time?: string | null;
   close_time?: string | null;
   service_licenses?: string[];

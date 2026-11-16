@@ -25,7 +25,7 @@ class MockAllTabsBellApiService extends ApiService {
   }
 
   @override
-  Future<List<Category>> getAllCategories({bool isActiveOnly = true}) async {
+  Future<List<Category>> getAllCategories({bool forceRefresh = false, bool isActiveOnly = true}) async {
     return [
       Category(id: 1, name: 'Món Việt'),
     ];
