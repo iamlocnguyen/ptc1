@@ -387,9 +387,18 @@ class _MapScreenState extends State<MapScreen> {
     _lastNearbyLat = lat;
     _lastNearbyLon = lon;
     try {
-      final list = await widget.api.getNearbyRestaurants(lat: lat, lon: lon, radiusKm: _radiusKm);
+      final list = await widget.api.getNearbyRestaurants(
+        lat: lat,
+        lon: lon,
+        radiusKm: _radiusKm,
+        autoExpand: false,
+      );
       if (mounted) {
-        final giaLamOnly = list.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
+        final giaLamOnly = list.where((r) {
+          if (!isPointInGiaLam(LatLng(r.latitude, r.longitude))) return false;
+          final dist = _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
+          return dist <= _radiusKm + 0.05;
+        }).toList();
         setState(() {
           _nearbyRestaurants = giaLamOnly;
         });
@@ -784,7 +793,11 @@ class _MapScreenState extends State<MapScreen> {
       return [];
     }
 
-    final sourceList = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
+    final center = _userLocation ?? _currentCenter;
+    final sourceList = _nearbyRestaurants.where((r) {
+      final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
+      return d <= _radiusKm + 0.05;
+    }).toList();
     final availableList = widget.currentUser == null
         ? sourceList.where((r) => r.isSponsor).toList()
         : sourceList;
@@ -1255,10 +1268,6 @@ class _MapScreenState extends State<MapScreen> {
                     _currentZoom = z;
                     _currentCenter = c;
                   });
-                  final dist = _calculateDistanceKm(_lastNearbyLat, _lastNearbyLon, c.latitude, c.longitude);
-                  if (dist > 0.8 && isPointInGiaLam(c)) {
-                    _loadNearby(c.latitude, c.longitude);
-                  }
                 }
               },
               onTap: (tapPosition, point) => _onMapTap(point),
@@ -1307,6 +1316,19 @@ class _MapScreenState extends State<MapScreen> {
                       strokeCap: StrokeCap.round,
                       strokeJoin: StrokeJoin.round,
                     ),
+                ],
+              ),
+              // Vòng tròn trực quan bán kính 2km bao quanh vị trí người dùng
+              CircleLayer(
+                circles: [
+                  CircleMarker(
+                    point: _userLocation ?? _currentCenter,
+                    radius: _radiusKm * 1000.0,
+                    useRadiusInMeter: true,
+                    color: const Color(0x180E6A69),
+                    borderColor: const Color(0xFF0E6A69),
+                    borderStrokeWidth: 2.0,
+                  ),
                 ],
               ),
               MarkerLayer(
@@ -2368,7 +2390,11 @@ class _MapScreenState extends State<MapScreen> {
 
 
   Widget _buildNearbyRestaurantsSection() {
-    final all = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
+    final center = _userLocation ?? _currentCenter;
+    final all = _nearbyRestaurants.where((r) {
+      final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
+      return d <= _radiusKm + 0.05;
+    }).toList();
     final others = all.where((r) => r.id != _selectedRestaurant?.id).toList();
 
     if (_selectedRestaurant != null) {

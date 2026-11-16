@@ -1,4 +1,5 @@
 .project-memory/
+db/
 .venv/
 __pycache__/
 *.pyc

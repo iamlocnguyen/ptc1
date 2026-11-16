@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/map_screen.dart';
@@ -479,6 +480,60 @@ void main() {
       // Tại zoom mặc định 14.0 (< 15.0), cả quán sponsor (101) và quán thường (102) đều được tạo marker
       // FlutterMap MarkerLayer chứa GoogleMapsPinWidget cho cả 2 quán
       expect(find.byType(GoogleMapsPinWidget), findsNWidgets(2));
+      // Xác minh CircleLayer vẽ vòng tròn bán kính 2km bao quanh vị trí người dùng
+      expect(find.byType(CircleLayer), findsOneWidget);
+    });
+
+    testWidgets('MapScreen hiển thị vòng tròn bán kính 2km và chỉ hiển thị các quán trong bán kính 2km xung quanh user', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final mockApi = MockHybridApiService();
+      // Bổ sung thêm quán thứ 3 ở Ninh Hiệp (cách tâm > 12km)
+      mockApi.mockRestaurants.add(
+        Restaurant(
+          id: 103,
+          name: 'Quán Xa Ngoài 2km Ninh Hiệp',
+          address: 'Ninh Hiệp, Gia Lâm, Hà Nội',
+          phone: '0909090909',
+          description: 'Quán ăn nằm xa ngoài bán kính 2km',
+          latitude: 21.1180,
+          longitude: 105.9450,
+          openTime: '08:00',
+          closeTime: '22:00',
+          isActive: true,
+          isSponsor: true,
+        ),
+      );
+
+      final user = RoleLoginResponse(
+        sessionId: 'sess_123',
+        id: 1,
+        email: 'test@example.com',
+        fullName: 'Test User',
+        role: 'user',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            currentUser: user,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Xác minh CircleLayer hiển thị vòng tròn bán kính 2km (2000 mét)
+      final circleLayerFinder = find.byType(CircleLayer);
+      expect(circleLayerFinder, findsOneWidget);
+      final circleLayerWidget = tester.widget<CircleLayer>(circleLayerFinder);
+      expect(circleLayerWidget.circles.length, 1);
+      expect(circleLayerWidget.circles.first.radius, 2000.0);
+      expect(circleLayerWidget.circles.first.useRadiusInMeter, true);
+
+      // Xác minh CHỈ 2 quán trong bán kính 2km (101 và 102) được vẽ marker, quán 103 ngoài 2km bị lọc bỏ
+      expect(find.byType(GoogleMapsPinWidget), findsNWidgets(2));
+      expect(find.text('Quán Xa Ngoài 2km Ninh Hiệp'), findsNothing);
     });
   });
 }
