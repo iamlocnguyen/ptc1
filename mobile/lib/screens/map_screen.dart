@@ -354,7 +354,7 @@ class _MapScreenState extends State<MapScreen> {
 
   LatLng _currentCenter = const LatLng(21.0046, 105.9387); // Mặc định HVNN Gia Lâm
   LatLng? _pinnedLocation;
-  double _radiusKm = 5.0;
+  double _radiusKm = 2.0; // Bán kính mặc định 2km
 
   LatLng? _userLocation;
   String? _userLocationName;
@@ -365,7 +365,6 @@ class _MapScreenState extends State<MapScreen> {
   Restaurant? _selectedRestaurant;
   String _selectedCategory = 'Tất cả';
   bool _onlyOpenNow = false;
-  bool _isNearMeActive = false;
   final Set<int> _savedRestaurantIds = {};
 
     static const List<FilterCatItem> _filterCategories = [
@@ -446,18 +445,6 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  bool _hasIconCollision(Offset pos, List<Offset> placed, double minDistance) {
-    final minSq = minDistance * minDistance;
-    for (final p in placed) {
-      final dx = pos.dx - p.dx;
-      final dy = pos.dy - p.dy;
-      if (dx * dx + dy * dy < minSq) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   bool _hasLabelCollision(Offset pos, List<Offset> placedLabels) {
     for (final p in placedLabels) {
       final dx = (pos.dx - p.dx).abs();
@@ -492,18 +479,6 @@ class _MapScreenState extends State<MapScreen> {
       rawList = rawList.where((r) => isOpenNow(r.openTime, r.closeTime)).toList();
     }
 
-    if (_isNearMeActive && _userLocation != null) {
-      rawList = rawList.where((r) {
-        final d = _calculateDistanceKm(
-          _userLocation!.latitude,
-          _userLocation!.longitude,
-          r.latitude,
-          r.longitude,
-        );
-        return d <= _radiusKm;
-      }).toList();
-    }
-
     final inViewSponsors = <Restaurant>[];
     final inViewRegulars = <Restaurant>[];
     Restaurant? inViewSelected;
@@ -525,7 +500,6 @@ class _MapScreenState extends State<MapScreen> {
     }
 
     final markers = <Marker>[];
-    final placedIconOffsets = <Offset>[];
     final placedLabelOffsets = <Offset>[];
 
     // 1. Quán đang chọn (Ưu tiên tuyệt đối): Luôn vẽ cả Icon và Tên
@@ -534,66 +508,51 @@ class _MapScreenState extends State<MapScreen> {
       markers.add(_buildRestaurantMarker(selectedTarget, isSelected: true, showLabel: true));
       final pos = _getScreenOffset(LatLng(selectedTarget.latitude, selectedTarget.longitude));
       if (pos != null) {
-        placedIconOffsets.add(pos);
         placedLabelOffsets.add(pos);
       }
     }
 
-    // Khoảng cách tối thiểu giữa 2 icon trên màn hình (chống đè chùm icon):
-    final minIconDistance = _currentZoom >= 17.5 ? 28.0 : 38.0;
-
-    // 2. Quán Sponsor (xuất hiện làm mốc mỏ neo, tự động chống đè icon):
+    // 2. Quán Sponsor (luôn hiển thị đầy đủ mọi mức zoom):
     for (final r in inViewSponsors) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
-      if (pos != null && _hasIconCollision(pos, placedIconOffsets, minIconDistance)) {
-        continue; // Bị đè chùm với icon đã có -> bỏ qua
-      }
 
-      // Quyết định hiện tên: Zoom >= 14.2 VÀ không đè chữ với nhãn khác
+      // Quyết định hiện tên: Zoom >= 14.0 VÀ không đè chữ với nhãn khác
       bool showLabel = false;
-      if (_currentZoom >= 14.2) {
+      if (_currentZoom >= 14.0) {
         if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
           showLabel = true;
         }
       }
 
       markers.add(_buildRestaurantMarker(r, isSelected: false, showLabel: showLabel));
-      if (pos != null) {
-        placedIconOffsets.add(pos);
-        if (showLabel) placedLabelOffsets.add(pos);
+      if (pos != null && showLabel) {
+        placedLabelOffsets.add(pos);
       }
     }
 
-    // 3. Quán Thường (xuất hiện từ zoom >= 15.0):
-    if (_currentZoom >= 15.0) {
-      final centerLat = _currentCenter.latitude;
-      final centerLon = _currentCenter.longitude;
-      inViewRegulars.sort((a, b) {
-        final da = (a.latitude - centerLat) * (a.latitude - centerLat) + (a.longitude - centerLon) * (a.longitude - centerLon);
-        final db = (b.latitude - centerLat) * (b.latitude - centerLat) + (b.longitude - centerLon) * (b.longitude - centerLon);
-        return da.compareTo(db);
-      });
+    // 3. Quán Thường (luôn hiển thị đầy đủ mọi mức zoom, không bỏ bớt quán khi zoom out):
+    final centerLat = _currentCenter.latitude;
+    final centerLon = _currentCenter.longitude;
+    inViewRegulars.sort((a, b) {
+      final da = (a.latitude - centerLat) * (a.latitude - centerLat) + (a.longitude - centerLon) * (a.longitude - centerLon);
+      final db = (b.latitude - centerLat) * (b.latitude - centerLat) + (b.longitude - centerLon) * (b.longitude - centerLon);
+      return da.compareTo(db);
+    });
 
-      for (final r in inViewRegulars) {
-        final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
-        // Chống đè icon: Không cho phép 2 icon nằm gần nhau dưới minIconDistance
-        if (pos != null && _hasIconCollision(pos, placedIconOffsets, minIconDistance)) {
-          continue;
-        }
+    for (final r in inViewRegulars) {
+      final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
-        // Quyết định hiện tên: Zoom >= 15.6 VÀ không đè chữ với nhãn khác
-        bool showLabel = false;
-        if (_currentZoom >= 15.6) {
-          if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
-            showLabel = true;
-          }
+      // Quyết định hiện tên: Zoom >= 15.0 VÀ không đè chữ với nhãn khác
+      bool showLabel = false;
+      if (_currentZoom >= 15.0) {
+        if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
+          showLabel = true;
         }
+      }
 
-        markers.add(_buildRestaurantMarker(r, isSelected: false, showLabel: showLabel));
-        if (pos != null) {
-          placedIconOffsets.add(pos);
-          if (showLabel) placedLabelOffsets.add(pos);
-        }
+      markers.add(_buildRestaurantMarker(r, isSelected: false, showLabel: showLabel));
+      if (pos != null && showLabel) {
+        placedLabelOffsets.add(pos);
       }
     }
 
@@ -1365,45 +1324,6 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ),
 
-                  // 1.3 Badge thời gian đi bộ nổi trên tuyến đường (Chuẩn Google Maps)
-                  if (_routePoints.length > 1)
-                    Marker(
-                      point: _routePoints[_routePoints.length ~/ 2],
-                      width: 120,
-                      height: 38,
-                      alignment: Alignment.center,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1D4ED8),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 2)),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.directions_walk, color: Colors.white, size: 16),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                _formatWalkingTimeOnly(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
                   // Hiển thị danh sách quán ăn theo viewport và chống đè marker
                   ..._buildVisibleRestaurantMarkers(),
                 ],
@@ -1628,8 +1548,7 @@ class _MapScreenState extends State<MapScreen> {
 
                   const SizedBox(height: 8),
 
-                  // Hàng chip lọc ngay dưới: Gần tôi, Theo khu vực, Tất cả, Đang mở cửa, Phở/Bún, ...
-                  // (gộp "Gần tôi / Theo khu vực" vào đây). Chip đang chọn nền teal #0F766E.
+                  // Hàng chip lọc ngay dưới: Tất cả, Đang mở cửa, Phở/Bún, ... Chip đang chọn nền teal #0F766E.
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -1644,29 +1563,6 @@ class _MapScreenState extends State<MapScreen> {
                               _onlyOpenNow = false;
                             });
                           },
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChipItem(
-                          label: tr('filter_near_me'),
-                          icon: Icons.near_me_rounded,
-                          isSelected: _isNearMeActive,
-                          onTap: () {
-                            setState(() => _isNearMeActive = !_isNearMeActive);
-                            if (_isNearMeActive) {
-                              if (_userLocation != null) {
-                                _mapController.move(_userLocation!, 15.0);
-                              } else {
-                                _detectUserLocation(moveToUser: true);
-                              }
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChipItem(
-                          label: tr('filter_by_area'),
-                          trailingIcon: Icons.keyboard_arrow_down_rounded,
-                          isSelected: false,
-                          onTap: _showRadiusPicker,
                         ),
                         const SizedBox(width: 8),
                         _buildFilterChipItem(
@@ -1898,11 +1794,11 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
 
-        // Hàng tiêu đề: "Đi bộ" và các nút tùy chọn, chia sẻ, đóng X
+        // Hàng tiêu đề: "Chỉ đường" và các nút tùy chọn, chia sẻ, đóng X
         Row(
           children: [
             Text(
-              tr('walking'),
+              tr('directions'),
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,

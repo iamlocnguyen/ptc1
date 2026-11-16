@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, status, Response
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
@@ -137,16 +137,26 @@ def delete_restaurant(
 def find_nearby_restaurants(
     lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ hiện tại của khách hàng"),
     lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ hiện tại của khách hàng"),
-    radius: float = Query(..., gt=0, description="Bán kính tìm kiếm (ví dụ: 2000 mét hoặc 2.0 km)"),
+    radius: float = Query(2.0, gt=0, description="Bán kính tìm kiếm (mặc định 2.0 km hoặc 2000 mét)"),
+    auto_expand: bool = Query(True, description="Tự động mở rộng bán kính khi có ít quán ăn (Hybrid Fallback)"),
+    response: Response = None,
     db: Session = Depends(get_db),
 ) -> List[NearbyRestaurantResponse]:
     # Quy đổi bán kính: nếu > 100 coi là đơn vị mét (chuyển sang km), nếu <= 100 coi là km
     radius_km = (radius / 1000.0) if radius > 100.0 else radius
 
     # Uỷ thác cho RestaurantService thực thi câu lệnh SQL không gian và tính khoảng cách
-    return RestaurantService.get_nearby_restaurants(
-        db=db, lat=lat, lon=lon, radius_km=radius_km, limit=200
+    results = RestaurantService.get_nearby_restaurants(
+        db=db, lat=lat, lon=lon, radius_km=radius_km, limit=200, auto_expand=auto_expand
     )
+
+    if response is not None and results:
+        applied_r = results[0].get("applied_radius_km", radius_km)
+        is_fb = results[0].get("is_fallback", False)
+        response.headers["X-Applied-Radius-Km"] = str(applied_r)
+        response.headers["X-Is-Fallback"] = str(is_fb).lower()
+
+    return results
 
 
 # [POSTMAN GUIDE]

@@ -78,12 +78,14 @@ classDiagram
     class Restaurant {
         +int id
         +str name
+        +str name_en
         +str address
         +float latitude
         +float longitude
         +Geography location
         +str phone_number
         +str description
+        +str description_en
         +time open_time
         +time close_time
         +List~str~ service_licenses
@@ -116,9 +118,11 @@ classDiagram
         +int restaurant_id
         +int category_id
         +str name
+        +str name_en
         +int price
         +int calories
         +str description
+        +str description_en
         +str image_url
         +bool is_available
         +int spicy_level

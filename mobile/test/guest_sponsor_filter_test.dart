@@ -45,7 +45,8 @@ class MockSponsorApiService extends ApiService {
   Future<List<Restaurant>> getNearbyRestaurants({
     required double lat,
     required double lon,
-    required double radiusKm,
+    double radiusKm = 2.0,
+    bool autoExpand = true,
   }) async {
     return mockRestaurants;
   }

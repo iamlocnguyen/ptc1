@@ -121,9 +121,11 @@ class DishService:
             allergens=cleaned_allergens,
             ingredients=cleaned_ingredients,
             name=data.name.strip(),
+            name_en=data.name_en.strip() if data.name_en else None,
             price=data.price,
             calories=data.calories,
             description=data.description.strip() if data.description else None,
+            description_en=data.description_en.strip() if data.description_en else None,
             image_url=data.image_url.strip() if data.image_url else None,
             is_available=data.is_available,
         )

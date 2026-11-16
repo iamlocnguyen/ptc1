@@ -404,6 +404,30 @@ def apply_schema_patches(conn) -> None:
         END $$;
     """))
 
+    # --- TASK-036: CSDL song ngữ Việt - Anh (name_en, description_en) cho restaurants và dishes ---
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS name_en VARCHAR(255) DEFAULT NULL;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS description_en TEXT DEFAULT NULL;"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_restaurants_name_en ON restaurants (name_en);"))
+
+    conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS name_en VARCHAR(255) DEFAULT NULL;"))
+    conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS description_en TEXT DEFAULT NULL;"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_name_en ON dishes (name_en);"))
+
+    # Backfill bản dịch mẫu cho các món ăn và quán ăn phổ biến
+    conn.execute(text("""
+        UPDATE dishes SET name_en = 'Special Beef Pho', description_en = 'Signature beef noodle soup with rich bone broth' WHERE name ILIKE '%phở bò%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Chicken Pho', description_en = 'Classic aromatic chicken noodle soup' WHERE name ILIKE '%phở gà%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Hanoi Bun Cha', description_en = 'Grilled pork with fresh vermicelli and dipping sauce' WHERE name ILIKE '%bún chả%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Hue Spicy Beef Noodle Soup', description_en = 'Spicy lemongrass noodle soup with tender beef' WHERE name ILIKE '%bún bò%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Broken Rice with Grilled Pork', description_en = 'Steamed broken rice served with marinated grilled pork' WHERE name ILIKE '%cơm tấm%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Vietnamese Baguette', description_en = 'Crispy baguette with savory fillings' WHERE name ILIKE '%bánh mì%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Tofu & Pork Platter with Vermicelli', description_en = 'Crispy fried tofu and boiled pork served with vermicelli' WHERE name ILIKE '%bún đậu%' AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Crispy Spring Rolls', description_en = 'Deep-fried rolls stuffed with minced pork and vegetables' WHERE (name ILIKE '%nem rán%' OR name ILIKE '%chả giò%') AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Vietnamese Iced Milk Coffee', description_en = 'Traditional dark drip coffee with sweet condensed milk' WHERE (name ILIKE '%cà phê sữa%' OR name ILIKE '%cafe sữa%') AND (name_en IS NULL OR name_en = '');
+        UPDATE dishes SET name_en = 'Vietnamese Iced Tea', description_en = 'Refreshing light green iced tea' WHERE name ILIKE '%trà đá%' AND (name_en IS NULL OR name_en = '');
+        UPDATE restaurants SET description_en = 'Authentic local dining spot offering signature Vietnamese cuisine.' WHERE (description_en IS NULL OR description_en = '') AND description IS NOT NULL AND description <> '';
+    """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

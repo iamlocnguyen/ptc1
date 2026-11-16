@@ -3,9 +3,11 @@ import '../l10n/app_language.dart';
 class Restaurant {
   final int id;
   final String name;
+  final String? nameEn;
   final String? address;
   final String? phone;
   final String? description;
+  final String? descriptionEn;
   final String? openTime;
   final String? closeTime;
   final double latitude;
@@ -16,6 +18,8 @@ class Restaurant {
   final bool isActive;
   final double? distanceMeters;
   final double? distanceKm;
+  final double? appliedRadiusKm;
+  final bool isFallback;
   final List<String> serviceLicenses;
   final String? mapsUrl;
   final String? coordsSource;
@@ -31,13 +35,26 @@ class Restaurant {
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
   List<String> get specialDiets => serviceLicenses;
+  String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
+  String? get displayDescription => (AppLanguage.instance.isEnglish && descriptionEn != null && descriptionEn!.trim().isNotEmpty) ? descriptionEn : description;
+
+  bool matchesQuery(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return name.toLowerCase().contains(q) ||
+        (nameEn?.toLowerCase().contains(q) ?? false) ||
+        (description?.toLowerCase().contains(q) ?? false) ||
+        (descriptionEn?.toLowerCase().contains(q) ?? false);
+  }
 
   Restaurant({
     required this.id,
     required this.name,
+    this.nameEn,
     this.address,
     this.phone,
     this.description,
+    this.descriptionEn,
     this.openTime,
     this.closeTime,
     required this.latitude,
@@ -48,6 +65,8 @@ class Restaurant {
     this.isActive = true,
     this.distanceMeters,
     this.distanceKm,
+    this.appliedRadiusKm,
+    this.isFallback = false,
     this.serviceLicenses = const [],
     this.mapsUrl,
     this.coordsSource,
@@ -131,9 +150,11 @@ class Restaurant {
     return Restaurant(
       id: json['id'] as int,
       name: json['name'] as String,
+      nameEn: json['name_en'] as String?,
       address: json['address'] as String?,
       phone: json['phone'] as String?,
       description: json['description'] as String?,
+      descriptionEn: json['description_en'] as String?,
       openTime: json['open_time'] as String?,
       closeTime: json['close_time'] as String?,
       latitude: (json['latitude'] as num).toDouble(),
@@ -144,6 +165,8 @@ class Restaurant {
       isActive: json['is_active'] as bool? ?? true,
       distanceMeters: distM,
       distanceKm: distKm,
+      appliedRadiusKm: (json['applied_radius_km'] as num?)?.toDouble(),
+      isFallback: json['is_fallback'] as bool? ?? false,
       serviceLicenses: licensesList,
       mapsUrl: json['maps_url'] as String?,
       coordsSource: json['coords_source'] as String?,
@@ -160,9 +183,11 @@ class Restaurant {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    if (nameEn != null) 'name_en': nameEn,
     'address': address,
     'phone': phone,
     'description': description,
+    if (descriptionEn != null) 'description_en': descriptionEn,
     'open_time': openTime,
     'close_time': closeTime,
     'latitude': latitude,
@@ -173,6 +198,8 @@ class Restaurant {
     'is_active': isActive,
     'distance_meters': distanceMeters,
     'distance_km': distanceKm,
+    'applied_radius_km': appliedRadiusKm,
+    'is_fallback': isFallback,
     'service_licenses': serviceLicenses,
     'maps_url': mapsUrl,
     'coords_source': coordsSource,
@@ -380,9 +407,11 @@ class Dish {
   final int? mealTypeId;
   final String? mealTypeName;
   final String name;
+  final String? nameEn;
   final double price;
   final int? calories;
   final String? description;
+  final String? descriptionEn;
   final String? imageUrl;
   final int spicyLevel;
   final List<String> dietaryTags;
@@ -394,6 +423,17 @@ class Dish {
   final double? rating;
   int get spiceLevel => spicyLevel;
   List<String> get tags => dietaryTags;
+  String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
+  String? get displayDescription => (AppLanguage.instance.isEnglish && descriptionEn != null && descriptionEn!.trim().isNotEmpty) ? descriptionEn : description;
+
+  bool matchesQuery(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return name.toLowerCase().contains(q) ||
+        (nameEn?.toLowerCase().contains(q) ?? false) ||
+        (description?.toLowerCase().contains(q) ?? false) ||
+        (descriptionEn?.toLowerCase().contains(q) ?? false);
+  }
 
   Dish({
     required this.id,
@@ -404,9 +444,11 @@ class Dish {
     this.mealTypeId,
     this.mealTypeName,
     required this.name,
+    this.nameEn,
     required this.price,
     this.calories,
     this.description,
+    this.descriptionEn,
     this.imageUrl,
     this.spicyLevel = 0,
     this.dietaryTags = const [],
@@ -455,9 +497,11 @@ class Dish {
       mealTypeId: json['meal_type_id'] as int?,
       mealTypeName: json['meal_type_name'] as String?,
       name: json['name'] as String,
+      nameEn: json['name_en'] as String?,
       price: (json['price'] as num).toDouble(),
       calories: json['calories'] as int?,
       description: json['description'] as String?,
+      descriptionEn: json['description_en'] as String?,
       imageUrl: json['image_url'] as String?,
       spicyLevel: json['spicy_level'] as int? ?? 0,
       dietaryTags: dietaryList,
@@ -478,9 +522,11 @@ class Dish {
     if (mealTypeId != null) 'meal_type_id': mealTypeId,
     if (mealTypeName != null) 'meal_type_name': mealTypeName,
     'name': name,
+    if (nameEn != null) 'name_en': nameEn,
     'price': price,
     if (calories != null) 'calories': calories,
     if (description != null) 'description': description,
+    if (descriptionEn != null) 'description_en': descriptionEn,
     if (imageUrl != null) 'image_url': imageUrl,
     'spicy_level': spicyLevel,
     'dietary_tags': dietaryTags,
@@ -660,15 +706,19 @@ class UserProfile {
 class FeaturedDish {
   final int id;
   final String name;
+  final String? nameEn;
   final double price;
   final int? calories;
   final String? imageUrl;
   final int? categoryId;
   final List<String> dietaryTags;
 
+  String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
+
   FeaturedDish({
     required this.id,
     required this.name,
+    this.nameEn,
     required this.price,
     this.calories,
     this.imageUrl,
@@ -680,6 +730,7 @@ class FeaturedDish {
     return FeaturedDish(
       id: json['id'] as int? ?? 0,
       name: json['name'] as String? ?? '',
+      nameEn: json['name_en'] as String?,
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
       calories: (json['calories'] as num?)?.toInt(),
       imageUrl: json['image_url'] as String?,
@@ -691,6 +742,7 @@ class FeaturedDish {
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
+    if (nameEn != null) 'name_en': nameEn,
     'price': price,
     'calories': calories,
     'image_url': imageUrl,

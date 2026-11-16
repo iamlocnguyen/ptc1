@@ -253,10 +253,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     if (_searchQuery.trim().isNotEmpty) {
       final q = _searchQuery.trim().toLowerCase();
       list = list.where((d) {
-        final nameMatch = d.name.toLowerCase().contains(q);
-        final descMatch = (d.description ?? '').toLowerCase().contains(q);
+        final matches = d.matchesQuery(q);
         final ingMatch = d.ingredients.any((ing) => ing.toLowerCase().contains(q));
-        return nameMatch || descMatch || ingMatch;
+        return matches || ingMatch;
       }).toList();
     }
     return list;
@@ -361,13 +360,15 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    dish.name,
+                                    dish.displayName,
                                     style: const TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF1E293B),
                                       letterSpacing: -0.3,
                                     ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -482,7 +483,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         ),
 
                         // Description
-                        if (dish.description != null && dish.description!.isNotEmpty) ...[
+                        if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
                           const SizedBox(height: 18),
                           Text(
                             tr('dish_description'),
@@ -490,7 +491,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            dish.description!,
+                            dish.displayDescription!,
                             style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5),
                           ),
                         ],
@@ -1231,7 +1232,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  d.name,
+                                                  d.displayName,
                                                   style: const TextStyle(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.w700,
@@ -1249,12 +1250,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     fontSize: 14.5,
                                                   ),
                                                 ),
-                                                if (d.description != null && d.description!.isNotEmpty) ...[
+                                                if (d.displayDescription != null && d.displayDescription!.isNotEmpty) ...[
                                                   const SizedBox(height: 2),
                                                   Text(
-                                                    d.description!,
+                                                    d.displayDescription!,
                                                     style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
-                                                    maxLines: 1,
+                                                    maxLines: 2,
                                                     overflow: TextOverflow.ellipsis,
                                                   ),
                                                 ],

@@ -20,6 +20,7 @@ from server.app.models.restaurant import Restaurant
 from server.app.models.dish import Dish
 from server.app.models.category import Category
 from server.app.models.ingredient import Ingredient, DishIngredient
+from server.app.db.fnb_translations import get_dish_translation, get_restaurant_description_en
 
 logger = logging.getLogger(__name__)
 
@@ -1549,6 +1550,8 @@ class RestaurantMenuAlignService:
         for rest in restaurants:
             theme = RestaurantMenuAlignService.classify_restaurant_theme(rest.name)
             theme_counts[theme] = theme_counts.get(theme, 0) + 1
+            # Cập nhật mô tả tiếng Anh theo phong cách ẩm thực cho quán ăn
+            rest.description_en = get_restaurant_description_en(theme, rest.name)
 
             dish_templates = THEME_DISH_CATALOG.get(theme, THEME_DISH_CATALOG["nha_hang_viet"])
 
@@ -1563,11 +1566,14 @@ class RestaurantMenuAlignService:
                 name, price, cal, spicy, cat_name, meal_types, ing_names = t_dish
 
                 cat_id = cat_map.get(cat_name)
+                en_name, en_desc = get_dish_translation(name)
 
                 if idx < len(existing_dishes):
                     # Cập nhật món hiện có
                     dish = existing_dishes[idx]
                     dish.name = name
+                    dish.name_en = en_name
+                    dish.description_en = en_desc
                     dish.price = price
                     dish.calories = cal
                     dish.spicy_level = spicy
@@ -1580,6 +1586,8 @@ class RestaurantMenuAlignService:
                     dish = Dish(
                         restaurant_id=rest.id,
                         name=name,
+                        name_en=en_name,
+                        description_en=en_desc,
                         price=price,
                         calories=cal,
                         spicy_level=spicy,

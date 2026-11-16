@@ -433,7 +433,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final weatherDesc = DisplayFormat.weatherDescription(rawWeatherDesc);
 
     final nearbyList = List<Restaurant>.from(_restaurants)
-      ..sort((a, b) => (a.distanceKm ?? 999.0).compareTo(b.distanceKm ?? 999.0));
+      ..sort((a, b) {
+        final distA = a.distanceKm ??
+            (_userLat != null && _userLon != null
+                ? _calculateDistanceKm(_userLat!, _userLon!, a.latitude, a.longitude)
+                : 999.0);
+        final distB = b.distanceKm ??
+            (_userLat != null && _userLon != null
+                ? _calculateDistanceKm(_userLat!, _userLon!, b.latitude, b.longitude)
+                : 999.0);
+        return distA.compareTo(distB);
+      });
     final hotList = _restaurants
         .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
         .toList();

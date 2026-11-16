@@ -27,11 +27,13 @@ class Restaurant(Base, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(sa_type=String(255), nullable=False)
+    name_en: Optional[str] = Field(default=None, sa_type=String(255), nullable=True)
     address: str = Field(sa_type=String(500), nullable=False)
     latitude: float = Field(sa_type=Float, nullable=False)
     longitude: float = Field(sa_type=Float, nullable=False)
     phone: Optional[str] = Field(default=None, sa_type=String(50), nullable=True)
     description: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
+    description_en: Optional[str] = Field(default=None, sa_type=Text, nullable=True)
     open_time: Optional[time] = Field(default=None, sa_type=Time, nullable=True)
     close_time: Optional[time] = Field(default=None, sa_type=Time, nullable=True)
     service_licenses: List[str] = Field(

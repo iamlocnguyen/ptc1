@@ -173,3 +173,92 @@ def test_nearby_restaurants_include_hours(client: TestClient):
     assert found is not None
     assert found["open_time"] == "06:00"
     assert found["close_time"] == "14:00"
+
+
+def test_nearby_restaurants_default_radius_2km(client: TestClient):
+    """Kiểm tra khi không truyền tham số radius, API mặc định áp dụng bán kính 2.0 km."""
+    # Quán cách toạ độ test ~1.2 km (nằm trong 2km)
+    client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Bún Riêu Cua Trâu Quỳ",
+            "address": "Số 68 Trâu Quỳ, Gia Lâm, Hà Nội",
+            "latitude": 21.0040,
+            "longitude": 105.9320,
+        },
+    )
+
+    response = client.get(
+        "/api/v1/restaurants/nearby",
+        params={
+            "lat": 21.0046,
+            "lon": 105.9387,
+            # Không truyền radius -> mặc định 2.0 km
+        },
+    )
+    assert response.status_code == status.HTTP_200_OK
+    items = response.json()
+    assert len(items) >= 1
+    found = next((r for r in items if r["name"] == "Bún Riêu Cua Trâu Quỳ"), None)
+    assert found is not None
+    assert found["distance_km"] <= 2.0
+    assert found["applied_radius_km"] == 2.0
+    assert found["is_fallback"] is False
+
+
+def test_nearby_restaurants_hybrid_auto_fallback_when_sparse(client: TestClient):
+    """
+    Kiểm tra cơ chế Hybrid Search Auto-Fallback:
+    - Khi người dùng ở toạ độ thưa quán (ví dụ vùng ven Kiêu Kỵ).
+    - Quán ở khoảng cách ~3.2km (vượt quá 2km nhưng nằm trong 5km).
+    - Với auto_expand=True (mặc định): Backend tự động mở rộng bán kính lên 5km để hiển thị quán.
+    - Với auto_expand=False: Trả về danh sách rỗng đúng theo bán kính nghiêm ngặt 2km.
+    """
+    client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Lẩu Dê Kiêu Kỵ",
+            "address": "Kiêu Kỵ, Gia Lâm, Hà Nội",
+            "latitude": 20.9800,
+            "longitude": 105.9650,
+        },
+    )
+
+    # Toạ độ khách cách quán ~3.5km
+    guest_lat = 21.0046
+    guest_lon = 105.9387
+
+    # 1. Gọi với auto_expand=True -> Tự động fallback lên 5km
+    res_fallback = client.get(
+        "/api/v1/restaurants/nearby",
+        params={
+            "lat": guest_lat,
+            "lon": guest_lon,
+            "radius": 2.0,
+            "auto_expand": True,
+        },
+    )
+    assert res_fallback.status_code == status.HTTP_200_OK
+    items_fallback = res_fallback.json()
+    found_fallback = next((r for r in items_fallback if r["name"] == "Lẩu Dê Kiêu Kỵ"), None)
+    assert found_fallback is not None
+    assert 2.0 < found_fallback["distance_km"] <= 5.0
+    assert found_fallback["is_fallback"] is True
+    assert found_fallback["applied_radius_km"] == 5.0
+    assert res_fallback.headers.get("x-is-fallback") == "true"
+    assert res_fallback.headers.get("x-applied-radius-km") == "5.0"
+
+    # 2. Gọi với auto_expand=False -> Chế độ nghiêm ngặt, không trả quán nằm ngoài 2km
+    res_strict = client.get(
+        "/api/v1/restaurants/nearby",
+        params={
+            "lat": guest_lat,
+            "lon": guest_lon,
+            "radius": 2.0,
+            "auto_expand": False,
+        },
+    )
+    assert res_strict.status_code == status.HTTP_200_OK
+    items_strict = res_strict.json()
+    found_strict = next((r for r in items_strict if r["name"] == "Lẩu Dê Kiêu Kỵ"), None)
+    assert found_strict is None

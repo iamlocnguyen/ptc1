@@ -16,6 +16,9 @@ class AppLanguage extends ChangeNotifier {
   /// Kiểm tra có phải đang chọn Tiếng Việt
   bool get isVietnamese => _locale.languageCode == 'vi';
 
+  /// Kiểm tra có phải đang chọn English
+  bool get isEnglish => _locale.languageCode == 'en';
+
   /// Nhãn hiển thị ngôn ngữ hiện tại
   String get currentLanguageLabel => isVietnamese ? 'Tiếng Việt' : 'English';
 

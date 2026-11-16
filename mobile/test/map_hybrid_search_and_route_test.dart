@@ -50,7 +50,8 @@ class MockHybridApiService extends ApiService {
   Future<List<Restaurant>> getNearbyRestaurants({
     required double lat,
     required double lon,
-    required double radiusKm,
+    double radiusKm = 2.0,
+    bool autoExpand = true,
   }) async {
     return mockRestaurants;
   }
@@ -422,6 +423,62 @@ void main() {
       // Hiển thị thông báo đã xóa quán khỏi yêu thích và đổi icon về bookmark_border_rounded
       expect(find.text('Đã xóa quán khỏi danh sách yêu thích'), findsOneWidget);
       expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+    });
+
+    testWidgets('MapScreen loại bỏ hoàn toàn chip Gần tôi (Near Me) và Theo khu vực (By Area), giữ lại Tất cả và Đang mở cửa', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final mockApi = MockHybridApiService();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            currentUser: null,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Xác minh không còn chip "Near Me" / "Gần tôi"
+      expect(find.text('Gần tôi'), findsNothing);
+      expect(find.text('Near Me'), findsNothing);
+      expect(find.byIcon(Icons.near_me_rounded), findsNothing);
+
+      // Xác minh không còn chip "By Area" / "Theo khu vực"
+      expect(find.text('Theo khu vực'), findsNothing);
+      expect(find.text('By Area'), findsNothing);
+
+      // Xác minh chip "Tất cả" và "Đang mở cửa" vẫn hiển thị đầy đủ
+      expect(find.text('Tất cả'), findsOneWidget);
+      expect(find.text('Đang mở cửa'), findsOneWidget);
+    });
+
+    testWidgets('MapScreen hiển thị cả quán thường khi zoom out (< 15.0) cho người dùng đăng nhập', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final mockApi = MockHybridApiService();
+      final user = RoleLoginResponse(
+        sessionId: 'sess_123',
+        id: 1,
+        email: 'test@example.com',
+        fullName: 'Test User',
+        role: 'user',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapScreen(
+            api: mockApi,
+            currentUser: user,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tại zoom mặc định 14.0 (< 15.0), cả quán sponsor (101) và quán thường (102) đều được tạo marker
+      // FlutterMap MarkerLayer chứa GoogleMapsPinWidget cho cả 2 quán
+      expect(find.byType(GoogleMapsPinWidget), findsNWidgets(2));
     });
   });
 }

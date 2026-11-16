@@ -20,11 +20,13 @@ class RestaurantService:
         # 1. Khởi tạo thực thể quán ăn từ dữ liệu đầu vào
         restaurant = Restaurant(
             name=data.name.strip(),
+            name_en=data.name_en.strip() if data.name_en else None,
             address=data.address.strip(),
             latitude=data.latitude,
             longitude=data.longitude,
             phone=data.phone.strip() if data.phone else None,
             description=data.description.strip() if data.description else None,
+            description_en=data.description_en.strip() if data.description_en else None,
             open_time=data.open_time,
             close_time=data.close_time,
             service_licenses=data.service_licenses,
@@ -129,10 +131,13 @@ class RestaurantService:
         db: Session,
         lat: float,
         lon: float,
-        radius_km: float = 5.0,
+        radius_km: float = 2.0,
         skip: int = 0,
         limit: int = 50,
         active_only: bool = True,
+        min_results: int = 5,
+        max_fallback_km: float = 10.0,
+        auto_expand: bool = True,
     ) -> List[dict]:
         """
         Tìm kiếm các quán ăn trong bán kính radius_km sử dụng hàm PostGIS ST_DWithin.
@@ -143,24 +148,39 @@ class RestaurantService:
         # 2. Tạo biểu thức tính khoảng cách bằng ST_Distance
         distance_meters_expr = func.ST_Distance(Restaurant.location, user_point).label("distance_meters")
 
-        # 3. Xây dựng truy vấn ST_DWithin theo bán kính
-        stmt = select(
-            Restaurant,
-            distance_meters_expr,
-        ).where(
-            func.ST_DWithin(Restaurant.location, user_point, radius_km * 1000.0)
-        )
+        # 3. Hàm nội bộ truy vấn quán trong phạm vi bán kính
+        def _query_within_radius(r_km: float, max_records: int):
+            query = select(
+                Restaurant,
+                distance_meters_expr,
+            ).where(
+                func.ST_DWithin(Restaurant.location, user_point, r_km * 1000.0)
+            )
+            if active_only:
+                query = query.where(Restaurant.is_active.is_(True))
+            query = query.order_by(distance_meters_expr.asc()).offset(skip).limit(max_records)
+            return db.execute(query).all()
 
-        # 4. Lọc chỉ lấy quán đang mở cửa / hoạt động
-        if active_only:
-            stmt = stmt.where(Restaurant.is_active.is_(True))
+        # 4. Truy vấn nấc ban đầu theo bán kính chỉ định (mặc định 2.0km)
+        records = _query_within_radius(radius_km, limit)
+        is_fallback = False
+        applied_radius_km = radius_km
 
-        # 5. Sắp xếp quán từ gần nhất đến xa nhất và phân trang
-        stmt = stmt.order_by(distance_meters_expr.asc()).offset(skip).limit(limit)
+        # 5. Cơ chế Hybrid Fallback: nếu ít hơn min_results quán và bật auto_expand
+        if auto_expand and len(records) < min_results and radius_km < max_fallback_km:
+            fallback_steps = [s for s in [5.0, max_fallback_km] if s > radius_km]
+            for step_km in fallback_steps:
+                expanded_records = _query_within_radius(step_km, limit)
+                if len(expanded_records) > len(records):
+                    records = expanded_records
+                    is_fallback = True
+                    applied_radius_km = step_km
+                    if len(records) >= min_results:
+                        break
 
-        # 6. Đóng gói danh sách kết quả kèm khoảng cách và đầy đủ thông tin định danh / thẩm định
+        # 6. Đóng gói danh sách kết quả kèm khoảng cách, metadata và đầy đủ thông tin định danh / thẩm định
         results = []
-        for restaurant, dist_m in db.execute(stmt).all():
+        for restaurant, dist_m in records:
             data = {
                 "id": restaurant.id,
                 "name": restaurant.name,
@@ -185,6 +205,8 @@ class RestaurantService:
                 "created_at": restaurant.created_at,
                 "distance_meters": round(float(dist_m), 1),
                 "distance_km": round(float(dist_m) / 1000.0, 2),
+                "applied_radius_km": applied_radius_km,
+                "is_fallback": is_fallback,
             }
             results.append(data)
         return results

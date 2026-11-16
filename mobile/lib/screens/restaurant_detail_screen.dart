@@ -619,7 +619,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         PreferenceTracker.instance.recordDishClick(dish);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(trArgs('selected_dish_msg', {'name': dish.name})),
+            content: Text(trArgs('selected_dish_msg', {'name': dish.displayName})),
             duration: const Duration(seconds: 1),
           ),
         );
@@ -652,12 +652,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    dish.name,
+                    dish.displayName,
                     style: GoogleFonts.nunito(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF0F2423),
                     ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Row(

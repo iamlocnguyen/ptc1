@@ -30,9 +30,11 @@ class Dish(Base, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     restaurant_id: int = Field(sa_column=Column(ForeignKey("restaurants.id", ondelete="CASCADE"), index=True, nullable=False))
     name: str = Field(sa_type=String(255), nullable=False)
+    name_en: Optional[str] = Field(default=None, sa_type=String(255), nullable=True)
     price: float = Field(sa_type=Float, nullable=False)
     calories: Optional[int] = Field(default=None, sa_type=Integer, nullable=True)
     description: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
+    description_en: Optional[str] = Field(default=None, sa_type=Text, nullable=True)
     image_url: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
 
     # Khóa ngoại trỏ sang ID danh mục trong bảng categories (NULL nếu món chưa phân danh mục)

@@ -43,7 +43,8 @@ class FakeApiService extends ApiService {
   Future<List<Restaurant>> getNearbyRestaurants({
     required double lat,
     required double lon,
-    required double radiusKm,
+    double radiusKm = 2.0,
+    bool autoExpand = true,
   }) async {
     return [
       Restaurant(
@@ -574,27 +575,29 @@ void main() {
     await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
 
-    // 3. Vì _pinnedLocation đã có toạ độ nên app lập tức gọi route và hiển thị Sheet điều hướng đi bộ Google Maps
-    expect(find.text('Đi bộ'), findsOneWidget);
+    // 3. Vì _pinnedLocation đã có toạ độ nên app lập tức gọi route và hiển thị Sheet điều hướng Google Maps (không còn chữ "Đi bộ" và không còn icon người đi bộ trên bản đồ)
     expect(find.text('Bắt đầu'), findsOneWidget);
-    expect(find.byIcon(Icons.directions_walk), findsWidgets);
+    expect(find.text('Đi bộ'), findsNothing);
+    expect(find.byIcon(Icons.directions_walk), findsNothing);
 
     // 4. Bấm nút X trên sheet điều hướng -> trở về chi tiết quán và tuyến đường bị xóa
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Đi bộ'), findsNothing);
+    expect(find.text('Bắt đầu'), findsNothing);
 
     // 5. Bấm lại 'Chỉ đường' và test chạm vào bản đồ -> cũng xóa đường đi và quay về chi tiết quán
     await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
-    expect(find.text('Đi bộ'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
 
     // 5. Nút 'Chi tiết quán' trên sheet cũng xóa tuyến đường và quay về chi tiết quán
     await tester.tap(find.text('Chi tiết quán'));
     await tester.pumpAndSettle();
     expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Đi bộ'), findsNothing);
+    expect(find.text('Bắt đầu'), findsNothing);
   });
 
   testWidgets('Kiểm thử Cụm ẩm thực LOD và Viewport Culling trên MapScreen', (WidgetTester tester) async {

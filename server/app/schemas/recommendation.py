@@ -16,6 +16,7 @@ class ContextInfo(BaseModel):
 class FeaturedDishInfo(BaseModel):
     id: int
     name: str
+    name_en: Optional[str] = None
     price: float
     calories: Optional[int] = None
     image_url: Optional[str] = None
@@ -33,6 +34,7 @@ class RecommendationDetail(BaseModel):
 class RecommendedRestaurant(BaseModel):
     id: int
     name: str
+    name_en: Optional[str] = None
     address: str
     latitude: float
     longitude: float

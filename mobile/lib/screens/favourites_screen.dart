@@ -526,7 +526,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 itemCount: _favourites.length,
                 itemBuilder: (context, index) {
                   final fav = _favourites[index];
-                  final name = fav.dish?.name ?? trArgs('dish_id_fallback', {'id': fav.dishId});
+                  final name = fav.dish?.displayName ?? trArgs('dish_id_fallback', {'id': fav.dishId});
                   final rating = fav.dish?.rating ?? 4.8;
                   final icon = Icons.restaurant_rounded;
 

@@ -66,14 +66,15 @@ class ApiService {
   }
 
   // Tim kiem cac quan an xung quanh theo ban kinh khong gian PostGIS
-  /// Goi API GET /restaurants/nearby voi toa do [lat], [lon] va ban kinh [radiusKm].
+  /// Goi API GET /restaurants/nearby voi toa do [lat], [lon] va ban kinh [radiusKm] (mac dinh 2.0 km).
   Future<List<Restaurant>> getNearbyRestaurants({
     required double lat,
     required double lon,
-    required double radiusKm,
+    double radiusKm = 2.0,
+    bool autoExpand = true,
   }) async {
     final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants/nearby?lat=$lat&lon=$lon&radius=$radiusKm');
+      final uri = Uri.parse('$base/restaurants/nearby?lat=$lat&lon=$lon&radius=$radiusKm&auto_expand=$autoExpand');
       return _client.get(uri).timeout(const Duration(seconds: 10));
     });
 

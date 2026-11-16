@@ -700,7 +700,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    dish?.name ?? r.name,
+                    dish?.displayName ?? r.displayName,
                     style: GoogleFonts.nunito(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -711,7 +711,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    dish != null ? r.name : (r.address ?? tr('hanoi_default')),
+                    dish != null ? r.displayName : (r.address ?? tr('hanoi_default')),
                     style: GoogleFonts.nunito(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -849,7 +849,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    dish?.name ?? r.name,
+                    dish?.displayName ?? r.displayName,
                     style: GoogleFonts.nunito(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
@@ -860,7 +860,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    r.name,
+                    r.displayName,
                     style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1259,7 +1259,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      dish?.name ?? r.name,
+                      dish?.displayName ?? r.displayName,
                       style: GoogleFonts.nunito(
                         fontSize: 17,
                         fontWeight: FontWeight.w900,
@@ -1270,7 +1270,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      r.name,
+                      r.displayName,
                       style: GoogleFonts.nunito(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
