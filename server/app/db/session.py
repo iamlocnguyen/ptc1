@@ -10,8 +10,8 @@ def _create_engine():
         settings.DATABASE_URL,
         echo=settings.DB_ECHO,
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=10,
+        pool_size=15,
+        max_overflow=25,
         pool_recycle=1800,
         connect_args={"connect_timeout": 3},
     )

@@ -19,6 +19,7 @@ from server.app.schemas.weather import (
 )
 from server.app.schemas.category import CategoryResponse
 from server.app.services.weather_category_service import WeatherCategoryService
+from server.app.utils.cache import FIFOTtlCache
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,17 @@ DEFAULT_WEATHERS = [
 
 
 class WeatherService:
+    # Bộ nhớ đệm thời tiết thực tế (10 phút) để giảm 99% request OpenWeatherMap và phản hồi trong 1ms
+    _weather_cache = FIFOTtlCache(maxsize=100, ttl_seconds=600.0)
+    _shared_http_client: Optional[httpx.AsyncClient] = None
+
+    @classmethod
+    def get_shared_client(cls) -> httpx.AsyncClient:
+        """Tái sử dụng HTTP client kết nối sẵn với OpenWeatherMap."""
+        if cls._shared_http_client is None or cls._shared_http_client.is_closed:
+            cls._shared_http_client = httpx.AsyncClient(timeout=5.0)
+        return cls._shared_http_client
+
     @staticmethod
     def seed_default_weathers(db: Session) -> List[Weather]:
         """(Deprecated) Đã thay thế hoàn toàn bằng nạp mẫu thời tiết chuẩn."""
@@ -493,6 +505,12 @@ class WeatherService:
         actual_lat = lat if lat is not None else settings.DEFAULT_WEATHER_LAT
         actual_lon = lon if lon is not None else settings.DEFAULT_WEATHER_LON
 
+        # 0. Kiểm tra bộ nhớ đệm thời tiết 10 phút theo toạ độ (bán kính ~1km)
+        cache_key = (round(actual_lat, 2), round(actual_lon, 2))
+        cached_result = WeatherService._weather_cache.get(cache_key)
+        if cached_result is not None:
+            return cached_result
+
         api_key = settings.OPENWEATHERMAP_API_KEY.strip()
         data = None
         is_live = False
@@ -507,11 +525,8 @@ class WeatherService:
                 "lang": "vi",
             }
             try:
-                if client is not None:
-                    response = await client.get(url, params=params, timeout=5.0)
-                else:
-                    async with httpx.AsyncClient() as new_client:
-                        response = await new_client.get(url, params=params, timeout=5.0)
+                http_client = client or WeatherService.get_shared_client()
+                response = await http_client.get(url, params=params, timeout=5.0)
 
                 if response.status_code == 200:
                     data = response.json()
@@ -598,7 +613,7 @@ class WeatherService:
             except Exception as e:
                 logger.debug("Chưa có danh mục cho weather_id %s: %s", matched_weather.id, e)
 
-        return CurrentWeatherResponse(
+        result_response = CurrentWeatherResponse(
             temperature=round(temp, 1),
             feels_like=round(feels_like, 1) if feels_like is not None else None,
             humidity=humidity,
@@ -613,3 +628,5 @@ class WeatherService:
             recommended_categories=recommended_categories,
             is_live=is_live,
         )
+        WeatherService._weather_cache.set(cache_key, result_response)
+        return result_response

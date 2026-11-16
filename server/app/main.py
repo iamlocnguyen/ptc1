@@ -201,6 +201,7 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={
                 "detail": detail_msg,
+                "code": "VALIDATION_ERROR",
             },
         )
 
