@@ -27,6 +27,9 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   late int _currentIndex;
   RoleLoginResponse? _currentUser;
 
@@ -56,6 +59,9 @@ class _MainShellState extends State<MainShell> {
   static const _secureStorageKey = 'ptc1_mobile_auth_session';
   final _secureStorage = const FlutterSecureStorage();
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -63,6 +69,9 @@ class _MainShellState extends State<MainShell> {
     _restoreSavedSession();
   }
 
+  // ============================================================================
+  // NHÓM 3: QUẢN LÝ PHIÊN ĐĂNG NHẬP & PHIÊN LƯU TRỮ (SESSION MANAGEMENT)
+  // ============================================================================
   Future<void> _restoreSavedSession() async {
     try {
       final raw = await _secureStorage.read(key: _secureStorageKey);
@@ -105,6 +114,9 @@ class _MainShellState extends State<MainShell> {
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 4: ĐIỀU HƯỚNG TAB & CUỘN TRANG (NAVIGATION & SCROLLING)
+  // ============================================================================
   void _scrollToTop(ScrollController controller) {
     if (controller.hasClients && controller.offset > 0) {
       controller.animateTo(
@@ -201,6 +213,9 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: GIAO DIỆN CHÍNH & THANH ĐIỀU HƯỚNG DƯỚI (MAIN SHELL BUILD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final tabs = [

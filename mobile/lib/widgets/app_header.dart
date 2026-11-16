@@ -5,6 +5,9 @@ import '../models/models.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 
+// ============================================================================
+// NHÓM 1: APP USER AVATAR WIDGET
+// ============================================================================
 /// Component Avatar người dùng dùng chung toàn app:
 /// - Đã đăng nhập: Hiện chữ cái đầu của tên (ưu tiên fullName, nếu không có thì email)
 /// - Khách (chưa đăng nhập): Hiện icon người (Icons.person_rounded)
@@ -74,6 +77,9 @@ class AppUserAvatar extends StatelessWidget {
   }
 }
 
+// ============================================================================
+// NHÓM 2: APP NOTIFICATION BELL WIDGET
+// ============================================================================
 /// Nút Chuông thông báo dùng chung toàn app:
 /// Cùng kích thước và hiệu ứng với Avatar
 class AppNotificationBell extends StatelessWidget {
@@ -137,6 +143,9 @@ class AppNotificationBell extends StatelessWidget {
   }
 }
 
+// ============================================================================
+// NHÓM 3: APP HEADER ACTIONS (AVATAR & NOTIFICATION ROW)
+// ============================================================================
 /// Cụm Action Buttons góc phải Header: Avatar (chuông thông báo ẩn mặc định)
 class AppHeaderActions extends StatelessWidget {
   final RoleLoginResponse? currentUser;
@@ -179,6 +188,9 @@ class AppHeaderActions extends StatelessWidget {
   }
 }
 
+// ============================================================================
+// NHÓM 4: APP HEADER MAIN BAR
+// ============================================================================
 /// Component AppHeader chuẩn dùng chung:
 /// - Logo Brand + Tiêu đề
 /// - Hoặc custom leading / title

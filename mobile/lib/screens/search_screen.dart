@@ -39,6 +39,9 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  // ============================================================================
+  // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   late final TextEditingController _searchController;
   final FocusNode _focusNode = FocusNode();
   Timer? _debounceTimer;
@@ -61,6 +64,9 @@ class _SearchScreenState extends State<SearchScreen> {
     tr('tag_banh_mi_chao'),
   ];
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -85,6 +91,9 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU & BỘ LỌC TÌM KIẾM (FETCH & FILTER LOGIC)
+  // ============================================================================
   Future<void> _fetchRestaurants() async {
     if (_allRestaurants.isEmpty) {
       setState(() => _isLoading = true);
@@ -251,6 +260,9 @@ class _SearchScreenState extends State<SearchScreen> {
     return bonus;
   }
 
+  // ============================================================================
+  // NHÓM 4: TIỆN ÍCH CHUỖI & HÌNH ẢNH (HELPERS & IMAGES)
+  // ============================================================================
   String _normalizeText(String str) {
     if (str.isEmpty) return '';
     var result = str.toLowerCase();
@@ -326,6 +338,9 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: XỬ LÝ HÀNH ĐỘNG TÌM KIẾM & ĐIỀU HƯỚNG (ACTIONS & NAVIGATION)
+  // ============================================================================
   void _selectSearchTerm(String term) {
     _searchController.text = term;
     _searchController.selection = TextSelection.fromPosition(
@@ -484,6 +499,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
 
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final hasQuery = _currentQuery.isNotEmpty;
@@ -602,6 +620,9 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (SUGGESTIONS & RESULTS)
+  // ============================================================================
   Widget _buildDefaultSuggestions() {
     final historyList = SearchHistoryManager.history;
 

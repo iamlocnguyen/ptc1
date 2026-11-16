@@ -43,6 +43,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI & HẰNG SỐ (STATE & CONSTANTS)
+  // ============================================================================
   bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
   bool _isLoading = true;
@@ -102,6 +105,9 @@ class _HomeScreenState extends State<HomeScreen> {
     tr('home_hint_3'),
   ];
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -122,6 +128,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 4: ĐIỀU HƯỚNG & XỬ LÝ SỰ KIỆN (NAVIGATION & ACTIONS)
+  // ============================================================================
   void _openSearchScreen([String? query]) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -148,6 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH TÍNH TOÁN KHOẢNG CÁCH (HELPERS)
+  // ============================================================================
   double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
     const p = 0.017453292519943295;
     final a = 0.5 - math.cos((lat2 - lat1) * p) / 2 +
@@ -177,6 +189,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU & ĐỊNH VỊ (DATA & LOCATION)
+  // ============================================================================
   Future<void> _loadData() async {
     try {
       NotificationService().fetchNotifications(widget.api).ignore();
@@ -216,6 +231,9 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS GIAO DIỆN CON (SUB-WIDGETS & CARDS)
+  // ============================================================================
   Widget _buildExploreHeroCtaBanner() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -478,6 +496,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final weatherTemp = _currentWeather != null ? '${_currentWeather!.temperature.round()}°C' : '28°C';
@@ -1179,6 +1200,9 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 
+// ============================================================================
+// NHÓM 8: DELEGATE THANH TÌM KIẾM CỐ ĐỊNH (STICKY HEADER DELEGATE)
+// ============================================================================
 class _HomeStickySearchBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget searchBar;
   final bool isScrolled;

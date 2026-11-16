@@ -47,15 +47,14 @@ class FilterCatItem {
 }
 
 class _MapScreenState extends State<MapScreen> {
+
+  // ============================================================================
+  // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
+  // 1.1 Controllers
   late final DraggableScrollableController _draggableSheetController = DraggableScrollableController();
   double _sheetSize = 0.25;
-  double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
-    const p = 0.017453292519943295;
-    final a = 0.5 - math.cos((lat2 - lat1) * p)/2 +
-        math.cos(lat1 * p) * math.cos(lat2 * p) *
-        (1 - math.cos((lon2 - lon1) * p))/2;
-    return (12742.0 * math.asin(math.sqrt(a))).toDouble();
-  }
+
   late final MapController _mapController;
   final _searchCtrl = TextEditingController();
 
@@ -64,6 +63,40 @@ class _MapScreenState extends State<MapScreen> {
     silenceExceptions: true,
   );
 
+
+  // 1.2 Viewport, Tâm bản đồ & Bán kính tìm kiếm
+  LatLng _currentCenter = const LatLng(21.0046, 105.9387); // Mặc định HVNN Gia Lâm
+  LatLng? _pinnedLocation;
+  double _radiusKm = 2.0; // Bán kính mặc định 2km
+
+  double _currentZoom = 14.0;
+
+  // 1.3 Vị trí GPS của người dùng
+  LatLng? _userLocation;
+  String? _userLocationName;
+  bool _detectingLocation = false;
+
+  // 1.4 Danh sách quán ăn & Bộ lọc đang kích hoạt
+  List<Restaurant> _nearbyRestaurants = [];
+  List<Restaurant> _allRestaurants = [];
+  Restaurant? _selectedRestaurant;
+  String _selectedCategory = 'Tất cả';
+  bool _onlyOpenNow = false;
+  final Set<int> _savedRestaurantIds = {};
+
+  // 1.5 Trạng thái tìm đường đi bộ (Walking Route)
+  bool _loading = false;
+  String? _error;
+
+  // Trạng thái tìm đường đi bộ (Walking Route)
+  List<LatLng> _routePoints = [];
+  double? _routeDistanceMeters;
+  double? _routeDurationSeconds;
+  bool _isRouteFallback = false;
+  bool _isLoadingRoute = false;
+  int _routeRequestId = 0;
+
+  // 1.6 Hằng số ranh giới Huyện Gia Lâm & Danh mục món ăn
   // Bounding box giới hạn phạm vi bản đồ trong địa phận Huyện Gia Lâm, Hà Nội
   static final giaLamBounds = LatLngBounds(
     const LatLng(20.9250, 105.8600),
@@ -110,41 +143,6 @@ class _MapScreenState extends State<MapScreen> {
     LatLng(21.1180, 105.9120), // Ranh giới Đông Anh - Gia Lâm - Bắc Ninh
   ];
 
-  static bool isPointInGiaLam(LatLng point) {
-    int count = 0;
-    final n = giaLamBoundaryPolygon.length;
-    for (int i = 0; i < n; i++) {
-      final p1 = giaLamBoundaryPolygon[i];
-      final p2 = giaLamBoundaryPolygon[(i + 1) % n];
-      if ((p1.latitude <= point.latitude && point.latitude < p2.latitude) ||
-          (p2.latitude <= point.latitude && point.latitude < p1.latitude)) {
-        if (point.longitude <
-            (p2.longitude - p1.longitude) *
-                    (point.latitude - p1.latitude) /
-                    (p2.latitude - p1.latitude) +
-                p1.longitude) {
-          count++;
-        }
-      }
-    }
-    return (count % 2) == 1;
-  }
-
-  LatLng _currentCenter = const LatLng(21.0046, 105.9387); // Mặc định HVNN Gia Lâm
-  LatLng? _pinnedLocation;
-  double _radiusKm = 2.0; // Bán kính mặc định 2km
-
-  LatLng? _userLocation;
-  String? _userLocationName;
-  bool _detectingLocation = false;
-
-  List<Restaurant> _nearbyRestaurants = [];
-  List<Restaurant> _allRestaurants = [];
-  Restaurant? _selectedRestaurant;
-  String _selectedCategory = 'Tất cả';
-  bool _onlyOpenNow = false;
-  final Set<int> _savedRestaurantIds = {};
-
     static const List<FilterCatItem> _filterCategories = [
     FilterCatItem('Phở/Bún', Icons.ramen_dining),
     FilterCatItem('Cơm & Xôi', Icons.rice_bowl),
@@ -171,7 +169,575 @@ class _MapScreenState extends State<MapScreen> {
     {'name': 'Ẩm thực Chay & Thực dưỡng', 'icon': Icons.eco},
   ];
 
-  String _getCategoryLabel(String cat) => DisplayFormat.categoryLabel(cat);
+
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
+  void initState() {
+    super.initState();
+    _draggableSheetController.addListener(() {
+      if (_draggableSheetController.isAttached) {
+        final s = _draggableSheetController.size;
+        setState(() {
+          _sheetSize = s;
+        });
+        if (s <= 0.18 && _selectedRestaurant != null) {
+          setState(() {
+            _selectedRestaurant = null;
+          });
+        }
+      }
+    });
+    _mapController = MapController();
+    _loadAllRestaurants();
+    _loadFavoriteRestaurants();
+    if (widget.initialLat != null && widget.initialLon != null) {
+      _currentCenter = LatLng(widget.initialLat!, widget.initialLon!);
+      if (widget.initialRestaurant != null) {
+        if (widget.currentUser != null || widget.initialRestaurant!.isSponsor) {
+          _selectedRestaurant = widget.initialRestaurant;
+          _searchCtrl.text = widget.initialRestaurant!.name;
+        }
+      }
+      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
+      _detectUserLocation(moveToUser: false);
+      if (widget.routeRequestId > 0 && widget.initialRestaurant != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _selectedRestaurant != null) {
+            _fetchWalkingRoute(_selectedRestaurant!);
+          }
+        });
+      }
+    } else {
+      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
+      // Tự động định vị vị trí thực tế của người dùng (GPS thiết bị / IP trực tuyến)
+      _detectUserLocation(moveToUser: false);
+    }
+  }
+
+
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
+      if (widget.currentUser == null) {
+        _savedRestaurantIds.clear();
+        if (_selectedRestaurant != null && !_selectedRestaurant!.isSponsor) {
+          setState(() {
+            _selectedRestaurant = null;
+          });
+        }
+      } else {
+        _loadFavoriteRestaurants();
+      }
+      _loadAllRestaurants();
+      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
+    }
+    final isNewRouteRequest = widget.routeRequestId > 0 && widget.routeRequestId != oldWidget.routeRequestId;
+    if (widget.initialLat != null &&
+        widget.initialLon != null &&
+        (isNewRouteRequest ||
+         widget.initialLat != oldWidget.initialLat ||
+         widget.initialLon != oldWidget.initialLon ||
+         widget.initialRestaurant != oldWidget.initialRestaurant)) {
+      final newPos = LatLng(widget.initialLat!, widget.initialLon!);
+      setState(() {
+        _currentCenter = newPos;
+        if (widget.initialRestaurant == null) {
+          _pinnedLocation = newPos;
+        } else {
+          _selectedRestaurant = widget.initialRestaurant;
+          _searchCtrl.text = widget.initialRestaurant!.name;
+          // Nếu _pinnedLocation trước đó bị trùng với quán thì bỏ đi để tránh tự điều hướng về chính mình
+          if (_pinnedLocation != null) {
+            final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, newPos);
+            if (d < 20) {
+              _pinnedLocation = null;
+            }
+          }
+        }
+      });
+      _mapController.move(newPos, 16.0);
+      _loadNearby(newPos.latitude, newPos.longitude);
+      if (isNewRouteRequest && widget.initialRestaurant != null) {
+        // Tự động kích hoạt vẽ lộ trình chỉ đường đi bộ tới quán
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _selectedRestaurant != null) {
+            _fetchWalkingRoute(_selectedRestaurant!);
+          }
+        });
+      } else {
+        _clearRoute();
+      }
+      if (_userLocation == null) {
+        _detectUserLocation(moveToUser: false);
+      }
+    }
+  }
+
+
+  void dispose() {
+    _draggableSheetController.dispose();
+    _searchCtrl.dispose();
+    _tileProvider.dispose();
+    super.dispose();
+  }
+
+
+
+  // ============================================================================
+  // NHÓM 3: ĐỊNH VỊ & TẢI DỮ LIỆU (LOCATION & DATA OPERATIONS)
+  // ============================================================================
+  Future<void> _detectUserLocation({bool moveToUser = true}) async {
+    if (_detectingLocation) return;
+    setState(() {
+      _detectingLocation = true;
+    });
+
+    try {
+      String? name;
+
+      // 1. Lấy toạ độ GPS chính xác từ thiết bị / trình duyệt (KHÔNG DÙNG IP FALLBACK)
+      final devPos = await LocationService.getDeviceLocation();
+      if (devPos != null) {
+        final targetPos = LatLng(devPos['lat']!, devPos['lon']!);
+        name = tr('your_location');
+
+        // Phản hồi ngay lập tức: Di chuyển bản đồ & tải quán xung quanh không cần chờ mạng
+        final inGiaLam = isPointInGiaLam(targetPos);
+        if (mounted) {
+          setState(() {
+            _userLocation = targetPos;
+            _userLocationName = name;
+            _detectingLocation = false;
+            if (inGiaLam && moveToUser) {
+              _currentCenter = targetPos;
+              _pinnedLocation = targetPos;
+              _searchCtrl.text = name!;
+              _selectedRestaurant = null;
+            }
+          });
+
+          if (inGiaLam) {
+            if (moveToUser) {
+              _mapController.move(targetPos, 15.0);
+              _loadNearby(targetPos.latitude, targetPos.longitude);
+            }
+          } else {
+            if (moveToUser) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(tr('gps_outside_gialam_route')),
+                  backgroundColor: const Color(0xFFE65100),
+                  duration: const Duration(seconds: 4),
+                ),
+              );
+            }
+          }
+        }
+
+        // Tra cứu địa chỉ chi tiết ngầm trong nền để không chặn giao diện
+        widget.api.reverseMap(targetPos.latitude, targetPos.longitude).then((addr) {
+          if (mounted && addr.isNotEmpty) {
+            setState(() {
+              _userLocationName = addr;
+              if (_pinnedLocation == targetPos) {
+                _searchCtrl.text = addr;
+              }
+            });
+          }
+        }).catchError((_) {});
+      } else {
+        if (mounted && moveToUser) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(tr('gps_permission_browser')),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      // Giữ nguyên toạ độ hiện tại, không gán cứng
+    } finally {
+      if (mounted) {
+        setState(() {
+          _detectingLocation = false;
+        });
+      }
+    }
+  }
+
+
+  Future<void> _loadAllRestaurants() async {
+    try {
+      final list = await widget.api.getRestaurants(limit: 500);
+      if (mounted) {
+        final giaLamOnly = list.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
+        setState(() {
+          _allRestaurants = giaLamOnly;
+        });
+      }
+    } catch (_) {}
+  }
+
+
+  Future<void> _loadNearby(double lat, double lon) async {
+    try {
+      final list = await widget.api.getNearbyRestaurants(lat: lat, lon: lon, radiusKm: _radiusKm);
+      if (mounted) {
+        final giaLamOnly = list.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
+        setState(() {
+          _nearbyRestaurants = giaLamOnly;
+        });
+      }
+    } catch (_) {}
+  }
+
+
+  Future<void> _loadFavoriteRestaurants() async {
+    if (widget.currentUser != null) {
+      final list = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+      if (mounted) {
+        setState(() {
+          _savedRestaurantIds.clear();
+          _savedRestaurantIds.addAll(list.map((r) => r.id));
+        });
+      }
+    }
+  }
+
+
+  Future<void> _toggleSaveRestaurant(Restaurant restaurant) async {
+    if (widget.currentUser == null) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('login_required'),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            tr('login_required_desc'),
+            style: GoogleFonts.nunito(fontSize: 14, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('maybe_later'), style: GoogleFonts.nunito(color: Colors.grey)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: kPrimaryGreen,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                widget.onRequireLogin();
+              },
+              child: Text(tr('btn_login_now'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, restaurant);
+    if (!mounted) return;
+    setState(() {
+      if (isAdded) {
+        _savedRestaurantIds.add(restaurant.id);
+      } else {
+        _savedRestaurantIds.remove(restaurant.id);
+      }
+    });
+
+    final msg = isAdded ? tr('saved_restaurant_fav') : tr('removed_place_fav');
+
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+  }
+
+
+  Future<void> _onMapTap(LatLng point) async {
+    if (_routePoints.isNotEmpty) {
+      _clearRoute();
+      return;
+    }
+    if (!isPointInGiaLam(point)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('out_of_bounds_district')),
+          backgroundColor: const Color(0xFFE65100),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _pinnedLocation = point;
+      _selectedRestaurant = null;
+      _searchCtrl.text = '${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}';
+    });
+
+    _loadNearby(point.latitude, point.longitude);
+
+    try {
+      final addr = await widget.api.reverseMap(point.latitude, point.longitude);
+      if (mounted && addr.isNotEmpty) {
+        setState(() {
+          _searchCtrl.text = addr;
+        });
+      }
+    } catch (_) {}
+  }
+
+
+
+  // ============================================================================
+  // NHÓM 4: CHỈ ĐƯỜNG ĐI BỘ (ROUTING & DIRECTIONS)
+  // ============================================================================
+  Future<void> _fetchWalkingRoute(Restaurant r) async {
+    // 0. Nếu chưa có vị trí GPS người dùng, thử định vị lại nhanh
+    if (_userLocation == null && !_detectingLocation) {
+      await _detectUserLocation(moveToUser: false);
+    }
+
+    // 1. Xác định điểm xuất phát: ƯU TIÊN HÀNG ĐẦU LÀ VỊ TRÍ GPS THỰC TẾ CỦA NGƯỜI DÙNG (_userLocation)
+    LatLng? startPos;
+    if (_userLocation != null) {
+      final distToDest = const Distance().as(
+        LengthUnit.Meter,
+        _userLocation!,
+        LatLng(r.latitude, r.longitude),
+      );
+      if (distToDest >= 20) {
+        startPos = _userLocation;
+      }
+    }
+
+    // 2. Nếu không có GPS (hoặc GPS trùng quán đích), kiểm tra điểm người dùng đã ghim thủ công
+    if (startPos == null && _pinnedLocation != null) {
+      final distToDest = const Distance().as(
+        LengthUnit.Meter,
+        _pinnedLocation!,
+        LatLng(r.latitude, r.longitude),
+      );
+      if (distToDest >= 20) {
+        startPos = _pinnedLocation;
+      }
+    }
+
+    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng vị trí trung tâm mặc định tại Gia Lâm
+    if (startPos == null) {
+      const defaultOrigin1 = LatLng(21.0046, 105.9387); // HVNN Gia Lâm
+      final d1 = const Distance().as(LengthUnit.Meter, defaultOrigin1, LatLng(r.latitude, r.longitude));
+      if (d1 >= 20) {
+        startPos = defaultOrigin1;
+      } else {
+        startPos = const LatLng(20.9980, 105.9420); // Thị trấn Trâu Quỳ
+      }
+    }
+
+    final currentRequestId = ++_routeRequestId;
+    setState(() {
+      _isLoadingRoute = true;
+    });
+
+    try {
+      final routeData = await widget.api.getRestaurantWalkingRoute(
+        restaurantId: r.id,
+        userLat: startPos.latitude,
+        userLon: startPos.longitude,
+      );
+
+      if (!mounted || currentRequestId != _routeRequestId) return;
+
+      // Chuyển đổi toạ độ: GeoJSON [lon, lat] -> Flutter LatLng(lat, lon)
+      final List<LatLng> points = routeData.rawCoordinates
+          .map((c) => LatLng(c[1], c[0]))
+          .toList();
+
+      setState(() {
+        _routePoints = points;
+        _routeDistanceMeters = routeData.distanceMeters;
+        _routeDurationSeconds = routeData.durationSeconds;
+        _isRouteFallback = routeData.isFallback;
+      });
+
+      // Fit camera bao quát toàn bộ hành trình
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || currentRequestId != _routeRequestId || _routePoints.isEmpty) return;
+
+        final bounds = LatLngBounds.fromPoints(_routePoints);
+        final spanMeters = const Distance().as(
+          LengthUnit.Meter,
+          bounds.southWest,
+          bounds.northEast,
+        );
+
+        if (spanMeters < 20) {
+          _mapController.move(bounds.center, 16.5);
+        } else {
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: bounds,
+              maxZoom: 17.5,
+              padding: const EdgeInsets.only(top: 90, bottom: 240, left: 50, right: 50),
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      if (!mounted || currentRequestId != _routeRequestId) return;
+
+      String message;
+      final errStr = e.toString().replaceFirst('Exception: ', '').trim();
+      if (errStr.toLowerCase().contains('timeout') || errStr.toLowerCase().contains('quá thời gian')) {
+        message = tr('map_route_timeout');
+      } else if (errStr.toLowerCase().contains('socketexception') || errStr.toLowerCase().contains('failed to fetch')) {
+        message = tr('map_no_network');
+      } else if (errStr.isNotEmpty) {
+        message = errStr;
+      } else {
+        message = tr('map_system_error');
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted && currentRequestId == _routeRequestId) {
+        setState(() {
+          _isLoadingRoute = false;
+        });
+      }
+    }
+  }
+
+
+  void _clearRoute() {
+    _routeRequestId++;
+    _isLoadingRoute = false;
+    _routePoints.clear();
+    _routeDistanceMeters = null;
+    _routeDurationSeconds = null;
+    _isRouteFallback = false;
+    setState(() {});
+  }
+
+
+  String _formatWalkingTimeOnly() {
+    final dur = _routeDurationSeconds ?? 0.0;
+    if (dur < 60) return tr('duration_under_1m');
+    final totalMinutes = (dur + 30) ~/ 60;
+    return DisplayFormat.durationLabel(totalMinutes);
+  }
+
+
+  String _formatWalkingDistanceOnly() {
+    final dist = _routeDistanceMeters ?? 0.0;
+    if (dist < 1000) {
+      return '${dist.round()} m';
+    } else {
+      return '${(dist / 1000).toStringAsFixed(1).replaceAll(".", ",")} km';
+    }
+  }
+
+
+
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH HÌNH HỌC, VA CHẠM & BỘ LỌC (GEOMETRY & HELPERS)
+  // ============================================================================
+  double _calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
+    const p = 0.017453292519943295;
+    final a = 0.5 - math.cos((lat2 - lat1) * p)/2 +
+        math.cos(lat1 * p) * math.cos(lat2 * p) *
+        (1 - math.cos((lon2 - lon1) * p))/2;
+    return (12742.0 * math.asin(math.sqrt(a))).toDouble();
+  }
+
+
+  static bool isPointInGiaLam(LatLng point) {
+    int count = 0;
+    final n = giaLamBoundaryPolygon.length;
+    for (int i = 0; i < n; i++) {
+      final p1 = giaLamBoundaryPolygon[i];
+      final p2 = giaLamBoundaryPolygon[(i + 1) % n];
+      if ((p1.latitude <= point.latitude && point.latitude < p2.latitude) ||
+          (p2.latitude <= point.latitude && point.latitude < p1.latitude)) {
+        if (point.longitude <
+            (p2.longitude - p1.longitude) *
+                    (point.latitude - p1.latitude) /
+                    (p2.latitude - p1.latitude) +
+                p1.longitude) {
+          count++;
+        }
+      }
+    }
+    return (count % 2) == 1;
+  }
+
+
+  LatLngBounds? get _visibleBounds {
+    try {
+      return _mapController.camera.visibleBounds;
+    } catch (_) {
+      return null;
+    }
+  }
+
+
+  bool _isRestaurantInVisibleBounds(Restaurant r, LatLngBounds? bounds) {
+    if (bounds == null) return true;
+    final lat = r.latitude;
+    final lon = r.longitude;
+    // Buffer mở rộng 0.005 độ (~550m) ra ngoài viền màn hình để cuộn mượt
+    return lat >= (bounds.south - 0.005) &&
+           lat <= (bounds.north + 0.005) &&
+           lon >= (bounds.west - 0.005) &&
+           lon <= (bounds.east + 0.005);
+  }
+
+
+  Offset? _getScreenOffset(LatLng point) {
+    try {
+      return _mapController.camera.latLngToScreenOffset(point);
+    } catch (_) {
+      return null;
+    }
+  }
+
+
+  bool _hasLabelCollision(Offset pos, List<Offset> placedLabels) {
+    for (final p in placedLabels) {
+      final dx = (pos.dx - p.dx).abs();
+      final dy = (pos.dy - p.dy).abs();
+      if (dx < 75.0 && dy < 28.0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
 
   bool _restaurantMatchesCategory(Restaurant r, String cat) {
     if (_onlyOpenNow && !isOpenNow(r.openTime, r.closeTime)) {
@@ -194,46 +760,15 @@ class _MapScreenState extends State<MapScreen> {
     if (cat == 'Ẩm thực Chay & Thực dưỡng') return text.contains('chay') || text.contains('thực dưỡng') || text.contains('nấm');
     return false;
   }
-  double _currentZoom = 14.0;
 
-  LatLngBounds? get _visibleBounds {
-    try {
-      return _mapController.camera.visibleBounds;
-    } catch (_) {
-      return null;
-    }
-  }
 
-  bool _isRestaurantInVisibleBounds(Restaurant r, LatLngBounds? bounds) {
-    if (bounds == null) return true;
-    final lat = r.latitude;
-    final lon = r.longitude;
-    // Buffer mở rộng 0.005 độ (~550m) ra ngoài viền màn hình để cuộn mượt
-    return lat >= (bounds.south - 0.005) &&
-           lat <= (bounds.north + 0.005) &&
-           lon >= (bounds.west - 0.005) &&
-           lon <= (bounds.east + 0.005);
-  }
+  String _getCategoryLabel(String cat) => DisplayFormat.categoryLabel(cat);
 
-  Offset? _getScreenOffset(LatLng point) {
-    try {
-      return _mapController.camera.latLngToScreenOffset(point);
-    } catch (_) {
-      return null;
-    }
-  }
 
-  bool _hasLabelCollision(Offset pos, List<Offset> placedLabels) {
-    for (final p in placedLabels) {
-      final dx = (pos.dx - p.dx).abs();
-      final dy = (pos.dy - p.dy).abs();
-      if (dx < 75.0 && dy < 28.0) {
-        return true;
-      }
-    }
-    return false;
-  }
 
+  // ============================================================================
+  // NHÓM 6: KHỞI TẠO MARKER BẢN ĐỒ (MARKERS GENERATION)
+  // ============================================================================
   List<Marker> _buildVisibleRestaurantMarkers() {
     final bounds = _visibleBounds;
     final isRouting = _isLoadingRoute || _routePoints.isNotEmpty;
@@ -336,6 +871,7 @@ class _MapScreenState extends State<MapScreen> {
 
     return markers;
   }
+
 
   Marker _buildRestaurantMarker(Restaurant r, {required bool isSelected, required bool showLabel}) {
     final style = getCuisineStyle(r.name, r.description);
@@ -465,413 +1001,11 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  bool _loading = false;
-  String? _error;
-
-  // Trạng thái tìm đường đi bộ (Walking Route)
-  List<LatLng> _routePoints = [];
-  double? _routeDistanceMeters;
-  double? _routeDurationSeconds;
-  bool _isRouteFallback = false;
-  bool _isLoadingRoute = false;
-  int _routeRequestId = 0;
-  String _formatWalkingTimeOnly() {
-    final dur = _routeDurationSeconds ?? 0.0;
-    if (dur < 60) return tr('duration_under_1m');
-    final totalMinutes = (dur + 30) ~/ 60;
-    return DisplayFormat.durationLabel(totalMinutes);
-  }
-
-  String _formatWalkingDistanceOnly() {
-    final dist = _routeDistanceMeters ?? 0.0;
-    if (dist < 1000) {
-      return '${dist.round()} m';
-    } else {
-      return '${(dist / 1000).toStringAsFixed(1).replaceAll(".", ",")} km';
-    }
-  }
 
 
-  void _clearRoute() {
-    _routeRequestId++;
-    _isLoadingRoute = false;
-    _routePoints.clear();
-    _routeDistanceMeters = null;
-    _routeDurationSeconds = null;
-    _isRouteFallback = false;
-    setState(() {});
-  }
-
-  Future<void> _fetchWalkingRoute(Restaurant r) async {
-    // 0. Nếu chưa có vị trí GPS người dùng, thử định vị lại nhanh
-    if (_userLocation == null && !_detectingLocation) {
-      await _detectUserLocation(moveToUser: false);
-    }
-
-    // 1. Xác định điểm xuất phát: ƯU TIÊN HÀNG ĐẦU LÀ VỊ TRÍ GPS THỰC TẾ CỦA NGƯỜI DÙNG (_userLocation)
-    LatLng? startPos;
-    if (_userLocation != null) {
-      final distToDest = const Distance().as(
-        LengthUnit.Meter,
-        _userLocation!,
-        LatLng(r.latitude, r.longitude),
-      );
-      if (distToDest >= 20) {
-        startPos = _userLocation;
-      }
-    }
-
-    // 2. Nếu không có GPS (hoặc GPS trùng quán đích), kiểm tra điểm người dùng đã ghim thủ công
-    if (startPos == null && _pinnedLocation != null) {
-      final distToDest = const Distance().as(
-        LengthUnit.Meter,
-        _pinnedLocation!,
-        LatLng(r.latitude, r.longitude),
-      );
-      if (distToDest >= 20) {
-        startPos = _pinnedLocation;
-      }
-    }
-
-    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng vị trí trung tâm mặc định tại Gia Lâm
-    if (startPos == null) {
-      const defaultOrigin1 = LatLng(21.0046, 105.9387); // HVNN Gia Lâm
-      final d1 = const Distance().as(LengthUnit.Meter, defaultOrigin1, LatLng(r.latitude, r.longitude));
-      if (d1 >= 20) {
-        startPos = defaultOrigin1;
-      } else {
-        startPos = const LatLng(20.9980, 105.9420); // Thị trấn Trâu Quỳ
-      }
-    }
-
-    final currentRequestId = ++_routeRequestId;
-    setState(() {
-      _isLoadingRoute = true;
-    });
-
-    try {
-      final routeData = await widget.api.getRestaurantWalkingRoute(
-        restaurantId: r.id,
-        userLat: startPos.latitude,
-        userLon: startPos.longitude,
-      );
-
-      if (!mounted || currentRequestId != _routeRequestId) return;
-
-      // Chuyển đổi toạ độ: GeoJSON [lon, lat] -> Flutter LatLng(lat, lon)
-      final List<LatLng> points = routeData.rawCoordinates
-          .map((c) => LatLng(c[1], c[0]))
-          .toList();
-
-      setState(() {
-        _routePoints = points;
-        _routeDistanceMeters = routeData.distanceMeters;
-        _routeDurationSeconds = routeData.durationSeconds;
-        _isRouteFallback = routeData.isFallback;
-      });
-
-      // Fit camera bao quát toàn bộ hành trình
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || currentRequestId != _routeRequestId || _routePoints.isEmpty) return;
-
-        final bounds = LatLngBounds.fromPoints(_routePoints);
-        final spanMeters = const Distance().as(
-          LengthUnit.Meter,
-          bounds.southWest,
-          bounds.northEast,
-        );
-
-        if (spanMeters < 20) {
-          _mapController.move(bounds.center, 16.5);
-        } else {
-          _mapController.fitCamera(
-            CameraFit.bounds(
-              bounds: bounds,
-              maxZoom: 17.5,
-              padding: const EdgeInsets.only(top: 90, bottom: 240, left: 50, right: 50),
-            ),
-          );
-        }
-      });
-    } catch (e) {
-      if (!mounted || currentRequestId != _routeRequestId) return;
-
-      String message;
-      final errStr = e.toString().replaceFirst('Exception: ', '').trim();
-      if (errStr.toLowerCase().contains('timeout') || errStr.toLowerCase().contains('quá thời gian')) {
-        message = tr('map_route_timeout');
-      } else if (errStr.toLowerCase().contains('socketexception') || errStr.toLowerCase().contains('failed to fetch')) {
-        message = tr('map_no_network');
-      } else if (errStr.isNotEmpty) {
-        message = errStr;
-      } else {
-        message = tr('map_system_error');
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-    } finally {
-      if (mounted && currentRequestId == _routeRequestId) {
-        setState(() {
-          _isLoadingRoute = false;
-        });
-      }
-    }
-  }
-
-
-  @override
-  void dispose() {
-    _draggableSheetController.dispose();
-    _searchCtrl.dispose();
-    _tileProvider.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _draggableSheetController.addListener(() {
-      if (_draggableSheetController.isAttached) {
-        final s = _draggableSheetController.size;
-        setState(() {
-          _sheetSize = s;
-        });
-        if (s <= 0.18 && _selectedRestaurant != null) {
-          setState(() {
-            _selectedRestaurant = null;
-          });
-        }
-      }
-    });
-    _mapController = MapController();
-    _loadAllRestaurants();
-    _loadFavoriteRestaurants();
-    if (widget.initialLat != null && widget.initialLon != null) {
-      _currentCenter = LatLng(widget.initialLat!, widget.initialLon!);
-      if (widget.initialRestaurant != null) {
-        if (widget.currentUser != null || widget.initialRestaurant!.isSponsor) {
-          _selectedRestaurant = widget.initialRestaurant;
-          _searchCtrl.text = widget.initialRestaurant!.name;
-        }
-      }
-      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
-      _detectUserLocation(moveToUser: false);
-      if (widget.routeRequestId > 0 && widget.initialRestaurant != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _selectedRestaurant != null) {
-            _fetchWalkingRoute(_selectedRestaurant!);
-          }
-        });
-      }
-    } else {
-      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
-      // Tự động định vị vị trí thực tế của người dùng (GPS thiết bị / IP trực tuyến)
-      _detectUserLocation(moveToUser: false);
-    }
-  }
-
-  Future<void> _detectUserLocation({bool moveToUser = true}) async {
-    if (_detectingLocation) return;
-    setState(() {
-      _detectingLocation = true;
-    });
-
-    try {
-      String? name;
-
-      // 1. Lấy toạ độ GPS chính xác từ thiết bị / trình duyệt (KHÔNG DÙNG IP FALLBACK)
-      final devPos = await LocationService.getDeviceLocation();
-      if (devPos != null) {
-        final targetPos = LatLng(devPos['lat']!, devPos['lon']!);
-        name = tr('your_location');
-
-        // Phản hồi ngay lập tức: Di chuyển bản đồ & tải quán xung quanh không cần chờ mạng
-        final inGiaLam = isPointInGiaLam(targetPos);
-        if (mounted) {
-          setState(() {
-            _userLocation = targetPos;
-            _userLocationName = name;
-            _detectingLocation = false;
-            if (inGiaLam && moveToUser) {
-              _currentCenter = targetPos;
-              _pinnedLocation = targetPos;
-              _searchCtrl.text = name!;
-              _selectedRestaurant = null;
-            }
-          });
-
-          if (inGiaLam) {
-            if (moveToUser) {
-              _mapController.move(targetPos, 15.0);
-              _loadNearby(targetPos.latitude, targetPos.longitude);
-            }
-          } else {
-            if (moveToUser) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(tr('gps_outside_gialam_route')),
-                  backgroundColor: const Color(0xFFE65100),
-                  duration: const Duration(seconds: 4),
-                ),
-              );
-            }
-          }
-        }
-
-        // Tra cứu địa chỉ chi tiết ngầm trong nền để không chặn giao diện
-        widget.api.reverseMap(targetPos.latitude, targetPos.longitude).then((addr) {
-          if (mounted && addr.isNotEmpty) {
-            setState(() {
-              _userLocationName = addr;
-              if (_pinnedLocation == targetPos) {
-                _searchCtrl.text = addr;
-              }
-            });
-          }
-        }).catchError((_) {});
-      } else {
-        if (mounted && moveToUser) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(tr('gps_permission_browser')),
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        }
-      }
-    } catch (_) {
-      // Giữ nguyên toạ độ hiện tại, không gán cứng
-    } finally {
-      if (mounted) {
-        setState(() {
-          _detectingLocation = false;
-        });
-      }
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant MapScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
-      if (widget.currentUser == null) {
-        _savedRestaurantIds.clear();
-        if (_selectedRestaurant != null && !_selectedRestaurant!.isSponsor) {
-          setState(() {
-            _selectedRestaurant = null;
-          });
-        }
-      } else {
-        _loadFavoriteRestaurants();
-      }
-      _loadAllRestaurants();
-      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
-    }
-    final isNewRouteRequest = widget.routeRequestId > 0 && widget.routeRequestId != oldWidget.routeRequestId;
-    if (widget.initialLat != null &&
-        widget.initialLon != null &&
-        (isNewRouteRequest ||
-         widget.initialLat != oldWidget.initialLat ||
-         widget.initialLon != oldWidget.initialLon ||
-         widget.initialRestaurant != oldWidget.initialRestaurant)) {
-      final newPos = LatLng(widget.initialLat!, widget.initialLon!);
-      setState(() {
-        _currentCenter = newPos;
-        if (widget.initialRestaurant == null) {
-          _pinnedLocation = newPos;
-        } else {
-          _selectedRestaurant = widget.initialRestaurant;
-          _searchCtrl.text = widget.initialRestaurant!.name;
-          // Nếu _pinnedLocation trước đó bị trùng với quán thì bỏ đi để tránh tự điều hướng về chính mình
-          if (_pinnedLocation != null) {
-            final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, newPos);
-            if (d < 20) {
-              _pinnedLocation = null;
-            }
-          }
-        }
-      });
-      _mapController.move(newPos, 16.0);
-      _loadNearby(newPos.latitude, newPos.longitude);
-      if (isNewRouteRequest && widget.initialRestaurant != null) {
-        // Tự động kích hoạt vẽ lộ trình chỉ đường đi bộ tới quán
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _selectedRestaurant != null) {
-            _fetchWalkingRoute(_selectedRestaurant!);
-          }
-        });
-      } else {
-        _clearRoute();
-      }
-      if (_userLocation == null) {
-        _detectUserLocation(moveToUser: false);
-      }
-    }
-  }
-
-  Future<void> _loadAllRestaurants() async {
-    try {
-      final list = await widget.api.getRestaurants(limit: 500);
-      if (mounted) {
-        final giaLamOnly = list.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
-        setState(() {
-          _allRestaurants = giaLamOnly;
-        });
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _loadNearby(double lat, double lon) async {
-    try {
-      final list = await widget.api.getNearbyRestaurants(lat: lat, lon: lon, radiusKm: _radiusKm);
-      if (mounted) {
-        final giaLamOnly = list.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
-        setState(() {
-          _nearbyRestaurants = giaLamOnly;
-        });
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _onMapTap(LatLng point) async {
-    if (_routePoints.isNotEmpty) {
-      _clearRoute();
-      return;
-    }
-    if (!isPointInGiaLam(point)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('out_of_bounds_district')),
-          backgroundColor: const Color(0xFFE65100),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-    setState(() {
-      _pinnedLocation = point;
-      _selectedRestaurant = null;
-      _searchCtrl.text = '${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)}';
-    });
-
-    _loadNearby(point.latitude, point.longitude);
-
-    try {
-      final addr = await widget.api.reverseMap(point.latitude, point.longitude);
-      if (mounted && addr.isNotEmpty) {
-        setState(() {
-          _searchCtrl.text = addr;
-        });
-      }
-    } catch (_) {}
-  }
-
-
+  // ============================================================================
+  // NHÓM 7: HỘP THOẠI & SHEET PHỤ (DIALOGS & MODAL SHEETS)
+  // ============================================================================
   void _showMenuBottomSheet(Restaurant r) {
     showModalBottomSheet(
       context: context,
@@ -916,6 +1050,7 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
+
 
   void _showRadiusPicker() {
     showModalBottomSheet(
@@ -980,7 +1115,108 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  @override
+
+  void _showReportClosureDialog(Restaurant r) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFF1F2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.storefront_outlined, color: Color(0xFFE11D48), size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('report_closed_title'),
+                  style: GoogleFonts.nunito(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            trArgs('report_closed_confirm_msg', {'name': r.name}),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              color: const Color(0xFF475569),
+              height: 1.45,
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(
+                tr('report_btn_cancel'),
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE11D48),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr('report_closed_success'),
+                            style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    backgroundColor: const Color(0xFF0F766E),
+                    duration: const Duration(seconds: 3),
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                );
+              },
+              child: Text(
+                tr('report_closed_submit'),
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+
+
+  // ============================================================================
+  // NHÓM 8: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAF7),
@@ -1543,6 +1779,11 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
+
+
+  // ============================================================================
+  // NHÓM 9: WIDGETS GIAO DIỆN CON (BOTTOM SHEETS & CARDS)
+  // ============================================================================
   Widget _buildDirectionsOverviewSheet() {
     final walkTime = _formatWalkingTimeOnly();
     final walkDist = _formatWalkingDistanceOnly();
@@ -1753,53 +1994,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Widget _buildSafeImage({
-    required double width,
-    required double height,
-    BorderRadius? borderRadius,
-    String? imageUrl,
-  }) {
-    final clipRadius = borderRadius ?? BorderRadius.circular(14);
-    if (imageUrl != null && imageUrl.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: clipRadius,
-        child: Image.network(
-          imageUrl,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildFallbackFoodImage(width, height, clipRadius),
-        ),
-      );
-    }
-    return _buildFallbackFoodImage(width, height, clipRadius);
-  }
-
-  Widget _buildFallbackFoodImage(double width, double height, BorderRadius radius) {
-    return ClipRRect(
-      borderRadius: radius,
-      child: Image.asset(
-        'assets/images/featured_food.jpg',
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          width: width,
-          height: height,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFED7AA), Color(0xFFFDBA74)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: const Center(
-            child: Icon(Icons.restaurant_rounded, color: Color(0xFFC2410C), size: 34),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
     final open = isOpenNow(_selectedRestaurant!.openTime, _selectedRestaurant!.closeTime);
@@ -2155,6 +2349,7 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+
   Widget _buildNearbyRestaurantsSection() {
     final all = _allRestaurants.isNotEmpty ? _allRestaurants : _nearbyRestaurants;
     final others = all.where((r) => r.id != _selectedRestaurant?.id).toList();
@@ -2307,179 +2502,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  void _showReportClosureDialog(Restaurant r) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFFF1F2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.storefront_outlined, color: Color(0xFFE11D48), size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tr('report_closed_title'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E293B),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            trArgs('report_closed_confirm_msg', {'name': r.name}),
-            style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              color: const Color(0xFF475569),
-              height: 1.45,
-            ),
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                tr('report_btn_cancel'),
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF64748B),
-                ),
-              ),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE11D48),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            tr('report_closed_success'),
-                            style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    backgroundColor: const Color(0xFF0F766E),
-                    duration: const Duration(seconds: 3),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                );
-              },
-              child: Text(
-                tr('report_closed_submit'),
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _toggleSaveRestaurant(Restaurant restaurant) async {
-    if (widget.currentUser == null) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              const Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr('login_required'),
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            tr('login_required_desc'),
-            style: GoogleFonts.nunito(fontSize: 14, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('maybe_later'), style: GoogleFonts.nunito(color: Colors.grey)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryGreen,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                widget.onRequireLogin();
-              },
-              child: Text(tr('btn_login_now'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, restaurant);
-    if (!mounted) return;
-    setState(() {
-      if (isAdded) {
-        _savedRestaurantIds.add(restaurant.id);
-      } else {
-        _savedRestaurantIds.remove(restaurant.id);
-      }
-    });
-
-    final msg = isAdded ? tr('saved_restaurant_fav') : tr('removed_place_fav');
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          duration: const Duration(seconds: 1),
-        ),
-      );
-  }
-
-  Future<void> _loadFavoriteRestaurants() async {
-    if (widget.currentUser != null) {
-      final list = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
-      if (mounted) {
-        setState(() {
-          _savedRestaurantIds.clear();
-          _savedRestaurantIds.addAll(list.map((r) => r.id));
-        });
-      }
-    }
-  }
 
   Widget _buildFilterChipItem({
     required String label,
@@ -2540,11 +2562,59 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
+
+
+  Widget _buildSafeImage({
+    required double width,
+    required double height,
+    BorderRadius? borderRadius,
+    String? imageUrl,
+  }) {
+    final clipRadius = borderRadius ?? BorderRadius.circular(14);
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: clipRadius,
+        child: Image.network(
+          imageUrl,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildFallbackFoodImage(width, height, clipRadius),
+        ),
+      );
+    }
+    return _buildFallbackFoodImage(width, height, clipRadius);
+  }
+
+
+  Widget _buildFallbackFoodImage(double width, double height, BorderRadius radius) {
+    return ClipRRect(
+      borderRadius: radius,
+      child: Image.asset(
+        'assets/images/featured_food.jpg',
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: width,
+          height: height,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFFED7AA), Color(0xFFFDBA74)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: const Center(
+            child: Icon(Icons.restaurant_rounded, color: Color(0xFFC2410C), size: 34),
+          ),
+        ),
+      ),
+    );
+  }
+
+
 }
 
 typedef GeocodingScreen = MapScreen;
 typedef NearbyScreen = MapScreen;
-
-// ==========================================
-// TAB 3: MÓN ĂN YÊU THÍCH (FAVOURITES - USER)
-// ==========================================

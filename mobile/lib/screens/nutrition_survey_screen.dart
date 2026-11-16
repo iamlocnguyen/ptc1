@@ -26,6 +26,9 @@ class NutritionSurveyScreen extends StatefulWidget {
 }
 
 class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   int _height = 165;
   int _weight = 58;
   int _age = 25;
@@ -42,6 +45,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   int _spiceLevel = 4; // 1 to 5 chilies
   String _budget = 'moderate'; // 'budget', 'moderate', 'premium'
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET & TẢI HỒ SƠ (LIFECYCLE & DATA FETCHING)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -105,6 +111,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -336,6 +345,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: WIDGETS THÀNH PHẦN CON (METRIC CARDS & CHIPS)
+  // ============================================================================
   Widget _buildSectionHeader(String title) {
     return Text(
       title,
@@ -479,6 +491,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 3: GỬI KẾT QUẢ KHẢO SÁT & DIALOG CHỈNH SỬA (MUTATION & EDIT DIALOG)
+  // ============================================================================
   Future<void> _submitSurvey() async {
     if (widget.currentUser != null) {
       final goalCode = _selectedGoal;

@@ -38,6 +38,9 @@ class RestaurantMenuWidget extends StatefulWidget {
 }
 
 class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
+  // ============================================================================
+  // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   List<Category> _categories = [];
   List<Dish> _dishes = [];
   Set<int> _favouriteDishIds = {};
@@ -49,6 +52,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   String? _error;
   int _selectedTabIndex = 0;
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -59,6 +65,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     _loadUserFavourites();
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU & LẮNG NGHE SỰ KIỆN (DATA FETCHING & LISTENERS)
+  // ============================================================================
   void _onFavDishesChanged() {
     if (widget.currentUser != null && mounted) {
       FavoriteDishesService().getFavorites(widget.currentUser!.id).then((favs) {
@@ -77,6 +86,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: THAO TÁC YÊU THÍCH QUÁN & MÓN ĂN (FAVOURITES & MUTATIONS)
+  // ============================================================================
   Future<void> _checkRestaurantSaved() async {
     if (widget.currentUser == null) return;
     final isSaved = await FavoriteRestaurantsService().isFavorite(
@@ -233,6 +245,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH TÍNH TOÁN & LỌC MÓN ĂN (HELPERS & FILTERING)
+  // ============================================================================
   String _formatVnd(double price) {
     final intPrice = price.round();
     final s = intPrice.toString();
@@ -263,6 +278,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     return list;
   }
 
+  // ============================================================================
+  // NHÓM 6: HỘP THOẠI CHI TIẾT MÓN ĂN & DINH DƯỠNG (DISH DETAIL MODAL SHEET)
+  // ============================================================================
   void _showDishDetail(Dish dish) {
     PreferenceTracker.instance.recordDishClick(dish);
     final formattedPrice = _formatVnd(dish.price);
@@ -676,6 +694,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (TABS, REVIEWS, INFO, MACRO PILLS)
+  // ============================================================================
   Widget _buildMacroNutritionCard(int calories) {
     final carbsGrams = ((calories * 0.50) / 4).round();
     final proteinGrams = ((calories * 0.25) / 4).round();
@@ -970,6 +991,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 8: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final displayed = _displayedDishes;

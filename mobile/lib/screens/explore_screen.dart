@@ -45,6 +45,9 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   CuratedHubResponse? _curatedHub;
   UserProfile? _userProfile;
   CurrentWeather? _currentWeather;
@@ -52,6 +55,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   double? _userLat;
   double? _userLon;
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -66,6 +72,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU KHÁM PHÁ (DATA FETCHING)
+  // ============================================================================
   Future<void> _loadAllData() async {
     setState(() => _loading = true);
     try {
@@ -152,6 +161,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: ĐIỀU HƯỚNG & HÀNH ĐỘNG (NAVIGATION & ACTIONS)
+  // ============================================================================
   void _openDetail(Restaurant res) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -187,6 +199,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH HÌNH ẢNH (IMAGE HELPERS)
+  // ============================================================================
   Widget _buildSafeImage({
     required double width,
     required double height,
@@ -221,6 +236,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final hub = _curatedHub;
@@ -641,7 +659,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  // --- WIDGET CARD TOP 3 CHỐT ĐƠN ---
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (CARDS & SECTIONS)
+  // ============================================================================
   Widget _buildTop3Card(Restaurant r, int rank) {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
@@ -981,7 +1001,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 }
 
-/// DIALOG BỐC THĂM GACHA VỚI MÀN CHỜ ĐỢI HOÀNH TRÁNG (REVEAL ANIMATION 1.5s)
+// ============================================================================
+// NHÓM 8: HỘP THOẠI QUAY VÒNG MAY MẮN (GACHA LUCKY DIALOG)
+// ============================================================================
 class _GachaLuckyDialog extends StatefulWidget {
   final ApiService api;
   final double userLat;

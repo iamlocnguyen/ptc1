@@ -28,6 +28,9 @@ class AuthFormModal extends StatefulWidget {
 }
 
 class _AuthFormModalState extends State<AuthFormModal> {
+  // ============================================================================
+  // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   late bool _isRegister;
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
@@ -47,6 +50,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
   bool _rememberLogin = true;
   bool _agreeTerms = true;
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -63,6 +69,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 3: XÁC THỰC DỮ LIỆU & GỬI FORM (VALIDATION & SUBMIT)
+  // ============================================================================
   bool _isEmailValid(String email) {
     return RegExp(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$').hasMatch(email);
   }
@@ -174,6 +183,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: TIỆN ÍCH TƯƠNG TÁC (QUICK LOGIN & FORGOT PASSWORD)
+  // ============================================================================
   void _quickLogin(String email, String pwd) {
     if (_isRegister) {
       setState(() {
@@ -213,6 +225,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 5: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -884,7 +899,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
 }
 
 
-/// Component Input dùng chung cho mọi ô nhập liệu trong form xác thực
+// ============================================================================
+// NHÓM 6: WIDGET Ô NHẬP LIỆU CHUYÊN BIỆT (AUTH INPUT FIELD)
+// ============================================================================
 class _AuthInputField extends StatefulWidget {
   final TextEditingController controller;
   final String hintText;

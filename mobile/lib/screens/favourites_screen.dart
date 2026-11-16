@@ -32,6 +32,9 @@ class FavouritesScreen extends StatefulWidget {
 }
 
 class _FavouritesScreenState extends State<FavouritesScreen> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   List<FavouriteDish> _favourites = [];
   List<Restaurant> _favRestaurants = [];
   bool _loading = false;
@@ -39,6 +42,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   int _selectedTabIndex = 0; // 0: Món ăn, 1: Quán ăn
   Map<int, String> _restaurantNames = {};
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -47,6 +53,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     _loadFavourites();
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU & LẮNG NGHE SỰ KIỆN (DATA FETCHING & LISTENERS)
+  // ============================================================================
   void _onFavServiceChanged() {
     if (widget.currentUser != null && mounted) {
       _loadFavRestaurantsOnly();
@@ -144,6 +153,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: THAO TÁC XÓA YÊU THÍCH (MUTATIONS)
+  // ============================================================================
   Future<void> _removeFavourite(int dishId) async {
     if (widget.currentUser == null) return;
     try {
@@ -184,6 +196,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH HÌNH ẢNH (IMAGE HELPERS)
+  // ============================================================================
   Widget _buildDishImage(String? url, IconData fallbackIcon) {
     if (url != null && url.isNotEmpty) {
       return AspectRatio(
@@ -220,6 +235,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -636,6 +654,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   );
 }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (CARDS & THUMBNAILS)
+  // ============================================================================
   Widget _buildFavRestaurantCard(Restaurant r) {
     final distStr = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final rating = r.rating != null && r.rating! > 0 ? r.rating!.toStringAsFixed(1) : '4.5';

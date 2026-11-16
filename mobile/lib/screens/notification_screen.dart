@@ -15,9 +15,15 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
+  // ============================================================================
+  // NHÓM 1: STATE VARIABLES & CONTROLLERS
+  // ============================================================================
   final NotificationService _service = NotificationService();
   bool _isLoading = false;
 
+  // ============================================================================
+  // NHÓM 2: LIFECYCLE & DATA FETCHING
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -34,6 +40,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 3: HELPERS & FORMATTING
+  // ============================================================================
   String _formatTime(String isoString) {
     if (isoString.isEmpty) return '';
     try {
@@ -51,6 +60,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: MAIN BUILD & WIDGET TREE
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(

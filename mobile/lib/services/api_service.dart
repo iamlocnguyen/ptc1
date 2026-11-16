@@ -21,6 +21,9 @@ class ApiService {
         if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       };
 
+  // ============================================================================
+  // NHÓM 1: CƠ CHẾ HTTP CLIENT & FALLBACK PORT (CORE HTTP & FALLBACK)
+  // ============================================================================
   Future<http.Response> _requestWithFallback(
     Future<http.Response> Function(String baseUrl) makeRequest,
   ) async {
@@ -46,10 +49,9 @@ class ApiService {
     }
   }
 
-  // ==============================================================================
-  // PHAN HE 1: QUAN AN & NHA HANG (RESTAURANTS)
-  // ==============================================================================
-
+  // ============================================================================
+  // NHÓM 2: APIS QUÁN ĂN & ĐIỀU HƯỚNG BẢN ĐỒ (RESTAURANTS & MAP ROUTING)
+  // ============================================================================
   // Lay danh sach tat ca quan an dang hoat dong trong he thong
   /// Goi API GET /restaurants de lay danh sach quan an theo phan trang [skip] va [limit].
   Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) async {
@@ -106,6 +108,9 @@ class ApiService {
 
 
   // --- CONTEXT-AWARE RECOMMENDATION SYSTEM (CARS) ---
+  // ============================================================================
+  // NHÓM 3: APIS ĐỀ XUẤT ẨM THỰC & GACHA (RECOMMENDATIONS & HUB)
+  // ============================================================================
   Future<ContextualRecommendation?> getContextualRecommendations({
     required double lat,
     required double lon,
@@ -208,6 +213,9 @@ class ApiService {
   }
 
   // --- AUTH ---
+  // ============================================================================
+  // NHÓM 4: APIS XÁC THỰC NGƯỜI DÙNG (AUTHENTICATION)
+  // ============================================================================
   Future<RoleLoginResponse> loginUser(String email, String password) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/auth/user/login');
@@ -247,6 +255,9 @@ class ApiService {
   }
 
   // --- MAP GEOCODING ---
+  // ============================================================================
+  // NHÓM 5: APIS THỜI TIẾT & BẢN ĐỒ / GEOCODING (WEATHER & GEOCODING)
+  // ============================================================================
   Future<List<GeocodePlace>> searchMap(String query) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/map/search?q=${Uri.encodeComponent(query)}&limit=5');
@@ -314,6 +325,9 @@ class ApiService {
   }
 
   // --- CATEGORIES ---
+  // ============================================================================
+  // NHÓM 6: APIS THỰC ĐƠN & DANH MỤC MÓN ĂN (CATEGORIES & DISHES)
+  // ============================================================================
   Future<List<Category>> getRestaurantCategories(int restaurantId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/restaurants/$restaurantId/categories?is_active_only=true');
@@ -365,6 +379,9 @@ class ApiService {
   }
 
   // --- FAVOURITES ---
+  // ============================================================================
+  // NHÓM 7: APIS MÓN ĂN YÊU THÍCH (FAVOURITES)
+  // ============================================================================
   Future<List<FavouriteDish>> getUserFavourites(int userId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourites');
@@ -410,6 +427,9 @@ class ApiService {
   }
 
   // --- USER OPTIONS (OptionUser) ---
+  // ============================================================================
+  // NHÓM 8: APIS TÙY CHỌN & HỒ SƠ NGƯỜI DÙNG (OPTIONS, PROFILE & ALLERGENS)
+  // ============================================================================
   Future<List<OptionUser>> getUserOptions(int userId, {bool? hide}) async {
     final res = await _requestWithFallback((base) {
       String url = '$base/users/$userId/options';
@@ -545,6 +565,9 @@ class ApiService {
   }
 
   // --- NOTIFICATIONS ---
+  // ============================================================================
+  // NHÓM 9: APIS THÔNG BÁO HỆ THỐNG (NOTIFICATIONS)
+  // ============================================================================
   Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/notifications?skip=$skip&limit=$limit');

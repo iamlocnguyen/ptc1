@@ -6,7 +6,7 @@ import '../services/api_service.dart';
 import '../utils/display_format.dart';
 
 // ============================================================================
-// HỌA HÌNH VECTOR BÁT MÓN ĂN (FOOD BOWL BADGE) THEO ĐÚNG MẪU THIẾT KẾ
+// NHÓM 1: CUSTOM PAINTERS & BADGES (FOOD BOWL PAINTER)
 // ============================================================================
 class _FoodBowlBadge extends StatelessWidget {
   const _FoodBowlBadge();
@@ -107,6 +107,9 @@ class OnboardingSurveyDialog extends StatefulWidget {
 
 class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     with SingleTickerProviderStateMixin {
+  // ============================================================================
+  // NHÓM 2: CONTROLLERS & BIẾN TRẠNG THÁI KHẢO SÁT (STATE VARIABLES)
+  // ============================================================================
   late TabController _tabController;
 
   final _heightCtrl = TextEditingController();
@@ -199,6 +202,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       _spicyTolerance != null ||
       _budgetRange != null;
 
+  // ============================================================================
+  // NHÓM 3: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -265,6 +271,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     _loadAllergens();
   }
 
+  // ============================================================================
+  // NHÓM 4: TẢI DỮ LIỆU DANH MỤC & DỊ ỨNG (DATA FETCHING)
+  // ============================================================================
   Future<void> _loadCategories() async {
     setState(() => _loadingCategories = true);
     try {
@@ -301,6 +310,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 5: THAO TÁC LƯU HỒ SƠ KHẢO SÁT (SURVEY MUTATION)
+  // ============================================================================
   Future<void> _handleSave() async {
     setState(() {
       _saving = true;
@@ -395,6 +407,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   // ============================================================================
   // CÁC HÀM TIỆN ÍCH BUILD GIAO DIỆN CON
+  // ============================================================================
+  // ============================================================================
+  // NHÓM 6: WIDGETS THÀNH PHẦN CON (STEP TABS, PILLS & BUDGET CARDS)
   // ============================================================================
   Widget _buildStepTab({
     required int index,
@@ -606,6 +621,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     );
   }
 
+  // ============================================================================
+  // NHÓM 7: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     return Dialog(

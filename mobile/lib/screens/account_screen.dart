@@ -32,9 +32,15 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
+  // ============================================================================
+  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   UserProfile? _profile;
   bool _loadingProfile = false;
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -49,6 +55,9 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU HỒ SƠ & VAI TRÒ (DATA FETCHING)
+  // ============================================================================
   void _loadRoleData() {
     if (widget.currentUser != null && widget.currentUser!.role == 'user') {
       _loadProfile();
@@ -67,6 +76,9 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  // ============================================================================
+  // NHÓM 4: TIỆN ÍCH ĐỊNH DẠNG (FORMATTING HELPERS)
+  // ============================================================================
   String _formatBmiCategory(String? cat, double? bmi) {
     if (cat != null) {
       switch (cat.toLowerCase()) {
@@ -98,6 +110,9 @@ class _AccountScreenState extends State<AccountScreen> {
     return DisplayFormat.allergyLabel([a]);
   }
 
+  // ============================================================================
+  // NHÓM 5: CÁC HỘP THOẠI & MODAL SHEET (DIALOGS & MODAL SHEETS)
+  // ============================================================================
   void _openAuthSheet(bool isRegister) {
     showModalBottomSheet(
       context: context,
@@ -305,6 +320,9 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     if (widget.currentUser != null) {
@@ -1219,6 +1237,9 @@ class _AccountScreenState extends State<AccountScreen> {
   );
   }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (SUB-WIDGETS)
+  // ============================================================================
   Widget _buildCheckFeature(String text) {
     return Row(
       children: [

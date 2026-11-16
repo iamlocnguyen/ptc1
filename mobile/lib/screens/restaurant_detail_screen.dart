@@ -32,6 +32,9 @@ class RestaurantDetailScreen extends StatefulWidget {
 }
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with SingleTickerProviderStateMixin {
+  // ============================================================================
+  // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // ============================================================================
   late TabController _tabController;
   late Restaurant _res;
   List<Dish> _dishes = [];
@@ -39,6 +42,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   bool _loading = false;
   bool _isSaved = false;
 
+  // ============================================================================
+  // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
+  // ============================================================================
   @override
   void initState() {
     super.initState();
@@ -65,6 +71,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     _loadDishes();
   }
 
+  // ============================================================================
+  // NHÓM 3: TẢI DỮ LIỆU & LẮNG NGHE SỰ KIỆN (DATA FETCHING & LISTENERS)
+  // ============================================================================
   void _onFavDishesChanged() {
     if (widget.currentUser != null && mounted) {
       _loadFavDishes();
@@ -91,6 +100,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     super.dispose();
   }
 
+  // ============================================================================
+  // NHÓM 4: THAO TÁC YÊU THÍCH (ACTIONS & MUTATIONS)
+  // ============================================================================
   void _toggleSave() async {
     if (widget.currentUser == null) {
       showDialog(
@@ -165,8 +177,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     }
   }
 
+  // ============================================================================
+  // NHÓM 5: TIỆN ÍCH ĐỊNH DẠNG (HELPERS)
+  // ============================================================================
   String _formatCurrency(double price) => DisplayFormat.priceShort(price);
 
+  // ============================================================================
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // ============================================================================
   @override
   Widget build(BuildContext context) {
     final res = _res;
@@ -567,6 +585,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
   }
 
+  // ============================================================================
+  // NHÓM 7: WIDGETS THÀNH PHẦN CON (SUB-WIDGETS & CARDS)
+  // ============================================================================
   Widget _buildTagBadge(IconData icon, String text, Color iconColor, Color bgColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -724,6 +745,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 }
 
+// ============================================================================
+// NHÓM 8: DELEGATE THANH ĐIỀU HƯỚNG TAB (SLIVER APP BAR DELEGATE)
+// ============================================================================
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   final TabBar tabBar;
   _SliverAppBarDelegate(this.tabBar);
