@@ -87,6 +87,24 @@ class ApiService {
     throw Exception(trArgs('err_search_nearby', {'code': res.statusCode}));
   }
 
+  /// Lấy danh sách quán ăn tiền tính toán theo cự ly đi bộ <= 2km quanh 2 trung tâm (HVNN, Ocean Park 1)
+  Future<List<Restaurant>> getPresetHubRestaurants({
+    String? hub,
+    int limit = 100,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final q = hub != null ? '?hub=$hub&limit=$limit' : '?limit=$limit';
+      final uri = Uri.parse('$base/restaurants/presets$q');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+
+    if (res.statusCode == 200) {
+      final List data = jsonDecode(utf8.decode(res.bodyBytes));
+      return data.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
+    }
+    throw Exception(trArgs('err_search_nearby', {'code': res.statusCode}));
+  }
+
   Future<RestaurantRouteData> getRestaurantWalkingRoute({
     required int restaurantId,
     required double userLat,

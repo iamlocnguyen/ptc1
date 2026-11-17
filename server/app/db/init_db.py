@@ -429,6 +429,27 @@ def apply_schema_patches(conn) -> None:
         UPDATE restaurants SET description_en = 'Authentic local dining spot offering signature Vietnamese cuisine.' WHERE (description_en IS NULL OR description_en = '') AND description IS NOT NULL AND description <> '';
     """))
 
+    # --- TASK-057: Bảng precomputed_hub_restaurants lưu trữ quán ăn đi bộ <= 2km quanh 2 trung tâm ---
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS precomputed_hub_restaurants (
+            id SERIAL PRIMARY KEY,
+            hub_code VARCHAR(32) NOT NULL,
+            hub_name VARCHAR(100) NOT NULL,
+            hub_lat DOUBLE PRECISION NOT NULL,
+            hub_lon DOUBLE PRECISION NOT NULL,
+            restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+            walking_distance_m DOUBLE PRECISION NOT NULL,
+            walking_duration_s DOUBLE PRECISION NOT NULL,
+            straight_distance_m DOUBLE PRECISION NOT NULL,
+            rank_order INTEGER NOT NULL DEFAULT 1,
+            is_fallback BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CONSTRAINT uq_precomputed_hub_restaurant UNIQUE (hub_code, restaurant_id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_precomputed_hub_code_rank ON precomputed_hub_restaurants (hub_code, rank_order);
+        CREATE INDEX IF NOT EXISTS ix_precomputed_hub_restaurant_id ON precomputed_hub_restaurants (restaurant_id);
+    """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""
@@ -449,7 +470,9 @@ def init_database() -> None:
             InitialSeedService.seed_initial_data_if_needed(db)
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
+            from server.app.services.hub_precompute_service import HubPrecomputeService
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
             IngredientSeedService.seed_master_ingredients(db)
             RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
+            HubPrecomputeService.sync_hub_presets(db)

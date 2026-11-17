@@ -189,6 +189,9 @@ class NearbyRestaurantResponse(RestaurantResponse):
     distance_meters: float = Field(..., description="Khoảng cách từ người dùng đến quán (mét)")
     applied_radius_km: Optional[float] = Field(None, description="Bán kính thực tế áp dụng (km)")
     is_fallback: Optional[bool] = Field(False, description="Đã kích hoạt tự động mở rộng bán kính khi ít quán hay chưa")
+    hub_code: Optional[str] = Field(None, description="Mã trung tâm (HVNN | OCEAN_PARK_1)")
+    hub_name: Optional[str] = Field(None, description="Tên trung tâm")
+    walking_duration_s: Optional[float] = Field(None, description="Thời gian đi bộ ước tính từ trung tâm (giây)")
 
 
 class DistanceResponse(BaseModel):

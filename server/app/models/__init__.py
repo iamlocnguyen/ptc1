@@ -15,6 +15,7 @@ from server.app.models.option_user import OptionUser
 from server.app.models.weather_category import WeatherCategory
 from server.app.models.seed_meta import SeedMeta
 from server.app.models.notification import Notification
+from server.app.models.hub_preset import PrecomputedHubRestaurant
 
 __all__ = [
     "User",
@@ -33,4 +34,5 @@ __all__ = [
     "WeatherCategory",
     "SeedMeta",
     "Notification",
+    "PrecomputedHubRestaurant",
 ]

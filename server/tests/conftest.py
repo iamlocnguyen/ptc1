@@ -41,7 +41,8 @@ def setup_test_db():
         MealTypeService.seed_default_meal_types(session)
         CategoryService.seed_default_categories(session)
         SeasonService.seed_default_seasons(session)
-        WeatherService.seed_weather_patterns(session)
+        if getattr(settings, "AUTO_SEED_WEATHER_TEST", False):
+            WeatherService.seed_weather_patterns(session)
         session.commit()
     yield
     Base.metadata.drop_all(bind=test_engine)

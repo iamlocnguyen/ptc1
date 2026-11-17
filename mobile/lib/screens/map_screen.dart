@@ -212,8 +212,9 @@ class _MapScreenState extends State<MapScreen> {
         });
       }
     } else {
-      _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
-      // Tự động định vị vị trí thực tế của người dùng (GPS thiết bị / IP trực tuyến)
+      // 1. Mặc định tải và hiển thị ngay các quán tiền tính toán quanh 2 trung tâm (HVNN & Ocean Park 1)
+      _loadPresetHubRestaurants();
+      // 2. Tự động định vị vị trí thực tế của người dùng (GPS thiết bị / IP trực tuyến) ngầm dưới nền
       _detectUserLocation(moveToUser: false);
     }
   }
@@ -324,6 +325,9 @@ class _MapScreenState extends State<MapScreen> {
             if (moveToUser) {
               _mapController.move(targetPos, 15.0);
               _loadNearby(targetPos.latitude, targetPos.longitude);
+            } else {
+              // Định vị GPS ngầm thành công: Dần dần cập nhật hiển thị các quán xung quanh vị trí thực tế của user
+              _loadNearby(targetPos.latitude, targetPos.longitude);
             }
           } else {
             if (moveToUser) {
@@ -405,6 +409,23 @@ class _MapScreenState extends State<MapScreen> {
         });
       }
     } catch (_) {}
+  }
+
+
+  Future<void> _loadPresetHubRestaurants() async {
+    try {
+      final presets = await widget.api.getPresetHubRestaurants(limit: 100);
+      if (mounted && (_userLocation == null || _nearbyRestaurants.isEmpty)) {
+        final giaLamOnly = presets.where((r) => isPointInGiaLam(LatLng(r.latitude, r.longitude))).toList();
+        setState(() {
+          _nearbyRestaurants = giaLamOnly;
+        });
+      }
+    } catch (_) {
+      if (mounted && _nearbyRestaurants.isEmpty) {
+        _loadNearby(_currentCenter.latitude, _currentCenter.longitude);
+      }
+    }
   }
 
 

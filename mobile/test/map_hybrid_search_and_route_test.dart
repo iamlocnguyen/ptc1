@@ -58,6 +58,14 @@ class MockHybridApiService extends ApiService {
   }
 
   @override
+  Future<List<Restaurant>> getPresetHubRestaurants({
+    String? hub,
+    int limit = 100,
+  }) async {
+    return mockRestaurants;
+  }
+
+  @override
   Future<String> reverseMap(double lat, double lon) async {
     reverseMapCalls++;
     return 'Số 10 Đường Trâu Quỳ, Gia Lâm, Hà Nội';

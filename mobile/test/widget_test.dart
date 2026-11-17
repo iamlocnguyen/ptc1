@@ -77,6 +77,41 @@ class FakeApiService extends ApiService {
   }
 
   @override
+  Future<List<Restaurant>> getPresetHubRestaurants({
+    String? hub,
+    int limit = 100,
+  }) async {
+    return [
+      Restaurant(
+        id: 1,
+        name: 'Phở Thìn Lò Đúc',
+        address: '13 Lò Đúc, Hai Bà Trưng, Hà Nội',
+        latitude: 21.0185,
+        longitude: 105.8572,
+        openTime: '06:00',
+        closeTime: '22:00',
+        isActive: true,
+        isSponsor: true,
+        distanceKm: 0.8,
+      ),
+      Restaurant(
+        id: 2,
+        name: 'Bún Chả Đắc Kim',
+        address: '1 Hàng Mành, Hoàn Kiếm, Hà Nội',
+        phone: '0907654321',
+        description: 'Bún chả truyền thống phố cổ',
+        latitude: 21.0325,
+        longitude: 105.8492,
+        openTime: '08:00',
+        closeTime: '21:00',
+        isActive: true,
+        isSponsor: true,
+        distanceKm: 1.2,
+      ),
+    ];
+  }
+
+  @override
   Future<List<GeocodePlace>> searchMap(String query) async {
     return [
       GeocodePlace(
