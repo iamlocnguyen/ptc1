@@ -223,6 +223,22 @@ erDiagram
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo thông báo (UTC, Index)"
     }
+
+    RESTAURANTS ||--o{ PRECOMPUTED_HUB_RESTAURANTS : "located near hub (1-N, cascade delete)"
+    PRECOMPUTED_HUB_RESTAURANTS {
+        int id PK "Khóa chính tự tăng"
+        string hub_code "Mã trung tâm: HVNN, OCEAN_PARK_1 (Index)"
+        string hub_name "Tên trung tâm"
+        float hub_lat "Vĩ độ trung tâm"
+        float hub_lon "Kinh độ trung tâm"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
+        float walking_distance_m "Quãng đường đi bộ OSRM (mét)"
+        float walking_duration_s "Thời gian đi bộ ước tính (giây)"
+        float straight_distance_m "Khoảng cách đường chim bay (mét)"
+        int rank_order "Thứ tự sắp xếp gần nhất (Index)"
+        boolean is_fallback "Đánh dấu tuyến fallback đường thẳng"
+        timestamp created_at "Thời điểm tạo liên kết (UTC)"
+    }
 ```
 </details>
 
@@ -508,6 +524,28 @@ Bảng trung gian (Junction Table) giải quyết quan hệ Nhiều-Nhiều (M:N
 
 - **Ràng buộc duy nhất:** `uq_dish_ingredient`: `UNIQUE (dish_id, ingredient_id)` đảm bảo mỗi món ăn chỉ chứa 1 nguyên liệu cụ thể một lần duy nhất.
 - **Quan hệ:** `dishes ||--o{ dish_ingredients` (1-N) và `ingredients ||--o{ dish_ingredients` (1-N).
+
+### 3.14. Bảng `precomputed_hub_restaurants` (Quán ăn tính sẵn cự ly đi bộ quanh 2 trung tâm)
+Model ORM: `server/app/models/hub_preset.py` (`PrecomputedHubRestaurant`).
+Bảng lưu trữ danh sách các quán ăn có cự ly đi bộ thực tế $\le 2000\text{m}$ (2.0 km) tính từ 2 trung tâm trọng điểm (HVNN và Vinhomes Ocean Park 1) được tiền tính toán qua OSRM Foot Table API để nạp dữ liệu tức thời 0ms khi mở Mobile App:
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính bản ghi |
+| `hub_code` | `VARCHAR(32)` | `NOT NULL`, `INDEX` | Mã định danh trung tâm: `HVNN` hoặc `OCEAN_PARK_1` |
+| `hub_name` | `VARCHAR(100)` | `NOT NULL` | Tên trung tâm ('Học viện Nông nghiệp Việt Nam' / 'Vinhomes Ocean Park 1') |
+| `hub_lat` | `DOUBLE PRECISION` | `NOT NULL` | Vĩ độ của điểm trung tâm |
+| `hub_lon` | `DOUBLE PRECISION` | `NOT NULL` | Kinh độ của điểm trung tâm |
+| `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về `restaurants.id` |
+| `walking_distance_m` | `DOUBLE PRECISION` | `NOT NULL` | Quãng đường đi bộ thực tế OSRM Foot Routing (mét, $\le 2000\text{m}$) |
+| `walking_duration_s` | `DOUBLE PRECISION` | `NOT NULL` | Thời gian đi bộ ước tính (giây) |
+| `straight_distance_m` | `DOUBLE PRECISION` | `NOT NULL` | Khoảng cách đường chim bay Haversine (mét) |
+| `rank_order` | `INTEGER` | `NOT NULL`, Default: `1`, `INDEX` | Thứ tự ưu tiên sắp xếp tăng dần theo khoảng cách |
+| `is_fallback` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Cờ đánh dấu tuyến ước lượng dự phòng khi OSRM bận |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tính toán & lưu trữ (UTC) |
+
+- **Ràng buộc duy nhất:** `uq_precomputed_hub_restaurant`: `UNIQUE (hub_code, restaurant_id)`.
+- **Quan hệ:** `restaurants ||--o{ precomputed_hub_restaurants` (1-N).
 
 ---
 

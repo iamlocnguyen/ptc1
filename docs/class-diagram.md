@@ -184,6 +184,21 @@ classDiagram
         +datetime created_at
     }
 
+    class PrecomputedHubRestaurant {
+        +int id
+        +str hub_code
+        +str hub_name
+        +float hub_lat
+        +float hub_lon
+        +int restaurant_id
+        +float walking_distance_m
+        +float walking_duration_s
+        +float straight_distance_m
+        +int rank_order
+        +bool is_fallback
+        +datetime created_at
+    }
+
     class RoleLoginResponse {
         +str message
         +str role
@@ -337,6 +352,12 @@ classDiagram
         +get_weather_list(db) List~Weather~
     }
 
+    class HubPrecomputeService {
+        +sync_hub_presets(db, force, max_walking_distance_m) Dict
+        +get_preset_restaurants(db, hub_code, limit) List~dict~
+        -_fetch_osrm_table_chunk(hub_lat, hub_lon, destinations, timeout) List
+    }
+
     BaseModelMixin <|-- Restaurant : inherits
     BaseModelMixin <|-- Category : inherits
     BaseModelMixin <|-- Dish : inherits
@@ -349,6 +370,7 @@ classDiagram
     Category "1" *-- "0..*" OptionUser : toggled
     Weather "1" *-- "0..*" WeatherCategory : maps
     Category "1" *-- "0..*" WeatherCategory : suggested
+    Restaurant "1" *-- "0..*" PrecomputedHubRestaurant : presets
 
     UserService ..> User : operates
     UserService ..> RoleLoginResponse : returns
@@ -358,6 +380,7 @@ classDiagram
     RestaurantService ..> RestaurantCreate : accepts
     RestaurantService ..> RestaurantResponse : returns
     DishService ..> Dish : operates
+    HubPrecomputeService ..> PrecomputedHubRestaurant : operates
     DishService ..> Category : checks
     DishService ..> DishCreate : accepts
     DishService ..> DishResponse : returns
