@@ -224,6 +224,12 @@ void main() {
 
     final api = LanguageTestMockApiService();
     AppLanguage.instance.setLocale(const Locale('en'));
+    SearchHistoryManager.clear();
+    SearchHistoryManager.add('Phở');
+    SearchHistoryManager.add('Bún bò');
+    SearchHistoryManager.add('Cơm tấm');
+    SearchHistoryManager.add('Lẩu');
+    SearchHistoryManager.add('Cà phê');
 
     // 1. SearchScreen
     await tester.pumpWidget(MaterialApp(

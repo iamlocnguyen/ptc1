@@ -64,8 +64,9 @@ class _MapScreenState extends State<MapScreen> {
   );
 
 
-  // 1.2 Viewport, Tâm bản đồ & Bán kính tìm kiếm
-  LatLng _currentCenter = const LatLng(21.0046, 105.9387); // Mặc định HVNN Gia Lâm
+  // 1.2 Viewport, Tâm bản đồ & Bán kính tìm kiếm (Mặc định Giảng đường ND: 21.00625592917445, 105.93236514421855)
+  static const LatLng _defaultLocationNguyenDang = LatLng(21.00625592917445, 105.93236514421855);
+  LatLng _currentCenter = _defaultLocationNguyenDang;
   LatLng? _pinnedLocation;
   double _radiusKm = 2.0; // Bán kính mặc định 2km
 
@@ -349,17 +350,41 @@ class _MapScreenState extends State<MapScreen> {
           }
         }).catchError((_) {});
       } else {
-        if (mounted && moveToUser) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(tr('gps_permission_browser')),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+        // Không có quyền GPS: Dùng toạ độ Giảng đường ND làm vị trí người dùng
+        const fallbackPos = _defaultLocationNguyenDang;
+        const fallbackName = 'Giảng đường Nguyễn Đăng';
+        if (mounted) {
+          setState(() {
+            _userLocation = fallbackPos;
+            _userLocationName = fallbackName;
+            if (moveToUser) {
+              _currentCenter = fallbackPos;
+              _pinnedLocation = fallbackPos;
+              _searchCtrl.text = fallbackName;
+              _selectedRestaurant = null;
+            }
+          });
+
+          if (moveToUser) {
+            _mapController.move(fallbackPos, 15.0);
+            _loadNearby(fallbackPos.latitude, fallbackPos.longitude);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(tr('gps_permission_browser')),
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
         }
       }
     } catch (_) {
-      // Giữ nguyên toạ độ hiện tại, không gán cứng
+      // Nếu có lỗi bất ngờ, gán toạ độ Giảng đường ND nếu chưa có vị trí
+      if (mounted && _userLocation == null) {
+        setState(() {
+          _userLocation = _defaultLocationNguyenDang;
+          _userLocationName = 'Giảng đường Nguyễn Đăng';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -556,9 +581,9 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
 
-    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng vị trí trung tâm mặc định tại Gia Lâm
+    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng toạ độ Giảng đường ND mặc định
     if (startPos == null) {
-      const defaultOrigin1 = LatLng(21.0046, 105.9387); // HVNN Gia Lâm
+      const defaultOrigin1 = _defaultLocationNguyenDang; // Giảng đường ND
       final d1 = const Distance().as(LengthUnit.Meter, defaultOrigin1, LatLng(r.latitude, r.longitude));
       if (d1 >= 20) {
         startPos = defaultOrigin1;
@@ -898,8 +923,8 @@ class _MapScreenState extends State<MapScreen> {
     final pinW = isSelected ? 34.0 : (r.isSponsor ? 28.0 : 26.0);
     final pinH = isSelected ? 42.0 : (r.isSponsor ? 35.0 : 33.0);
     final totalW = isSelected ? 120.0 : (showLabel ? 96.0 : pinW);
-    // Khi hiện tên + đánh giá, phần nhãn chiếm ~30px chiều cao, khoảng cách 3px
-    final totalH = showLabel ? (pinH + 31.0) : pinH;
+    // Khi hiện tên + đánh giá, phần nhãn chiếm ~30-34px chiều cao, khoảng cách 3px
+    final totalH = showLabel ? (pinH + 36.0) : pinH;
     // Căn chuẩn đỉnh nhọn của ghim chạm chính xác tuyệt đối vào tọa độ địa lý
     final alignY = 1.0 - (2.0 * pinH / totalH);
 
@@ -1078,6 +1103,16 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
+  double _getZoomForRadius(double radiusKm) {
+    if (radiusKm <= 1.0) return 15.5;
+    if (radiusKm <= 2.0) return 14.5;
+    if (radiusKm <= 3.0) return 14.0;
+    if (radiusKm <= 5.0) return 13.2;
+    if (radiusKm <= 8.0) return 12.5;
+    if (radiusKm <= 12.0) return 11.8;
+    return 11.0;
+  }
+
   void _showRadiusPicker() {
     showModalBottomSheet(
       context: context,
@@ -1111,11 +1146,6 @@ class _MapScreenState extends State<MapScreen> {
                   setSheetState(() => _radiusKm = val);
                   setState(() => _radiusKm = val);
                 },
-                onChangeEnd: (val) {
-                  if (_pinnedLocation != null) {
-                    _loadNearby(_pinnedLocation!.latitude, _pinnedLocation!.longitude);
-                  }
-                },
               ),
               const SizedBox(height: 12),
               SizedBox(
@@ -1127,8 +1157,20 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                   onPressed: () {
                     Navigator.pop(ctx);
-                    if (_pinnedLocation != null) {
-                      _loadNearby(_pinnedLocation!.latitude, _pinnedLocation!.longitude);
+                    final target = _userLocation ?? _defaultLocationNguyenDang;
+                    final zoom = _getZoomForRadius(_radiusKm);
+                    setState(() {
+                      _currentCenter = target;
+                      _pinnedLocation = target;
+                      if (_userLocationName != null && _userLocationName!.isNotEmpty) {
+                        _searchCtrl.text = _userLocationName!;
+                      }
+                      _selectedRestaurant = null;
+                    });
+                    _mapController.move(target, zoom);
+                    _loadNearby(target.latitude, target.longitude);
+                    if (_userLocation == null && !_detectingLocation) {
+                      _detectUserLocation(moveToUser: true);
                     }
                   },
                   child: Text(tr('btn_apply')),
@@ -1739,7 +1781,7 @@ class _MapScreenState extends State<MapScreen> {
                         if (_userLocation != null) {
                           _mapController.move(_userLocation!, 15.0);
                         }
-                        _detectUserLocation(moveToUser: false);
+                        _detectUserLocation(moveToUser: true);
                       },
                       child: Center(
                         child: _detectingLocation

@@ -73,6 +73,10 @@ class _SearchScreenState extends State<SearchScreen> {
     _currentQuery = widget.initialQuery ?? '';
     _searchController = TextEditingController(text: _currentQuery);
 
+    SearchHistoryManager.init().then((_) {
+      if (mounted) setState(() {});
+    });
+
     if (widget.initialRestaurants != null && widget.initialRestaurants!.isNotEmpty) {
       _allRestaurants = List.from(widget.initialRestaurants!);
       if (_currentQuery.trim().isNotEmpty) {

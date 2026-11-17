@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app.dart';
 import 'services/preference_tracker.dart';
+import 'widgets/search_history_block.dart';
 
 // Tái xuất (re-export) toàn bộ module để đảm bảo tương thích ngược 100%
 export 'app.dart';
@@ -30,5 +31,6 @@ export 'widgets/restaurant_menu_widget.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PreferenceTracker.instance.init();
+  await SearchHistoryManager.init();
   runApp(const Ptc1App());
 }

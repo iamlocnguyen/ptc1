@@ -171,14 +171,14 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _getRestaurantDistance(Restaurant r) {
     if (r.distanceKm != null) return r.distanceKm;
     if (r.latitude == 0.0 && r.longitude == 0.0) return null;
-    final lat = _userLat ?? 21.0046;
-    final lon = _userLon ?? 105.9387;
+    final lat = _userLat ?? 21.00625592917445;
+    final lon = _userLon ?? 105.93236514421855;
     return _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
   }
 
   List<Restaurant> _applyDistances(List<Restaurant> list, double? userLat, double? userLon) {
-    final lat = userLat ?? 21.0046;
-    final lon = userLon ?? 105.9387;
+    final lat = userLat ?? 21.00625592917445;
+    final lon = userLon ?? 105.93236514421855;
     return list.map((r) {
       if (r.latitude == 0.0 && r.longitude == 0.0) return r;
       final distKm = _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
@@ -222,8 +222,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final w = await widget.api.getCurrentWeather(
-        lat: _userLat ?? 21.0046,
-        lon: _userLon ?? 105.9387,
+        lat: _userLat ?? 21.00625592917445,
+        lon: _userLon ?? 105.93236514421855,
       );
       if (mounted) {
         setState(() => _currentWeather = w);

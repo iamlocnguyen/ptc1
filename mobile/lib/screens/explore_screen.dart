@@ -85,8 +85,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
     } catch (_) {}
 
-    final lat = _userLat ?? 21.0046;
-    final lon = _userLon ?? 105.9387;
+    final lat = _userLat ?? 21.00625592917445;
+    final lon = _userLon ?? 105.93236514421855;
 
     // Tối ưu tốc độ tải trang: Khởi chạy song song tải Thời tiết và Hồ sơ thể trạng
     try {
@@ -187,8 +187,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       barrierColor: Colors.black.withOpacity(0.55),
       builder: (ctx) => _GachaLuckyDialog(
         api: widget.api,
-        userLat: _userLat ?? 21.0046,
-        userLon: _userLon ?? 105.9387,
+        userLat: _userLat ?? 21.00625592917445,
+        userLon: _userLon ?? 105.93236514421855,
         userId: widget.currentUser?.id,
         temp: _currentWeather?.temperature,
         onViewMenu: (res) {
