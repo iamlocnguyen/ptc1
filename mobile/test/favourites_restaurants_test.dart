@@ -70,15 +70,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Mặc định ở Tab Món ăn: hiển thị 0 món
-    expect(find.text('0 món'), findsOneWidget);
-
     // Chuyển sang Tab Quán ăn
     await tester.tap(find.text('Quán ăn'));
     await tester.pumpAndSettle();
-
-    // Huy hiệu trên đầu phải cập nhật thành "1 Quán ăn"
-    expect(find.text('1 Quán ăn'), findsOneWidget);
 
     // Tên quán ăn yêu thích phải hiển thị trên màn hình
     expect(find.text('Nhà Hàng Phố Nướng Trâu Quỳ'), findsOneWidget);
@@ -92,7 +86,6 @@ void main() {
 
     // Sau khi xóa, hiển thị trạng thái rỗng
     expect(find.text('Chưa có quán ăn yêu thích'), findsOneWidget);
-    expect(find.text('0 Quán ăn'), findsOneWidget);
   });
 
   testWidgets('FavouritesScreen hiển thị món ăn yêu thích và xóa món thành công', (tester) async {
@@ -138,8 +131,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Huy hiệu hiển thị 1 món
-    expect(find.text('1 món'), findsOneWidget);
+    // Món ăn yêu thích hiển thị trên màn hình
     expect(find.text('Sườn non heo rim mắm tỏi đậm đà'), findsOneWidget);
 
     // Bấm nút xóa món yêu thích (icon favorite_rounded màu đỏ trên card món)
@@ -148,8 +140,7 @@ void main() {
     await tester.tap(removeHeart.first);
     await tester.pumpAndSettle();
 
-    // Sau khi xóa, hiển thị 0 món
-    expect(find.text('0 món'), findsOneWidget);
+    // Sau khi xóa, hiển thị trạng thái rỗng
     expect(find.text('Chưa có món yêu thích nào'), findsOneWidget);
   });
 }

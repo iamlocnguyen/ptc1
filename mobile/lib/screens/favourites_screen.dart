@@ -250,37 +250,14 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           controller: widget.scrollController,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            // 1. TIÊU ĐỀ DUY NHẤT: "Yêu thích" + badge đếm số lượng
-            
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  tr('my_favourites'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: kTextDark,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: kPrimarySoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _selectedTabIndex == 0
-                        ? '${_favourites.length} ${tr('dishes_count')}'
-                        : '${_favRestaurants.length} ${tr('tab_restaurants')}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: kPrimary,
-                    ),
-                  ),
-                ),
-              ],
+            // 1. TIÊU ĐỀ: "Yêu thích"
+            Text(
+              tr('my_favourites'),
+              style: GoogleFonts.nunito(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: kTextDark,
+              ),
             ),
 
             const SizedBox(height: 14),

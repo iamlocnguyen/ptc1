@@ -153,10 +153,10 @@ cd ..
 
 ### 1-Click Launcher (Chạy toàn bộ hệ thống)
 
-Nhấp đúp vào file **`CHAY_TAT_CA.bat`** tại thư mục gốc. Script sẽ mở 3 cửa sổ console độc lập và khởi chạy đồng thời:
-1. **Backend FastAPI:** `http://localhost:8001`
-2. **Web Admin Dashboard:** `http://localhost:5174`
-3. **Mobile Client (Bản Web Chrome preview):** `http://localhost:3000`
+Nhấp đúp vào file **`CHAY_TAT_CA.bat`** tại thư mục gốc. Hệ thống sẽ mở **đúng 1 cửa sổ Windows Terminal duy nhất gồm 3 Tab** riêng biệt:
+1. **Tab 1 - `Backend FastAPI (8001)`:** `http://localhost:8001`
+2. **Tab 2 - `Web Client (5174)`:** `http://localhost:5174` (Vue 3 + Vite)
+3. **Tab 3 - `Mobile App (3000)`:** `http://localhost:3000` (Flutter Web preview, bấm phím `r` để Hot Reload)
 
 > 💡 **Cơ chế Tự Động Nạp Dữ Liệu (Auto-Seed):** Ngay khi Backend khởi động lần đầu, hệ thống tự động khởi tạo bảng, migration schema và nạp sẵn toàn bộ dữ liệu mẫu (204 quán ăn Gia Lâm, 775 món ăn, 4 mùa MM-DD, dữ liệu thời tiết và các tài khoản mặc định).
 
