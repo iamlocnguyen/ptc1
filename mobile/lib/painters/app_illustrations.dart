@@ -683,8 +683,7 @@ class _HomeHeaderScenicBackgroundState extends State<HomeHeaderScenicBackground>
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       final assets = manifest.listAssets();
       final hasAsset = assets.contains('assets/images/home_header_bg.png') ||
-          assets.contains('assets/images/home_header_bg.jpg') ||
-          assets.contains('assets/images/header_city_bg.png');
+          assets.contains('assets/images/home_header_bg.jpg');
       if (mounted && _hasCustomAsset != hasAsset) {
         setState(() {
           _hasCustomAsset = hasAsset;

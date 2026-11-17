@@ -94,12 +94,12 @@ class WeatherService:
     @staticmethod
     def get_weather_flat_json_path() -> Path:
         """Lấy đường dẫn tệp JSON chứa 96,000 mẫu thời tiết phẳng theo giờ (không chứa date)."""
-        root_json = Path(__file__).resolve().parents[3] / "weather_4000_mau_so_flat_hourly.json"
-        if root_json.exists():
-            return root_json
         scripts_json = Path(__file__).resolve().parents[3] / "scripts" / "weather_4000_mau_so_flat_hourly.json"
         if scripts_json.exists():
             return scripts_json
+        root_json = Path(__file__).resolve().parents[3] / "weather_4000_mau_so_flat_hourly.json"
+        if root_json.exists():
+            return root_json
         return WeatherService.get_weather_json_path()
 
     @staticmethod
@@ -108,10 +108,10 @@ class WeatherService:
         json_4000 = Path(__file__).resolve().parents[3] / "scripts" / "weather_4000_mau_so_2000_2025.json"
         if json_4000.exists():
             return json_4000
-        root_json = Path(__file__).resolve().parents[3] / "weather_4000_mau_so_2000_2025.json"
-        if root_json.exists():
-            return root_json
-        return Path(__file__).resolve().parents[3] / "scripts" / "weather_400_mau_so_2000_2025.json"
+        sample_json = Path(__file__).resolve().parents[3] / "scripts" / "weather_400_mau_so_2000_2025.json"
+        if sample_json.exists():
+            return sample_json
+        return Path(__file__).resolve().parents[3] / "weather_4000_mau_so_2000_2025.json"
 
     @staticmethod
     def seed_weather_patterns(db: Session, force: bool = False) -> int:
