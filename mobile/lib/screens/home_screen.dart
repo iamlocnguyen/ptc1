@@ -371,6 +371,17 @@ class _HomeScreenState extends State<HomeScreen> {
           width: width,
           height: height,
           fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return Container(
+              width: width,
+              height: height,
+              color: const Color(0xFFF1F5F9),
+              child: const Center(
+                child: Icon(Icons.restaurant_rounded, color: Color(0xFFCBD5E1), size: 24),
+              ),
+            );
+          },
           errorBuilder: (_, __, ___) => _buildFallbackFoodImage(width, height, clipRadius),
         ),
       );
@@ -880,79 +891,56 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                                            // 6. QUÁN NỔI BẬT [Hot] + [Xem thêm >]
+                                            // 6. QUÁN NỔI BẬT [Hot]
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                tr('hot_places'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: kBadgeRed,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                          tr('badge_hot'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                          Text(
+                            tr('hot_places'),
+                            style: GoogleFonts.nunito(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
+                            ),
                           ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: kBadgeRed,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              tr('badge_hot'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Horizontal Cards: Danh sách Quán Nổi Bật Hot Thực Tế (Screen 2 Mockup)
+                      SizedBox(
+                        height: 205,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          cacheExtent: 600,
+                          itemCount: hotList.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (context, idx) {
+                            final card = _buildHotCard(hotList[idx]);
+                            if (showSkeleton) {
+                              return card
+                                  .animate()
+                                  .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(0.6));
+                            }
+                            return card;
+                          },
                         ),
                       ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: widget.onNavigateToExplore,
-                    child: Row(
-                      children: [
-                        Text(
-                          tr('see_more'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: kPrimaryTeal,
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right, size: 18, color: kPrimaryTeal),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Horizontal Cards: Danh sách Quán Nổi Bật Hot Thực Tế (Screen 2 Mockup)
-              SizedBox(
-                height: 205,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: hotList.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, idx) {
-                    final card = _buildHotCard(hotList[idx]);
-                    if (showSkeleton) {
-                      return card
-                          .animate()
-                          .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(0.6));
-                    }
-                    return card
-                        .animate(delay: (idx * 50).ms)
-                        .fadeIn(duration: 250.ms)
-                        .slideX(begin: 0.08, end: 0, curve: Curves.easeOutCubic);
-                  },
-                ),
-              ),
               const SizedBox(height: 24),
 
               // 7. TOÀN BỘ QUÁN ĂN (Hiển thị số lượng gọn gàng + Xem thêm / Thu gọn)
