@@ -38,12 +38,17 @@ class _AuthFormModalState extends State<AuthFormModal> {
   final _phoneCtrl = TextEditingController();
   final _confirmPasswordCtrl = TextEditingController();
 
+  final _nameFocusNode = FocusNode();
+  final _emailFocusNode = FocusNode();
+  final _phoneFocusNode = FocusNode();
+
   bool _loading = false;
   String? _generalError;
+  String? _nameError;
   String? _emailError;
+  String? _phoneError;
   String? _passwordError;
   String? _confirmPasswordError;
-  String? _phoneError;
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -57,10 +62,45 @@ class _AuthFormModalState extends State<AuthFormModal> {
   void initState() {
     super.initState();
     _isRegister = widget.initialRegister;
+
+    _nameFocusNode.addListener(() {
+      if (!_nameFocusNode.hasFocus) {
+        final name = _nameCtrl.text.trim();
+        if (_isRegister && name.isEmpty) {
+          if (mounted) setState(() => _nameError = tr('err_fullname_empty'));
+        }
+      }
+    });
+
+    _emailFocusNode.addListener(() {
+      if (!_emailFocusNode.hasFocus) {
+        final email = _emailCtrl.text.trim();
+        if (email.isNotEmpty && !_isEmailValid(email)) {
+          if (mounted) setState(() => _emailError = tr('err_email_invalid'));
+        }
+      }
+    });
+
+    _phoneFocusNode.addListener(() {
+      if (!_phoneFocusNode.hasFocus) {
+        final phone = _phoneCtrl.text.trim();
+        if (_isRegister && phone.isEmpty) {
+          if (mounted) setState(() => _phoneError = tr('err_phone_empty'));
+        } else if (phone.isNotEmpty) {
+          final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
+          if (!phoneRegex.hasMatch(phone)) {
+            if (mounted) setState(() => _phoneError = tr('err_phone_invalid'));
+          }
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _nameFocusNode.dispose();
+    _emailFocusNode.dispose();
+    _phoneFocusNode.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     _nameCtrl.dispose();
@@ -80,61 +120,61 @@ class _AuthFormModalState extends State<AuthFormModal> {
     final email = _emailCtrl.text.trim();
     final pwd = _passwordCtrl.text;
 
-    if (email.isEmpty || pwd.isEmpty) {
-      setState(() {
-        _emailError = email.isEmpty ? tr('err_email_empty') : null;
-        _passwordError = pwd.isEmpty ? tr('err_pwd_empty') : null;
-        _generalError = tr('err_fill_email_pwd');
-      });
-      return;
+    String? nameErr;
+    String? emailErr;
+    if (email.isEmpty) {
+      emailErr = tr('err_email_empty');
+    } else if (!_isEmailValid(email)) {
+      emailErr = tr('err_email_invalid');
     }
 
-    if (!_isEmailValid(email)) {
-      setState(() {
-        _emailError = tr('err_email_invalid');
-        _generalError = tr('err_email_invalid');
-      });
-      return;
+    String? pwdErr;
+    if (pwd.isEmpty) {
+      pwdErr = tr('err_pwd_empty');
+    } else if (pwd.length < 6) {
+      pwdErr = tr('err_pwd_min');
     }
 
-    if (pwd.length < 6) {
-      setState(() {
-        _passwordError = tr('err_pwd_min');
-        _generalError = tr('err_pwd_min');
-      });
-      return;
-    }
-
+    String? confirmPwdErr;
+    String? phoneErr;
     if (_isRegister) {
-      final confirmPwd = _confirmPasswordCtrl.text;
-      if (confirmPwd.isEmpty) {
-        setState(() {
-          _confirmPasswordError = tr('err_confirm_pwd_empty');
-          _generalError = tr('err_confirm_pwd_empty');
-        });
-        return;
-      } else if (confirmPwd != pwd) {
-        setState(() {
-          _confirmPasswordError = tr('err_confirm_pwd_mismatch');
-          _generalError = tr('err_confirm_pwd_mismatch');
-        });
-        return;
+      final name = _nameCtrl.text.trim();
+      if (name.isEmpty) {
+        nameErr = tr('err_fullname_empty');
       }
 
       final phone = _phoneCtrl.text.trim();
-      if (phone.isNotEmpty) {
+      if (phone.isEmpty) {
+        phoneErr = tr('err_phone_empty');
+      } else {
         final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
         if (!phoneRegex.hasMatch(phone)) {
-          setState(() {
-            _phoneError = tr('err_phone_invalid');
-            _generalError = tr('err_phone_invalid');
-          });
-          return;
+          phoneErr = tr('err_phone_invalid');
         }
+      }
+
+      final confirmPwd = _confirmPasswordCtrl.text;
+      if (confirmPwd.isEmpty) {
+        confirmPwdErr = tr('err_confirm_pwd_empty');
+      } else if (confirmPwd != pwd) {
+        confirmPwdErr = tr('err_confirm_pwd_mismatch');
       }
     }
 
+    if (nameErr != null || emailErr != null || pwdErr != null || confirmPwdErr != null || phoneErr != null) {
+      setState(() {
+        _nameError = nameErr;
+        _emailError = emailErr;
+        _passwordError = pwdErr;
+        _confirmPasswordError = confirmPwdErr;
+        _phoneError = phoneErr;
+        _generalError = null;
+      });
+      return;
+    }
+
     setState(() {
+      _nameError = null;
       _emailError = null;
       _passwordError = null;
       _confirmPasswordError = null;
@@ -310,6 +350,11 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             setState(() {
                               _isRegister = false;
                               _generalError = null;
+                              _nameError = null;
+                              _emailError = null;
+                              _phoneError = null;
+                              _passwordError = null;
+                              _confirmPasswordError = null;
                             });
                           }
                         },
@@ -347,6 +392,11 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             setState(() {
                               _isRegister = true;
                               _generalError = null;
+                              _nameError = null;
+                              _emailError = null;
+                              _phoneError = null;
+                              _passwordError = null;
+                              _confirmPasswordError = null;
                             });
                           }
                         },
@@ -535,9 +585,19 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 6),
                       _AuthInputField(
                         controller: _nameCtrl,
+                        focusNode: _nameFocusNode,
                         hintText: tr('sample_fullname_hint'),
                         prefixIcon: Icons.person_outline_rounded,
+                        hasError: _nameError != null,
+                        onChanged: (val) {
+                          if (_nameError != null) setState(() => _nameError = null);
+                          setState(() {});
+                        },
                       ),
+                      if (_nameError != null) ...[
+                        const SizedBox(height: 4),
+                        Text(_nameError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                      ],
                       const SizedBox(height: 12),
                     ],
 
@@ -555,12 +615,16 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     const SizedBox(height: 6),
                     _AuthInputField(
                       controller: _emailCtrl,
+                      focusNode: _emailFocusNode,
                       hintText: 'hoangminh.ptc1@gmail.com',
                       prefixIcon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.emailAddress,
                       hasError: _emailError != null,
                       onChanged: (val) {
-                        if (_emailError != null) setState(() => _emailError = null);
+                        final trimmed = val.trim();
+                        if (_isEmailValid(trimmed) || (trimmed.isNotEmpty && _emailError == tr('err_email_empty'))) {
+                          if (_emailError != null) setState(() => _emailError = null);
+                        }
                         setState(() {});
                       },
                       suffix: _isEmailValid(_emailCtrl.text.trim())
@@ -570,20 +634,6 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     if (_emailError != null) ...[
                       const SizedBox(height: 4),
                       Text(_emailError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
-                    ] else if (_isRegister && _isEmailValid(_emailCtrl.text.trim())) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.check_circle_outline_rounded, size: 13, color: Color(0xFF16A34A)),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              tr('email_valid_hint'),
-                              style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF16A34A), fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                     const SizedBox(height: 12),
 
@@ -602,6 +652,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 6),
                       _AuthInputField(
                         controller: _phoneCtrl,
+                        focusNode: _phoneFocusNode,
                         hintText: '0984 215 678',
                         prefixIcon: Icons.phone_android_rounded,
                         keyboardType: TextInputType.phone,
@@ -677,33 +728,101 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     if (_isRegister) ...[
                       const SizedBox(height: 8),
                       Row(
-                        children: List.generate(4, (i) {
-                          final strong = _passwordCtrl.text.length >= (i + 1) * 2;
+                        children: List.generate(5, (i) {
+                          final pwd = _passwordCtrl.text;
+                          final hasMinLength = pwd.length > 6;
+                          final hasLowercase = RegExp(r'[a-z]').hasMatch(pwd);
+                          final hasUppercase = RegExp(r'[A-Z]').hasMatch(pwd);
+                          final hasDigit = RegExp(r'[0-9]').hasMatch(pwd);
+                          final hasSpecialChar = RegExp(r'[!@#%^&*(),.?":{}|<>\-_=+[\]\\;/`~]').hasMatch(pwd) || pwd.contains(String.fromCharCode(36));
+
+                          int score = 0;
+                          if (hasMinLength) score++;
+                          if (hasLowercase) score++;
+                          if (hasUppercase) score++;
+                          if (hasDigit) score++;
+                          if (hasSpecialChar) score++;
+
+                          final active = score > i;
+                          Color barColor = const Color(0xFFCBD5E1);
+                          if (active) {
+                            if (score >= 5) {
+                              barColor = const Color(0xFF15803D);
+                            } else if (score == 4) {
+                              barColor = const Color(0xFF16A34A);
+                            } else if (score == 3) {
+                              barColor = const Color(0xFFF59E0B);
+                            } else {
+                              barColor = const Color(0xFFEF4444);
+                            }
+                          }
                           return Expanded(
                             child: Container(
                               height: 4,
-                              margin: EdgeInsets.only(right: i < 3 ? 4 : 0),
+                              margin: EdgeInsets.only(right: i < 4 ? 4 : 0),
                               decoration: BoxDecoration(
-                                color: strong ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+                                color: barColor,
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
                           );
                         }),
                       ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Text(tr('pwd_strength_label'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
-                          const Icon(Icons.shield_rounded, size: 12, color: Color(0xFF16A34A)),
-                          const SizedBox(width: 3),
-                          Text(
-                            _passwordCtrl.text.length >= 8
-                                ? tr('pwd_very_strong')
-                                : (_passwordCtrl.text.length >= 6 ? tr('pwd_good') : tr('pwd_short')),
-                            style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF166534), fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                      const SizedBox(height: 6),
+                      Builder(
+                        builder: (context) {
+                          final pwd = _passwordCtrl.text;
+                          final hasMinLength = pwd.length > 6;
+                          final hasLowercase = RegExp(r'[a-z]').hasMatch(pwd);
+                          final hasUppercase = RegExp(r'[A-Z]').hasMatch(pwd);
+                          final hasDigit = RegExp(r'[0-9]').hasMatch(pwd);
+                          final hasSpecialChar = RegExp(r'[!@#%^&*(),.?":{}|<>\-_=+[\]\\;/`~]').hasMatch(pwd) || pwd.contains(String.fromCharCode(36));
+
+                          int score = 0;
+                          if (hasMinLength) score++;
+                          if (hasLowercase) score++;
+                          if (hasUppercase) score++;
+                          if (hasDigit) score++;
+                          if (hasSpecialChar) score++;
+
+                          Color strengthColor;
+                          String strengthText;
+                          IconData strengthIcon;
+
+                          if (pwd.isEmpty) {
+                            strengthColor = const Color(0xFF64748B);
+                            strengthText = tr('pwd_short');
+                            strengthIcon = Icons.shield_outlined;
+                          } else if (score >= 5) {
+                            strengthColor = const Color(0xFF15803D);
+                            strengthText = tr('pwd_very_strong');
+                            strengthIcon = Icons.shield_rounded;
+                          } else if (score == 4) {
+                            strengthColor = const Color(0xFF16A34A);
+                            strengthText = tr('pwd_good');
+                            strengthIcon = Icons.shield_rounded;
+                          } else if (score == 3) {
+                            strengthColor = const Color(0xFFD97706);
+                            strengthText = tr('pwd_medium');
+                            strengthIcon = Icons.shield_outlined;
+                          } else {
+                            strengthColor = const Color(0xFFDC2626);
+                            strengthText = pwd.length <= 6 ? tr('pwd_short') : tr('pwd_weak');
+                            strengthIcon = Icons.shield_outlined;
+                          }
+
+                          return Row(
+                            children: [
+                              Text(tr('pwd_strength_label'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
+                              Icon(strengthIcon, size: 12.5, color: strengthColor),
+                              const SizedBox(width: 4),
+                              Text(
+                                strengthText,
+                                style: GoogleFonts.nunito(fontSize: 11.5, color: strengthColor, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
 
@@ -752,60 +871,37 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       if (_confirmPasswordError != null) ...[
                         const SizedBox(height: 4),
                         Text(_confirmPasswordError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
-                      ] else if (_confirmPasswordCtrl.text.isNotEmpty && _confirmPasswordCtrl.text == _passwordCtrl.text) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.check, size: 13, color: Color(0xFF16A34A)),
-                            const SizedBox(width: 4),
-                            Text(tr('pwd_match_ok'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF16A34A), fontWeight: FontWeight.w600)),
-                          ],
-                        ),
                       ],
                     ],
                     const SizedBox(height: 12),
 
                     // F. Tùy chọn Ghi nhớ / Điều khoản
                     if (!_isRegister)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          InkWell(
-                            onTap: () => setState(() => _rememberLogin = !_rememberLogin),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 18,
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    color: _rememberLogin ? const Color(0xFF064E3B) : Colors.white,
-                                    borderRadius: BorderRadius.circular(5),
-                                    border: Border.all(color: _rememberLogin ? const Color(0xFF064E3B) : const Color(0xFFCBD5E1)),
-                                  ),
-                                  child: _rememberLogin
-                                      ? const Icon(Icons.check, size: 13, color: Colors.white)
-                                      : null,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  tr('remember_login'),
-                                  style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            children: [
-                              const Icon(Icons.lock_outline_rounded, size: 14, color: Color(0xFF0D9488)),
-                              const SizedBox(width: 4),
-                              Text(
-                                tr('safe_session_7d'),
-                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF0D9488)),
+                      InkWell(
+                        onTap: () => setState(() => _rememberLogin = !_rememberLogin),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: _rememberLogin ? const Color(0xFF064E3B) : Colors.white,
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: _rememberLogin ? const Color(0xFF064E3B) : const Color(0xFFCBD5E1)),
                               ),
-                            ],
-                          ),
-                        ],
+                              child: _rememberLogin
+                                  ? const Icon(Icons.check, size: 13, color: Colors.white)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              tr('remember_login'),
+                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                            ),
+                          ],
+                        ),
                       )
                     else
                       InkWell(
@@ -911,6 +1007,7 @@ class _AuthInputField extends StatefulWidget {
   final bool hasError;
   final ValueChanged<String>? onChanged;
   final Widget? suffix;
+  final FocusNode? focusNode;
 
   const _AuthInputField({
     required this.controller,
@@ -921,6 +1018,7 @@ class _AuthInputField extends StatefulWidget {
     this.hasError = false,
     this.onChanged,
     this.suffix,
+    this.focusNode,
   });
 
   @override
@@ -928,25 +1026,29 @@ class _AuthInputField extends StatefulWidget {
 }
 
 class _AuthInputFieldState extends State<_AuthInputField> {
-  final FocusNode _focusNode = FocusNode();
+  FocusNode? _internalFocusNode;
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? (_internalFocusNode ??= FocusNode());
 
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _effectiveFocusNode.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _effectiveFocusNode.removeListener(_onFocusChange);
+    _internalFocusNode?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isFocused = _focusNode.hasFocus;
+    final isFocused = _effectiveFocusNode.hasFocus;
     return Container(
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -967,7 +1069,7 @@ class _AuthInputFieldState extends State<_AuthInputField> {
           Expanded(
             child: TextField(
               controller: widget.controller,
-              focusNode: _focusNode,
+              focusNode: _effectiveFocusNode,
               obscureText: widget.obscureText,
               keyboardType: widget.keyboardType,
               onChanged: widget.onChanged,

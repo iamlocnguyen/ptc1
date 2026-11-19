@@ -335,7 +335,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Đăng nhập khách hàng'), findsOneWidget);
-    expect(find.text('Email *'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
   });
 
   testWidgets('Kiểm thử màn hình Đăng ký Thực khách', (WidgetTester tester) async {
@@ -371,25 +371,29 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // 1. Để trống bấm Đăng nhập -> Báo lỗi nhập đầy đủ
+    // 1. Để trống bấm Đăng nhập -> Báo lỗi nhập dưới từng trường
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
     await tester.pumpAndSettle();
-    expect(find.text('⚠️ Vui lòng nhập đầy đủ Email và Mật khẩu'), findsOneWidget);
+    expect(find.text('Vui lòng nhập Email'), findsOneWidget);
+    expect(find.text('Vui lòng nhập mật khẩu'), findsOneWidget);
+    expect(find.text('⚠️ Vui lòng nhập đầy đủ Email và Mật khẩu'), findsNothing);
 
-    // 2. Nhập email sai định dạng
+    // 2. Nhập email sai định dạng (ví dụ fjffbgmail.com) khi chưa nhập mật khẩu
     final textFields = find.byType(TextField);
-    await tester.enterText(textFields.at(0), 'invalid-email');
-    await tester.enterText(textFields.at(1), '123456');
+    await tester.enterText(textFields.at(0), 'fjffbgmail.com');
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
     await tester.pumpAndSettle();
-    expect(find.text('⚠️ Địa chỉ email không đúng định dạng'), findsOneWidget);
+    expect(find.text('Địa chỉ email không đúng định dạng\nVí dụ: ptc1@gmail.com'), findsOneWidget);
+    expect(find.text('Vui lòng nhập mật khẩu'), findsOneWidget);
+    expect(find.textContaining('⚠️'), findsNothing);
 
-    // 3. Nhập mật khẩu < 6 ký tự
+    // 3. Nhập mật khẩu < 6 ký tự -> Hiện lỗi bên dưới ô mật khẩu, không hiện banner bên trên
     await tester.enterText(textFields.at(0), 'valid@ptc1.vn');
     await tester.enterText(textFields.at(1), '123');
     await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
     await tester.pumpAndSettle();
-    expect(find.text('⚠️ Mật khẩu phải có tối thiểu 6 ký tự'), findsOneWidget);
+    expect(find.text('Mật khẩu phải có tối thiểu 6 ký tự'), findsOneWidget);
+    expect(find.text('⚠️ Mật khẩu phải có tối thiểu 6 ký tự'), findsNothing);
   });
 
   testWidgets('Kiểm thử validation chiều cao, cân nặng và năm sinh trên OnboardingSurveyDialog', (WidgetTester tester) async {
@@ -457,6 +461,58 @@ void main() {
     expect(find.text('Mức độ ăn cay:'), findsOneWidget);
     expect(find.text('Dị ứng thực phẩm (nếu có):'), findsOneWidget);
     expect(find.text('Lưu & Hoàn tất'), findsOneWidget);
+  });
+
+  testWidgets('Kiểm thử hiển thị và lựa chọn Thể trạng trong OnboardingSurveyDialog và đóng khi nhấn barrier', (WidgetTester tester) async {
+    final fakeApi = FakeApiService();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => showDialog(
+              context: context,
+              barrierDismissible: true,
+              builder: (ctx) => OnboardingSurveyDialog(
+                api: fakeApi,
+                userId: 1,
+                onCompleted: () {},
+              ),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingSurveyDialog), findsOneWidget);
+
+    // Chuyển sang Tab 2 Thể chất
+    await tester.tap(find.text('2. Thể Chất'));
+    await tester.pumpAndSettle();
+
+    // Cuộn Tab 2 xuống để hiển thị Thể trạng
+    await tester.drag(find.byType(ListView), const Offset(0, -350));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thể trạng'), findsOneWidget);
+    expect(find.text('Gầy'), findsOneWidget);
+    expect(find.text('Bình thường'), findsOneWidget);
+    expect(find.text('Thừa cân'), findsOneWidget);
+    expect(find.text('Béo phì'), findsOneWidget);
+
+    // Chọn Thể trạng "Bình thường"
+    await tester.tap(find.text('Bình thường'));
+    await tester.pumpAndSettle();
+
+    // Nhấn vào vùng viền xám bên ngoài (barrier) để đóng dialog
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingSurveyDialog), findsNothing);
   });
 
   testWidgets('Kiểm thử khi đăng nhập tài khoản thực khách thành công không còn hiển thị WelcomeCategoryDialog và vào thẳng app', (WidgetTester tester) async {

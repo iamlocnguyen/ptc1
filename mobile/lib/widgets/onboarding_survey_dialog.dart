@@ -119,6 +119,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _gender = 'male';
   String? _activityLevel;
   String? _targetGoal;
+  String? _bodyStatus;
   String? _spicyTolerance;
   String? _budgetRange;
 
@@ -196,7 +197,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       _heightCtrl.text.trim().isNotEmpty ||
       _weightCtrl.text.trim().isNotEmpty ||
       _birthYearCtrl.text.trim().isNotEmpty ||
-      _targetGoal != null;
+      _targetGoal != null ||
+      _bodyStatus != null;
   bool get _isTab3Filled =>
       _selectedAllergies.isNotEmpty ||
       _spicyTolerance != null ||
@@ -226,6 +228,20 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       _gender = p.gender ?? 'male';
       _activityLevel = p.activityLevel;
       _targetGoal = p.targetGoal ?? 'lose_weight';
+      _bodyStatus = p.bmiCategory;
+      if (_bodyStatus == null && p.heightCm != null && p.weightKg != null && p.heightCm! > 0) {
+        final heightM = p.heightCm! / 100.0;
+        final bmi = p.weightKg! / (heightM * heightM);
+        if (bmi < 18.5) {
+          _bodyStatus = 'underweight';
+        } else if (bmi < 23.0) {
+          _bodyStatus = 'normal';
+        } else if (bmi < 25.0) {
+          _bodyStatus = 'overweight';
+        } else {
+          _bodyStatus = 'obese';
+        }
+      }
       _spicyTolerance = p.spicyTolerance ?? 'medium';
       _budgetRange = p.budgetRange ?? 'budget';
 
@@ -513,6 +529,82 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     final selected = _targetGoal == val;
     return InkWell(
       onTap: () => setState(() => _targetGoal = val),
+      borderRadius: BorderRadius.circular(24),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF0D7A65) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: selected ? null : Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected) ...[
+              const Icon(Icons.check, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              title,
+              style: GoogleFonts.nunito(
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? Colors.white : const Color(0xFF1E293B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String? get _effectiveBodyStatus {
+    final h = double.tryParse(_heightCtrl.text.trim());
+    final w = double.tryParse(_weightCtrl.text.trim());
+    if (h != null && w != null && h > 50) {
+      final heightM = h / 100.0;
+      final bmi = w / (heightM * heightM);
+      if (bmi < 18.5) return 'underweight';
+      if (bmi < 23.0) return 'normal';
+      if (bmi < 25.0) return 'overweight';
+      return 'obese';
+    }
+    return _bodyStatus;
+  }
+
+  Widget _buildBodyStatusPill(String title, String val) {
+    final selected = _effectiveBodyStatus == val;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _bodyStatus = val;
+          final currentH = double.tryParse(_heightCtrl.text.trim()) ?? 165.0;
+          if (_heightCtrl.text.trim().isEmpty) {
+            _heightCtrl.text = '165';
+          }
+          final hM = currentH / 100.0;
+          double targetWeight;
+          switch (val) {
+            case 'underweight':
+              targetWeight = 17.5 * hM * hM;
+              break;
+            case 'normal':
+              targetWeight = 21.0 * hM * hM;
+              break;
+            case 'overweight':
+              targetWeight = 24.0 * hM * hM;
+              break;
+            case 'obese':
+            default:
+              targetWeight = 26.5 * hM * hM;
+              break;
+          }
+          _weightCtrl.text = targetWeight.toStringAsFixed(1);
+          if (_heightError != null) _heightError = null;
+          if (_weightError != null) _weightError = null;
+        });
+      },
       borderRadius: BorderRadius.circular(24),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
@@ -1064,6 +1156,29 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
                           _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
                           _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
+                        ],
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // Tiêu đề phần: Thể trạng
+                      Text(
+                        tr('label_body_status'),
+                        style: GoogleFonts.nunito(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 9,
+                        children: [
+                          _buildBodyStatusPill(tr('bmi_skinny'), 'underweight'),
+                          _buildBodyStatusPill(tr('bmi_normal_status'), 'normal'),
+                          _buildBodyStatusPill(tr('bmi_overweight'), 'overweight'),
+                          _buildBodyStatusPill(tr('bmi_obese'), 'obese'),
                         ],
                       ),
 

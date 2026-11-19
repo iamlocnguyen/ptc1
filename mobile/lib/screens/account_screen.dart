@@ -436,109 +436,8 @@ class _AccountScreenState extends State<AccountScreen> {
                             color: const Color(0xFF1E293B),
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          trArgs('account_profile_summary', {
-                            'goal': _formatGoal(_profile?.targetGoal),
-                            'allergies': _profile?.allergies.isNotEmpty == true
-                                ? _profile!.allergies.map(_formatAllergyLabel).join(', ')
-                                : tr('none_short'),
-                          }),
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            color: const Color(0xFF64748B),
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // BANNER XANH NHẠT: CHỈ SỐ THỂ TRẠNG HÔM NAY (Image 4)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: kPrimarySoft,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF86EFAC),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.energy_savings_leaf_rounded, color: Color(0xFF166534), size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr('today_body_metrics'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF166534),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Builder(
-                          builder: (context) {
-                            final int targetCalo = _profile?.weightKg != null && _profile?.heightCm != null
-                                ? ((10 * _profile!.weightKg! + 6.25 * _profile!.heightCm! - 5 * 25 + 5) * 1.2).round()
-                                : 1650;
-                            final String goalText = _formatGoal(_profile?.targetGoal);
-
-                            return RichText(
-                              text: TextSpan(
-                                style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF166534)),
-                                children: [
-                                  TextSpan(text: tr('recommend_intake')),
-                                  TextSpan(
-                                    text: '$targetCalo kcal',
-                                    style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
-                                  ),
-                                  TextSpan(
-                                    text: trArgs('recommend_intake_goal_suffix', {'goal': goalText}),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kPrimary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (ctx) => OnboardingSurveyDialog(
-                          api: widget.api,
-                          userId: widget.currentUser!.id,
-                          initialProfile: _profile,
-                          onCompleted: _loadProfile,
-                        ),
-                      );
-                    },
-                    child: Text(tr('btn_update'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 ],
               ),
@@ -591,7 +490,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         onPressed: () {
                           showDialog(
                             context: context,
-                            barrierDismissible: false,
+                            barrierDismissible: true,
                             builder: (ctx) => OnboardingSurveyDialog(
                               api: widget.api,
                               userId: widget.currentUser!.id,
@@ -614,7 +513,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
                           ),
                           child: Column(
                             children: [
@@ -645,7 +544,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
                           ),
                           child: Column(
                             children: [
@@ -676,7 +575,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           decoration: BoxDecoration(
                             color: kPrimarySoft,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFBBF7D0)),
+                            border: Border.all(color: const Color(0xFFBBF7D0), width: 1.2),
                           ),
                           child: Column(
                             children: [
@@ -694,25 +593,26 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Dòng 1: Thể trạng: [Thừa cân] • Mục tiêu: Giảm cân
+                  // Thể trạng: [Béo phì]  Mục tiêu: [Tăng cơ] cùng 1 dòng
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text('${tr('label_body_status')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: kPrimarySoft,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFBBF7D0)),
                             ),
                             child: Text(
                               bmiCategory,
-                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w800, color: kPrimary),
+                              style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: kPrimary),
                             ),
                           ),
                         ],
@@ -720,10 +620,18 @@ class _AccountScreenState extends State<AccountScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('• ${tr('label_goal')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                          Text(
-                            _formatGoal(_profile?.targetGoal),
-                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
+                          Text('${tr('label_goal')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                            ),
+                            child: Text(
+                              _formatGoal(_profile?.targetGoal),
+                              style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF1E293B)),
+                            ),
                           ),
                         ],
                       ),
