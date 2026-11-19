@@ -40,12 +40,6 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class FilterCatItem {
-  final String name;
-  final IconData icon;
-  const FilterCatItem(this.name, this.icon);
-}
-
 class _MapScreenState extends State<MapScreen> {
 
   // ============================================================================
@@ -144,18 +138,6 @@ class _MapScreenState extends State<MapScreen> {
     LatLng(21.0950, 105.8820), // Xã Yên Thường (giáp Dục Tú, Đông Anh)
     LatLng(21.1080, 105.8920), // Bắc Yên Thường (giáp Đông Anh)
     LatLng(21.1180, 105.9120), // Ranh giới Đông Anh - Gia Lâm - Bắc Ninh
-  ];
-
-    static const List<FilterCatItem> _filterCategories = [
-    FilterCatItem('Phở/Bún', Icons.ramen_dining),
-    FilterCatItem('Cơm & Xôi', Icons.rice_bowl),
-    FilterCatItem('Bánh mì', Icons.bakery_dining),
-    FilterCatItem('Lẩu & Nướng', Icons.outdoor_grill),
-    FilterCatItem('Ốc & Hải sản', Icons.sports_bar),
-    FilterCatItem('Đồ ăn vặt', Icons.fastfood),
-    FilterCatItem('Cà phê & Trà', Icons.local_cafe),
-    FilterCatItem('Chè & Tráng miệng', Icons.icecream),
-    FilterCatItem('Ẩm thực Chay', Icons.eco),
   ];
 
   static const List<Map<String, dynamic>> _foodCategories = [
@@ -819,9 +801,6 @@ class _MapScreenState extends State<MapScreen> {
     if (cat == 'Ẩm thực Chay & Thực dưỡng') return text.contains('chay') || text.contains('thực dưỡng') || text.contains('nấm');
     return false;
   }
-
-
-  String _getCategoryLabel(String cat) => DisplayFormat.categoryLabel(cat);
 
 
 
@@ -1734,54 +1713,6 @@ class _MapScreenState extends State<MapScreen> {
                             child: Icon(Icons.tune, color: Color(0xFF0F766E), size: 20),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // Hàng chip lọc ngay dưới: Tất cả, Đang mở cửa, Phở/Bún, ... Chip đang chọn nền teal #0F766E.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChipItem(
-                          label: tr('cat_all'),
-                          icon: Icons.restaurant_menu,
-                          isSelected: _selectedCategory == 'Tất cả' && !_onlyOpenNow,
-                          onTap: () {
-                            setState(() {
-                              _selectedCategory = 'Tất cả';
-                              _onlyOpenNow = false;
-                            });
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFilterChipItem(
-                          label: tr('filter_open_now'),
-                          icon: Icons.access_time_rounded,
-                          isSelected: _onlyOpenNow,
-                          onTap: () {
-                            setState(() => _onlyOpenNow = !_onlyOpenNow);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        ..._filterCategories.map((cat) {
-                          final isSelected = _selectedCategory == cat.name;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: _buildFilterChipItem(
-                              label: _getCategoryLabel(cat.name),
-                              icon: cat.icon,
-                              isSelected: isSelected,
-                              onTap: () {
-                                setState(() {
-                                  _selectedCategory = isSelected ? 'Tất cả' : cat.name;
-                                });
-                              },
-                            ),
-                          );
-                        }),
                       ],
                     ),
                   ),
@@ -2717,67 +2648,6 @@ class _MapScreenState extends State<MapScreen> {
           },
         ),
       ],
-    );
-  }
-
-
-  Widget _buildFilterChipItem({
-    required String label,
-    IconData? icon,
-    IconData? trailingIcon,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0F766E) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF0F766E) : const Color(0xFFCBD5E1),
-            width: isSelected ? 1.5 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected ? const Color(0x330F766E) : Colors.black.withOpacity(0.06),
-              blurRadius: 4,
-              offset: const Offset(0, 1.5),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 15,
-                color: isSelected ? Colors.white : const Color(0xFF0F766E),
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: GoogleFonts.nunito(
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                color: isSelected ? Colors.white : const Color(0xFF334155),
-              ),
-            ),
-            if (trailingIcon != null) ...[
-              const SizedBox(width: 3),
-              Icon(
-                trailingIcon,
-                size: 16,
-                color: isSelected ? Colors.white : const Color(0xFF64748B),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 

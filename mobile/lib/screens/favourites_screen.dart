@@ -635,7 +635,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   // NHÓM 7: WIDGETS THÀNH PHẦN CON (CARDS & THUMBNAILS)
   // ============================================================================
   Widget _buildFavRestaurantCard(Restaurant r) {
-    final distStr = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final rating = r.rating != null && r.rating! > 0 ? r.rating!.toStringAsFixed(1) : '4.5';
     final isOpen = isOpenNow(r.openTime, r.closeTime);
 
@@ -737,17 +736,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               ),
                             ),
                           ),
-                          if (distStr.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              distStr,
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                color: const Color(0xFF64748B),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ],

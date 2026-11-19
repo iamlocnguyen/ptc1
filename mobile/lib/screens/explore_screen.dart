@@ -664,7 +664,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   Widget _buildTop3Card(Restaurant r, int rank) {
     final dish = r.recommendation?.featuredDish;
-    final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -755,23 +754,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         const SizedBox(width: 8),
                       ],
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          dist,
-                          style: GoogleFonts.nunito(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF475569),
-                          ),
-                        ),
-                      ),
-                      if (dish?.calories != null) ...[
-                        const SizedBox(width: 6),
+                      if (dish?.calories != null)
                         Flexible(
                           child: Text(
                             '🔥 ${dish!.calories} kcal',
@@ -784,7 +767,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],

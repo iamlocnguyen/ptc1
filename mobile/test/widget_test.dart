@@ -281,7 +281,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
     expect(find.byTooltip('Vị trí của tôi'), findsOneWidget);
-    expect(find.text('Tất cả'), findsOneWidget);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsWidgets);
 
     // 4. Chuyển sang Tab "Đã lưu"

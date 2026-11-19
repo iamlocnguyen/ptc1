@@ -309,6 +309,8 @@ class AppStrings {
     'delicious_places': {'vi': 'Quán ngon', 'en': 'Good Food'},
     'start': {'vi': 'Bắt đầu', 'en': 'Start'},
     'details': {'vi': 'Chi tiết quán', 'en': 'Details'},
+    'open_now': {'vi': 'Đang mở cửa', 'en': 'Open now'},
+    'closed_now': {'vi': 'Đã đóng cửa', 'en': 'Closed'},
     'open_now_prefix': {'vi': 'Đang mở cửa • Đóng lúc ', 'en': 'Open now • Closes at '},
     'closed_prefix': {'vi': 'Đã đóng cửa • Mở lại lúc ', 'en': 'Closed • Opens at '},
     'swipe_up_nearby': {'vi': 'Vuốt lên xem 176 quán lân cận', 'en': 'Swipe up to view 176 nearby places'},

@@ -449,7 +449,7 @@ void main() {
       expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
     });
 
-    testWidgets('MapScreen loại bỏ hoàn toàn chip Gần tôi (Near Me) và Theo khu vực (By Area), giữ lại Tất cả và Đang mở cửa', (tester) async {
+    testWidgets('MapScreen loại bỏ hoàn toàn hàng chip lọc (Gần tôi, Theo khu vực, Tất cả, Đang mở cửa)', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final mockApi = MockHybridApiService();
 
@@ -464,18 +464,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Xác minh không còn chip "Near Me" / "Gần tôi"
+      // Xác minh không còn chip lọc trên bản đồ
       expect(find.text('Gần tôi'), findsNothing);
       expect(find.text('Near Me'), findsNothing);
       expect(find.byIcon(Icons.near_me_rounded), findsNothing);
-
-      // Xác minh không còn chip "By Area" / "Theo khu vực"
       expect(find.text('Theo khu vực'), findsNothing);
       expect(find.text('By Area'), findsNothing);
-
-      // Xác minh chip "Tất cả" và "Đang mở cửa" vẫn hiển thị đầy đủ
-      expect(find.text('Tất cả'), findsOneWidget);
-      expect(find.text('Đang mở cửa'), findsOneWidget);
+      expect(find.text('Tất cả'), findsNothing);
+      expect(find.text('Đang mở cửa'), findsNothing);
     });
 
     testWidgets('MapScreen hiển thị cả quán thường khi zoom out (< 15.0) cho người dùng đăng nhập', (tester) async {
