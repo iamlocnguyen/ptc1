@@ -598,4 +598,58 @@ class ApiService {
     return [];
   }
 
+  // ============================================================================
+  // NHÓM 10: BÁO CÁO QUÁN ĐÓNG CỬA (RESTAURANT CLOSURE REPORTS)
+  // ============================================================================
+  Future<Map<String, dynamic>> reportRestaurantClosure(
+    int restaurantId, {
+    String? note,
+    int? userId,
+    String? userName,
+    String? deviceId,
+  }) async {
+    try {
+      final res = await _requestWithFallback((base) {
+        final uri = Uri.parse('$base/restaurants/$restaurantId/reports');
+        return _client.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'report_type': 'CLOSED',
+            if (note != null) 'note': note,
+            if (userId != null) 'user_id': userId,
+            if (userName != null) 'user_name': userName,
+            if (deviceId != null) 'device_id': deviceId,
+          }),
+        ).timeout(const Duration(seconds: 10));
+      });
+
+      Map<String, dynamic> data = {};
+      try {
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+        }
+      } catch (_) {}
+
+      if (res.statusCode == 201 || res.statusCode == 200) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Báo cáo của bạn đã được ghi nhận.',
+          'is_highlighted': data['is_highlighted'] ?? false,
+          'pending_reports_count': data['pending_reports_count'] ?? 1,
+        };
+      } else {
+        return {
+          'success': false,
+          'message': data['detail'] ?? 'Không thể gửi báo cáo vào lúc này (Mã lỗi ${res.statusCode}).',
+        };
+      }
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Lỗi kết nối máy chủ. Vui lòng thử lại sau.',
+      };
+    }
+  }
 }

@@ -9,6 +9,7 @@ import {
   Salad,
   Users,
   CloudSun,
+  AlertTriangle,
   LogOut,
 } from 'lucide-vue-next';
 import ToastNotification from './ToastNotification.vue';
@@ -29,6 +30,8 @@ withDefaults(
     ingredientCount?: number;
     userCount?: number;
     weatherCount?: number;
+    reportCount?: number;
+    flaggedReportCount?: number;
   }>(),
   {
     admin: null,
@@ -36,6 +39,8 @@ withDefaults(
     ingredientCount: undefined,
     userCount: undefined,
     weatherCount: undefined,
+    reportCount: undefined,
+    flaggedReportCount: undefined,
   }
 );
 
@@ -128,6 +133,17 @@ function onTabClick(tab: string) {
           <CloudSun class="nav-icon" />
           <span>Luật thời tiết</span>
           <em v-if="weatherCount != null">{{ weatherCount }}</em>
+        </button>
+
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ on: currentTab === 'reports' }"
+          @click="onTabClick('reports')"
+        >
+          <AlertTriangle class="nav-icon" :class="{ 'text-danger': (flaggedReportCount ?? 0) > 0 }" />
+          <span>Báo cáo</span>
+          <em v-if="reportCount != null && reportCount > 0" :class="{ 'badge-flagged': (flaggedReportCount ?? 0) > 0 }">{{ reportCount }}</em>
         </button>
       </nav>
 
@@ -263,6 +279,17 @@ nav {
   border-radius: 99px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.nav-btn em.badge-flagged {
+  background: #FFE4E6;
+  color: #E11D48;
+  font-weight: 700;
+  border: 1px solid #FDA4AF;
+}
+
+.nav-icon.text-danger {
+  color: #E11D48;
 }
 
 .nav-btn.on em {

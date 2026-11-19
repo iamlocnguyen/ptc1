@@ -878,35 +878,16 @@ class _MapScreenState extends State<MapScreen> {
     final markers = <Marker>[];
     final placedLabelOffsets = <Offset>[];
 
-    // 1. Quán đang chọn (Ưu tiên tuyệt đối): Luôn vẽ cả Icon và Tên
+    // 1. Giữ chỗ nhãn của Quán đang chọn trước để quán khác lân cận không đè tên lên
     final selectedTarget = inViewSelected ?? _selectedRestaurant;
     if (selectedTarget != null) {
-      markers.add(_buildRestaurantMarker(selectedTarget, isSelected: true, showLabel: true));
       final pos = _getScreenOffset(LatLng(selectedTarget.latitude, selectedTarget.longitude));
       if (pos != null) {
         placedLabelOffsets.add(pos);
       }
     }
 
-    // 2. Quán Sponsor (luôn hiển thị đầy đủ mọi mức zoom):
-    for (final r in inViewSponsors) {
-      final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
-
-      // Quyết định hiện tên: Zoom >= 14.0 VÀ không đè chữ với nhãn khác
-      bool showLabel = false;
-      if (_currentZoom >= 14.0) {
-        if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
-          showLabel = true;
-        }
-      }
-
-      markers.add(_buildRestaurantMarker(r, isSelected: false, showLabel: showLabel));
-      if (pos != null && showLabel) {
-        placedLabelOffsets.add(pos);
-      }
-    }
-
-    // 3. Quán Thường (sắp xếp theo khoảng cách tới tâm, giới hạn số lượng trên màn hình để tối ưu hiệu năng mượt mà):
+    // 2. Quán Thường (vẽ ở lớp dưới cùng):
     final centerLat = _currentCenter.latitude;
     final centerLon = _currentCenter.longitude;
     inViewRegulars.sort((a, b) {
@@ -933,6 +914,29 @@ class _MapScreenState extends State<MapScreen> {
       if (pos != null && showLabel) {
         placedLabelOffsets.add(pos);
       }
+    }
+
+    // 3. Quán Sponsor (vẽ ở lớp trên quán thường):
+    for (final r in inViewSponsors) {
+      final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
+
+      // Quyết định hiện tên: Zoom >= 14.0 VÀ không đè chữ với nhãn khác
+      bool showLabel = false;
+      if (_currentZoom >= 14.0) {
+        if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
+          showLabel = true;
+        }
+      }
+
+      markers.add(_buildRestaurantMarker(r, isSelected: false, showLabel: showLabel));
+      if (pos != null && showLabel) {
+        placedLabelOffsets.add(pos);
+      }
+    }
+
+    // 4. Quán đang chọn (Ưu tiên tuyệt đối): Luôn thêm vào CUỐI CÙNG để nằm ở LỚP TRÊN CÙNG (Z-Index cao nhất)
+    if (selectedTarget != null) {
+      markers.add(_buildRestaurantMarker(selectedTarget, isSelected: true, showLabel: true));
     }
 
     return markers;
@@ -978,28 +982,56 @@ class _MapScreenState extends State<MapScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (isSelected)
-              AnimatedScale(
-                scale: 1.08,
-                duration: const Duration(milliseconds: 200),
-                child: GoogleMapsPinWidget(
-                  pinColor: style.color,
-                  icon: style.icon,
-                  isSelected: true,
-                  isSponsor: r.isSponsor,
-                  width: pinW,
-                  height: pinH,
-                ),
-              )
-            else
-              GoogleMapsPinWidget(
-                pinColor: style.color,
-                icon: style.icon,
-                isSelected: false,
-                isSponsor: r.isSponsor,
-                width: pinW,
-                height: pinH,
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (isSelected)
+                  AnimatedScale(
+                    scale: 1.08,
+                    duration: const Duration(milliseconds: 200),
+                    child: GoogleMapsPinWidget(
+                      pinColor: style.color,
+                      icon: style.icon,
+                      isSelected: true,
+                      isSponsor: r.isSponsor,
+                      width: pinW,
+                      height: pinH,
+                    ),
+                  )
+                else
+                  GoogleMapsPinWidget(
+                    pinColor: style.color,
+                    icon: style.icon,
+                    isSelected: false,
+                    isSponsor: r.isSponsor,
+                    width: pinW,
+                    height: pinH,
+                  ),
+                if (r.isClosureHighlighted || r.closureReportsCount >= 10)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFE11D48),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        '!',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          height: 1.0,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             if (showLabel) ...[
               const SizedBox(height: 3),
               Flexible(
@@ -1206,6 +1238,7 @@ class _MapScreenState extends State<MapScreen> {
 
 
   void _showReportClosureDialog(Restaurant r) {
+    final noteCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) {
@@ -1236,13 +1269,46 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ],
           ),
-          content: Text(
-            trArgs('report_closed_confirm_msg', {'name': r.name}),
-            style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              color: const Color(0xFF475569),
-              height: 1.45,
-            ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                trArgs('report_closed_confirm_msg', {'name': r.name}),
+                style: GoogleFonts.nunito(
+                  fontSize: 13.5,
+                  color: const Color(0xFF475569),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                maxLines: 2,
+                maxLength: 150,
+                style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF1E293B)),
+                decoration: InputDecoration(
+                  hintText: 'Ghi chú thêm (ví dụ: dỡ biển, sang nhượng... tuỳ chọn)',
+                  hintStyle: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF94A3B8)),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  counterText: '',
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE11D48)),
+                  ),
+                ),
+              ),
+            ],
           ),
           actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [
@@ -1264,23 +1330,40 @@ class _MapScreenState extends State<MapScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               ),
-              onPressed: () {
+              onPressed: () async {
+                final trimmedNote = noteCtrl.text.trim();
                 Navigator.pop(ctx);
+                final u = widget.currentUser;
+                final res = await widget.api.reportRestaurantClosure(
+                  r.id,
+                  note: trimmedNote.isNotEmpty ? trimmedNote : null,
+                  userId: u?.id,
+                  userName: u?.fullName ?? u?.email,
+                );
+                if (!mounted) return;
+                final isSuccess = res['success'] == true;
+                final msg = res['message']?.toString() ??
+                    (isSuccess ? tr('report_closed_success') : 'Không thể gửi báo cáo');
+
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Row(
                       children: [
-                        const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                        Icon(
+                          isSuccess ? Icons.check_circle_outline : Icons.info_outline,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            tr('report_closed_success'),
+                            msg,
                             style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
                     ),
-                    backgroundColor: const Color(0xFF0F766E),
+                    backgroundColor: isSuccess ? const Color(0xFF0F766E) : const Color(0xFFE11D48),
                     duration: const Duration(seconds: 3),
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -2098,7 +2181,8 @@ class _MapScreenState extends State<MapScreen> {
 
 
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
-    final open = isOpenNow(_selectedRestaurant!.openTime, _selectedRestaurant!.closeTime);
+    final r = _selectedRestaurant!;
+    final open = isOpenNow(r.openTime, r.closeTime);
 
     return SingleChildScrollView(
       controller: scrollController,
@@ -2204,6 +2288,34 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
           const SizedBox(height: 6),
+
+          // Cảnh báo nếu quán có 10+ lượt báo cáo đóng cửa
+          if (r.isClosureHighlighted || r.closureReportsCount >= 10)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1F2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFDA4AF), width: 1.0),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded, color: Color(0xFFE11D48), size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Cảnh báo: Quán đã có ${r.closureReportsCount}+ lượt báo cáo đóng cửa hoặc ngừng hoạt động.',
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFBE123C),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           // 3. PEEK VIEW: Badge mở cửa + Rating + Khoảng cách/thời gian đi
           Wrap(

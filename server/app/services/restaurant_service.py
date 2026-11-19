@@ -202,6 +202,8 @@ class RestaurantService:
                 "open_status": restaurant.open_status,
                 "open_status_raw": restaurant.open_status_raw,
                 "is_active": restaurant.is_active,
+                "closure_reports_count": getattr(restaurant, "closure_reports_count", 0),
+                "is_closure_highlighted": getattr(restaurant, "is_closure_highlighted", False),
                 "created_at": restaurant.created_at,
                 "distance_meters": round(float(dist_m), 1),
                 "distance_km": round(float(dist_m) / 1000.0, 2),

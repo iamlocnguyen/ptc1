@@ -179,6 +179,8 @@ class RestaurantUpdate(BaseModel):
 class RestaurantResponse(RestaurantBase):
     id: int
     is_active: bool
+    closure_reports_count: int = Field(0, description="Số lượt báo cáo quán đã đóng cửa")
+    is_closure_highlighted: bool = Field(False, description="Đánh dấu quán có 10+ lượt báo cáo đóng cửa (Cần kiểm duyệt ngay)")
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -208,3 +210,46 @@ class RestaurantRouteResponse(BaseModel):
     duration_seconds: float = Field(..., description="Thời gian đi bộ ước tính (giây)")
     coordinates: List[List[float]] = Field(..., description="Mảng toạ độ tuyến đường [[lon, lat], ...]")
     is_fallback: bool = Field(False, description="Đánh dấu nếu đang dùng tuyến ước lượng đường chim bay")
+
+
+class RestaurantReportCreate(BaseModel):
+    report_type: str = Field("CLOSED", description="Loại báo cáo (mặc định: CLOSED)")
+    note: Optional[str] = Field(None, max_length=1000, description="Ghi chú chi tiết lý do đóng cửa")
+    device_id: Optional[str] = Field(None, max_length=100, description="Mã thiết bị / UUID client (nếu có)")
+    user_id: Optional[int] = Field(None, description="ID người dùng đã đăng nhập (nếu có)")
+    user_name: Optional[str] = Field(None, description="Tên hiển thị người dùng (nếu có)")
+
+
+class RestaurantReportItemResponse(BaseModel):
+    id: int
+    restaurant_id: int
+    user_id: Optional[int] = None
+    user_name: Optional[str] = None
+    user_email: Optional[str] = None
+    report_type: str
+    note: Optional[str] = None
+    status: str
+    created_at: datetime
+    client_ip: Optional[str] = None
+
+
+class RestaurantReportGroupResponse(BaseModel):
+    restaurant_id: int
+    restaurant_name: str
+    restaurant_address: str
+    is_active: bool
+    pending_reports_count: int
+    is_highlighted: bool
+    latest_report_at: datetime
+    reports: List[RestaurantReportItemResponse] = Field(default_factory=list)
+
+
+class RestaurantReportAdminListResponse(BaseModel):
+    total_reports: int
+    total_flagged_restaurants: int
+    restaurants: List[RestaurantReportGroupResponse]
+
+
+class RestaurantReportResolveRequest(BaseModel):
+    action: str = Field(..., description="APPROVE (xác nhận đóng cửa và ẩn quán) hoặc REJECT (bác bỏ báo cáo)")
+

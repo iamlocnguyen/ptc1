@@ -34,7 +34,7 @@ router = APIRouter()
 )
 def get_all_restaurants_for_admin(
     skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: int = Query(50, ge=1, le=500, description="Số lượng bản ghi tối đa (mặc định: 50, tối đa: 500)"),
+    limit: Optional[int] = Query(None, description="Số lượng bản ghi tối đa (mặc định: None - lấy tất cả cho Admin)"),
     active_only: bool = Query(False, description="Chỉ lấy quán đang hoạt động"),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:

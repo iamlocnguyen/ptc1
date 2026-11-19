@@ -104,6 +104,21 @@ class MockHybridApiService extends ApiService {
       locationName: 'Gia Lâm',
     );
   }
+
+  @override
+  Future<Map<String, dynamic>> reportRestaurantClosure(
+    int restaurantId, {
+    String? note,
+    int? userId,
+    String? userName,
+    String? deviceId,
+  }) async {
+    return {
+      'success': true,
+      'message': 'Đã ghi nhận báo cáo. Cảm ơn bạn!',
+      'restaurant_id': restaurantId,
+    };
+  }
 }
 
 void main() {
@@ -308,16 +323,16 @@ void main() {
       await tester.tap(find.byIcon(Icons.outlined_flag_rounded));
       await tester.pumpAndSettle();
 
-      // Kiểm tra dialog báo cáo mở ra với tiêu đề xác nhận đóng cửa
-      expect(find.text('Báo cáo quán đã đóng cửa'), findsOneWidget);
-      expect(find.text('Báo cáo đóng cửa'), findsOneWidget);
+      // Kiểm tra dialog báo cáo mở ra với tiêu đề xác nhận
+      expect(find.text('Báo cáo quán ăn'), findsOneWidget);
+      expect(find.text('Báo cáo'), findsWidgets);
 
       // Nhấn gửi báo cáo
-      await tester.tap(find.text('Báo cáo đóng cửa'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Báo cáo'));
       await tester.pumpAndSettle();
 
       // Kiểm tra dialog đóng lại và toast cảm ơn xuất hiện
-      expect(find.text('Đã ghi nhận báo cáo quán đã đóng cửa. Cảm ơn bạn!'), findsOneWidget);
+      expect(find.text('Đã ghi nhận báo cáo. Cảm ơn bạn!'), findsOneWidget);
     });
 
     testWidgets('Khách chưa đăng nhập bấm nút lưu yêu thích trên MapScreen sẽ hiển thị Auth Gate và kích hoạt onRequireLogin', (tester) async {

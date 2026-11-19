@@ -679,16 +679,16 @@ class AppStrings {
     'walk_mins_distance': {'vi': '~{m} phút ({dist})', 'en': '~{m} min ({dist})'},
     'nearby_places_label': {'vi': 'Quán lân cận', 'en': 'Nearby Places'},
     'distance_away_prefix': {'vi': '• Cách {dist}', 'en': '• {dist} away'},
-    'report_place_tooltip': {'vi': 'Báo cáo quán đã đóng cửa', 'en': 'Report restaurant closed'},
-    'report_closed_title': {'vi': 'Báo cáo quán đã đóng cửa', 'en': 'Report Restaurant Closed'},
+    'report_place_tooltip': {'vi': 'Báo cáo', 'en': 'Report'},
+    'report_closed_title': {'vi': 'Báo cáo quán ăn', 'en': 'Report Restaurant'},
     'report_closed_confirm_msg': {
-      'vi': 'Bạn muốn báo cáo quán "{name}" hiện đã đóng cửa hoặc ngừng hoạt động?',
-      'en': 'Do you want to report that "{name}" is currently closed or no longer operating?',
+      'vi': 'Bạn muốn gửi báo cáo về quán "{name}"?',
+      'en': 'Do you want to report "{name}"?',
     },
-    'report_closed_submit': {'vi': 'Báo cáo đóng cửa', 'en': 'Report Closed'},
+    'report_closed_submit': {'vi': 'Báo cáo', 'en': 'Report'},
     'report_closed_success': {
-      'vi': 'Đã ghi nhận báo cáo quán đã đóng cửa. Cảm ơn bạn!',
-      'en': 'Report recorded: Restaurant is closed. Thank you!',
+      'vi': 'Đã ghi nhận báo cáo. Cảm ơn bạn!',
+      'en': 'Report recorded. Thank you!',
     },
     'report_btn_cancel': {'vi': 'Hủy', 'en': 'Cancel'},
 

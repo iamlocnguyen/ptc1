@@ -75,6 +75,14 @@ class Restaurant(Base, table=True):
         sa_column=Column(Text, nullable=True),
     )
     is_active: bool = Field(default=True, sa_column=Column(Boolean, default=True, nullable=False))
+    closure_reports_count: int = Field(
+        default=0,
+        sa_column=Column(Integer, nullable=False, server_default="0"),
+    )
+    is_closure_highlighted: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, default=False, server_default="false", nullable=False),
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False),

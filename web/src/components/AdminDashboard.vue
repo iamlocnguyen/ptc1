@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import type {
   RoleLoginResponse,
@@ -17,6 +17,7 @@ import MenusTab from './admin/MenusTab.vue';
 import UsersTab from './admin/UsersTab.vue';
 import WeatherRulesTab from './admin/WeatherRulesTab.vue';
 import IngredientsTab from './admin/IngredientsTab.vue';
+import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
 import { useToast } from '../composables/useToast';
 
 const props = defineProps<{
@@ -28,9 +29,19 @@ const emit = defineEmits<{
 }>();
 
 // --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules';
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
+const reportCount = ref<number>(0);
+const flaggedReportCount = ref<number>(0);
+
+async function loadReportStats() {
+  try {
+    const res = await api.getRestaurantReportsStats();
+    reportCount.value = res.pending_reports_count;
+    flaggedReportCount.value = res.flagged_restaurants_count;
+  } catch (_) {}
+}
 
 function handleIngredientCountChanged(count: number) {
   ingredientCount.value = count;
@@ -43,7 +54,8 @@ function handleRefreshDashboard() {
   loadRestaurants();
   loadAccounts();
   loadMasterCategories();
-  showToast('ÄÃ£ lÃ m má»›i dá»¯ liá»‡u tá»•ng quan');
+  loadReportStats();
+  showToast('Đã làm mới dữ liệu tổng quan');
 }
 
 function handleDishCreated(dish: Dish) {
@@ -104,6 +116,7 @@ function handleTabChange(tab: TabKey) {
   if (tab === 'menus') loadMenuData();
   else if (tab === 'accounts') loadAccounts();
   else if (tab === 'weather_rules') loadWeatherRulesData();
+  else if (tab === 'restaurants') loadRestaurants();
 }
 
 function handleRestaurantCreated(r: Restaurant) {
@@ -191,7 +204,7 @@ async function loadWeatherRulesData() {
       if (current) selectWeather(current);
     }
   } catch (err: any) {
-    showError(err?.message || 'KhÃ´ng thá»ƒ náº¡p dá»¯ liá»‡u thá»i tiáº¿t vÃ  danh má»¥c');
+    showError(err?.message || 'Không thể nạp dữ liệu thời tiết và danh mục');
   } finally {
     weatherRulesLoading.value = false;
   }
@@ -203,7 +216,7 @@ async function selectWeather(w: Weather) {
     const linkedCats = await api.getCategoriesByWeather(w.id);
     weatherCategoryIds.value = new Set(linkedCats.map(cat => cat.id));
   } catch (err: any) {
-    showError(err?.message || 'KhÃ´ng thá»ƒ táº£i danh má»¥c liÃªn káº¿t thá»i tiáº¿t');
+    showError(err?.message || 'Không thể tải danh mục liên kết thời tiết');
   }
 }
 
@@ -217,15 +230,15 @@ async function handleToggleWeatherCategory(cat: Category) {
       await api.unlinkWeatherCategory(wId, cat.id);
       weatherCategoryIds.value.delete(cat.id);
       weatherCategoryIds.value = new Set(weatherCategoryIds.value);
-      showNotice(`ÄÃ£ gá»¡ danh má»¥c "${cat.name}" khá»i thá»i tiáº¿t "${selectedWeather.value.name}"`);
+      showNotice(`Đã gỡ danh mục "${cat.name}" khỏi thời tiết "${selectedWeather.value.name}"`);
     } else {
       await api.linkWeatherCategory(wId, cat.id);
       weatherCategoryIds.value.add(cat.id);
       weatherCategoryIds.value = new Set(weatherCategoryIds.value);
-      showNotice(`ÄÃ£ liÃªn káº¿t danh má»¥c "${cat.name}" vÃ o thá»i tiáº¿t "${selectedWeather.value.name}"`);
+      showNotice(`Đã liên kết danh mục "${cat.name}" vào thời tiết "${selectedWeather.value.name}"`);
     }
   } catch (err: any) {
-    showError(err?.message || 'KhÃ´ng thá»ƒ cáº­p nháº­t liÃªn káº¿t thá»i tiáº¿t');
+    showError(err?.message || 'Không thể cập nhật liên kết thời tiết');
   } finally {
     weatherLinkingMap.value[cat.id] = false;
   }
@@ -303,7 +316,7 @@ async function loadStats() {
   try {
     stats.value = await api.getAdminStats();
   } catch (err: any) {
-    showError(err.message || 'KhÃ´ng thá»ƒ náº¡p chá»‰ sá»‘ thá»‘ng kÃª há»‡ thá»‘ng');
+    showError(err.message || 'Không thể nạp chỉ số thống kê hệ thống');
   } finally {
     statsLoading.value = false;
   }
@@ -313,12 +326,12 @@ async function loadRestaurants() {
   restaurantsLoading.value = true;
   try {
     restaurants.value = await api.getAdminRestaurants(0);
-    // Náº¿u chÆ°a chá»n quÃ¡n cho tab menu thÃ¬ máº·c Ä‘á»‹nh quÃ¡n Ä‘áº§u tiÃªn
+    // Nếu chưa chọn quán cho tab menu thì mặc định quán đầu tiên
     if (!selectedMenuRestaurantId.value && restaurants.value.length > 0) {
       selectedMenuRestaurantId.value = restaurants.value[0].id;
     }
   } catch (err: any) {
-    showError(err.message || 'KhÃ´ng thá»ƒ náº¡p danh sÃ¡ch quÃ¡n Äƒn');
+    showError(err.message || 'Không thể nạp danh sách quán ăn');
   } finally {
     restaurantsLoading.value = false;
   }
@@ -347,7 +360,7 @@ async function loadMenuData() {
     }
   } catch (err: any) {
     if (reqId !== currentMenuRequestId) return;
-    showError(err.message || 'KhÃ´ng thá»ƒ náº¡p dá»¯ liá»‡u thá»±c Ä‘Æ¡n cá»§a quÃ¡n');
+    showError(err.message || 'Không thể nạp dữ liệu thực đơn của quán');
   } finally {
     if (reqId === currentMenuRequestId) {
       menuLoading.value = false;
@@ -367,7 +380,7 @@ async function loadAccounts() {
   try {
     users.value = await api.getAdminUsers();
   } catch (err: any) {
-    showError(err.message || 'KhÃ´ng thá»ƒ náº¡p danh sÃ¡ch tÃ i khoáº£n');
+    showError(err.message || 'Không thể nạp danh sách tài khoản');
   } finally {
     accountsLoading.value = false;
   }
@@ -376,10 +389,11 @@ async function loadAccounts() {
 
 
 onMounted(() => {
-  // Chá»‰ náº¡p cÃ¡c dá»¯ liá»‡u cáº§n thiáº¿t cho Tab Dashboard ban Ä‘áº§u, cÃ¡c tab khÃ¡c (Accounts, Menus, Weather) sáº½ lazy-load khi click
+  // Chỉ nạp các dữ liệu cần thiết cho Tab Dashboard ban đầu, các tab khác (Accounts, Menus, Weather) sẽ lazy-load khi click
   loadStats();
   loadRestaurants();
   loadMasterCategories();
+  loadReportStats();
 });
 </script>
 
@@ -392,11 +406,13 @@ onMounted(() => {
     :ingredient-count="ingredientCount"
     :user-count="stats?.total_users ?? users.length"
     :weather-count="weathers.length"
+    :report-count="reportCount"
+    :flagged-report-count="flaggedReportCount"
     @update:current-tab="handleTabChange($event as TabKey)"
     @logout="emit('logout')"
   >
     <!-- ============================================== -->
-    <!-- TAB 1: Tá»”NG QUAN (DASHBOARD)                   -->
+    <!-- TAB 1: TỔNG QUAN (DASHBOARD)                   -->
     <!-- ============================================== -->
     <DashboardOverviewTab
       v-if="currentTab === 'dashboard'"
@@ -411,7 +427,7 @@ onMounted(() => {
     />
 
     <!-- ============================================== -->
-    <!-- TAB 2: QUáº¢N LÃ QUÃN Ä‚N (RESTAURANTS)           -->
+    <!-- TAB 2: QUẢN LÝ QUÁN ĂN (RESTAURANTS)           -->
     <!-- ============================================== -->
     <RestaurantsTab
       v-else-if="currentTab === 'restaurants'"
@@ -425,10 +441,10 @@ onMounted(() => {
     />
 
     <!-- ============================================== -->
-    <!-- TAB 3: QUáº¢N LÃ THá»°C ÄÆ N (MENUS)                -->
+    <!-- TAB 3: QUẢN LÝ THỰC ĐƠN (MENUS)                -->
     <!-- ============================================== -->
     <!-- ============================================== -->
-    <!-- TAB 3: QUáº¢N LÃ THá»°C ÄÆ N (MENUS)                -->
+    <!-- TAB 3: QUẢN LÝ THỰC ĐƠN (MENUS)                -->
     <!-- ============================================== -->
     <MenusTab
       v-else-if="currentTab === 'menus'"
@@ -446,7 +462,7 @@ onMounted(() => {
     />
       <!-- ============================================== -->
     <!-- ============================================== -->
-    <!-- TAB: QUáº¢N LÃ NGUYÃŠN LIá»†U (INGREDIENTS)         -->
+    <!-- TAB: QUẢN LÝ NGUYÊN LIỆU (INGREDIENTS)         -->
     <!-- ============================================== -->
     <IngredientsTab
       v-else-if="currentTab === 'ingredients'"
@@ -454,7 +470,7 @@ onMounted(() => {
     />
 
     <!-- ============================================== -->
-    <!-- TAB 4: QUáº¢N LÃ NGÆ¯á»œI DÃ™NG (USERS)              -->
+    <!-- TAB 4: QUẢN LÝ NGƯỜI DÙNG (USERS)              -->
     <!-- ============================================== -->
     <UsersTab
       v-else-if="currentTab === 'accounts'"
@@ -466,10 +482,10 @@ onMounted(() => {
     />
 
       <!-- ============================================== -->
-      <!-- TAB 5: LUáº¬T THá»œI TIáº¾T & DANH Má»¤C MÃ“N Ä‚N        -->
+      <!-- TAB 5: LUẬT THỜI TIẾT & DANH MỤC MÓN ĂN        -->
       <!-- ============================================== -->
       <!-- ============================================== -->
-    <!-- TAB 5: QUáº¢N LÃ LUáº¬T THá»œI TIáº¾T                  -->
+    <!-- TAB 5: QUẢN LÝ LUẬT THỜI TIẾT                  -->
     <!-- ============================================== -->
     <WeatherRulesTab
       v-else-if="currentTab === 'weather_rules'"
@@ -491,6 +507,13 @@ onMounted(() => {
       @retry="loadWeatherRulesData"
     />
 
+    <!-- ============================================== -->
+    <!-- TAB 6: KIỂM DUYỆT BÁO CÁO QUÁN ĐÓNG CỬA        -->
+    <!-- ============================================== -->
+    <RestaurantReportsTab
+      v-else-if="currentTab === 'reports'"
+      @stats-updated="() => { loadReportStats(); loadRestaurants(); }"
+    />
 
   </AppLayout>
 </template>

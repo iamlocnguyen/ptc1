@@ -5,6 +5,8 @@ import type {
   SystemStats,
   AdminUser,
   UserProfile,
+  RestaurantReportsAdminResponse,
+  RestaurantReportsStats,
 } from "../types";
 
 const API_BASE = "http://localhost:8001/api/v1";
@@ -544,5 +546,64 @@ export const api = {
   deleteIngredientGroup: (id: number, force: boolean = false) =>
     request<{ message: string }>(`/ingredient-groups/${id}?force=${force}`, {
       method: "DELETE",
+    }),
+
+  // --- RESTAURANT CLOSURE REPORTS ---
+  getRestaurantReports: (
+    status: string = "PENDING",
+    highlightedOnly: boolean = false,
+    skip: number = 0,
+    limit: number = 50,
+  ) => {
+    const qs = new URLSearchParams();
+    if (status) qs.set("status", status);
+    if (highlightedOnly) qs.set("highlighted_only", "true");
+    if (skip) qs.set("skip", skip.toString());
+    if (limit) qs.set("limit", limit.toString());
+    return request<RestaurantReportsAdminResponse>(
+      `/admin/restaurant-reports?${qs.toString()}`,
+    );
+  },
+  getRestaurantReportsStats: () =>
+    request<RestaurantReportsStats>("/admin/restaurant-reports/stats"),
+  resolveRestaurantReports: (
+    restaurantId: number,
+    action: "APPROVE" | "REJECT",
+  ) =>
+    request<{
+      success: boolean;
+      message: string;
+      restaurant_id: number;
+      is_active: boolean;
+    }>(`/admin/restaurant-reports/${restaurantId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  deleteRestaurantReportHistory: (restaurantId?: number) => {
+    const url = restaurantId
+      ? `/admin/restaurant-reports/${restaurantId}/history`
+      : `/admin/restaurant-reports/history`;
+    return request<{
+      success: boolean;
+      message: string;
+      deleted_count: number;
+      restaurant_id?: number;
+    }>(url, {
+      method: "DELETE",
+    });
+  },
+  submitRestaurantReport: (
+    restaurantId: number,
+    data: { report_type?: string; note?: string; device_id?: string },
+  ) =>
+    request<{
+      success: boolean;
+      message: string;
+      restaurant_id: number;
+      pending_reports_count: number;
+      is_highlighted: boolean;
+    }>(`/restaurants/${restaurantId}/reports`, {
+      method: "POST",
+      body: JSON.stringify(data),
     }),
 };

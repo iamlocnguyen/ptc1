@@ -450,6 +450,29 @@ def apply_schema_patches(conn) -> None:
         CREATE INDEX IF NOT EXISTS ix_precomputed_hub_restaurant_id ON precomputed_hub_restaurants (restaurant_id);
     """))
 
+    # --- TASK: Quản lý báo cáo quán đóng cửa (Restaurant Reports & 10+ Highlight) ---
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS closure_reports_count INTEGER NOT NULL DEFAULT 0;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS is_closure_highlighted BOOLEAN NOT NULL DEFAULT FALSE;"))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS restaurant_reports (
+            id SERIAL PRIMARY KEY,
+            restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            device_id VARCHAR(100),
+            client_ip VARCHAR(50),
+            report_type VARCHAR(50) NOT NULL DEFAULT 'CLOSED',
+            note TEXT,
+            status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            resolved_at TIMESTAMPTZ,
+            resolved_by INTEGER REFERENCES admins(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_restaurant_reports_restaurant_status ON restaurant_reports (restaurant_id, status);
+        CREATE INDEX IF NOT EXISTS ix_restaurant_reports_created_at ON restaurant_reports (created_at DESC);
+    """))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS device_id VARCHAR(100);"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS client_ip VARCHAR(50);"))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

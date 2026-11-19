@@ -16,11 +16,13 @@ from server.app.models.weather_category import WeatherCategory
 from server.app.models.seed_meta import SeedMeta
 from server.app.models.notification import Notification
 from server.app.models.hub_preset import PrecomputedHubRestaurant
+from server.app.models.restaurant_report import RestaurantReport
 
 __all__ = [
     "User",
     "Admin",
     "Restaurant",
+    "RestaurantReport",
     "Category",
     "Dish",
     "Ingredient",

@@ -495,7 +495,7 @@ async function handleDeleteSubmit() {
 
       <!-- Table body -->
       <tbody>
-        <tr v-for="r in paginatedRestaurants" :key="r.id">
+        <tr v-for="r in paginatedRestaurants" :key="r.id" :class="{ 'closure-flagged-row': r.is_closure_highlighted || (r.closure_reports_count ?? 0) >= 10 }">
           <!-- Cột 1: Cơ sở (Ảnh / Avatar chữ cái, Tên, Hotline, Chip chứng nhận) -->
           <td>
             <div class="ent">
@@ -511,6 +511,9 @@ async function handleDeleteSubmit() {
               <div class="rest-details">
                 <div class="rest-name-row">
                   <b class="rest-name">{{ r.name }}</b>
+                  <Chip v-if="r.is_closure_highlighted || (r.closure_reports_count ?? 0) >= 10" variant="warn" style="background: #FFE4E6; color: #E11D48; border: 1px solid #FDA4AF; font-weight: 700;">
+                    ⚠️ {{ r.closure_reports_count }}+ Báo cáo
+                  </Chip>
                   <Chip v-if="r.rating !== undefined && r.rating !== null" variant="default">⭐ {{ Number(r.rating).toFixed(1) }}</Chip>
                   <Chip v-if="r.admin_rating !== undefined && r.admin_rating !== null" variant="ok">👑 Admin: {{ Number(r.admin_rating).toFixed(1) }}</Chip>
                   <Chip v-if="r.is_sponsor" variant="warn">⭐ Tài trợ</Chip>

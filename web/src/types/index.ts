@@ -30,9 +30,46 @@ export interface Restaurant {
   open_status?: string | null;
   open_status_raw?: string | null;
   is_active: boolean;
+  closure_reports_count?: number;
+  is_closure_highlighted?: boolean;
   distance_meters?: number | null;
   distance_km?: number | null;
   created_at?: string;
+}
+
+export interface RestaurantReportItem {
+  id: number;
+  restaurant_id: number;
+  user_id?: number | null;
+  user_name?: string | null;
+  user_email?: string | null;
+  report_type: string;
+  note?: string | null;
+  status: string;
+  created_at: string;
+  client_ip?: string | null;
+}
+
+export interface RestaurantReportGroup {
+  restaurant_id: number;
+  restaurant_name: string;
+  restaurant_address: string;
+  is_active: boolean;
+  pending_reports_count: number;
+  is_highlighted: boolean;
+  latest_report_at: string;
+  reports: RestaurantReportItem[];
+}
+
+export interface RestaurantReportsAdminResponse {
+  total_reports: number;
+  total_flagged_restaurants: number;
+  restaurants: RestaurantReportGroup[];
+}
+
+export interface RestaurantReportsStats {
+  pending_reports_count: number;
+  flagged_restaurants_count: number;
 }
 
 export interface GeocodePlace {

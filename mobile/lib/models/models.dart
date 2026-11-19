@@ -27,6 +27,8 @@ class Restaurant {
   final bool? isOpen;
   final String? openStatus;
   final String? openStatusRaw;
+  final int closureReportsCount;
+  final bool isClosureHighlighted;
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
@@ -74,6 +76,8 @@ class Restaurant {
     this.isOpen,
     this.openStatus,
     this.openStatusRaw,
+    this.closureReportsCount = 0,
+    this.isClosureHighlighted = false,
     this.recommendation,
   });
 
@@ -100,6 +104,8 @@ class Restaurant {
     bool? isOpen,
     String? openStatus,
     String? openStatusRaw,
+    int? closureReportsCount,
+    bool? isClosureHighlighted,
     RestaurantRecommendation? recommendation,
   }) {
     return Restaurant(
@@ -125,6 +131,8 @@ class Restaurant {
       isOpen: isOpen ?? this.isOpen,
       openStatus: openStatus ?? this.openStatus,
       openStatusRaw: openStatusRaw ?? this.openStatusRaw,
+      closureReportsCount: closureReportsCount ?? this.closureReportsCount,
+      isClosureHighlighted: isClosureHighlighted ?? this.isClosureHighlighted,
       recommendation: recommendation ?? this.recommendation,
     );
   }
@@ -174,6 +182,8 @@ class Restaurant {
       isOpen: json['is_open'] as bool?,
       openStatus: json['open_status'] as String?,
       openStatusRaw: json['open_status_raw'] as String?,
+      closureReportsCount: (json['closure_reports_count'] as num?)?.toInt() ?? 0,
+      isClosureHighlighted: json['is_closure_highlighted'] as bool? ?? false,
       recommendation: json['recommendation'] != null && json['recommendation'] is Map
           ? RestaurantRecommendation.fromJson(json['recommendation'] as Map<String, dynamic>)
           : null,
