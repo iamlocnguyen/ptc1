@@ -345,10 +345,7 @@ class DishService:
         )
         fav = db.scalar(stmt)
         if not fav:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Món ăn ID {dish_id} không nằm trong danh sách yêu thích của bạn.",
-            )
+            return True
         db.delete(fav)
         db.commit()
         return True

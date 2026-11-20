@@ -5,7 +5,6 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/favorite_dishes_service.dart';
-import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 
@@ -635,22 +634,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Widget _buildMenuItem(Dish dish) {
-    return InkWell(
-      onTap: () {
-        PreferenceTracker.instance.recordDishClick(dish);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(trArgs('selected_dish_msg', {'name': dish.displayName})),
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-        ),
-        child: Row(
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+      ),
+      child: Row(
           children: [
             // Ảnh món tròn bo góc
             ClipRRect(
@@ -727,6 +716,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   api: widget.api,
                 );
                 if (mounted) {
+                  setState(() {
+                    if (isAdded) {
+                      _favDishIds.add(dish.id);
+                    } else {
+                      _favDishIds.remove(dish.id);
+                    }
+                  });
                   ScaffoldMessenger.of(context)
                     ..clearSnackBars()
                     ..showSnackBar(
@@ -740,8 +736,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 

@@ -48,6 +48,7 @@ class RecommendedRestaurant(BaseModel):
     service_licenses: List[str] = Field(default_factory=list)
     distance_km: float = Field(..., description="Khoảng cách tính theo km")
     distance_display: str = Field(..., description="Khoảng cách hiển thị thân thiện (850m hoặc 1.2 km)")
+    image_url: Optional[str] = Field(None, description="URL ảnh đại diện hoặc ảnh món đặc trưng của quán")
     recommendation: RecommendationDetail
 
     model_config = ConfigDict(from_attributes=True)
