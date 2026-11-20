@@ -24,6 +24,7 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr :3000 ^| findstr LISTENING') 
 
 echo [*] Dang don dep cac tien trinh uvicorn, node dev, dart...
 taskkill /F /IM dart.exe >nul 2>&1
+taskkill /F /IM dartvm.exe >nul 2>&1
 
 echo.
 echo ==============================================================================

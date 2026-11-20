@@ -24,14 +24,14 @@ class MockSequentialApiService extends ApiService {
     ),
     Restaurant(
       id: 202,
-      name: 'Bếp Thái Ocean Park Preset',
-      address: 'Vinhomes Ocean Park 1, Gia Lâm, Hà Nội',
-      latitude: 20.9930,
-      longitude: 105.9500,
+      name: 'Bún chả Nguyễn Đăng Preset',
+      address: 'Giảng đường Nguyễn Đăng, Trâu Quỳ, Gia Lâm, Hà Nội',
+      latitude: 21.0065,
+      longitude: 105.9326,
       isActive: true,
       isSponsor: true,
-      distanceMeters: 500.0,
-      distanceKm: 0.5,
+      distanceMeters: 300.0,
+      distanceKm: 0.3,
     ),
   ];
 
@@ -106,7 +106,7 @@ void main() {
     LocationService.debugProvider = null;
   });
 
-  testWidgets('MapScreen: Khi mở app mặc định hiển thị quán Presets HVNN & Ocean Park trước', (WidgetTester tester) async {
+  testWidgets('MapScreen: Khi mở app mặc định hiển thị quán Presets Giảng đường Nguyễn Đăng trước', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {

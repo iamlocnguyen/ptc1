@@ -164,18 +164,18 @@ def find_nearby_restaurants(
 # GET http://localhost:8001/api/v1/restaurants/presets?hub=HVNN&limit=50
 # Headers: (Không yêu cầu)
 # Đầu vào (Query Params):
-#   - hub   : HVNN hoặc OCEAN_PARK_1 (string, tuỳ chọn)
+#   - hub   : HVNN (string, tuỳ chọn)
 #   - limit : 100 (int, tuỳ chọn)
 # Status Code gợi ý:
 #   - 200 OK: Lấy danh sách quán tiền tính toán quanh trung tâm thành công
 @router.get(
     "/restaurants/presets",
     response_model=List[NearbyRestaurantResponse],
-    summary="Lấy danh sách các quán ăn tính sẵn theo cự ly đi bộ <= 2km quanh 2 trung tâm (HVNN, Ocean Park 1)",
+    summary="Lấy danh sách các quán ăn tính sẵn theo cự ly đi bộ <= 5km quanh trung tâm Giảng đường Nguyễn Đăng (HVNN)",
     tags=["Restaurants (Public)"],
 )
 def get_preset_hub_restaurants(
-    hub: Optional[str] = Query(None, description="Mã trung tâm: HVNN hoặc OCEAN_PARK_1 (để trống nếu lấy tất cả)"),
+    hub: Optional[str] = Query(None, description="Mã trung tâm: HVNN (Giảng đường Nguyễn Đăng, để trống nếu lấy tất cả)"),
     limit: int = Query(100, ge=1, le=200, description="Số lượng quán tối đa (mặc định: 100)"),
     response: Response = None,
     db: Session = Depends(get_db),

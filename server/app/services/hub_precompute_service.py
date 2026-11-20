@@ -10,19 +10,13 @@ from server.app.utils.geo import haversine_distance
 
 logger = logging.getLogger(__name__)
 
-# Toạ độ 2 trung tâm trọng điểm theo yêu cầu
+# Toạ độ trung tâm trọng điểm theo yêu cầu: Giảng đường Nguyễn Đăng (Học viện Nông nghiệp Việt Nam)
 DEFAULT_HUBS = [
     {
         "code": "HVNN",
-        "name": "Học viện Nông nghiệp Việt Nam",
+        "name": "Giảng đường Nguyễn Đăng",
         "lat": 21.006256,
         "lon": 105.932365,
-    },
-    {
-        "code": "OCEAN_PARK_1",
-        "name": "Vinhomes Ocean Park 1",
-        "lat": 20.993000,
-        "lon": 105.950000,
     },
 ]
 
@@ -30,6 +24,23 @@ OSRM_TABLE_URL = "https://routing.openstreetmap.de/routed-foot/table/v1/driving"
 
 
 class HubPrecomputeService:
+    @classmethod
+    def purge_stale_hubs(cls, db: Session) -> int:
+        """
+        Xoá sạch các bản ghi của các hub không còn nằm trong DEFAULT_HUBS (ví dụ OCEAN_PARK_1).
+        Đảm bảo CSDL chỉ lưu trữ dữ liệu của các hub hợp lệ đang được hỗ trợ.
+        """
+        valid_hub_codes = {h["code"] for h in DEFAULT_HUBS}
+        deleted = (
+            db.query(PrecomputedHubRestaurant)
+            .filter(~PrecomputedHubRestaurant.hub_code.in_(valid_hub_codes))
+            .delete(synchronize_session=False)
+        )
+        if deleted > 0:
+            db.commit()
+            logger.info("Đã dọn dẹp %d bản ghi hub cũ không còn hỗ trợ khỏi precomputed_hub_restaurants.", deleted)
+        return deleted
+
     @staticmethod
     def _fetch_osrm_table_chunk(
         hub_lat: float,
@@ -93,16 +104,19 @@ class HubPrecomputeService:
         cls,
         db: Session,
         force: bool = False,
-        max_walking_distance_m: float = 2000.0,
+        max_walking_distance_m: float = 5000.0,
     ) -> Dict[str, int]:
         """
-        Tính toán và lưu trữ danh sách quán ăn có cự ly đi bộ <= 2km quanh các trung tâm.
-        - Bước 1: Lọc thô PostGIS / Haversine bán kính 2.5km.
+        Tính toán và lưu trữ danh sách quán ăn có cự ly đi bộ <= 5km quanh các trung tâm (Giảng đường Nguyễn Đăng).
+        - Bước 1: Lọc thô PostGIS / Haversine bán kính 5.0km.
         - Bước 2: Đo cự ly đi bộ OSRM Table API chia lô 50 quán / request.
-        - Bước 3: Lọc quán có walking_distance_m <= max_walking_distance_m (2000m).
+        - Bước 3: Lọc quán có walking_distance_m <= max_walking_distance_m (5000m).
         - Bước 4: Lưu vào bảng precomputed_hub_restaurants với rank_order.
         """
         results_count = {}
+
+        # 0. Dọn dẹp tự động các hub cũ/mồ côi không còn nằm trong danh sách hỗ trợ
+        cls.purge_stale_hubs(db)
 
         for hub in DEFAULT_HUBS:
             hub_code = hub["code"]
@@ -125,16 +139,16 @@ class HubPrecomputeService:
                 results_count[hub_code] = existing_count
                 continue
 
-            # 1. Lọc thô ứng viên trong bán kính 2.5km (đường chim bay)
+            # 1. Lọc thô ứng viên trong bán kính 5.0km (đường chim bay)
             all_active = db.query(Restaurant).filter(Restaurant.is_active == True).all()  # noqa: E712
             candidates = []
             for r in all_active:
                 h_dist = haversine_distance(hub_lat, hub_lon, r.latitude, r.longitude)
-                if h_dist <= 2500.0:
+                if h_dist <= 5000.0:
                     candidates.append((r.id, r.latitude, r.longitude, h_dist))
 
             if not candidates:
-                logger.warning("Không tìm thấy quán nào trong bán kính 2.5km quanh %s", hub_code)
+                logger.warning("Không tìm thấy quán nào trong bán kính 5.0km quanh %s", hub_code)
                 results_count[hub_code] = 0
                 continue
 

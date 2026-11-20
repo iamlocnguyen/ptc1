@@ -6,7 +6,7 @@ from server.app.db.base import Base
 
 
 class PrecomputedHubRestaurant(Base, table=True):
-    """Bảng lưu trữ danh sách quán ăn đã tính sẵn cự ly đi bộ <= 2km quanh các trung tâm (HVNN, Ocean Park)."""
+    """Bảng lưu trữ danh sách quán ăn đã tính sẵn cự ly đi bộ <= 5km quanh trung tâm Giảng đường Nguyễn Đăng (HVNN)."""
     __tablename__ = "precomputed_hub_restaurants"
     __table_args__ = (
         UniqueConstraint("hub_code", "restaurant_id", name="uq_precomputed_hub_restaurant"),
@@ -21,8 +21,8 @@ class PrecomputedHubRestaurant(Base, table=True):
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    hub_code: str = Field(sa_type=String(32), nullable=False)   # 'HVNN' | 'OCEAN_PARK_1'
-    hub_name: str = Field(sa_type=String(100), nullable=False)  # 'Học viện Nông nghiệp Việt Nam' | 'Vinhomes Ocean Park 1'
+    hub_code: str = Field(sa_type=String(32), nullable=False)   # 'HVNN' (Giảng đường Nguyễn Đăng)
+    hub_name: str = Field(sa_type=String(100), nullable=False)  # 'Giảng đường Nguyễn Đăng'
     hub_lat: float = Field(sa_type=Float, nullable=False)
     hub_lon: float = Field(sa_type=Float, nullable=False)
     restaurant_id: int = Field(sa_type=Integer, nullable=False)

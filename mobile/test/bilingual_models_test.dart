@@ -150,5 +150,45 @@ void main() {
       expect(map['name_en'], 'Hanoi Bun Cha');
       expect(map['description_en'], 'Charcoal grilled pork');
     });
+
+    test('Restaurant parses image_url and prioritizes it over recommendation', () {
+      final rWithImg = Restaurant.fromJson({
+        'id': 100,
+        'name': 'BÚN ĐẬU KIỀU GIA',
+        'latitude': 21.0,
+        'longitude': 105.0,
+        'image_url': 'https://img.com/bundau.jpg',
+      });
+      expect(rWithImg.rawImageUrl, 'https://img.com/bundau.jpg');
+      expect(rWithImg.imageUrl, 'https://img.com/bundau.jpg');
+
+      // Khi không có image_url thì fallback sang recommendation.featuredDish.imageUrl
+      final rFallbackRec = Restaurant.fromJson({
+        'id': 101,
+        'name': 'Phở Cồ',
+        'latitude': 21.0,
+        'longitude': 105.0,
+        'recommendation': {
+          'score': 0.95,
+          'featured_dish': {
+            'id': 200,
+            'name': 'Phở bò tái lăn',
+            'image_url': 'https://img.com/phobo.jpg',
+          },
+        },
+      });
+      expect(rFallbackRec.rawImageUrl, isNull);
+      expect(rFallbackRec.imageUrl, 'https://img.com/phobo.jpg');
+
+      // Khi rỗng cả 2
+      final rEmpty = Restaurant.fromJson({
+        'id': 102,
+        'name': 'Quán Trống',
+        'latitude': 21.0,
+        'longitude': 105.0,
+      });
+      expect(rEmpty.rawImageUrl, isNull);
+      expect(rEmpty.imageUrl, isNull);
+    });
   });
 }

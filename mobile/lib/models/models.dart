@@ -29,10 +29,16 @@ class Restaurant {
   final String? openStatusRaw;
   final int closureReportsCount;
   final bool isClosureHighlighted;
+  final String? rawImageUrl;
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
-  String? get imageUrl => recommendation?.featuredDish.imageUrl;
+  String? get imageUrl {
+    if (rawImageUrl != null && rawImageUrl!.trim().isNotEmpty) {
+      return rawImageUrl!.trim();
+    }
+    return recommendation?.featuredDish.imageUrl;
+  }
   double get lat => latitude;
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
@@ -78,6 +84,7 @@ class Restaurant {
     this.openStatusRaw,
     this.closureReportsCount = 0,
     this.isClosureHighlighted = false,
+    this.rawImageUrl,
     this.recommendation,
   });
 
@@ -106,6 +113,7 @@ class Restaurant {
     String? openStatusRaw,
     int? closureReportsCount,
     bool? isClosureHighlighted,
+    String? rawImageUrl,
     RestaurantRecommendation? recommendation,
   }) {
     return Restaurant(
@@ -133,6 +141,7 @@ class Restaurant {
       openStatusRaw: openStatusRaw ?? this.openStatusRaw,
       closureReportsCount: closureReportsCount ?? this.closureReportsCount,
       isClosureHighlighted: isClosureHighlighted ?? this.isClosureHighlighted,
+      rawImageUrl: rawImageUrl ?? this.rawImageUrl,
       recommendation: recommendation ?? this.recommendation,
     );
   }
@@ -184,6 +193,9 @@ class Restaurant {
       openStatusRaw: json['open_status_raw'] as String?,
       closureReportsCount: (json['closure_reports_count'] as num?)?.toInt() ?? 0,
       isClosureHighlighted: json['is_closure_highlighted'] as bool? ?? false,
+      rawImageUrl: (json['image_url'] as String?)?.trim().isNotEmpty == true
+          ? (json['image_url'] as String).trim()
+          : (json['imageUrl'] as String?)?.trim(),
       recommendation: json['recommendation'] != null && json['recommendation'] is Map
           ? RestaurantRecommendation.fromJson(json['recommendation'] as Map<String, dynamic>)
           : null,
@@ -217,6 +229,7 @@ class Restaurant {
     'is_open': isOpen,
     'open_status': openStatus,
     'open_status_raw': openStatusRaw,
+    if (rawImageUrl != null) 'image_url': rawImageUrl,
     if (recommendation != null) 'recommendation': recommendation!.toJson(),
   };
 }

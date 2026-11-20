@@ -494,8 +494,14 @@ def init_database() -> None:
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
             from server.app.services.hub_precompute_service import HubPrecomputeService
+            from server.app.services.restaurant_signature_service import sync_all_restaurant_signature_images
+            from server.app.services.image_deduplication_service import run_image_deduplication
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
             IngredientSeedService.seed_master_ingredients(db)
             RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
+            # Khử trùng lặp ảnh trên món ăn và quán ăn (Zero-Duplicate Image Policy)
+            run_image_deduplication(db)
+            sync_all_restaurant_signature_images(db, force_overwrite=False, ensure_unique=True)
+            run_image_deduplication(db)
             HubPrecomputeService.sync_hub_presets(db)
