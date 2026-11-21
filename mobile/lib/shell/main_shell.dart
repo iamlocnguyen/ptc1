@@ -244,7 +244,7 @@ class _MainShellState extends State<MainShell> {
 
       // TAB 2: Bản đồ (Screen 3)
       MapScreen(
-        key: ValueKey('map_${_currentUser?.id}'),
+        key: const ValueKey('map_screen'),
         api: widget.apiService,
         initialLat: _targetLat,
         initialLon: _targetLon,

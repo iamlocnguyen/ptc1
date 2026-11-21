@@ -179,7 +179,7 @@ class _MapScreenState extends State<MapScreen> {
     if (widget.initialLat != null && widget.initialLon != null) {
       _currentCenter = LatLng(widget.initialLat!, widget.initialLon!);
       if (widget.initialRestaurant != null) {
-        if (widget.currentUser != null || widget.initialRestaurant!.isSponsor) {
+        if (widget.currentUser != null || widget.initialRestaurant!.isSponsor || widget.routeRequestId > 0) {
           _selectedRestaurant = widget.initialRestaurant;
           _searchCtrl.text = widget.initialRestaurant!.name;
         }
@@ -1505,7 +1505,7 @@ class _MapScreenState extends State<MapScreen> {
           // 2.1 KHUNG XUẤT PHÁT - ĐÍCH ĐẾN CHUẨN GOOGLE MAPS (KHI ĐANG CHỈ ĐƯỜNG)
           if (_routePoints.isNotEmpty)
             Positioned(
-              top: 12,
+              top: MediaQuery.of(context).padding.top + 8,
               left: 16,
               right: 16,
               child: Card(
@@ -1731,60 +1731,63 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
 
-          // NÚT CHÚ THÍCH MARKER (GÓC TRÁI TRÊN BẢN ĐỒ)
-          Positioned(
-            left: 16,
-            top: MediaQuery.of(context).padding.top + 64,
-            child: Tooltip(
-              message: tr('legend_tooltip'),
-              child: Container(
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.12),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
+          // NÚT CHÚ THÍCH MARKER (GÓC TRÁI TRÊN BẢN ĐỒ - ẨN KHI ĐANG CHỈ ĐƯỜNG ĐỂ TRÁNH ĐÈ GIAO DIỆN)
+          if (_routePoints.isEmpty)
+            Positioned(
+              left: 16,
+              top: MediaQuery.of(context).padding.top + 64,
+              child: Tooltip(
+                message: tr('legend_tooltip'),
+                child: Container(
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    onTap: () => showMarkerLegendBottomSheet(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.info_outline, color: Color(0xFF0F766E), size: 17),
-                          const SizedBox(width: 5),
-                          Text(
-                            tr('legend_btn'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F766E),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.12),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => showMarkerLegendBottomSheet(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.info_outline, color: Color(0xFF0F766E), size: 17),
+                            const SizedBox(width: 5),
+                            Text(
+                              tr('legend_btn'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F766E),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
 
           // 3. NÚT ĐỊNH VỊ TỌA ĐỘ VỊ TRÍ (GÓC PHẢI TRÊN BẢN ĐỒ)
           Positioned(
             right: 16,
-            top: MediaQuery.of(context).padding.top + 64,
+            top: _routePoints.isNotEmpty
+                ? MediaQuery.of(context).padding.top + 96
+                : MediaQuery.of(context).padding.top + 64,
             child: Tooltip(
               message: tr('my_location'),
               child: Container(
