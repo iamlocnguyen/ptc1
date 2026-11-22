@@ -18,6 +18,7 @@ import UsersTab from './admin/UsersTab.vue';
 import WeatherRulesTab from './admin/WeatherRulesTab.vue';
 import IngredientsTab from './admin/IngredientsTab.vue';
 import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
+import NotificationsTab from './admin/NotificationsTab.vue';
 import { useToast } from '../composables/useToast';
 
 const props = defineProps<{
@@ -29,11 +30,12 @@ const emit = defineEmits<{
 }>();
 
 // --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports';
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports' | 'notifications';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
 const reportCount = ref<number>(0);
 const flaggedReportCount = ref<number>(0);
+const notificationCount = ref<number | undefined>(undefined);
 
 async function loadReportStats() {
   try {
@@ -408,6 +410,7 @@ onMounted(() => {
     :weather-count="weathers.length"
     :report-count="reportCount"
     :flagged-report-count="flaggedReportCount"
+    :notification-count="notificationCount"
     @update:current-tab="handleTabChange($event as TabKey)"
     @logout="emit('logout')"
   >
@@ -513,6 +516,14 @@ onMounted(() => {
     <RestaurantReportsTab
       v-else-if="currentTab === 'reports'"
       @stats-updated="() => { loadReportStats(); loadRestaurants(); }"
+    />
+
+    <!-- ============================================== -->
+    <!-- TAB 7: QUẢN LÝ THÔNG BÁO TOÀN HỆ THỐNG         -->
+    <!-- ============================================== -->
+    <NotificationsTab
+      v-else-if="currentTab === 'notifications'"
+      @count-changed="(c: number) => notificationCount = c"
     />
 
   </AppLayout>

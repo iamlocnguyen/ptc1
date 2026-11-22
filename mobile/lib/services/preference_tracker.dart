@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
+import 'api_service.dart';
 
 /// Dịch vụ quản lý và tích lũy điểm sở thích theo thể loại món ăn cục bộ trên thiết bị (Local Preference Score Tracker).
 ///
@@ -26,6 +27,9 @@ class PreferenceTracker extends ChangeNotifier {
   /// Thời gian chờ tối thiểu giữa các lần click cùng một món để tránh spam
   static const Duration cooldownDuration = Duration(seconds: 30);
 
+  /// Ngưỡng điểm tối thiểu để tự động đồng bộ sở thích ngầm lên Backend (option_users)
+  static const int syncThreshold = 3;
+
   /// Khóa lưu trữ trong SharedPreferences
   static const String storageKey = 'ptc1_preference_category_scores_v1';
 
@@ -34,6 +38,9 @@ class PreferenceTracker extends ChangeNotifier {
 
   /// Ghi nhận thời điểm click gần nhất theo dishId (chỉ lưu trên RAM)
   final Map<int, DateTime> _lastDishTap = {};
+
+  /// Tập (userId:categoryId) đã đồng bộ ngầm trong phiên để chống spam API
+  final Set<String> _syncedUserCategories = {};
 
   SharedPreferences? _prefs;
   bool _isLoaded = false;
@@ -122,9 +129,15 @@ class PreferenceTracker extends ChangeNotifier {
   }
 
   /// Ghi nhận tương tác click món ăn và cộng điểm cho thể loại tương ứng.
+  /// Nếu truyền [api] và [userId] và điểm thể loại đạt >= [syncThreshold], tự động đồng bộ ngầm lên Backend (`option_users`).
   ///
   /// Trả về `true` nếu điểm được cộng thành công; `false` nếu bỏ qua (do cooldown hoặc không xác định được thể loại).
-  Future<bool> recordDishClick(Dish dish, {int points = defaultIncrement}) async {
+  Future<bool> recordDishClick(
+    Dish dish, {
+    int points = defaultIncrement,
+    ApiService? api,
+    int? userId,
+  }) async {
     if (!_isLoaded) {
       await init();
     }
@@ -148,6 +161,17 @@ class PreferenceTracker extends ChangeNotifier {
 
     // Lưu xuống bộ nhớ local
     await _saveToStorage();
+
+    // Học ngầm: đẩy lên Backend khi đạt ngưỡng và chưa đồng bộ trong phiên
+    if (api != null && userId != null && newScore >= syncThreshold) {
+      final syncKey = '$userId:$catId';
+      if (!_syncedUserCategories.contains(syncKey)) {
+        _syncedUserCategories.add(syncKey);
+        api.trackUserInteraction(userId: userId, categoryId: catId).catchError((_) {
+          _syncedUserCategories.remove(syncKey);
+        });
+      }
+    }
 
     notifyListeners();
     return true;

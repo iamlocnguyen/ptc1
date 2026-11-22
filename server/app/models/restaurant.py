@@ -62,6 +62,14 @@ class Restaurant(Base, table=True):
         default=0,
         sa_column=Column(Integer, nullable=False, server_default="0"),
     )
+    seed_rating: Optional[float] = Field(
+        default=None,
+        sa_column=Column(Float, nullable=True),
+    )
+    seed_reviews_count: int = Field(
+        default=0,
+        sa_column=Column(Integer, nullable=False, server_default="0"),
+    )
     is_open: Optional[bool] = Field(
         default=None,
         sa_column=Column(Boolean, nullable=True),

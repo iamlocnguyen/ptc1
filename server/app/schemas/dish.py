@@ -115,11 +115,22 @@ class DishUpdate(BaseModel):
         return None
 
 
+class MacroEstimate(BaseModel):
+    protein_g: int = Field(..., ge=0)
+    carbs_g: int = Field(..., ge=0)
+    fat_g: int = Field(..., ge=0)
+    protein_pct: int = Field(..., ge=0, le=100)
+    carbs_pct: int = Field(..., ge=0, le=100)
+    fat_pct: int = Field(..., ge=0, le=100)
+    source: str = Field(..., description="Nguồn ước tính: ingredients | category_profile")
+
+
 class DishResponse(DishBase):
     id: int
     restaurant_id: int
     category_name: Optional[str] = Field(None, description="Tên nhóm danh mục liên kết")
     meal_type_name: Optional[str] = Field(None, description="Tên loại bữa ăn liên kết (nếu có)")
+    macro_estimate: Optional[MacroEstimate] = Field(None, description="Ước tính dinh dưỡng đa lượng theo nguyên liệu/nhóm món")
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

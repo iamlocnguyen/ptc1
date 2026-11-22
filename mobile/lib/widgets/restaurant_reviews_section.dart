@@ -1,0 +1,426 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+
+/// Widget tái dùng hiển thị đánh giá cộng đồng & form chấm sao/bình luận cho quán ăn
+class RestaurantReviewsSection extends StatefulWidget {
+  final ApiService api;
+  final Restaurant restaurant;
+  final RoleLoginResponse? currentUser;
+  final VoidCallback? onRequireLogin;
+  final void Function(double? newRating, int newCount)? onRatingUpdated;
+
+  const RestaurantReviewsSection({
+    super.key,
+    required this.api,
+    required this.restaurant,
+    this.currentUser,
+    this.onRequireLogin,
+    this.onRatingUpdated,
+  });
+
+  @override
+  State<RestaurantReviewsSection> createState() => _RestaurantReviewsSectionState();
+}
+
+class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
+  RestaurantReviewsData? _data;
+  bool _loading = true;
+  bool _submitting = false;
+  int _selectedRating = 5;
+  final TextEditingController _commentController = TextEditingController();
+  RestaurantReview? _myReview;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviews();
+  }
+
+  @override
+  void didUpdateWidget(covariant RestaurantReviewsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurant.id != widget.restaurant.id ||
+        oldWidget.currentUser?.id != widget.currentUser?.id) {
+      _loadReviews();
+    }
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadReviews() async {
+    setState(() => _loading = true);
+    try {
+      final data = await widget.api.getRestaurantReviews(widget.restaurant.id);
+      if (!mounted) return;
+      RestaurantReview? mine;
+      if (widget.currentUser != null) {
+        for (final r in data.reviews) {
+          if (r.userId == widget.currentUser!.id) {
+            mine = r;
+            break;
+          }
+        }
+      }
+      setState(() {
+        _data = data;
+        _myReview = mine;
+        if (mine != null) {
+          _selectedRating = mine.rating;
+          _commentController.text = mine.comment ?? '';
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submitReview() async {
+    if (widget.currentUser == null) {
+      widget.onRequireLogin?.call();
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      final res = await widget.api.submitRestaurantReview(
+        restaurantId: widget.restaurant.id,
+        userId: widget.currentUser!.id,
+        rating: _selectedRating,
+        comment: _commentController.text.trim(),
+      );
+      final newRating = (res['average_rating'] as num?)?.toDouble();
+      final newCount = (res['reviews_count'] as num?)?.toInt() ?? 0;
+      widget.onRatingUpdated?.call(newRating, newCount);
+      await _loadReviews();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(AppLanguage.instance.isVietnamese
+                  ? 'Đã lưu đánh giá của bạn!'
+                  : 'Your review has been saved!'),
+              backgroundColor: kPrimaryTeal,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _deleteMyReview() async {
+    if (widget.currentUser == null || _myReview == null) return;
+    setState(() => _submitting = true);
+    try {
+      final res = await widget.api.deleteRestaurantReview(
+        restaurantId: widget.restaurant.id,
+        userId: widget.currentUser!.id,
+      );
+      final newRating = (res['average_rating'] as num?)?.toDouble();
+      final newCount = (res['reviews_count'] as num?)?.toInt() ?? 0;
+      widget.onRatingUpdated?.call(newRating, newCount);
+      _commentController.clear();
+      _selectedRating = 5;
+      await _loadReviews();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  String _formatDate(String iso) {
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      return '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final avgRating = _data?.averageRating ?? widget.restaurant.rating;
+    final totalCount = _data?.reviewsCount ?? widget.restaurant.reviewsCount;
+    final reviews = _data?.reviews ?? [];
+    final isVi = AppLanguage.instance.isVietnamese;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. Tóm tắt điểm số
+        Row(
+          children: [
+            Text(
+              avgRating != null ? avgRating.toStringAsFixed(1) : '--',
+              style: GoogleFonts.nunito(
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                color: kPrimaryTeal,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: List.generate(
+                    5,
+                    (i) => Icon(
+                      Icons.star_rounded,
+                      size: 17,
+                      color: i < (avgRating ?? 0).round() ? kStarYellow : Colors.grey.shade300,
+                    ),
+                  ),
+                ),
+                Text(
+                  totalCount > 0
+                      ? (isVi ? '$totalCount đánh giá từ thực khách' : '$totalCount diner reviews')
+                      : tr('diner_reviews'),
+                  style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Form đánh giá (User đã đăng nhập) hoặc nút đăng nhập (Guest)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: widget.currentUser == null
+              ? Row(
+                  children: [
+                    const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tr('review_prompt'),
+                        style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: kPrimaryTeal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: widget.onRequireLogin,
+                      child: Text(
+                        tr('btn_login'),
+                        style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _myReview != null
+                              ? (isVi ? 'Đánh giá của bạn' : 'Your review')
+                              : (isVi ? 'Viết đánh giá của bạn' : 'Write your review'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                        if (_myReview != null)
+                          TextButton(
+                            onPressed: _submitting ? null : _deleteMyReview,
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.red.shade600,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              isVi ? 'Xóa' : 'Delete',
+                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: List.generate(5, (index) {
+                        final star = index + 1;
+                        return GestureDetector(
+                          onTap: () => setState(() => _selectedRating = star),
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(
+                              Icons.star_rounded,
+                              size: 28,
+                              color: star <= _selectedRating ? kStarYellow : const Color(0xFFCBD5E1),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _commentController,
+                      maxLines: 3,
+                      maxLength: 1000,
+                      decoration: InputDecoration(
+                        hintText: isVi
+                            ? 'Chia sẻ cảm nhận về món ăn, không gian, phục vụ...'
+                            : 'Share your thoughts about food, service, atmosphere...',
+                        hintStyle: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF94A3B8)),
+                        filled: true,
+                        fillColor: Colors.white,
+                        counterStyle: GoogleFonts.nunito(fontSize: 11, color: const Color(0xFF94A3B8)),
+                        contentPadding: const EdgeInsets.all(12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: kPrimaryTeal,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: _submitting ? null : _submitReview,
+                        child: Text(
+                          _submitting
+                              ? (isVi ? 'Đang gửi...' : 'Submitting...')
+                              : (_myReview != null
+                                  ? (isVi ? 'Cập nhật đánh giá' : 'Update review')
+                                  : (isVi ? 'Gửi đánh giá' : 'Submit review')),
+                          style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 16),
+
+        // 3. Danh sách đánh giá cộng đồng
+        if (_loading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: CircularProgressIndicator(color: kPrimaryTeal, strokeWidth: 2.5),
+            ),
+          )
+        else if (reviews.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              isVi
+                  ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
+                  : 'No written reviews yet. Be the first to share your experience!',
+              style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B)),
+            ),
+          )
+        else
+          ...reviews.map((rev) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor: kPrimarySoft,
+                          child: Text(
+                            rev.userName.isNotEmpty ? rev.userName[0].toUpperCase() : 'U',
+                            style: GoogleFonts.nunito(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: kPrimaryTeal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            rev.userName,
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          _formatDate(rev.updatedAt),
+                          style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: List.generate(
+                        5,
+                        (i) => Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: i < rev.rating ? kStarYellow : Colors.grey.shade300,
+                        ),
+                      ),
+                    ),
+                    if (rev.comment != null && rev.comment!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        rev.comment!,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          color: const Color(0xFF334155),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              )),
+      ],
+    );
+  }
+}

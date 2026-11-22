@@ -15,6 +15,7 @@ from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.option_user import OptionUser
 from server.app.models.weather import Weather
 from server.app.models.weather_category import WeatherCategory
+from server.app.services.season_service import SeasonService
 from server.app.schemas.recommendation import (
     ContextInfo,
     FeaturedDishInfo,
@@ -240,6 +241,22 @@ class RecommendationService:
                 select(WeatherCategory.category_id).where(WeatherCategory.weather_id == weather_row.id)
             ).all()
             weather_category_ids = set(cat_rows)
+
+        # Xác định mùa hiện tại (giờ Việt Nam) & danh mục món có độ hợp mùa cao
+        current_season = None
+        try:
+            current_season = SeasonService.get_season_by_date(db, now_local.month, now_local.day)
+        except Exception:
+            current_season = None
+        season_name = current_season.name if current_season else None
+        season_code = (current_season.code or "").lower() if current_season else ""
+        season_affinity_map = {
+            "spring": {1, 7, 10},   # Phở/Bún, Bánh cuốn, Chay/Thanh đạm
+            "summer": {5, 9, 10},   # Đồ uống giải khát, Chè/Tráng miệng, Chay/Salad
+            "autumn": {1, 2, 7},    # Phở/Bún, Cơm/Xôi, Bánh truyền thống
+            "winter": {1, 6, 8},    # Món nước nóng, Lẩu & Nướng, Ốc/Quán lai rai
+        }
+        season_category_ids: Set[int] = season_affinity_map.get(season_code, set())
 
         # 6. Tải sở thích cá nhân của User (Favourited, Explicit, Implicit)
         favourite_dish_ids: Set[int] = set()
@@ -585,7 +602,10 @@ class RecommendationService:
                     else:
                         budget_multiplier = max(0.40, 1.0 - 0.60 * ((price - budget_ceiling) / budget_ceiling))
 
-                final_dish_score = clamp(raw_dish_score * budget_multiplier, 0.0, 100.0)
+                # Điểm thưởng nhẹ theo chu kỳ 4 mùa (tối đa +3.0 điểm)
+                season_bonus = 3.0 if (d["category_id"] in season_category_ids) else 0.0
+
+                final_dish_score = clamp(raw_dish_score * budget_multiplier + season_bonus, 0.0, 100.0)
                 all_dish_scores.append(final_dish_score)
 
                 if final_dish_score > best_dish_score:
@@ -751,6 +771,7 @@ class RecommendationService:
                 meal_period=period_info["name"],
                 meal_time_range=period_info["time_range"],
                 weather_desc=weather_desc,
+                season_name=season_name,
                 target_calories_display=target_cal_display,
                 unverified_allergies=unverified_allergies,
                 guest_notice=guest_notice,

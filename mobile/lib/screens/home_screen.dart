@@ -54,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const int _previewLimit = 3;
   static const double _nearbyRadiusKm = 2.0;
   CurrentWeather? _currentWeather;
+  ContextualRecommendation? _contextualRec;
   double? _userLat;
   double? _userLon;
   Timer? _hintTimer;
@@ -154,7 +155,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
-    final favs = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+    final favs = await FavoriteRestaurantsService().getFavorites(
+      widget.currentUser!.id,
+      api: widget.api,
+    );
     if (mounted) {
       setState(() {
         _savedRestaurantIds
@@ -169,7 +173,11 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.onRequireLogin();
       return;
     }
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, r);
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
+      widget.currentUser!.id,
+      r,
+      api: widget.api,
+    );
     if (!mounted) return;
     setState(() {
       if (isAdded) {
@@ -255,6 +263,22 @@ class _HomeScreenState extends State<HomeScreen> {
           _isLoading = false;
         });
       }
+
+      // Tải ngầm gợi ý ngữ cảnh CARS (không chặn danh sách quán chính nếu chậm/offline)
+      final lat = _userLat ?? 21.00625592917445;
+      final lon = _userLon ?? 105.93236514421855;
+      widget.api
+          .getContextualRecommendations(
+            lat: lat,
+            lon: lon,
+            userId: widget.currentUser?.id,
+            temp: _currentWeather?.temperature,
+          )
+          .then((rec) {
+        if (mounted && rec != null) {
+          setState(() => _contextualRec = rec);
+        }
+      }).catchError((_) {});
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -358,27 +382,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildCategoryCircle(String title, IconData icon, Color bgColor, Color iconColor) {
+  Widget _buildCategoryCircle(String title, String categoryKey, Color bgColor, Color accentColor) {
     return InkWell(
       onTap: () => _openSearchScreen(title),
       borderRadius: BorderRadius.circular(30),
       child: Column(
         children: [
           Container(
-            width: 58,
-            height: 58,
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
               color: bgColor,
               shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: iconColor.withOpacity(0.14),
+                  color: accentColor.withOpacity(0.14),
                   blurRadius: 8,
                   offset: const Offset(0, 3),
                 ),
               ],
             ),
-            child: Icon(icon, color: iconColor, size: 28),
+            child: Center(
+              child: FoodCategoryArt(categoryKey: categoryKey, size: 42),
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -692,9 +719,22 @@ class _HomeScreenState extends State<HomeScreen> {
       final distB = _getRestaurantDistance(b) ?? 999.0;
       return distA.compareTo(distB);
     });
-    final hotList = sourceRestaurants
-        .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
-        .toList();
+    final List<Restaurant> contextualPicks = [];
+    if (_contextualRec != null && !showSkeleton) {
+      if (_contextualRec!.heroRestaurant != null) {
+        contextualPicks.add(_contextualRec!.heroRestaurant!);
+      }
+      contextualPicks.addAll(_contextualRec!.recommendedRestaurants);
+    }
+    final filteredContextual = widget.currentUser == null
+        ? contextualPicks.where((r) => r.isSponsor).toList()
+        : contextualPicks;
+
+    final hotList = filteredContextual.isNotEmpty
+        ? filteredContextual
+        : sourceRestaurants
+            .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
+            .toList();
     if (hotList.isEmpty && sourceRestaurants.isNotEmpty) {
       hotList.addAll(sourceRestaurants.take(5));
     }
@@ -791,22 +831,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 12),
 
-                          // 2. GREETING CARD (Chào bạn, Mai Lan! 👋 Thưởng thức món ngon cùng PTC1 nhé!)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFE2EBE9)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
+                          // 2. GREETING SECTION (Đặt trực tiếp trên nền trời mây HomeHeaderScenicBackground theo thiết kế mẫu)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Expanded(
                                   child: Column(
@@ -815,42 +844,45 @@ class _HomeScreenState extends State<HomeScreen> {
                                       Text(
                                         AppLanguage.instance.isVietnamese ? 'Chào bạn,' : 'Hello,',
                                         style: GoogleFonts.nunito(
-                                          fontSize: 18,
+                                          fontSize: 19,
                                           fontWeight: FontWeight.w800,
                                           color: const Color(0xFF0F172A),
+                                          height: 1.15,
                                         ),
                                       ),
                                       Text(
                                         '$greetingUserName! 👋',
                                         style: GoogleFonts.nunito(
-                                          fontSize: 20,
+                                          fontSize: 22,
                                           fontWeight: FontWeight.w900,
                                           color: const Color(0xFF0F172A),
+                                          height: 1.15,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 5),
                                       Text(
                                         AppLanguage.instance.isVietnamese
                                             ? 'Thưởng thức món ngon\ncùng PTC1 nhé! Hôm nay ăn gì nhỉ?'
                                             : 'Not sure what to eat today?',
                                         style: GoogleFonts.nunito(
                                           fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF64748B),
-                                          height: 1.25,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF334155),
+                                          height: 1.3,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Image.asset(
                                   'assets/images/anime_chef.png',
-                                  width: 96,
-                                  height: 96,
+                                  width: 102,
+                                  height: 102,
                                   fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const AnimeChefArt(width: 90, height: 90),
+                                  errorBuilder: (_, __, ___) => const AnimeChefArt(width: 96, height: 96),
                                 ),
                               ],
                             ),
@@ -1056,26 +1088,33 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Stack(
-                            alignment: Alignment.centerLeft,
-                            children: [
-                              Text(
-                                AppLanguage.instance.isVietnamese ? '🔥 Nhà hàng nổi bật' : '🔥 Featured Restaurants',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF0F172A),
+                          Expanded(
+                            child: Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                Text(
+                                  AppLanguage.instance.isVietnamese ? '🔥 Nhà hàng nổi bật' : '🔥 Featured Restaurants',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF0F172A),
+                                  ),
                                 ),
-                              ),
-                              Opacity(
-                                opacity: 0.001,
-                                child: Text(
-                                  AppLanguage.instance.isVietnamese ? 'Quán nổi bật' : 'Popular Places',
-                                  style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w900),
+                                Opacity(
+                                  opacity: 0.001,
+                                  child: Text(
+                                    AppLanguage.instance.isVietnamese ? 'Quán nổi bật' : 'Popular Places',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w900),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           InkWell(
                             onTap: widget.onNavigateToExplore,
                             borderRadius: BorderRadius.circular(8),
@@ -1116,10 +1155,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Phở' : 'Pho', Icons.ramen_dining_rounded, const Color(0xFFFFFBEB), const Color(0xFFD97706)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Bún' : 'Noodles', Icons.soup_kitchen_rounded, const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Cơm' : 'Rice', Icons.rice_bowl_rounded, const Color(0xFFEFF6FF), const Color(0xFF2563EB)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Đồ uống' : 'Drinks', Icons.local_cafe_rounded, const Color(0xFFFFF1F2), const Color(0xFFE11D48)),
+                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Phở' : 'Pho', 'pho', const Color(0xFFFFFBEB), const Color(0xFFD97706)),
+                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Bún' : 'Noodles', 'bun', const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
+                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Cơm' : 'Rice', 'com', const Color(0xFFEFF6FF), const Color(0xFF2563EB)),
+                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Đồ uống' : 'Drinks', 'drink', const Color(0xFFFFF1F2), const Color(0xFFE11D48)),
                         ],
                       ),
               const SizedBox(height: 24),
@@ -1208,23 +1247,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        const Icon(Icons.star_rounded, color: kStarYellow, size: 16),
+                                        const Icon(Icons.star_rounded, color: kStarYellow, size: 15),
                                         const SizedBox(width: 3),
-                                        Text(
-                                          DisplayFormat.ratingOrNew(r.rating),
-                                          style: GoogleFonts.nunito(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: const Color(0xFF334155),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            '• ${r.openTime ?? "08:00"} - ${r.closeTime ?? "22:00"}',
+                                            '${DisplayFormat.ratingOrNew(r.rating)} • ${r.openTime ?? "08:00"} - ${r.closeTime ?? "22:00"}',
                                             style: GoogleFonts.nunito(
-                                              fontSize: 11.5,
-                                              color: const Color(0xFF64748B),
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: const Color(0xFF475569),
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,

@@ -444,6 +444,7 @@ class Dish {
   final List<String> ingredients;
   final bool isAvailable;
   final double? rating;
+  final MacroEstimate? macroEstimate;
   int get spiceLevel => spicyLevel;
   List<String> get tags => dietaryTags;
   String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
@@ -481,6 +482,7 @@ class Dish {
     this.ingredients = const [],
     this.isAvailable = true,
     this.rating,
+    this.macroEstimate,
   });
 
   factory Dish.fromJson(Map<String, dynamic> json) {
@@ -533,6 +535,9 @@ class Dish {
       mealType: derivedMealType,
       ingredients: ingredientsList,
       isAvailable: json['is_available'] as bool? ?? true,
+      macroEstimate: json['macro_estimate'] is Map<String, dynamic>
+          ? MacroEstimate.fromJson(json['macro_estimate'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -994,4 +999,101 @@ class AppNotification {
     'is_active': isActive,
     'created_at': createdAt,
   };
+}
+
+class MacroEstimate {
+  final int proteinG;
+  final int carbsG;
+  final int fatG;
+  final int proteinPct;
+  final int carbsPct;
+  final int fatPct;
+  final String source;
+
+  const MacroEstimate({
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.proteinPct,
+    required this.carbsPct,
+    required this.fatPct,
+    required this.source,
+  });
+
+  factory MacroEstimate.fromJson(Map<String, dynamic> json) {
+    return MacroEstimate(
+      proteinG: (json['protein_g'] as num?)?.toInt() ?? 0,
+      carbsG: (json['carbs_g'] as num?)?.toInt() ?? 0,
+      fatG: (json['fat_g'] as num?)?.toInt() ?? 0,
+      proteinPct: (json['protein_pct'] as num?)?.toInt() ?? 0,
+      carbsPct: (json['carbs_pct'] as num?)?.toInt() ?? 0,
+      fatPct: (json['fat_pct'] as num?)?.toInt() ?? 0,
+      source: json['source'] as String? ?? 'ingredients',
+    );
+  }
+}
+
+class RestaurantReview {
+  final int id;
+  final int userId;
+  final String userName;
+  final int restaurantId;
+  final int rating;
+  final String? comment;
+  final String createdAt;
+  final String updatedAt;
+
+  const RestaurantReview({
+    required this.id,
+    required this.userId,
+    required this.userName,
+    required this.restaurantId,
+    required this.rating,
+    this.comment,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory RestaurantReview.fromJson(Map<String, dynamic> json) {
+    return RestaurantReview(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      userId: (json['user_id'] as num?)?.toInt() ?? 0,
+      userName: json['user_name'] as String? ?? 'Thực khách',
+      restaurantId: (json['restaurant_id'] as num?)?.toInt() ?? 0,
+      rating: (json['rating'] as num?)?.toInt() ?? 5,
+      comment: json['comment'] as String?,
+      createdAt: json['created_at'] as String? ?? '',
+      updatedAt: json['updated_at'] as String? ?? '',
+    );
+  }
+}
+
+class RestaurantReviewsData {
+  final int restaurantId;
+  final double? averageRating;
+  final int reviewsCount;
+  final int userReviewsCount;
+  final List<RestaurantReview> reviews;
+
+  const RestaurantReviewsData({
+    required this.restaurantId,
+    this.averageRating,
+    this.reviewsCount = 0,
+    this.userReviewsCount = 0,
+    this.reviews = const [],
+  });
+
+  factory RestaurantReviewsData.fromJson(Map<String, dynamic> json) {
+    final rawList = json['reviews'] as List? ?? [];
+    return RestaurantReviewsData(
+      restaurantId: (json['restaurant_id'] as num?)?.toInt() ?? 0,
+      averageRating: (json['average_rating'] as num?)?.toDouble(),
+      reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
+      userReviewsCount: (json['user_reviews_count'] as num?)?.toInt() ?? 0,
+      reviews: rawList
+          .whereType<Map<String, dynamic>>()
+          .map(RestaurantReview.fromJson)
+          .toList(),
+    );
+  }
 }

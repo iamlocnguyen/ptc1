@@ -452,29 +452,36 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Stack(
-                              alignment: Alignment.centerLeft,
-                              children: [
-                                Text(
-                                  AppLanguage.instance.isVietnamese ? '🔥 Top 3 Chốt Đơn Cấp Tốc' : '🔥 Top 3 Quick Picks',
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                Opacity(
-                                  opacity: 0.001,
-                                  child: Text(
-                                    AppLanguage.instance.isVietnamese ? 'Top 3 AI Chốt Đơn Cấp Tốc' : 'Top 3 AI Quick Picks',
+                            Expanded(
+                              child: Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  Text(
+                                    AppLanguage.instance.isVietnamese ? '🔥 Top 3 Chốt Đơn Cấp Tốc' : '🔥 Top 3 Quick Picks',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.nunito(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w900,
+                                      color: const Color(0xFF0F172A),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  Opacity(
+                                    opacity: 0.001,
+                                    child: Text(
+                                      AppLanguage.instance.isVietnamese ? 'Top 3 AI Chốt Đơn Cấp Tốc' : 'Top 3 AI Quick Picks',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             InkWell(
                               onTap: () {
                                 Navigator.of(context).push(
@@ -536,12 +543,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         children: [
                           const Icon(Icons.favorite_rounded, color: Color(0xFF0F766E), size: 20),
                           const SizedBox(width: 6),
-                          Text(
-                            AppLanguage.instance.isVietnamese ? 'Chuẩn Thể Trạng & Calo' : 'Body & Calorie Match',
-                            style: GoogleFonts.nunito(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: const Color(0xFF0F172A),
+                          Expanded(
+                            child: Text(
+                              AppLanguage.instance.isVietnamese ? 'Chuẩn Thể Trạng & Calo' : 'Body & Calorie Match',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.nunito(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFF0F172A),
+                              ),
                             ),
                           ),
                         ],
@@ -551,13 +562,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       // 4 Khối Calo theo Mục tiêu (Giảm cân, Tăng cơ, Thanh nhiệt, Giữ ấm)
                       Row(
                         children: [
-                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giảm cân' : 'Weight Loss', '500 - 700 kcal', Icons.eco_rounded, const Color(0xFF10B981))),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giảm cân' : 'Weight Loss', '500 - 700 kcal', 'weight_loss', Icons.eco_rounded, const Color(0xFF10B981))),
                           const SizedBox(width: 8),
-                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Tăng cơ' : 'Muscle Gain', '700 - 900 kcal', Icons.fitness_center_rounded, const Color(0xFF2563EB))),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Tăng cơ' : 'Muscle Gain', '700 - 900 kcal', 'muscle_gain', Icons.fitness_center_rounded, const Color(0xFF2563EB))),
                           const SizedBox(width: 8),
-                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Thanh nhiệt' : 'Cooling', '300 - 500 kcal', Icons.local_florist_rounded, const Color(0xFFEF4444))),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Thanh nhiệt' : 'Cooling', '300 - 500 kcal', 'cooling', Icons.favorite_rounded, const Color(0xFFEF4444))),
                           const SizedBox(width: 8),
-                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giữ ấm' : 'Warming', '400 - 700 kcal', Icons.whatshot_rounded, const Color(0xFF0284C7))),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giữ ấm' : 'Warming', '400 - 700 kcal', 'warming', Icons.ac_unit_rounded, const Color(0xFF0284C7))),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -931,12 +942,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildCaloCategoryItem(String title, String kcal, IconData icon, Color color) {
+  Widget _buildCaloCategoryItem(String title, String kcal, String goalKey, IconData icon, Color color) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withOpacity(0.18)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.03),
@@ -966,31 +977,39 @@ class _ExploreScreenState extends State<ExploreScreen> {
           },
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+            padding: const EdgeInsets.fromLTRB(6, 7, 6, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  height: 44,
+                  height: 48,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.12),
+                    color: color.withOpacity(0.09),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Center(
-                    child: Icon(icon, color: color, size: 22),
+                    child: CalorieMealArt(goalKey: goalKey, width: 54, height: 42),
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  title,
-                  style: GoogleFonts.nunito(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF0F172A),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Icon(icon, color: color, size: 11.5),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: GoogleFonts.nunito(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Row(
@@ -999,7 +1018,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: Text(
                         kcal,
                         style: GoogleFonts.nunito(
-                          fontSize: 9.5,
+                          fontSize: 9,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF64748B),
                         ),

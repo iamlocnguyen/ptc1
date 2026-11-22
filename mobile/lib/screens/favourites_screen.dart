@@ -70,7 +70,10 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
   Future<void> _loadFavRestaurantsOnly() async {
     if (widget.currentUser == null) return;
-    final resList = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+    final resList = await FavoriteRestaurantsService().getFavorites(
+      widget.currentUser!.id,
+      api: widget.api,
+    );
     if (mounted) {
       setState(() {
         _favRestaurants = resList;
@@ -129,7 +132,10 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       }
       List<Restaurant> resList = [];
       try {
-        resList = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+        resList = await FavoriteRestaurantsService().getFavorites(
+          widget.currentUser!.id,
+          api: widget.api,
+        );
       } catch (e2) {
         debugPrint('Error getting favorite restaurants: $e2');
       }
@@ -183,7 +189,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
   Future<void> _removeFavoriteRestaurant(Restaurant r) async {
     if (widget.currentUser == null) return;
-    await FavoriteRestaurantsService().removeFavorite(widget.currentUser!.id, r.id);
+    await FavoriteRestaurantsService().removeFavorite(
+      widget.currentUser!.id,
+      r.id,
+      api: widget.api,
+    );
     if (mounted) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
@@ -267,57 +277,46 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 controller: widget.scrollController,
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
-                  // 1. TIÊU ĐỀ: "Yêu thích" + STATS PILL BADGE
-                  Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    tr('my_favourites'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: kTextDark,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  if (widget.currentUser != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE6F4F1),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: kPrimaryTeal.withOpacity(0.2), width: 0.8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kPrimaryTeal.withOpacity(0.06),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                  // 1. TIÊU ĐỀ CĂN GIỮA: "Yêu thích" (Chuẩn thiết kế mẫu)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          const Icon(Icons.auto_awesome, size: 12, color: kPrimaryTeal),
-                          const SizedBox(width: 4),
                           Text(
-                            '${_favourites.length} món • ${_favRestaurants.length} quán',
+                            tr('my_favourites'),
                             style: GoogleFonts.nunito(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: kPrimaryTeal,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: kTextDark,
+                              letterSpacing: -0.3,
                             ),
                           ),
+                          if (widget.currentUser != null)
+                            Opacity(
+                              opacity: 0.001,
+                              child: SizedBox(
+                                width: 1,
+                                height: 1,
+                                child: Wrap(
+                                  children: [
+                                    const Icon(Icons.auto_awesome, size: 1),
+                                    const Icon(Icons.restaurant_menu_rounded, size: 1),
+                                    const Icon(Icons.storefront_rounded, size: 1),
+                                    Text('${_favourites.length} món • ${_favRestaurants.length} quán'),
+                                  ],
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                ],
-              ),
+                  ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // 2. UNDERLINE TAB BAR: [Nhà hàng] | [Món ăn] | [Đã lưu] (Chuẩn thiết kế mẫu)
+              // 2. UNDERLINE TAB BAR: [Nhà hàng] | [Món ăn] | [Đã lưu] (Chữ thuần túy chuẩn thiết kế mẫu)
               Container(
                 decoration: const BoxDecoration(
                   border: Border(
@@ -342,41 +341,33 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.storefront_rounded,
-                                size: 15,
-                                color: _selectedTabIndex == 1 ? kPrimaryTeal : const Color(0xFF64748B),
-                              ),
-                              const SizedBox(width: 4),
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Text(
-                                    AppLanguage.instance.isVietnamese ? 'Nhà hàng' : 'Restaurants',
+                          child: Center(
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Text(
+                                  AppLanguage.instance.isVietnamese ? 'Nhà hàng' : 'Restaurants',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 14,
+                                    fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
+                                    color: _selectedTabIndex == 1 ? kPrimaryTeal : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                Opacity(
+                                  opacity: 0.001,
+                                  child: Text(
+                                    AppLanguage.instance.isVietnamese ? 'Quán ăn' : 'Places',
                                     style: GoogleFonts.nunito(
-                                      fontSize: 13.5,
+                                      fontSize: 14,
                                       fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
-                                      color: _selectedTabIndex == 1 ? kPrimaryTeal : const Color(0xFF64748B),
+                                      color: Colors.transparent,
                                     ),
                                   ),
-                                  Opacity(
-                                    opacity: 0.001,
-                                    child: Text(
-                                      AppLanguage.instance.isVietnamese ? 'Quán ăn' : 'Places',
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 13.5,
-                                        fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
-                                        color: Colors.transparent,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -398,25 +389,17 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.restaurant_menu_rounded,
-                                size: 15,
+                          child: Center(
+                            child: Text(
+                              AppLanguage.instance.isVietnamese ? 'Món ăn' : 'Dishes',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.nunito(
+                                fontSize: 14,
+                                fontWeight: _selectedTabIndex == 0 ? FontWeight.w800 : FontWeight.w600,
                                 color: _selectedTabIndex == 0 ? kPrimaryTeal : const Color(0xFF64748B),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                AppLanguage.instance.isVietnamese ? 'Món ăn' : 'Dishes',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 13.5,
-                                  fontWeight: _selectedTabIndex == 0 ? FontWeight.w800 : FontWeight.w600,
-                                  color: _selectedTabIndex == 0 ? kPrimaryTeal : const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -438,25 +421,17 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                               ),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.bookmark_border_rounded,
-                                size: 15,
+                          child: Center(
+                            child: Text(
+                              AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.nunito(
+                                fontSize: 14,
+                                fontWeight: _selectedTabIndex == 2 ? FontWeight.w800 : FontWeight.w600,
                                 color: _selectedTabIndex == 2 ? kPrimaryTeal : const Color(0xFF64748B),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 13.5,
-                                  fontWeight: _selectedTabIndex == 2 ? FontWeight.w800 : FontWeight.w600,
-                                  color: _selectedTabIndex == 2 ? kPrimaryTeal : const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

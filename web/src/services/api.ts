@@ -606,4 +606,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  // --- NOTIFICATIONS (GLOBAL) ---
+  getNotifications: (isActiveOnly: boolean = false, skip: number = 0, limit: number = 100) =>
+    request<import("../types").NotificationItem[]>(
+      `/notifications?is_active_only=${isActiveOnly}&skip=${skip}&limit=${limit}`,
+    ),
+  createNotification: (data: { title: string; message: string; is_active?: boolean }) =>
+    request<import("../types").NotificationItem>("/notifications", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateNotification: (
+    notificationId: number,
+    data: { title?: string; message?: string; is_active?: boolean },
+  ) =>
+    request<import("../types").NotificationItem>(`/notifications/${notificationId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deleteNotification: (notificationId: number) =>
+    request<{ message: string; id: number }>(`/notifications/${notificationId}`, {
+      method: "DELETE",
+    }),
 };

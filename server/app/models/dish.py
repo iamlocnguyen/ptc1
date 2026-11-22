@@ -94,3 +94,19 @@ class Dish(Base, table=True):
     ingredient_items: List["Ingredient"] = Relationship(
         sa_relationship_kwargs={"secondary": "dish_ingredients", "viewonly": True},
     )
+
+    @property
+    def macro_estimate(self) -> Optional[dict]:
+        """Ước tính thành phần đa lượng (Protein/Carbs/Fat) dựa trên nhóm nguyên liệu thật của món."""
+        from sqlalchemy import inspect as sa_inspect
+        from server.app.services.macro_service import estimate_dish_macros
+
+        group_ids = []
+        state = sa_inspect(self)
+        if "ingredient_items" not in state.unloaded:
+            group_ids = [item.group_id for item in (self.ingredient_items or []) if item.group_id is not None]
+        return estimate_dish_macros(
+            calories=self.calories,
+            ingredient_group_ids=group_ids,
+            category_id=self.category_id,
+        )

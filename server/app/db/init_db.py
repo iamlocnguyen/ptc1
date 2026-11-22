@@ -473,6 +473,39 @@ def apply_schema_patches(conn) -> None:
     conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS device_id VARCHAR(100);"))
     conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS client_ip VARCHAR(50);"))
 
+    # --- REQ-039: Bảng favourite_restaurants & reviews + bảo toàn seed_rating/seed_reviews_count ---
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS seed_rating DOUBLE PRECISION DEFAULT NULL;"))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS seed_reviews_count INTEGER NOT NULL DEFAULT 0;"))
+    conn.execute(text("""
+        UPDATE restaurants
+        SET seed_rating = rating,
+            seed_reviews_count = COALESCE(reviews_count, 0)
+        WHERE seed_rating IS NULL AND (rating IS NOT NULL OR COALESCE(reviews_count, 0) > 0);
+    """))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS favourite_restaurants (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CONSTRAINT uq_user_favourite_restaurant UNIQUE (user_id, restaurant_id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_favourite_restaurants_user_created ON favourite_restaurants (user_id, created_at DESC);
+    """))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS reviews (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+            rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+            comment VARCHAR(1000),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CONSTRAINT uq_review_user_restaurant UNIQUE (user_id, restaurant_id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_reviews_restaurant_created ON reviews (restaurant_id, created_at DESC);
+    """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

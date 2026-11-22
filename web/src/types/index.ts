@@ -280,3 +280,11 @@ export interface IngredientDetail extends Ingredient {
     is_available: boolean;
   }[];
 }
+
+export interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  is_active: boolean;
+  created_at: string;
+}

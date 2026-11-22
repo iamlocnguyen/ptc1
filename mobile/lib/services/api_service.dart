@@ -652,4 +652,123 @@ class ApiService {
       };
     }
   }
+
+  // ============================================================================
+  // NHÓM 11: QUÁN ĂN YÊU THÍCH ĐỒNG BỘ BACKEND (FAVOURITE RESTAURANTS)
+  // ============================================================================
+  Future<List<Restaurant>> getUserFavouriteRestaurants(int userId) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/favourite-restaurants?limit=200');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+      final restaurants = <Restaurant>[];
+      for (final item in list) {
+        if (item is Map<String, dynamic> && item['restaurant'] is Map<String, dynamic>) {
+          restaurants.add(Restaurant.fromJson(item['restaurant'] as Map<String, dynamic>));
+        }
+      }
+      return restaurants;
+    }
+    return [];
+  }
+
+  Future<void> addFavouriteRestaurant(int userId, int restaurantId) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/favourite-restaurants/$restaurantId');
+      return _client.post(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200 || res.statusCode == 201) return;
+    _throwError(res);
+  }
+
+  Future<void> removeFavouriteRestaurant(int userId, int restaurantId) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/favourite-restaurants/$restaurantId');
+      return _client.delete(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200 || res.statusCode == 204) return;
+    _throwError(res);
+  }
+
+  Future<List<Restaurant>> syncFavouriteRestaurants(int userId, List<int> restaurantIds) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/favourite-restaurants/sync');
+      return _client.post(
+        uri,
+        headers: _headers(),
+        body: jsonEncode({'restaurant_ids': restaurantIds}),
+      ).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final List favs = data['favourites'] as List? ?? [];
+      final restaurants = <Restaurant>[];
+      for (final item in favs) {
+        if (item is Map<String, dynamic> && item['restaurant'] is Map<String, dynamic>) {
+          restaurants.add(Restaurant.fromJson(item['restaurant'] as Map<String, dynamic>));
+        }
+      }
+      return restaurants;
+    }
+    return [];
+  }
+
+  // ============================================================================
+  // NHÓM 12: ĐÁNH GIÁ & BÌNH LUẬN QUÁN ĂN (RESTAURANT REVIEWS)
+  // ============================================================================
+  Future<RestaurantReviewsData> getRestaurantReviews(
+    int restaurantId, {
+    int skip = 0,
+    int limit = 20,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/restaurants/$restaurantId/reviews?skip=$skip&limit=$limit');
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      return RestaurantReviewsData.fromJson(data);
+    }
+    return RestaurantReviewsData(restaurantId: restaurantId);
+  }
+
+  Future<Map<String, dynamic>> submitRestaurantReview({
+    required int restaurantId,
+    required int userId,
+    required int rating,
+    String? comment,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/restaurants/$restaurantId/reviews');
+      return _client.post(
+        uri,
+        headers: _headers(),
+        body: jsonEncode({
+          'user_id': userId,
+          'rating': rating,
+          if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
+        }),
+      ).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    }
+    _throwError(res);
+  }
+
+  Future<Map<String, dynamic>> deleteRestaurantReview({
+    required int restaurantId,
+    required int userId,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/restaurants/$restaurantId/reviews/user/$userId');
+      return _client.delete(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    }
+    _throwError(res);
+  }
 }

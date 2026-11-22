@@ -5,8 +5,10 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/favorite_dishes_service.dart';
+import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../widgets/restaurant_reviews_section.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
 /// "Nhà hàng Phố Nướng" - Hero ảnh nướng, Badges, Tabs (Thực đơn / Đánh giá / Thông tin), Calo & Giá
@@ -62,7 +64,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           rating: 4.7,
         );
     if (widget.currentUser != null) {
-      FavoriteRestaurantsService().isFavorite(widget.currentUser!.id, _res.id).then((val) {
+      FavoriteRestaurantsService()
+          .isFavorite(widget.currentUser!.id, _res.id, api: widget.api)
+          .then((val) {
         if (mounted) setState(() => _isSaved = val);
       });
       _loadFavDishes();
@@ -143,7 +147,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       );
       return;
     }
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, _res);
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
+      widget.currentUser!.id,
+      _res,
+      api: widget.api,
+    );
     if (!mounted) return;
     setState(() => _isSaved = isAdded);
     ScaffoldMessenger.of(context)
@@ -394,59 +402,21 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                rating,
-                                style: GoogleFonts.nunito(fontSize: 32, fontWeight: FontWeight.w900, color: kPrimaryTeal),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: List.generate(
-                                      5,
-                                      (i) => Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: i < (res.rating ?? 4.5).round() ? kStarYellow : Colors.grey.shade300,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    tr('diner_reviews'),
-                                    style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 20),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    tr('review_prompt'),
-                                    style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      child: RestaurantReviewsSection(
+                        api: widget.api,
+                        restaurant: _res,
+                        currentUser: widget.currentUser,
+                        onRequireLogin: widget.onRequireLogin,
+                        onRatingUpdated: (newRating, newCount) {
+                          if (mounted) {
+                            setState(() {
+                              _res = _res.copyWith(
+                                rating: newRating ?? _res.rating,
+                                reviewsCount: newCount,
+                              );
+                            });
+                          }
+                        },
                       ),
                     ),
                   ),
@@ -633,13 +603,116 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
   }
 
-  Widget _buildMenuItem(Dish dish) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+  void _onDishTap(Dish dish) {
+    PreferenceTracker.instance.recordDishClick(
+      dish,
+      api: widget.api,
+      userId: widget.currentUser?.id,
+    );
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Row(
+      builder: (ctx) {
+        final macro = dish.macroEstimate;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  dish.displayName,
+                  style: GoogleFonts.nunito(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatCurrency(dish.price),
+                  style: GoogleFonts.nunito(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: kPrimaryTeal,
+                  ),
+                ),
+                if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dish.displayDescription!,
+                    style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569)),
+                  ),
+                ],
+                if (macro != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Text('Carbs: ${macro.carbsG}g (${macro.carbsPct}%)',
+                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs)),
+                        Text('Protein: ${macro.proteinG}g (${macro.proteinPct}%)',
+                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein)),
+                        Text('Fat: ${macro.fatG}g (${macro.fatPct}%)',
+                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat)),
+                      ],
+                    ),
+                  ),
+                ],
+                if (dish.ingredients.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: dish.ingredients
+                        .map((ing) => Chip(
+                              label: Text(DisplayFormat.ingredientLabel(ing), style: const TextStyle(fontSize: 12)),
+                              backgroundColor: const Color(0xFFF0FDF4),
+                              side: const BorderSide(color: Color(0xFFDCFCE7)),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMenuItem(Dish dish) {
+    return InkWell(
+      onTap: () => _onDishTap(dish),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+        ),
+        child: Row(
           children: [
             // Ảnh món tròn bo góc
             ClipRRect(
@@ -736,7 +809,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             ),
           ],
         ),
-      );
+      ),
+    );
   }
 }
 

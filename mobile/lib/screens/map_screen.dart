@@ -549,7 +549,10 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _loadFavoriteRestaurants() async {
     if (widget.currentUser != null) {
-      final list = await FavoriteRestaurantsService().getFavorites(widget.currentUser!.id);
+      final list = await FavoriteRestaurantsService().getFavorites(
+      widget.currentUser!.id,
+      api: widget.api,
+    );
       if (mounted) {
         setState(() {
           _savedRestaurantIds.clear();
@@ -604,7 +607,11 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
 
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(widget.currentUser!.id, restaurant);
+    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
+      widget.currentUser!.id,
+      restaurant,
+      api: widget.api,
+    );
     if (!mounted) return;
     setState(() {
       if (isAdded) {
@@ -1202,28 +1209,36 @@ class _MapScreenState extends State<MapScreen> {
 
   Widget _buildTopTabPill(String title, int index) {
     final isActive = _selectedMapTab == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedMapTab = index),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF0F766E) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: isActive ? null : Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: isActive ? const Color(0xFF0F766E).withOpacity(0.25) : Colors.black.withOpacity(0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _selectedMapTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFF0F766E) : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF0F766E).withOpacity(0.24),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.nunito(
+              fontSize: 13,
+              fontWeight: isActive ? FontWeight.w800 : FontWeight.w700,
+              color: isActive ? Colors.white : const Color(0xFF334155),
             ),
-          ],
-        ),
-        child: Text(
-          title,
-          style: GoogleFonts.nunito(
-            fontSize: 13,
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w700,
-            color: isActive ? Colors.white : const Color(0xFF475569),
           ),
         ),
       ),
@@ -1837,17 +1852,30 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
 
-                  // 3 CAPSULE PILLS (MOCKUP: [ Nhà hàng ] [ Món ăn ] [ Đánh giá ])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                  // 3 CAPSULE PILLS SEGMENTED BAR (Chuẩn thiết kế mẫu: [ Nhà hàng | Món ăn | Đánh giá ] ngang thanh search)
+                  Container(
+                    key: const ValueKey('map_top_segmented_bar'),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.96),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.07),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _buildTopTabPill('Nhà hàng', 0),
-                        const SizedBox(width: 8),
-                        _buildTopTabPill('Món ăn', 1),
-                        const SizedBox(width: 8),
-                        _buildTopTabPill('Đánh giá', 2),
+                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Nhà hàng' : 'Restaurants', 0),
+                        const SizedBox(width: 4),
+                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Món ăn' : 'Dishes', 1),
+                        const SizedBox(width: 4),
+                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Đánh giá' : 'Ratings', 2),
                       ],
                     ),
                   ),
@@ -2222,21 +2250,25 @@ class _MapScreenState extends State<MapScreen> {
               snap: true,
               snapSizes: const [0.12, 0.28, 0.88],
               builder: (context, scrollController) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(35),
-                        blurRadius: 16,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: _buildRestaurantDetailsSheet(scrollController),
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: const Color(0xFFE2EBE9)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(32),
+                          blurRadius: 18,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: _buildRestaurantDetailsSheet(scrollController),
+                    ),
                   ),
                 );
               },
@@ -2643,7 +2675,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 3. ACTION BUTTONS (MOCKUP: [ Xem chi tiết ] [ Chỉ đường ➔ ])
+          // 3. ACTION BUTTONS (MOCKUP: [ Xem chi tiết ] [ Chỉ đường ➔ ] bo pill Stadium)
           Row(
             children: [
               Expanded(
@@ -2651,10 +2683,10 @@ class _MapScreenState extends State<MapScreen> {
                   height: 42,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      backgroundColor: const Color(0xFFF1F5F9),
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     onPressed: () => _showMenuBottomSheet(_selectedRestaurant!),
                     child: Stack(
@@ -2662,6 +2694,8 @@ class _MapScreenState extends State<MapScreen> {
                       children: [
                         Text(
                           AppLanguage.instance.isVietnamese ? 'Xem chi tiết' : 'Details',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.nunito(
                             fontWeight: FontWeight.w800,
                             fontSize: 13.5,
@@ -2686,7 +2720,7 @@ class _MapScreenState extends State<MapScreen> {
                       backgroundColor: const Color(0xFF0F766E),
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     onPressed: _isLoadingRoute ? null : () => _fetchWalkingRoute(_selectedRestaurant!),
@@ -2699,12 +2733,16 @@ class _MapScreenState extends State<MapScreen> {
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
-                                tr('directions'),
-                                style: GoogleFonts.nunito(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                  color: Colors.white,
+                              Flexible(
+                                child: Text(
+                                  tr('directions'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13.5,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 5),

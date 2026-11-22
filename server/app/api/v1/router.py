@@ -22,6 +22,8 @@ from server.app.controllers import (
     ingredient_groups,
     notifications,
     restaurant_reports,
+    favourite_restaurants,
+    reviews,
 )
 
 api_router = APIRouter()
@@ -126,6 +128,16 @@ api_router.include_router(
 
 api_router.include_router(
     restaurant_reports.router,
+)
+
+api_router.include_router(
+    favourite_restaurants.router,
+    tags=["Favourite Restaurants"],
+)
+
+api_router.include_router(
+    reviews.router,
+    tags=["Restaurant Reviews"],
 )
 
 @api_router.get(

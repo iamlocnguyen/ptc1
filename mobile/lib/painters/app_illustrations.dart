@@ -1265,3 +1265,359 @@ class _MiniShopBoothPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// Minh họa 4 danh mục món ăn trên HomeScreen: Phở, Bún, Cơm, Đồ uống
+class FoodCategoryArt extends StatelessWidget {
+  final String categoryKey; // 'pho' | 'bun' | 'com' | 'drink'
+  final double size;
+
+  const FoodCategoryArt({
+    super.key,
+    required this.categoryKey,
+    this.size = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _FoodCategoryPainter(categoryKey),
+      ),
+    );
+  }
+}
+
+class _FoodCategoryPainter extends CustomPainter {
+  final String categoryKey;
+  _FoodCategoryPainter(this.categoryKey);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    if (categoryKey == 'drink') {
+      // Ly trà đào / đồ uống giải khát với ống hút & lát cam
+      final straw = Paint()
+        ..color = const Color(0xFF0F766E)
+        ..strokeWidth = w * 0.08
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(w * 0.62, h * 0.10), Offset(w * 0.52, h * 0.42), straw);
+
+      final cupPath = Path()
+        ..moveTo(w * 0.28, h * 0.30)
+        ..lineTo(w * 0.72, h * 0.30)
+        ..lineTo(w * 0.64, h * 0.86)
+        ..lineTo(w * 0.36, h * 0.86)
+        ..close();
+      final drinkPaint = Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFFDBA74), Color(0xFFEA580C)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, h * 0.3, w, h * 0.56));
+      canvas.drawPath(cupPath, drinkPaint);
+
+      // Đá viên mờ
+      final ice = Paint()..color = Colors.white.withOpacity(0.55);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.38, h * 0.40, w * 0.12, h * 0.12), const Radius.circular(3)),
+        ice,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.50, h * 0.52, w * 0.11, h * 0.11), const Radius.circular(3)),
+        ice,
+      );
+
+      // Nắp / viền ly
+      final rim = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.06;
+      canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.50, h * 0.30), width: w * 0.46, height: h * 0.12), rim);
+      // Lá bạc hà
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.38, h * 0.26), width: w * 0.16, height: h * 0.10),
+        Paint()..color = const Color(0xFF22C55E),
+      );
+      return;
+    }
+
+    // Bóng đổ đáy tô/đĩa
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.82), width: w * 0.74, height: h * 0.18),
+      Paint()..color = const Color(0x1A0F172A),
+    );
+
+    if (categoryKey == 'com') {
+      // Đĩa cơm trắng tròn + trứng ốp la & rau
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.50, h * 0.58), width: w * 0.82, height: h * 0.44),
+        Paint()..color = Colors.white,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.50, h * 0.58), width: w * 0.82, height: h * 0.44),
+        Paint()
+          ..color = const Color(0xFFCBD5E1)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+      // Cơm trắng vồng lên
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.44, h * 0.52), width: w * 0.44, height: h * 0.34),
+        Paint()..color = const Color(0xFFFFFBEB),
+      );
+      // Miếng sườn/thịt nướng vàng nâu
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(w * 0.64, h * 0.56), width: w * 0.26, height: h * 0.18),
+        Paint()..color = const Color(0xFFB45309),
+      );
+      // Lòng đỏ trứng & rau xanh
+      canvas.drawCircle(Offset(w * 0.44, h * 0.48), w * 0.08, Paint()..color = const Color(0xFFF59E0B));
+      canvas.drawCircle(Offset(w * 0.30, h * 0.60), w * 0.07, Paint()..color = const Color(0xFF22C55E));
+      canvas.drawCircle(Offset(w * 0.70, h * 0.46), w * 0.06, Paint()..color = const Color(0xFFEF4444));
+      return;
+    }
+
+    // Phở hoặc Bún: Tô sứ có nước dùng + topping
+    final bowlColor = categoryKey == 'pho' ? const Color(0xFF1E293B) : const Color(0xFF0F766E);
+    final brothColor = categoryKey == 'pho' ? const Color(0xFFFDE68A) : const Color(0xFFFDBA74);
+
+    final bowlPath = Path()
+      ..moveTo(w * 0.14, h * 0.48)
+      ..quadraticBezierTo(w * 0.18, h * 0.82, w * 0.50, h * 0.82)
+      ..quadraticBezierTo(w * 0.82, h * 0.82, w * 0.86, h * 0.48)
+      ..close();
+    canvas.drawPath(bowlPath, Paint()..color = bowlColor);
+
+    // Miệng tô & nước dùng
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.48), width: w * 0.72, height: h * 0.28),
+      Paint()..color = Colors.white,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.48), width: w * 0.64, height: h * 0.22),
+      Paint()..color = brothColor,
+    );
+
+    // Sợi phở / bún trắng
+    final noodlePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(w * 0.48, h * 0.49), width: w * 0.38, height: h * 0.12), 0.2, 2.5, false, noodlePaint);
+    canvas.drawArc(Rect.fromCenter(center: Offset(w * 0.52, h * 0.46), width: w * 0.30, height: h * 0.10), 0.4, 2.2, false, noodlePaint);
+
+    // Thịt bò / chả & hành lá
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.38, h * 0.46), width: w * 0.18, height: h * 0.10),
+      Paint()..color = categoryKey == 'pho' ? const Color(0xFF92400E) : const Color(0xFFEA580C),
+    );
+    canvas.drawCircle(Offset(w * 0.60, h * 0.46), w * 0.06, Paint()..color = const Color(0xFF22C55E));
+    canvas.drawCircle(Offset(w * 0.50, h * 0.52), w * 0.045, Paint()..color = const Color(0xFFEF4444));
+  }
+
+  @override
+  bool shouldRepaint(covariant _FoodCategoryPainter oldDelegate) => oldDelegate.categoryKey != categoryKey;
+}
+
+/// Minh họa 4 đĩa món ăn theo thể trạng trên ExploreScreen (Chuẩn Thể Trạng & Calo)
+class CalorieMealArt extends StatelessWidget {
+  final String goalKey; // 'weight_loss' | 'muscle_gain' | 'cooling' | 'warming'
+  final double width;
+  final double height;
+
+  const CalorieMealArt({
+    super.key,
+    required this.goalKey,
+    this.width = 68,
+    this.height = 46,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _CalorieMealPainter(goalKey),
+      ),
+    );
+  }
+}
+
+class _CalorieMealPainter extends CustomPainter {
+  final String goalKey;
+  _CalorieMealPainter(this.goalKey);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w * 0.5;
+    final cy = h * 0.54;
+    final r = math.min(w, h) * 0.42;
+
+    // Bóng đổ đĩa
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + r * 0.45), width: r * 2.2, height: r * 0.9),
+      Paint()..color = const Color(0x160F172A),
+    );
+
+    // Đĩa / tô tròn
+    canvas.drawCircle(Offset(cx, cy), r * 1.05, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      Offset(cx, cy),
+      r * 1.05,
+      Paint()
+        ..color = const Color(0xFFE2E8F0)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    if (goalKey == 'weight_loss') {
+      // Salad xanh + cà chua bi + ức gà
+      canvas.drawCircle(Offset(cx, cy), r * 0.85, Paint()..color = const Color(0xFFDCFCE7));
+      canvas.drawCircle(Offset(cx - r * 0.30, cy - r * 0.15), r * 0.34, Paint()..color = const Color(0xFF4ADE80));
+      canvas.drawCircle(Offset(cx + r * 0.25, cy + r * 0.12), r * 0.32, Paint()..color = const Color(0xFF22C55E));
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx + r * 0.10, cy - r * 0.18), width: r * 0.72, height: r * 0.38),
+        Paint()..color = const Color(0xFFFDE68A),
+      );
+      canvas.drawCircle(Offset(cx - r * 0.22, cy + r * 0.26), r * 0.15, Paint()..color = const Color(0xFFEF4444));
+    } else if (goalKey == 'muscle_gain') {
+      // Đĩa thịt viên / steak giàu đạm + bông cải
+      canvas.drawCircle(Offset(cx, cy), r * 0.85, Paint()..color = const Color(0xFFFEF3C7));
+      canvas.drawCircle(Offset(cx - r * 0.25, cy - r * 0.10), r * 0.26, Paint()..color = const Color(0xFFB45309));
+      canvas.drawCircle(Offset(cx + r * 0.18, cy - r * 0.18), r * 0.24, Paint()..color = const Color(0xFF92400E));
+      canvas.drawCircle(Offset(cx + r * 0.05, cy + r * 0.22), r * 0.25, Paint()..color = const Color(0xFFD97706));
+      canvas.drawCircle(Offset(cx - r * 0.34, cy + r * 0.25), r * 0.18, Paint()..color = const Color(0xFF16A34A));
+    } else if (goalKey == 'cooling') {
+      // Tô canh / bún thanh nhiệt nhiều rau củ tươi
+      canvas.drawCircle(Offset(cx, cy), r * 0.85, Paint()..color = const Color(0xFFE0F2FE));
+      canvas.drawCircle(Offset(cx - r * 0.18, cy), r * 0.34, Paint()..color = const Color(0xFF34D399));
+      canvas.drawCircle(Offset(cx + r * 0.26, cy - r * 0.12), r * 0.24, Paint()..color = const Color(0xFFFB7185));
+      canvas.drawCircle(Offset(cx + r * 0.15, cy + r * 0.26), r * 0.20, Paint()..color = const Color(0xFFFBBF24));
+    } else {
+      // Tô súp/phở giữ ấm nước dùng vàng cam ấm áp
+      canvas.drawCircle(Offset(cx, cy), r * 0.85, Paint()..color = const Color(0xFFFED7AA));
+      canvas.drawCircle(Offset(cx, cy), r * 0.65, Paint()..color = const Color(0xFFFB923C));
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(cx - r * 0.15, cy - r * 0.08), width: r * 0.55, height: r * 0.32),
+        Paint()..color = const Color(0xFFFFFBEB),
+      );
+      canvas.drawCircle(Offset(cx + r * 0.24, cy + r * 0.16), r * 0.16, Paint()..color = const Color(0xFF22C55E));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CalorieMealPainter oldDelegate) => oldDelegate.goalKey != goalKey;
+}
+
+/// Avatar minh họa nhân vật thân thiện phong cách Teal Foodie cho AccountScreen
+class UserAvatarArt extends StatelessWidget {
+  final double size;
+
+  const UserAvatarArt({super.key, this.size = 80});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: ClipOval(
+        child: CustomPaint(
+          painter: _UserAvatarPainter(),
+        ),
+      ),
+    );
+  }
+}
+
+class _UserAvatarPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Nền pastel ấm dịu
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFFEF3C7), Color(0xFFE0F2FE)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+    );
+
+    // Tóc phía sau (nâu ấm)
+    final hairPaint = Paint()..color = const Color(0xFF7C4A2D);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.44), width: w * 0.64, height: h * 0.58),
+      hairPaint,
+    );
+
+    // Áo cổ tròn màu Teal
+    final shirtPaint = Paint()..color = const Color(0xFF0F766E);
+    final shirtPath = Path()
+      ..moveTo(w * 0.18, h * 1.02)
+      ..quadraticBezierTo(w * 0.24, h * 0.72, w * 0.50, h * 0.72)
+      ..quadraticBezierTo(w * 0.76, h * 0.72, w * 0.82, h * 1.02)
+      ..close();
+    canvas.drawPath(shirtPath, shirtPaint);
+
+    // Cổ & Khuôn mặt
+    final skinPaint = Paint()..color = const Color(0xFFFFDFC4);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * 0.50, h * 0.68), width: w * 0.16, height: h * 0.16), const Radius.circular(6)),
+      skinPaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.46), width: w * 0.44, height: h * 0.46),
+      skinPaint,
+    );
+
+    // Tóc mái mềm mại
+    final bangsPath = Path()
+      ..moveTo(w * 0.27, h * 0.42)
+      ..quadraticBezierTo(w * 0.34, h * 0.22, w * 0.50, h * 0.22)
+      ..quadraticBezierTo(w * 0.66, h * 0.22, w * 0.73, h * 0.42)
+      ..quadraticBezierTo(w * 0.60, h * 0.34, w * 0.50, h * 0.36)
+      ..quadraticBezierTo(w * 0.40, h * 0.34, w * 0.27, h * 0.42)
+      ..close();
+    canvas.drawPath(bangsPath, hairPaint);
+
+    // Đôi mắt dễ thương
+    final eyePaint = Paint()..color = const Color(0xFF1E293B);
+    canvas.drawCircle(Offset(w * 0.41, h * 0.48), w * 0.032, eyePaint);
+    canvas.drawCircle(Offset(w * 0.59, h * 0.48), w * 0.032, eyePaint);
+    canvas.drawCircle(Offset(w * 0.42, h * 0.47), w * 0.011, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(w * 0.60, h * 0.47), w * 0.011, Paint()..color = Colors.white);
+
+    // Má hồng nhẹ
+    final blush = Paint()..color = const Color(0xFFFCA5A5).withOpacity(0.55);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.35, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.65, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
+
+    // Nụ cười tươi
+    final smile = Paint()
+      ..color = const Color(0xFFDC2626)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(w * 0.50, h * 0.55), width: w * 0.14, height: h * 0.10),
+      0.2,
+      math.pi - 0.4,
+      false,
+      smile,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

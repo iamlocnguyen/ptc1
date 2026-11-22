@@ -10,6 +10,7 @@ import {
   Users,
   CloudSun,
   AlertTriangle,
+  Bell,
   LogOut,
 } from 'lucide-vue-next';
 import ToastNotification from './ToastNotification.vue';
@@ -32,6 +33,7 @@ withDefaults(
     weatherCount?: number;
     reportCount?: number;
     flaggedReportCount?: number;
+    notificationCount?: number;
   }>(),
   {
     admin: null,
@@ -41,6 +43,7 @@ withDefaults(
     weatherCount: undefined,
     reportCount: undefined,
     flaggedReportCount: undefined,
+    notificationCount: undefined,
   }
 );
 
@@ -144,6 +147,17 @@ function onTabClick(tab: string) {
           <AlertTriangle class="nav-icon" :class="{ 'text-danger': (flaggedReportCount ?? 0) > 0 }" />
           <span>Báo cáo</span>
           <em v-if="reportCount != null && reportCount > 0" :class="{ 'badge-flagged': (flaggedReportCount ?? 0) > 0 }">{{ reportCount }}</em>
+        </button>
+
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ on: currentTab === 'notifications' }"
+          @click="onTabClick('notifications')"
+        >
+          <Bell class="nav-icon" />
+          <span>Thông báo</span>
+          <em v-if="notificationCount != null && notificationCount > 0">{{ notificationCount }}</em>
         </button>
       </nav>
 

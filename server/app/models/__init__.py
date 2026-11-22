@@ -8,6 +8,8 @@ from server.app.models.dish import Dish
 from server.app.models.ingredient import Ingredient, DishIngredient
 from server.app.models.ingredient_group import IngredientGroup
 from server.app.models.favourite_dish import FavouriteDish
+from server.app.models.favourite_restaurant import FavouriteRestaurant
+from server.app.models.review import Review
 from server.app.models.meal_type import MealType
 from server.app.models.weather import Weather
 from server.app.models.season import Season
@@ -29,6 +31,8 @@ __all__ = [
     "DishIngredient",
     "IngredientGroup",
     "FavouriteDish",
+    "FavouriteRestaurant",
+    "Review",
     "MealType",
     "Weather",
     "Season",

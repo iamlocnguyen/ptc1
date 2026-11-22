@@ -10,6 +10,7 @@ import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import 'restaurant_reviews_section.dart';
 
 
 // ==========================================
@@ -94,6 +95,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     final isSaved = await FavoriteRestaurantsService().isFavorite(
       widget.currentUser!.id,
       widget.restaurant.id,
+      api: widget.api,
     );
     if (mounted) {
       setState(() => _isRestaurantSaved = isSaved);
@@ -108,6 +110,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
     final isAdded = await FavoriteRestaurantsService().toggleFavorite(
       widget.currentUser!.id,
       widget.restaurant,
+      api: widget.api,
     );
     if (mounted) {
       setState(() => _isRestaurantSaved = isAdded);
@@ -282,7 +285,11 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   // NHÓM 6: HỘP THOẠI CHI TIẾT MÓN ĂN & DINH DƯỠNG (DISH DETAIL MODAL SHEET)
   // ============================================================================
   void _showDishDetail(Dish dish) {
-    PreferenceTracker.instance.recordDishClick(dish);
+    PreferenceTracker.instance.recordDishClick(
+      dish,
+      api: widget.api,
+      userId: widget.currentUser?.id,
+    );
     final formattedPrice = _formatVnd(dish.price);
     showModalBottomSheet(
       context: context,
@@ -502,9 +509,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           ],
                         ),
 
-                        // Macro Nutrition Donut Chart
-                        if (dish.calories != null && dish.calories! > 0)
-                          _buildMacroNutritionCard(dish.calories!),
+                        // Macro Nutrition Donut Chart (tính từ nhóm nguyên liệu thật của món)
+                        if (dish.macroEstimate != null)
+                          _buildMacroNutritionCard(dish.macroEstimate!),
 
                         // Description
                         if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
@@ -697,10 +704,10 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   // ============================================================================
   // NHÓM 7: WIDGETS THÀNH PHẦN CON (TABS, REVIEWS, INFO, MACRO PILLS)
   // ============================================================================
-  Widget _buildMacroNutritionCard(int calories) {
-    final carbsGrams = ((calories * 0.50) / 4).round();
-    final proteinGrams = ((calories * 0.25) / 4).round();
-    final fatGrams = ((calories * 0.25) / 9).round();
+  Widget _buildMacroNutritionCard(MacroEstimate macro) {
+    final carbsGrams = macro.carbsG;
+    final proteinGrams = macro.proteinG;
+    final fatGrams = macro.fatG;
 
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -717,12 +724,16 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
             children: [
               const Icon(Icons.pie_chart_rounded, size: 16, color: kPrimaryTeal),
               const SizedBox(width: 6),
-              Text(
-                'Ước tính dinh dưỡng & Đa lượng',
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF1E293B),
+              Expanded(
+                child: Text(
+                  macro.source == 'ingredients'
+                      ? 'Ước tính đa lượng (theo nguyên liệu)'
+                      : 'Ước tính đa lượng (theo nhóm món)',
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E293B),
+                  ),
                 ),
               ),
             ],
@@ -739,19 +750,19 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                     centerSpaceRadius: 18,
                     sections: [
                       PieChartSectionData(
-                        value: 50,
+                        value: macro.carbsPct.toDouble().clamp(1.0, 100.0),
                         color: kMacroCarbs,
                         radius: 12,
                         showTitle: false,
                       ),
                       PieChartSectionData(
-                        value: 25,
+                        value: macro.proteinPct.toDouble().clamp(1.0, 100.0),
                         color: kMacroProtein,
                         radius: 12,
                         showTitle: false,
                       ),
                       PieChartSectionData(
-                        value: 25,
+                        value: macro.fatPct.toDouble().clamp(1.0, 100.0),
                         color: kMacroFat,
                         radius: 12,
                         showTitle: false,
@@ -765,11 +776,11 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildMacroPill('Đường bột (Carbs)', '${carbsGrams}g', kMacroCarbs),
+                    _buildMacroPill('Đường bột (Carbs)', '${carbsGrams}g (${macro.carbsPct}%)', kMacroCarbs),
                     const SizedBox(height: 4),
-                    _buildMacroPill('Chất đạm (Protein)', '${proteinGrams}g', kMacroProtein),
+                    _buildMacroPill('Chất đạm (Protein)', '${proteinGrams}g (${macro.proteinPct}%)', kMacroProtein),
                     const SizedBox(height: 4),
-                    _buildMacroPill('Chất béo (Fat)', '${fatGrams}g', kMacroFat),
+                    _buildMacroPill('Chất béo (Fat)', '${fatGrams}g (${macro.fatPct}%)', kMacroFat),
                   ],
                 ),
               ),
@@ -885,60 +896,15 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   }
 
   Widget _buildReviewsTab() {
-    final res = widget.restaurant;
-    final rating = res.rating != null ? res.rating!.toStringAsFixed(1) : '4.5';
     return ListView(
       controller: widget.scrollController,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
       children: [
-        Row(
-          children: [
-            Text(
-              rating,
-              style: GoogleFonts.nunito(fontSize: 32, fontWeight: FontWeight.w900, color: kPrimaryTeal),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: List.generate(
-                    5,
-                    (i) => Icon(
-                      Icons.star_rounded,
-                      size: 16,
-                      color: i < (res.rating ?? 4.5).round() ? kStarYellow : Colors.grey.shade300,
-                    ),
-                  ),
-                ),
-                Text(
-                  tr('diner_reviews'),
-                  style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B)),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tr('review_prompt'),
-                  style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
-                ),
-              ),
-            ],
-          ),
+        RestaurantReviewsSection(
+          api: widget.api,
+          restaurant: widget.restaurant,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
         ),
       ],
     );

@@ -438,20 +438,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                 ),
                               ],
                             ),
-                            child: CircleAvatar(
-                              radius: 40,
-                              backgroundColor: const Color(0xFF0F766E),
-                              child: Text(
-                                (user.fullName?.trim().isNotEmpty == true
-                                        ? user.fullName!.trim()[0]
-                                        : (user.email.isNotEmpty ? user.email[0] : 'U'))
-                                    .toUpperCase(),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                ),
-                              ),
+                            child: const Center(
+                              child: UserAvatarArt(size: 80),
                             ),
                           ),
                           Positioned(
