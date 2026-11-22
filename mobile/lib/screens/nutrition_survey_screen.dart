@@ -58,7 +58,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     if (widget.currentUser != null) {
       try {
         final p = await widget.api.getUserProfile(widget.currentUser!.id);
-        if (p != null && mounted) {
+        if (mounted) {
           setState(() {
             if (p.heightCm != null && p.heightCm! > 0) {
               _height = p.heightCm!.round();

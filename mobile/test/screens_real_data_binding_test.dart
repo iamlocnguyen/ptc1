@@ -140,6 +140,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Món ăn'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Chưa có món yêu thích nào'), findsOneWidget);
   });
 
@@ -214,10 +217,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Lê Văn Thật'), findsOneWidget);
-    expect(find.text('Tăng cơ'), findsWidgets);
-    expect(find.text('Ăn sạch (Eat Clean)'), findsOneWidget);
-    expect(find.text('Đậu phộng'), findsOneWidget);
-    expect(find.text('Tầm trung (40k - 100k)'), findsOneWidget);
+    expect(find.textContaining('BMI 22.2'), findsOneWidget);
+    expect(find.textContaining('Tăng cơ'), findsWidgets);
+    expect(find.text('Hồ sơ dinh dưỡng'), findsOneWidget);
   });
 
   testWidgets('NutritionSurveyScreen nạp dữ liệu hồ sơ đã lưu của user', (tester) async {

@@ -295,7 +295,7 @@ void main() {
     expect(find.text('Chào bạn!'), findsOneWidget);
     expect(find.text('Bạn đang trải nghiệm với tư cách Khách'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
-    expect(find.text('Lợi ích khi đăng nhập thành viên'), findsOneWidget);
+    expect(find.text('Tìm quán gần bạn'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(find.text('Quyền truy cập vị trí'), findsOneWidget);

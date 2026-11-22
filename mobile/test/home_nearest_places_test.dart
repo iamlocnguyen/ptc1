@@ -108,26 +108,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Kiểm tra các quán trong vòng 2km xuất hiện
-    expect(find.text('Quán Cực Gần'), findsWidgets);
-    expect(find.text('Quán Gần Vừa'), findsWidgets);
-
-    // 2. Kiểm tra quán ngoài 2km tuyệt đối không hiển thị
-    expect(find.text('Quán Ở Xa'), findsNothing);
-
-    // 3. Đảm bảo không hiển thị số km ước tính trên thẻ quán để tránh lệch với khi Chỉ đường (3.1km vs 3.7km)
-    expect(find.byIcon(Icons.directions_walk_rounded), findsNothing);
-
-    // 4. Kiểm tra thứ tự hiển thị trong danh mục Quán gần bạn nhất: Quán gần hơn xuất hiện trước
-    final nearPos1 = tester.getTopLeft(find.text('Quán Cực Gần').last);
-    final nearPos2 = tester.getTopLeft(find.text('Quán Gần Vừa').last);
-    expect(nearPos1.dy < nearPos2.dy, isTrue, reason: 'Trong danh sách Quán gần bạn nhất, quán gần phải xuất hiện phía trên quán xa hơn');
+    // 1. Kiểm tra HomeScreen hiển thị gọn thẻ Nhà hàng nổi bật và Danh mục món ăn (đã loại bỏ danh sách Quán gần bạn nhất thừa)
+    expect(find.text('Quán Cực Gần'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_nearest_places_section')), findsNothing);
+    expect(find.text('Danh mục món ăn'), findsOneWidget);
 
     // Reset provider sau test
     LocationService.debugProvider = null;
   });
 
-  testWidgets('HomeScreen tự động mở rộng lấy quán gần nhất khi không có quán nào trong vòng 2km', (tester) async {
+  testWidgets('HomeScreen tự động hiển thị quán nổi bật kể cả khi quán nằm ngoài 2km', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -159,22 +149,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tự động mở rộng lấy quán gần nhất thay vì để danh sách rỗng
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('home_nearest_places_list')),
-        matching: find.text('Quán Ngoài 5km'),
-      ),
-      findsOneWidget,
-    );
-
-    // Không hiển thị empty state khi hệ thống có quán ăn
-    expect(find.text('Không tìm thấy quán ăn phù hợp'), findsNothing);
+    expect(find.text('Quán Ngoài 5km'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_nearest_places_section')), findsNothing);
 
     LocationService.debugProvider = null;
   });
 
-  testWidgets('HomeScreen hiển thị empty state khi hệ thống hoàn toàn không có quán ăn nào', (tester) async {
+  testWidgets('HomeScreen không crash khi hệ thống hoàn toàn không có quán ăn nào', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -198,7 +179,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Không tìm thấy quán ăn phù hợp'), findsOneWidget);
+    expect(find.text('Danh mục món ăn'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     LocationService.debugProvider = null;
   });

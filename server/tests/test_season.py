@@ -10,6 +10,7 @@ from server.app.models.weather import Weather
 from server.app.schemas.season import SeasonBase, SeasonResponse
 from server.app.schemas.weather import WeatherResponse
 from server.app.services.season_service import SeasonService
+from server.app.services.recommendation_service import RecommendationService
 
 
 def test_seasons_table_has_exactly_4_seasons(db_session: Session):
@@ -187,3 +188,25 @@ def test_foreign_key_rejects_invalid_season_id(db_session: Session):
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()
+
+
+def test_season_affinity_map_matches_canonical_categories():
+    """Kiểm tra bảng ánh xạ mùa khớp đúng 10 danh mục chuẩn (CategoryService.seed_default_categories)."""
+    assert RecommendationService.get_season_affinity_categories("spring") == {1, 4, 10}
+    assert RecommendationService.get_season_affinity_categories("summer") == {8, 9, 10}
+    assert RecommendationService.get_season_affinity_categories("autumn") == {1, 2, 4}
+    assert RecommendationService.get_season_affinity_categories("winter") == {1, 5, 6}
+
+    # Ràng buộc phủ định: mùa hè không ưu tiên Lẩu & Nướng (5), mùa đông không ưu tiên Chè & Tráng miệng (8)
+    assert 5 not in RecommendationService.get_season_affinity_categories("summer")
+    assert 8 not in RecommendationService.get_season_affinity_categories("winter")
+
+
+def test_season_affinity_handles_invalid_and_whitespace_codes():
+    """Case biên/sai (S1, S2): mã mùa None, rỗng, dư khoảng trắng, chữ hoa hoặc không tồn tại."""
+    assert RecommendationService.get_season_affinity_categories(None) == set()
+    assert RecommendationService.get_season_affinity_categories("") == set()
+    assert RecommendationService.get_season_affinity_categories("   ") == set()
+    assert RecommendationService.get_season_affinity_categories("unknown_monsoon") == set()
+    assert RecommendationService.get_season_affinity_categories("  WINTER  ") == {1, 5, 6}
+    assert RecommendationService.get_season_affinity_categories("SUMMER") == {8, 9, 10}

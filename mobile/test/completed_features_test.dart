@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile/models/models.dart';
+import 'package:mobile/screens/favourites_screen.dart';
+import 'package:mobile/screens/restaurant_detail_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/preference_tracker.dart';
 import 'package:mobile/widgets/restaurant_reviews_section.dart';
@@ -28,6 +31,16 @@ class _FakeApiService extends ApiService {
       ),
     ],
   );
+
+  @override
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async {
+    return [];
+  }
+
+  @override
+  Future<List<FavouriteDish>> getUserFavourites(int userId) async {
+    return [];
+  }
 
   @override
   Future<void> trackUserInteraction({int? userId, int? categoryId}) async {
@@ -187,6 +200,160 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fakeApi.calls.any((c) => c.startsWith('submitReview:1:5:5:Rất hài lòng!')), isTrue);
+    });
+
+    test('PreferenceTracker.switchUser isolates scores, cooldown & sync across users and handles corrupt JSON', () async {
+      SharedPreferences.setMockInitialValues({
+        '${PreferenceTracker.storageKey}_u_999': '{corrupt_json_payload',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final tracker = PreferenceTracker.instance;
+      final fakeApi = _FakeApiService();
+
+      // User 1 tích lũy 3 điểm -> đồng bộ cho User 1
+      await tracker.switchUser(1, customPrefs: prefs);
+      expect(tracker.activeUserId, 1);
+      final dish = Dish(id: 201, restaurantId: 1, categoryId: 5, name: 'Lẩu bò', price: 200000);
+      await tracker.recordDishClick(dish, points: 3, api: fakeApi, userId: 1);
+      expect(tracker.getScore(5), 3);
+      expect(fakeApi.calls, contains('track:1:5'));
+
+      // Logout (switchUser(null)) -> về namespace guest, không thấy điểm của User 1
+      await tracker.switchUser(null, customPrefs: prefs);
+      expect(tracker.activeUserId, isNull);
+      expect(tracker.getScore(5), 0);
+
+      // Login User 2 -> điểm độc lập, không bị lẫn điểm User 1 và vẫn được sync riêng cho User 2
+      await tracker.switchUser(2, customPrefs: prefs);
+      expect(tracker.getScore(5), 0);
+      await tracker.recordDishClick(dish, points: 3, api: fakeApi, userId: 2);
+      expect(tracker.getScore(5), 3);
+      expect(fakeApi.calls, contains('track:2:5'));
+
+      // Login lại User 1 -> vẫn giữ nguyên điểm đã lưu của User 1
+      await tracker.switchUser(1, customPrefs: prefs);
+      expect(tracker.getScore(5), 3);
+
+      // Case SAI (S2): JSON hỏng ở namespace user 999 -> fallback map rỗng, không crash
+      await tracker.switchUser(999, customPrefs: prefs);
+      expect(tracker.allScores, isEmpty);
+
+      // Case SAI (S1): Dish không xác định được category -> trả false, không ghi điểm
+      final invalidDish = Dish(id: 202, restaurantId: 1, categoryId: null, name: '   ', price: 10000);
+      final recorded = await tracker.recordDishClick(invalidDish, api: fakeApi, userId: 999);
+      expect(recorded, isFalse);
+      expect(tracker.allScores, isEmpty);
+
+      // Đưa về guest để không ảnh hưởng test sau
+      await tracker.switchUser(null, customPrefs: prefs);
+    });
+
+    test('FavoriteRestaurantsService & FavoriteDishesService clearCache resets session state for re-sync', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final favResService = FavoriteRestaurantsService();
+      final favDishService = FavoriteDishesService();
+      favResService.setMockPrefs(prefs);
+      favDishService.setMockPrefs(prefs);
+      favResService.clearCache();
+      favDishService.clearCache();
+
+      final fakeApi = _FakeApiService();
+      fakeApi.remoteFavs = [
+        Restaurant(id: 88, name: 'Quán Sync', latitude: 21.01, longitude: 105.93),
+      ];
+
+      // Lần 1: gọi API đồng bộ
+      final first = await favResService.getFavorites(42, api: fakeApi);
+      expect(first.length, 1);
+      expect(fakeApi.calls.where((c) => c == 'getFavs:42').length, 1);
+
+      // Lần 2 trong cùng phiên: không gọi lại API
+      await favResService.getFavorites(42, api: fakeApi);
+      expect(fakeApi.calls.where((c) => c == 'getFavs:42').length, 1);
+
+      // Logout -> clearCache -> lần đăng nhập lại phải gọi lại API để re-sync
+      favResService.clearCache();
+      favDishService.clearCache();
+      await favResService.getFavorites(42, api: fakeApi);
+      expect(fakeApi.calls.where((c) => c == 'getFavs:42').length, 2);
+    });
+
+    testWidgets('FavouritesScreen forwards onNavigateToMap to RestaurantDetailScreen and handles null safely', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final favResService = FavoriteRestaurantsService();
+      favResService.setMockPrefs(prefs);
+      favResService.clearCache();
+
+      final fakeApi = _FakeApiService();
+      final r = Restaurant(id: 77, name: 'Phở Hà Nội Test', address: 'Gia Lâm', latitude: 21.005, longitude: 105.938);
+      fakeApi.remoteFavs = [r];
+      final user = RoleLoginResponse(role: 'user', id: 12, email: 'u12@ptc1.vn', fullName: 'Bình', sessionId: 's12');
+
+      double? navigatedLat;
+      double? navigatedLon;
+      Restaurant? navigatedRes;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FavouritesScreen(
+            api: fakeApi,
+            currentUser: user,
+            onRequireLogin: () {},
+            onExplore: () {},
+            onNavigateToMap: (lat, lon, [restaurant]) {
+              navigatedLat = lat;
+              navigatedLon = lon;
+              navigatedRes = restaurant;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Chuyển sang tab Quán ăn yêu thích (index 1) và bấm mở chi tiết quán
+      final placeTab = find.textContaining('Quán ăn');
+      if (placeTab.evaluate().isNotEmpty) {
+        await tester.tap(placeTab.first);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Phở Hà Nội Test'), findsOneWidget);
+      await tester.tap(find.text('Phở Hà Nội Test'));
+      await tester.pumpAndSettle();
+
+      // Bấm nút Chỉ đường trên RestaurantDetailScreen -> phải gọi onNavigateToMap
+      final dirBtn = find.byIcon(Icons.directions_rounded);
+      expect(dirBtn, findsOneWidget);
+      await tester.tap(dirBtn);
+      await tester.pumpAndSettle();
+
+      expect(navigatedLat, 21.005);
+      expect(navigatedLon, 105.938);
+      expect(navigatedRes?.id, 77);
+    });
+
+    testWidgets('RestaurantDetailScreen handles null onNavigateToMap gracefully with SnackBar', (tester) async {
+      final fakeApi = _FakeApiService();
+      final r = Restaurant(id: 77, name: 'Phở Hà Nội Test', address: 'Gia Lâm', latitude: 21.005, longitude: 105.938);
+      final user = RoleLoginResponse(role: 'user', id: 12, email: 'u12@ptc1.vn', fullName: 'Bình', sessionId: 's12');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RestaurantDetailScreen(
+            api: fakeApi,
+            restaurant: r,
+            currentUser: user,
+            onNavigateToMap: null,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.directions_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(SnackBar), findsOneWidget);
     });
   });
 }

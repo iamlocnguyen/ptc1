@@ -44,6 +44,14 @@ class PreferenceTracker extends ChangeNotifier {
 
   SharedPreferences? _prefs;
   bool _isLoaded = false;
+  int? _activeUserId;
+
+  /// ID người dùng hiện đang hoạt động (null = khách vãng lai / mặc định)
+  int? get activeUserId => _activeUserId;
+
+  /// Khóa lưu trữ theo namespace người dùng (giữ key gốc cho guest để tương thích ngược)
+  String get _activeStorageKey =>
+      _activeUserId == null ? storageKey : '${storageKey}_u_$_activeUserId';
 
   /// Bảng từ khóa chuẩn ánh xạ nhanh tên món sang 10 thể loại toàn cục của hệ thống PTC1
   /// (Đồng bộ với CategoryService và backend weather_food_rules.py)
@@ -86,14 +94,44 @@ class PreferenceTracker extends ChangeNotifier {
   };
 
   /// Khởi tạo và nạp dữ liệu điểm từ SharedPreferences (hỗ trợ inject prefs khi test)
-  Future<void> init({SharedPreferences? customPrefs}) async {
+  Future<void> init({SharedPreferences? customPrefs, int? userId}) async {
+    _activeUserId = userId;
+    if (customPrefs != null) {
+      _prefs = customPrefs;
+      _lastDishTap.clear();
+      _syncedUserCategories.clear();
+    } else {
+      _prefs ??= await SharedPreferences.getInstance();
+    }
+    _loadScoresForActiveUser();
+  }
+
+  /// Chuyển ngữ cảnh người dùng khi đăng nhập / đăng xuất / khôi phục phiên.
+  /// Xóa sạch trạng thái in-memory (điểm, cooldown, cờ đã sync) và nạp dữ liệu riêng của [userId].
+  Future<void> switchUser(int? userId, {SharedPreferences? customPrefs}) async {
+    if (customPrefs != null) {
+      _prefs = customPrefs;
+    } else if (_prefs == null) {
+      try {
+        _prefs = await SharedPreferences.getInstance();
+      } catch (e) {
+        debugPrint('⚠️ [PreferenceTracker] Không thể khởi tạo SharedPreferences khi đổi user: $e');
+      }
+    }
+    _activeUserId = userId;
+    _lastDishTap.clear();
+    _syncedUserCategories.clear();
+    _loadScoresForActiveUser();
+    notifyListeners();
+  }
+
+  void _loadScoresForActiveUser() {
+    _scores.clear();
     try {
-      _prefs = customPrefs ?? await SharedPreferences.getInstance();
-      final rawJson = _prefs?.getString(storageKey);
+      final rawJson = _prefs?.getString(_activeStorageKey);
       if (rawJson != null && rawJson.isNotEmpty) {
         final Map<String, dynamic> decoded = jsonDecode(rawJson) as Map<String, dynamic>;
         final Map<String, dynamic> rawScores = decoded['scores'] as Map<String, dynamic>? ?? {};
-        _scores.clear();
         rawScores.forEach((key, val) {
           final intKey = int.tryParse(key);
           final intVal = val is int ? val : (int.tryParse(val.toString()) ?? 0);
@@ -103,6 +141,7 @@ class PreferenceTracker extends ChangeNotifier {
         });
       }
     } catch (e) {
+      _scores.clear();
       debugPrint('⚠️ [PreferenceTracker] Lỗi khi nạp dữ liệu điểm local: $e');
     } finally {
       _isLoaded = true;
@@ -191,7 +230,7 @@ class PreferenceTracker extends ChangeNotifier {
         'scores': jsonScores,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
-      await _prefs!.setString(storageKey, payload);
+      await _prefs!.setString(_activeStorageKey, payload);
     } catch (e) {
       debugPrint('⚠️ [PreferenceTracker] Lỗi lưu điểm vào storage: $e');
     }
@@ -212,12 +251,13 @@ class PreferenceTracker extends ChangeNotifier {
     return sorted.take(limit).toList();
   }
 
-  /// Đặt lại toàn bộ điểm số về 0
+  /// Đặt lại toàn bộ điểm số về 0 cho namespace hiện tại
   Future<void> resetScores() async {
     _scores.clear();
     _lastDishTap.clear();
+    _syncedUserCategories.clear();
     if (_prefs != null) {
-      await _prefs!.remove(storageKey);
+      await _prefs!.remove(_activeStorageKey);
     }
     notifyListeners();
   }

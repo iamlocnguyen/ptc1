@@ -76,8 +76,31 @@ def test_restaurant_schemas_validation():
     assert update_data.maps_url is None
 
 
-def test_sync_restaurant_metadata_idempotent(db_session: Session):
+def test_sync_restaurant_metadata_idempotent(db_session: Session, tmp_path, monkeypatch):
     """Kiểm tra hàm InitialSeedService.sync_restaurant_metadata chạy chuẩn xác và idempotent."""
+    import json
+
+    sample_json = tmp_path / "metadata_sample.json"
+    sample_json.write_text(
+        json.dumps([
+            {
+                "name": "Ốc Béo - Gia Lâm",
+                "address": "Gia Lâm, Hà Nội",
+                "latitude": 21.0151156,
+                "longitude": 105.9372734,
+                "rating": 4.4,
+                "reviews_count": 162,
+                "is_open": True,
+                "open_status": "Đang mở cửa",
+                "open_status_raw": "Mở cửa",
+                "maps_url": "https://maps.google.com/?q=oc-beo-gia-lam",
+                "coords_source": "google_maps",
+            }
+        ], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(InitialSeedService, "get_json_data_path", staticmethod(lambda: sample_json))
+
     # Tạo 1 quán ăn mẫu khớp với file JSON (Ốc Béo - Gia Lâm)
     sample_rest = Restaurant(
         name="Ốc Béo - Gia Lâm",

@@ -214,8 +214,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tìm nút tìm kiếm trên Home
-    final searchTrigger = find.text('Tìm kiếm');
+    // Tìm nút tìm kiếm gọn trên top bar Home
+    final searchTrigger = find.byKey(const ValueKey('home_search_button'));
     expect(searchTrigger, findsOneWidget);
 
     // Bấm vào thanh tìm kiếm

@@ -146,6 +146,24 @@ def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float
 
 
 class RecommendationService:
+    # Ánh xạ 4 mùa chuẩn khớp 10 danh mục gốc của CategoryService.seed_default_categories:
+    # 1=Phở/Bún, 2=Cơm/Xôi, 3=Bánh mì, 4=Bánh truyền thống & Món cuốn, 5=Lẩu & Nướng,
+    # 6=Ốc & Quán lai rai, 7=Đồ ăn vặt, 8=Chè & Tráng miệng, 9=Cà phê & Đồ uống, 10=Chay & Thực dưỡng
+    SEASON_AFFINITY_MAP: Dict[str, Set[int]] = {
+        "spring": {1, 4, 10},   # Phở/Bún, Bánh truyền thống & Món cuốn, Chay/Thanh đạm
+        "summer": {8, 9, 10},   # Chè/Tráng miệng, Cà phê & Thức uống giải khát, Chay/Thanh đạm
+        "autumn": {1, 2, 4},    # Phở/Bún, Cơm/Xôi, Bánh truyền thống & Món cuốn
+        "winter": {1, 5, 6},    # Món nước nóng, Lẩu & Nướng, Ốc & Quán lai rai
+    }
+
+    @staticmethod
+    def get_season_affinity_categories(season_code: Optional[str]) -> Set[int]:
+        """Trả về tập category_id ưu tiên theo mã mùa (chuẩn hóa khoảng trắng & hoa/thường, fallback an toàn)."""
+        if not season_code:
+            return set()
+        normalized = str(season_code).strip().lower()
+        return set(RecommendationService.SEASON_AFFINITY_MAP.get(normalized, set()))
+
     @staticmethod
     def get_contextual_recommendations(
         db: Session,
@@ -249,14 +267,8 @@ class RecommendationService:
         except Exception:
             current_season = None
         season_name = current_season.name if current_season else None
-        season_code = (current_season.code or "").lower() if current_season else ""
-        season_affinity_map = {
-            "spring": {1, 7, 10},   # Phở/Bún, Bánh cuốn, Chay/Thanh đạm
-            "summer": {5, 9, 10},   # Đồ uống giải khát, Chè/Tráng miệng, Chay/Salad
-            "autumn": {1, 2, 7},    # Phở/Bún, Cơm/Xôi, Bánh truyền thống
-            "winter": {1, 6, 8},    # Món nước nóng, Lẩu & Nướng, Ốc/Quán lai rai
-        }
-        season_category_ids: Set[int] = season_affinity_map.get(season_code, set())
+        season_code = (current_season.code or "").strip().lower() if current_season else ""
+        season_category_ids: Set[int] = RecommendationService.get_season_affinity_categories(season_code)
 
         # 6. Tải sở thích cá nhân của User (Favourited, Explicit, Implicit)
         favourite_dish_ids: Set[int] = set()

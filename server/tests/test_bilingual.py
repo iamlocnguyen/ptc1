@@ -81,10 +81,10 @@ def test_schemas_bilingual_validation_and_empty_normalization():
 
 def test_schema_patches_idempotent(db_session: Session):
     """Kiểm tra hàm apply_schema_patches có thể chạy nhiều lần mà không gặp lỗi DDL."""
-    with db_session.connection() as conn:
-        apply_schema_patches(conn)
-        # Chạy lần 2 để kiểm chứng tính idempotent
-        apply_schema_patches(conn)
+    conn = db_session.connection()
+    apply_schema_patches(conn)
+    # Chạy lần 2 để kiểm chứng tính idempotent
+    apply_schema_patches(conn)
 
 
 def test_recommendation_schemas_include_bilingual():

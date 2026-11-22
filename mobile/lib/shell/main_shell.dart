@@ -9,6 +9,9 @@ import '../screens/favourites_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
 import '../services/api_service.dart';
+import '../services/favorite_dishes_service.dart';
+import '../services/favorite_restaurants_service.dart';
+import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../widgets/auth_form_modal.dart';
 
@@ -99,6 +102,7 @@ class _MainShellState extends State<MainShell> {
             _currentUser = refreshedUser;
           });
         }
+        PreferenceTracker.instance.switchUser(refreshedUser.id).ignore();
       }
     } catch (e) {
       debugPrint('Error restoring secure storage session: $e');
@@ -150,6 +154,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _currentUser = userWithExpiry;
     });
+    PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
     try {
       await _secureStorage.write(
         key: _secureStorageKey,
@@ -169,9 +174,13 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _onLogout() async {
+    // Dọn sạch RAM cache yêu thích & chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
+    FavoriteRestaurantsService().clearCache();
+    FavoriteDishesService().clearCache();
     setState(() {
       _currentUser = null;
     });
+    PreferenceTracker.instance.switchUser(null).ignore();
     try {
       await _secureStorage.delete(key: _secureStorageKey);
     } catch (e) {
@@ -268,6 +277,7 @@ class _MainShellState extends State<MainShell> {
         onExplore: () {
           setState(() => _currentIndex = 1);
         },
+        onNavigateToMap: _onNavigateToMap,
       ),
 
       // TAB 4: Cá nhân (Screen 8)

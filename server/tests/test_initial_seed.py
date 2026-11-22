@@ -5,6 +5,8 @@ Kiểm thử tự động cho InitialSeedService:
 3. Tính Idempotent: chạy lại nhiều lần không sinh duplicate và thoát nhanh.
 """
 
+import json
+from pathlib import Path
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -20,8 +22,32 @@ from server.app.services.initial_seed_service import (
 )
 
 
-def test_seed_initial_data_populates_restaurants_and_dishes(db_session: Session):
-    """Kiểm thử nạp dữ liệu ban đầu khi DB chưa có quán ăn."""
+def _create_sample_seed_json(tmp_path: Path, count: int = 10) -> Path:
+    """Tạo file JSON mẫu quán ăn Gia Lâm hợp lệ trong tmp_path để test InitialSeedService độc lập."""
+    items = []
+    for i in range(1, count + 1):
+        items.append({
+            "name": f"Quán Phở Bún Mẫu {i}",
+            "address": f"Số {i} Ngô Xuân Quảng, Trâu Quỳ, Gia Lâm, Hà Nội",
+            "latitude": 21.0046 + (i * 0.0005),
+            "longitude": 105.9387 + (i * 0.0005),
+            "rating": 4.5,
+            "reviews_count": 100 + i,
+            "is_open": True,
+            "open_status": "Đang mở cửa",
+            "maps_url": f"https://maps.google.com/?q=sample-{i}",
+            "coords_source": "google_maps",
+        })
+    p = tmp_path / "sample_restaurants.json"
+    p.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def test_seed_initial_data_populates_restaurants_and_dishes(db_session: Session, tmp_path: Path, monkeypatch):
+    """Kiểm thử nạp dữ liệu ban đầu khi DB chưa có quán ăn (cô lập bằng JSON fixture trong tmp_path)."""
+    sample_json = _create_sample_seed_json(tmp_path, count=10)
+    monkeypatch.setattr(InitialSeedService, "get_json_data_path", staticmethod(lambda: sample_json))
+
     # Xoá marker và restaurants trong session test nếu có
     db_session.query(SeedMeta).filter(SeedMeta.key == INITIAL_SEED_KEY).delete()
     db_session.query(Dish).delete()
@@ -36,8 +62,8 @@ def test_seed_initial_data_populates_restaurants_and_dishes(db_session: Session)
     rest_count = db_session.query(func.count(Restaurant.id)).scalar()
     dish_count = db_session.query(func.count(Dish.id)).scalar()
 
-    assert rest_count == 204, f"Kỳ vọng 204 quán ăn nhưng nhận được {rest_count}"
-    assert dish_count >= 600, f"Kỳ vọng ít nhất 600 món ăn nhưng nhận được {dish_count}"
+    assert rest_count == 10, f"Kỳ vọng 10 quán ăn mẫu nhưng nhận được {rest_count}"
+    assert dish_count >= 20, f"Kỳ vọng ít nhất 20 món ăn nhưng nhận được {dish_count}"
 
     # Kiểm tra danh mục
     for cat_name in DEFAULT_CATEGORIES:
@@ -48,6 +74,19 @@ def test_seed_initial_data_populates_restaurants_and_dishes(db_session: Session)
     marker = db_session.query(SeedMeta).filter(SeedMeta.key == INITIAL_SEED_KEY).first()
     assert marker is not None
     assert marker.version == 1
+
+
+def test_seed_initial_data_missing_json_returns_false_without_side_effects(db_session: Session, tmp_path: Path, monkeypatch):
+    """Case SAI (S10): Khi file JSON không tồn tại, trả về False và không ghi dữ liệu rác."""
+    missing_path = tmp_path / "does_not_exist.json"
+    monkeypatch.setattr(InitialSeedService, "get_json_data_path", staticmethod(lambda: missing_path))
+    db_session.query(SeedMeta).filter(SeedMeta.key == INITIAL_SEED_KEY).delete()
+    db_session.commit()
+
+    before_rests = db_session.query(func.count(Restaurant.id)).scalar()
+    result = InitialSeedService.seed_initial_data_if_needed(db_session, force=True)
+    assert result is False
+    assert db_session.query(func.count(Restaurant.id)).scalar() == before_rests
 
 
 def test_user_data_strictly_preserved_during_seed(db_session: Session):

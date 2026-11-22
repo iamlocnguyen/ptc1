@@ -12,6 +12,7 @@ import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../utils/location_guard.dart';
 import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 import 'notification_screen.dart';
@@ -231,17 +232,23 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _getRestaurantDistance(Restaurant r) {
     if (r.distanceKm != null) return r.distanceKm;
     if (r.latitude == 0.0 && r.longitude == 0.0) return null;
-    final lat = _userLat ?? 21.00625592917445;
-    final lon = _userLon ?? 105.93236514421855;
-    return _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: _userLat,
+      deviceLon: _userLon,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
+    return _calculateDistanceKm(anchor.lat, anchor.lon, r.latitude, r.longitude);
   }
 
   List<Restaurant> _applyDistances(List<Restaurant> list, double? userLat, double? userLon) {
-    final lat = userLat ?? 21.00625592917445;
-    final lon = userLon ?? 105.93236514421855;
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: userLat,
+      deviceLon: userLon,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
     return list.map((r) {
       if (r.latitude == 0.0 && r.longitude == 0.0) return r;
-      final distKm = _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
+      final distKm = _calculateDistanceKm(anchor.lat, anchor.lon, r.latitude, r.longitude);
       return r.copyWith(
         distanceKm: distKm,
         distanceMeters: distKm * 1000.0,
@@ -265,12 +272,15 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       // Tải ngầm gợi ý ngữ cảnh CARS (không chặn danh sách quán chính nếu chậm/offline)
-      final lat = _userLat ?? 21.00625592917445;
-      final lon = _userLon ?? 105.93236514421855;
+      final anchor = LocationGuard.resolveQueryAnchor(
+        deviceLat: _userLat,
+        deviceLon: _userLon,
+        isVietnamese: AppLanguage.instance.isVietnamese,
+      );
       widget.api
           .getContextualRecommendations(
-            lat: lat,
-            lon: lon,
+            lat: anchor.lat,
+            lon: anchor.lon,
             userId: widget.currentUser?.id,
             temp: _currentWeather?.temperature,
           )
@@ -297,9 +307,14 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
 
     try {
+      final anchor = LocationGuard.resolveQueryAnchor(
+        deviceLat: _userLat,
+        deviceLon: _userLon,
+        isVietnamese: AppLanguage.instance.isVietnamese,
+      );
       final w = await widget.api.getCurrentWeather(
-        lat: _userLat ?? 21.00625592917445,
-        lon: _userLon ?? 105.93236514421855,
+        lat: anchor.lat,
+        lon: anchor.lon,
       );
       if (mounted) {
         setState(() => _currentWeather = w);
@@ -582,98 +597,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHotCard(Restaurant restaurant) {
-    return GestureDetector(
-      onTap: () => _openRestaurantDetail(restaurant),
-      child: Container(
-        width: 152,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2EBE9)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(8),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSafeImage(
-              width: 152,
-              height: 82,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-              imageUrl: restaurant.imageUrl,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    restaurant.name,
-                    style: GoogleFonts.nunito(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: kTextDark,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      if (DisplayFormat.rating(restaurant.rating) != null) ...[
-                        const Icon(Icons.star_rounded, color: kStarYellow, size: 15),
-                        const SizedBox(width: 3),
-                        Text(
-                          DisplayFormat.rating(restaurant.rating)!,
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF475569),
-                          ),
-                        ),
-                      ] else ...[
-                        Text(
-                          tr('badge_new'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F766E),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F766E),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      tr('explore_now'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // ============================================================================
   // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
@@ -688,9 +611,13 @@ class _HomeScreenState extends State<HomeScreen> {
       feelsLike: _currentWeather?.feelsLike,
       humidity: _currentWeather?.humidity,
     );
-    final locationLabel = (_currentWeather?.locationName != null && _currentWeather!.locationName!.trim().isNotEmpty)
-        ? _currentWeather!.locationName!.trim()
-        : tr('hanoi_default');
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: _userLat,
+      deviceLon: _userLon,
+      resolvedAreaName: _currentWeather?.locationName,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
+    final locationLabel = anchor.displayAreaName;
     final greetingUserName = widget.currentUser?.fullName?.trim().isNotEmpty == true
         ? widget.currentUser!.fullName!.trim()
         : (widget.currentUser != null && widget.currentUser!.email.isNotEmpty
@@ -773,57 +700,85 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. TOP BAR: [📍 Gia Lâm - Hà Nội ▾] ... [🔔]
+                          // 1. TOP BAR: [📍 Gia Lâm - Hà Nội ▾] ... [🔍] [🔔]
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: const Color(0xFFE2EBE9)),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.04),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.location_on_rounded, color: Color(0xFF0F766E), size: 16),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        locationLabel,
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF0F172A),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: const Color(0xFFE2EBE9)),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.04),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
                                       ),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
-                                  ],
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.location_on_rounded, color: Color(0xFF0F766E), size: 16),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          locationLabel,
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: const Color(0xFF0F172A),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
+                                    ],
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  AppNotificationBell(
-                                    onTap: _openNotifications,
+                                  Tooltip(
+                                    message: tr('btn_search_pill'),
+                                    child: InkWell(
+                                      key: const ValueKey('home_search_button'),
+                                      onTap: () => _openSearchScreen(),
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: const Color(0xFFE2EBE9)),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.04),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Icon(
+                                          Icons.search_rounded,
+                                          color: Color(0xFF0F766E),
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
-                                  AppUserAvatar(
-                                    currentUser: widget.currentUser,
-                                    onTap: widget.onNavigateToAccount ?? widget.onRequireLogin,
+                                  AppNotificationBell(
+                                    onTap: _openNotifications,
                                   ),
                                 ],
                               ),
@@ -977,91 +932,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // 3. STICKY TRIGGER SEARCH BAR: Dính ở top khi cuộn, mở SearchScreen toàn màn hình
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _HomeStickySearchBarDelegate(
-                  isScrolled: _isStickyScrolled,
-                  searchBar: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => _openSearchScreen(),
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: const Color(0xFFE2EBE9)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.search_rounded, color: Color(0xFF0F766E), size: 22),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 350),
-                                transitionBuilder: (Widget child, Animation<double> animation) {
-                                  return FadeTransition(
-                                    opacity: animation,
-                                    child: SlideTransition(
-                                      position: Tween<Offset>(
-                                        begin: const Offset(0.0, 0.25),
-                                        end: Offset.zero,
-                                      ).animate(animation),
-                                      child: child,
-                                    ),
-                                  );
-                                },
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  key: ValueKey<int>(_currentHintIndex),
-                                  child: Text(
-                                    _searchHints[_currentHintIndex],
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 14,
-                                      color: const Color(0xFF94A3B8),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                tr('btn_search_pill'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0F766E),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
               const SliverToBoxAdapter(
-                child: SizedBox(height: 14),
+                child: SizedBox(height: 16),
               ),
 
               // 5. NỘI DUNG CHÍNH (QUÁN NỔI BẬT & QUÁN GẦN BẠN NHẤT)
@@ -1161,229 +1033,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Đồ uống' : 'Drinks', 'drink', const Color(0xFFFFF1F2), const Color(0xFFE11D48)),
                         ],
                       ),
-              const SizedBox(height: 24),
-
-              // 7. TOÀN BỘ QUÁN ĂN (Hiển thị số lượng gọn gàng + Xem thêm / Thu gọn)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tr('nearest_places'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: kTextDark,
-                    ),
-                  ),
-                  if (nearbyList.length > _previewLimit)
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _isListExpanded = !_isListExpanded;
-                        });
-                      },
-                      child: Text(
-                        _isListExpanded ? tr('collapse') : tr('see_more'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: kPrimaryTeal,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
               ),
-              SliverPadding(
-                key: const ValueKey('home_nearest_places_section'),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverList(
-                  key: const ValueKey('home_nearest_places_list'),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final r = nearbyList[index];
-                      final card = Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2EBE9)),
-                          boxShadow: kCardShadow,
-                        ),
-                        child: InkWell(
-                          onTap: () => _openRestaurantDetail(r),
-                          child: Row(
-                            children: [
-                              _buildSafeImage(width: 76, height: 76, imageUrl: r.imageUrl, borderRadius: BorderRadius.circular(14)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      r.name,
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: kTextDark,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      r.address ?? tr('hanoi_default'),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 13,
-                                        color: const Color(0xFF64748B),
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.star_rounded, color: kStarYellow, size: 15),
-                                        const SizedBox(width: 3),
-                                        Expanded(
-                                          child: Text(
-                                            '${DisplayFormat.ratingOrNew(r.rating)} • ${r.openTime ?? "08:00"} - ${r.closeTime ?? "22:00"}',
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFF475569),
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => _openRestaurantDetail(r),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0F766E),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    tr('explore_now'),
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-
-                      if (showSkeleton) {
-                        return card
-                            .animate()
-                            .shimmer(duration: 1200.ms, color: Colors.white.withOpacity(0.6));
-                      }
-
-                      return card
-                          .animate(delay: (index * 40).ms)
-                          .fadeIn(duration: 250.ms)
-                          .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic);
-                    },
-                    childCount: showSkeleton
-                        ? _dummySkeletonList.length
-                        : (_isListExpanded ? nearbyList.length : math.min(_previewLimit, nearbyList.length)),
-                  ),
-                ),
-              ),
-              if (nearbyList.isEmpty && !showSkeleton)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2EBE9)),
-                        boxShadow: kCardShadow,
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.location_off_outlined, color: Color(0xFF94A3B8), size: 36),
-                            const SizedBox(height: 8),
-                            Text(
-                              tr('no_restaurant_found'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (nearbyList.length > _previewLimit)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 16),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _isListExpanded = !_isListExpanded;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: _isListExpanded ? const Color(0xFFF1F5F9) : const Color(0xFFE6F4F1),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: _isListExpanded ? const Color(0xFFE2E8F0) : const Color(0xFFCCECE6),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _isListExpanded ? tr('collapse_list') : '${tr('see_more')} (${nearbyList.length - _previewLimit} ${tr('other_restaurants')})',
-                              style: GoogleFonts.nunito(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: _isListExpanded ? const Color(0xFF64748B) : kPrimaryTeal,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              _isListExpanded
-                                  ? Icons.keyboard_arrow_up_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
-                              color: _isListExpanded ? const Color(0xFF64748B) : kPrimaryTeal,
-                              size: 20,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               const SliverToBoxAdapter(
                 child: SizedBox(height: 24),
               ),
@@ -1393,63 +1047,5 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  // Điều hướng sang màn tìm kiếm / khám phá đã lọc theo category (push screen, có nút back, không đổi tab)
-
-  // Rút gọn tên danh mục dài thành nhãn 1 dòng <= 12 ký tự (đa ngôn ngữ)
-
-  // Nguồn dữ liệu 3-4 category phổ biến nhất: đếm số lượng quán ăn có trong hệ thống hoặc dùng top mặc định
-
-  // Bottom Sheet "Danh mục món"
-
-
-}
-
-
-// ============================================================================
-// NHÓM 8: DELEGATE THANH TÌM KIẾM CỐ ĐỊNH (STICKY HEADER DELEGATE)
-// ============================================================================
-class _HomeStickySearchBarDelegate extends SliverPersistentHeaderDelegate {
-  final Widget searchBar;
-  final bool isScrolled;
-
-  const _HomeStickySearchBarDelegate({
-    required this.searchBar,
-    required this.isScrolled,
-  });
-
-  @override
-  double get minExtent => 56.0;
-
-  @override
-  double get maxExtent => 56.0;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final hasShadow = isScrolled || overlapsContent || shrinkOffset > 0;
-    return SizedBox.expand(
-      child: Container(
-        decoration: BoxDecoration(
-          color: kScaffoldBg,
-          boxShadow: hasShadow
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: searchBar,
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _HomeStickySearchBarDelegate oldDelegate) {
-    return oldDelegate.isScrolled != isScrolled || oldDelegate.searchBar != searchBar;
   }
 }

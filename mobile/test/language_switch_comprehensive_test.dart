@@ -158,10 +158,10 @@ void main() {
     // 4. HomeScreen nội dung đã chuyển sang English
     expect(find.text("Today's Picks"), findsOneWidget);
     expect(find.text('Popular Places'), findsOneWidget);
-    expect(find.text('Search places, dishes...'), findsOneWidget);
+    expect(find.text('Food Categories'), findsOneWidget);
     expect(find.text('Not sure what to eat today?'), findsOneWidget);
-    expect(find.text('Nearest Places'), findsOneWidget);
-    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
+    expect(find.byKey(const ValueKey('home_search_button')), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi', 'Gia Lam - Hanoi'});
 
     // 5. Chuyển sang Tab Explore
     await tester.tap(find.text('Explore'));

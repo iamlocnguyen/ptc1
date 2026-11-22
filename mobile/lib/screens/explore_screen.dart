@@ -2,7 +2,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 
@@ -12,6 +11,7 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../utils/location_guard.dart';
 import '../painters/app_illustrations.dart';
 import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
@@ -51,7 +51,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
   CuratedHubResponse? _curatedHub;
-  UserProfile? _userProfile;
   CurrentWeather? _currentWeather;
   bool _loading = false;
   double? _userLat;
@@ -87,8 +86,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
     } catch (_) {}
 
-    final lat = _userLat ?? 21.00625592917445;
-    final lon = _userLon ?? 105.93236514421855;
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: _userLat,
+      deviceLon: _userLon,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
+    final lat = anchor.lat;
+    final lon = anchor.lon;
 
     // Tối ưu tốc độ tải trang: Khởi chạy song song tải Thời tiết và Hồ sơ thể trạng
     try {
@@ -105,12 +109,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
       final results = await Future.wait([weatherFuture, profileFuture]);
       final w = results[0] as CurrentWeather?;
-      final p = results[1] as UserProfile?;
 
       if (mounted) {
         setState(() {
           if (w != null) _currentWeather = w;
-          _userProfile = p;
         });
       }
     } catch (_) {}
@@ -125,20 +127,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     } catch (_) {}
 
-    if (hub == null) {
+    final isHubEmpty = hub == null ||
+        (hub.top3QuickPicks.isEmpty &&
+            hub.nutritionPicks.isEmpty &&
+            hub.criticPicks.isEmpty &&
+            hub.budgetPicks.isEmpty);
+
+    if (isHubEmpty) {
       try {
         final list = await widget.api.getRestaurants(limit: 50);
         final filteredList = widget.currentUser == null
             ? list.where((r) => r.isSponsor).toList()
             : list;
         hub = CuratedHubResponse(
-          context: RecommendationContext(
-            mealPeriod: tr('meal.bua_an'),
-            mealTimeRange: '',
-            weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
-            targetCaloriesDisplay: '500 - 650 kcal',
-            disclaimer: '',
-          ),
+          context: hub?.context ??
+              RecommendationContext(
+                mealPeriod: tr('meal.bua_an'),
+                mealTimeRange: '',
+                weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
+                targetCaloriesDisplay: '500 - 650 kcal',
+                disclaimer: '',
+              ),
           top3QuickPicks: filteredList.take(3).toList(),
           nutritionPicks: filteredList.skip(3).take(4).toList(),
           criticPicks: filteredList.skip(7).take(4).toList(),

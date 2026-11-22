@@ -10,6 +10,7 @@ Kiểm thử tự động cho cơ chế nạp & ghi đè 96,000 mẫu thời ti�
 
 from pathlib import Path
 from unittest.mock import patch
+import pytest
 from sqlalchemy.orm import Session
 from sqlalchemy import func, select, text
 
@@ -20,11 +21,28 @@ from server.app.models.user import User
 from server.app.models.option_user import OptionUser
 from server.app.models.seed_meta import SeedMeta
 from server.app.services.weather_service import WeatherService
+from server.tests.conftest import TestingSessionLocal
 
 
-def test_seed_weather_patterns_success(db_session: Session):
+@pytest.fixture(scope="module")
+def seeded_weather_db():
+    """Đảm bảo 96,000 mẫu thời tiết chỉ được seed 1 lần duy nhất cho cả module test_weather_seed.py."""
+    with TestingSessionLocal() as session:
+        pattern_count = session.query(func.count(Weather.id)).filter(
+            Weather.code.like("%_PATTERN_%")
+        ).scalar() or 0
+        if pattern_count < 96000:
+            # Xoá 8 mẫu thời tiết gọn nhẹ của conftest (id 1..8) trước khi seed bộ 96,000 mẫu chuẩn để không trùng PK
+            session.execute(text("DELETE FROM weather;"))
+            session.commit()
+            WeatherService.seed_weather_patterns(session, force=False)
+            session.commit()
+    yield
+
+
+def test_seed_weather_patterns_success(seeded_weather_db, db_session: Session):
     """Kiểm thử nạp thành công 96,000 mẫu thời tiết từ tệp JSON chuẩn hóa (không có cột date)."""
-    # Đảm bảo đã có dữ liệu seed từ setup_test_db
+    # Đảm bảo đã có dữ liệu seed từ fixture module seeded_weather_db
     pattern_count = db_session.query(func.count(Weather.id)).filter(
         Weather.code.like("%_PATTERN_%")
     ).scalar() or 0
@@ -69,7 +87,7 @@ def test_seed_weather_patterns_success(db_session: Session):
     assert p96000.weather_code == 61
 
 
-def test_weather_seed_idempotency_and_overwrite(db_session: Session):
+def test_weather_seed_idempotency_and_overwrite(seeded_weather_db, db_session: Session):
     """Kiểm thử tính idempotent: lần chạy với force=False đã có đủ 96,000 bản ghi thì thoát nhanh trả về 0."""
     result_run = WeatherService.seed_weather_patterns(db_session, force=False)
     assert result_run == 0
@@ -80,7 +98,7 @@ def test_weather_seed_idempotency_and_overwrite(db_session: Session):
     assert count_after == 96000
 
 
-def test_preserve_user_and_option_user_data(db_session: Session):
+def test_preserve_user_and_option_user_data(seeded_weather_db, db_session: Session):
     """Kiểm thử bảo toàn 100% dữ liệu User và OptionUser khi nạp weather."""
     test_email = "weather_test_preserve@ptc1.vn"
     user = db_session.query(User).filter(User.email == test_email).first()
@@ -129,7 +147,7 @@ def test_preserve_user_and_option_user_data(db_session: Session):
     assert opt_after.hide is True
 
 
-def test_legacy_weather_purged_and_only_flat_patterns_kept(db_session: Session):
+def test_legacy_weather_purged_and_only_flat_patterns_kept(seeded_weather_db, db_session: Session):
     """Kiểm thử tự động dọn sạch các mã cũ (hot, rainy, cold, mild)."""
     # Đảm bảo không còn bản ghi cũ nào trong hệ thống
     legacy_count = db_session.query(Weather).filter(
@@ -138,7 +156,7 @@ def test_legacy_weather_purged_and_only_flat_patterns_kept(db_session: Session):
     assert legacy_count == 0, "Toàn bộ mã weather cũ (hot, rainy, cold, mild) phải được dọn sạch"
 
 
-def test_preserve_weather_category_links(db_session: Session):
+def test_preserve_weather_category_links(seeded_weather_db, db_session: Session):
     """Kiểm thử bảo toàn liên kết WeatherCategory khi chạy seed."""
     cat = db_session.query(Category).first()
     if not cat:
@@ -170,7 +188,7 @@ def test_preserve_weather_category_links(db_session: Session):
     assert link_after is not None, "Liên kết WeatherCategory phải được bảo toàn nguyên vẹn sau seed"
 
 
-def test_sequence_synced_after_seed(db_session: Session):
+def test_sequence_synced_after_seed(seeded_weather_db, db_session: Session):
     """Kiểm thử sequence ID PostgreSQL được đồng bộ chính xác (> 96000)."""
     new_custom_weather = Weather(
         code="CUSTOM_WEATHER_TEST_SEQ",

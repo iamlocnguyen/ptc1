@@ -426,9 +426,25 @@ def test_db_check_constraint_rating(db_session: Session):
     db_session.rollback()
 
 
-def test_sync_restaurant_ratings_from_json(db_session: Session):
+def test_sync_restaurant_ratings_from_json(db_session: Session, tmp_path, monkeypatch):
     """Kiểm tra phương thức sync_restaurant_ratings đồng bộ an toàn rating từ file JSON vào CSDL."""
+    import json
     from server.app.services.initial_seed_service import InitialSeedService
+
+    sample_json = tmp_path / "ratings_sample.json"
+    sample_json.write_text(
+        json.dumps([
+            {
+                "name": "Wallace Gia Lâm",
+                "address": "Gia Lâm, Hà Nội",
+                "latitude": 21.0104,
+                "longitude": 105.9371739,
+                "rating": 4.6,
+            }
+        ], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(InitialSeedService, "get_json_data_path", staticmethod(lambda: sample_json))
 
     # 1. Tạo một quán ăn có tên khớp trong JSON nhưng chưa có rating
     test_rest = Restaurant(

@@ -559,8 +559,8 @@ class AppStrings {
     'recommend_intake_goal_suffix': {'vi': ' theo mục tiêu {goal}', 'en': ' for goal: {goal}'},
     'btn_login_register': {'vi': 'Đăng nhập / Đăng ký', 'en': 'Log in / Sign up'},
     'btn_quick_login_guest': {
-      'vi': '⚡ Đăng nhập 1 chạm (user@example.com)',
-      'en': '⚡ 1-Tap Login (user@example.com)',
+      'vi': 'Đăng nhập 1 chạm (user@example.com)',
+      'en': '1-Tap Login (user@example.com)',
     },
     'member_benefits_bullets': {
       'vi': '• Đồng bộ món ăn yêu thích trên mọi thiết bị\n• Đánh giá và nhận xét quán ăn chuẩn ATTP\n• Nhận thông báo ưu đãi và giảm giá giờ vàng',

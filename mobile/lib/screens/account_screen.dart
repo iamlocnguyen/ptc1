@@ -38,7 +38,6 @@ class _AccountScreenState extends State<AccountScreen> {
   // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
   UserProfile? _profile;
-  bool _loadingProfile = false;
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -68,14 +67,10 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _loadProfile() async {
     if (widget.currentUser == null) return;
-    setState(() => _loadingProfile = true);
     try {
       final p = await widget.api.getUserProfile(widget.currentUser!.id);
       if (mounted) setState(() => _profile = p);
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loadingProfile = false);
-    }
+    } catch (_) {}
   }
 
   // ============================================================================
@@ -106,10 +101,6 @@ class _AccountScreenState extends State<AccountScreen> {
   String _formatGoal(String? goal) {
     if (goal == null || goal.isEmpty) return tr('goal_maintain');
     return DisplayFormat.goalLabel(goal);
-  }
-
-  String _formatAllergyLabel(String a) {
-    return DisplayFormat.allergyLabel([a]);
   }
 
   // ============================================================================
@@ -372,7 +363,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           Text(tr('account_title_member')),
                           if (_profile != null) ...[
                             Text(_formatGoal(_profile?.targetGoal)),
-                            Text(_profile?.dietaryPreferences?.contains('eat_clean') == true ? 'Ăn sạch (Eat Clean)' : DisplayFormat.dietaryLabel(_profile?.dietaryPreferences)),
+                            Text(_profile?.dietaryPreferences.contains('eat_clean') == true ? 'Ăn sạch (Eat Clean)' : DisplayFormat.dietaryLabel(_profile?.dietaryPreferences)),
                             Text(DisplayFormat.allergyLabel(_profile?.allergies)),
                             Text(DisplayFormat.budgetLabel(_profile?.budgetRange)),
                           ],
@@ -639,6 +630,45 @@ class _AccountScreenState extends State<AccountScreen> {
                         onTap: _showPrivacyInfo,
                       ),
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      ListTile(
+                        dense: true,
+                        visualDensity: const VisualDensity(vertical: -1),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                        leading: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.language_rounded, color: Color(0xFF0F766E), size: 18),
+                        ),
+                        title: Text(
+                          tr('item_language'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              AppLanguage.instance.currentLanguageLabel,
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                color: const Color(0xFF64748B),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
+                          ],
+                        ),
+                        onTap: _showLanguageSheet,
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
                         icon: Icons.logout_rounded,
                         title: 'Đăng xuất',
@@ -653,352 +683,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ),
 
-              const SizedBox(height: 14),
-
-              // KHỐI CÀI ĐẶT NGÔN NGỮ & PHIÊN BẢN (Cho kiểm thử widget_test & app setting)
-              Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.language_rounded, color: Color(0xFF16A34A), size: 20),
-                        ),
-                        title: Text(
-                          tr('item_language'),
-                          style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(AppLanguage.instance.currentLanguageLabel, style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
-                          ],
-                        ),
-                        onTap: _showLanguageSheet,
-                      ),
-                      const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                      ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.info_outline_rounded, color: Color(0xFF16A34A), size: 20),
-                        ),
-                        title: Text(
-                          tr('item_app_version'),
-                          style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                        ),
-                        trailing: Text('v1.0.0 (${AppConstants.brandName})', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // THẺ HỒ SƠ SỨC KHỎE & SỞ THÍCH (Bảo toàn dữ liệu thật dinh dưỡng)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2)),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header thẻ
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: kPrimarySoft,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 18),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            tr('health_profile_title'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.edit_note_rounded, color: Color(0xFF64748B), size: 22),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            barrierDismissible: true,
-                            builder: (ctx) => OnboardingSurveyDialog(
-                              api: widget.api,
-                              userId: widget.currentUser!.id,
-                              initialProfile: _profile,
-                              onCompleted: _loadProfile,
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 3 Khối chỉ số: Chiều cao | Cân nặng | BMI (Khối BMI màu xanh lá theo Image 4)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(tr('label_height'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 4),
-                              RichText(
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: height != null ? '${height.toStringAsFixed(0)} ' : '-- ',
-                                      style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                    ),
-                                    TextSpan(
-                                      text: 'cm',
-                                      style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(tr('label_weight'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 4),
-                              RichText(
-                                text: TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: weight != null ? '${weight.toStringAsFixed(1)} ' : '-- ',
-                                      style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                    ),
-                                    TextSpan(
-                                      text: 'kg',
-                                      style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: kPrimarySoft,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFBBF7D0), width: 1.2),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(tr('label_bmi'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF166534), fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text(
-                                bmi != null ? bmi.toStringAsFixed(1) : '--',
-                                style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFF15803D)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Thể trạng: [Béo phì]  Mục tiêu: [Tăng cơ] cùng 1 dòng
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('${tr('label_body_status')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: kPrimarySoft,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
-                            ),
-                            child: Text(
-                              bmiCategory,
-                              style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: kPrimary),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('${tr('label_goal')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFCBD5E1)),
-                            ),
-                            child: Text(
-                              _formatGoal(_profile?.targetGoal),
-                              style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF1E293B)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Dòng 2: Chế độ ăn: [✓ Ăn sạch (Eat Clean)]
-                  Row(
-                    children: [
-                      Text('${tr('label_diet')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.check_circle_outline, size: 13, color: Color(0xFF0F766E)),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  DisplayFormat.dietaryLabel(_profile?.dietaryPreferences),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Dòng 3: ⚠ Dị ứng: [⊘ Hải sản]
-                  Row(
-                    children: [
-                      const Icon(Icons.warning_amber_rounded, size: 14, color: Color(0xFFDC2626)),
-                      const SizedBox(width: 4),
-                      Text('${tr('label_allergy')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFFDC2626), fontWeight: FontWeight.w700)),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEE2E2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECACA)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.block_flipped, size: 12, color: Color(0xFFDC2626)),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  DisplayFormat.allergyLabel(_profile?.allergies),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFB91C1C)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Dòng 4: Ngân sách: [Tiết kiệm (< 40k)]
-                  Row(
-                    children: [
-                      Text('${tr('label_budget')}: ', style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B))),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFCBD5E1)),
-                          ),
-                          child: Text(
-                            DisplayFormat.budgetLabel(_profile?.budgetRange),
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               const HanoiScenicCardArt(width: double.infinity, height: 110),
               const SizedBox(height: 24),
             ],
@@ -1186,40 +871,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
-
-          // Thẻ Lợi ích khi đăng nhập thành viên
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2EBE9)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('member_benefits'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E293B),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  tr('member_benefits_bullets'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    color: kTextSecondary,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           // 2. Khối Cài đặt ứng dụng
           Material(
@@ -1390,33 +1042,6 @@ class _AccountScreenState extends State<AccountScreen> {
               fontWeight: FontWeight.w700,
               color: const Color(0xFF1E293B),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBenefitRow(IconData icon, Color bgColor, Color iconColor, String title, String desc) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: iconColor, size: 18),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5, color: const Color(0xFF1E293B))),
-              const SizedBox(height: 2),
-              Text(desc, style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), height: 1.3)),
-            ],
           ),
         ),
       ],

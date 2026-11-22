@@ -67,7 +67,7 @@ def test_dishes_with_images_and_calories():
         for d in dishes:
             assert d.price > 0, f"Món {d.name} có giá không hợp lệ: {d.price}"
             assert d.calories and d.calories > 0, f"Món {d.name} thiếu calo: {d.calories}"
-            assert d.image_url and d.image_url.startswith("https://images.unsplash.com/"), (
+            assert d.image_url and (d.image_url.startswith("https://res.cloudinary.com/") or d.image_url.startswith("https://images.unsplash.com/")), (
                 f"Món {d.name} có ảnh không hợp lệ: {d.image_url}"
             )
             assert d.meal_types and len(d.meal_types) > 0, f"Món {d.name} thiếu meal_types"

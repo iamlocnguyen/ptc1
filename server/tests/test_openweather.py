@@ -155,3 +155,33 @@ def test_current_weather_includes_recommended_categories(client: TestClient, db_
     recommended_cats = data2["recommended_categories"]
     cat_names = [c["name"] for c in recommended_cats]
     assert "Món Nước & Canh Nóng" in cat_names
+
+
+@pytest.mark.anyio
+async def test_fallback_then_live_api_does_not_serve_stale_fallback(db_session: Session):
+    """Case SAI (S6/S8): Request fallback (không có API key) không được làm kẹt request live API tiếp theo."""
+    with patch.object(settings, "OPENWEATHERMAP_API_KEY", ""):
+        fallback_res = await WeatherService.fetch_current_weather(
+            db=db_session, lat=21.0046, lon=105.9387
+        )
+    assert fallback_res.is_live is False
+
+    mock_payload = {
+        "coord": {"lat": 21.0046, "lon": 105.9387},
+        "weather": [{"id": 500, "main": "Rain", "description": "mưa nhẹ", "icon": "10d"}],
+        "main": {"temp": 21.5, "feels_like": 22.0, "humidity": 88},
+        "name": "Gia Lâm Live",
+    }
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = mock_payload
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.get.return_value = mock_resp
+
+    with patch.object(settings, "OPENWEATHERMAP_API_KEY", "live-key-test"):
+        live_res = await WeatherService.fetch_current_weather(
+            db=db_session, lat=21.0046, lon=105.9387, client=mock_client
+        )
+    assert live_res.is_live is True
+    assert live_res.temperature == 21.5
+    assert live_res.location_name == "Gia Lâm Live"

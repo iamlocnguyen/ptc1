@@ -153,7 +153,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Tìm quán ăn, món ăn...'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_search_button')), findsOneWidget);
     expect(find.text('Gợi ý hôm nay'), findsOneWidget);
     expect(find.text('Quán nổi bật'), findsOneWidget);
   });
@@ -272,6 +272,8 @@ void main() {
     expect(find.text('Yêu thích'), findsWidgets);
     expect(find.text('Món ăn'), findsOneWidget);
     expect(find.text('Quán ăn'), findsOneWidget);
+    await tester.tap(find.text('Món ăn'));
+    await tester.pumpAndSettle();
     expect(find.text('Lẩu Thái'), findsOneWidget);
     expect(find.text('Bánh Mì Phố Cổ'), findsOneWidget);
   });

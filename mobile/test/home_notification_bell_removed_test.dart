@@ -84,8 +84,9 @@ void main() {
     expect(find.byType(AppNotificationBell), findsOneWidget);
     expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
-    // 2. Kiểm tra VẪN hiển thị Avatar người dùng
-    expect(find.byType(AppUserAvatar), findsOneWidget);
+    // 2. Kiểm tra nút tìm kiếm gọn thay thế nút Avatar thừa trên top bar
+    expect(find.byKey(const ValueKey('home_search_button')), findsOneWidget);
+    expect(find.byType(AppUserAvatar), findsNothing);
 
     // 3. Chạm vào chuông thông báo mở NotificationScreen
     await tester.tap(find.byType(AppNotificationBell));
@@ -99,9 +100,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // 4. Kiểm tra chạm vào Avatar kích hoạt callback chuyển sang trang tài khoản
-    await tester.tap(find.byType(AppUserAvatar));
-    await tester.pumpAndSettle();
-    expect(navigatedToAccount, isTrue);
+    expect(navigatedToAccount, isFalse);
   });
 }

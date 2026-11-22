@@ -11,6 +11,7 @@ import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
+import '../utils/location_guard.dart';
 import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
@@ -197,7 +198,6 @@ class _MapScreenState extends State<MapScreen> {
   // ============================================================================
   // 1.1 Controllers
   late final DraggableScrollableController _draggableSheetController = DraggableScrollableController();
-  double _sheetSize = 0.25;
 
   late final MapController _mapController;
   final _searchCtrl = TextEditingController();
@@ -225,8 +225,6 @@ class _MapScreenState extends State<MapScreen> {
   List<Restaurant> _nearbyRestaurants = [];
   List<Restaurant> _allRestaurants = [];
   List<Restaurant> get _restaurants => _allRestaurants.isNotEmpty ? _allRestaurants : _nearbyRestaurants;
-  double _lastNearbyLat = 0;
-  double _lastNearbyLon = 0;
   Restaurant? _selectedRestaurant;
   String _selectedCategory = 'Tất cả';
   bool _onlyOpenNow = false;
@@ -234,7 +232,6 @@ class _MapScreenState extends State<MapScreen> {
   int _selectedMapTab = 0; // 0: 'Nhà hàng', 1: 'Món ăn', 2: 'Đánh giá'
 
   // 1.5 Trạng thái tìm đường đi bộ (Walking Route)
-  bool _loading = false;
   String? _error;
 
   // Trạng thái tìm đường đi bộ (Walking Route)
@@ -246,25 +243,8 @@ class _MapScreenState extends State<MapScreen> {
   int _routeRequestId = 0;
 
   // 1.6 Tham chiếu hằng số ranh giới Thủ đô Hà Nội & Huyện Gia Lâm
-  static final haNoiBounds = MapScreen.haNoiBounds;
   static final haNoiPaddedBounds = MapScreen.haNoiPaddedBounds;
   static const haNoiBoundaryPolygon = MapScreen.haNoiBoundaryPolygon;
-  static final giaLamBounds = MapScreen.giaLamBounds;
-  static const giaLamBoundaryPolygon = MapScreen.giaLamBoundaryPolygon;
-
-  static const List<Map<String, dynamic>> _foodCategories = [
-    {'name': 'Tất cả', 'icon': Icons.restaurant_menu},
-    {'name': 'Phở, Bún & Món nước', 'icon': Icons.ramen_dining},
-    {'name': 'Cơm & Xôi', 'icon': Icons.rice_bowl},
-    {'name': 'Bánh mì', 'icon': Icons.bakery_dining},
-    {'name': 'Bánh truyền thống & Món cuốn', 'icon': Icons.lunch_dining},
-    {'name': 'Lẩu & Nướng', 'icon': Icons.outdoor_grill},
-    {'name': 'Ốc & Quán lai rai', 'icon': Icons.sports_bar},
-    {'name': 'Đồ ăn vặt', 'icon': Icons.fastfood},
-    {'name': 'Chè & Tráng miệng', 'icon': Icons.icecream},
-    {'name': 'Cà phê & Thức uống giải khát', 'icon': Icons.local_cafe},
-    {'name': 'Ẩm thực Chay & Thực dưỡng', 'icon': Icons.eco},
-  ];
 
 
   // ============================================================================
@@ -275,9 +255,6 @@ class _MapScreenState extends State<MapScreen> {
     _draggableSheetController.addListener(() {
       if (_draggableSheetController.isAttached) {
         final s = _draggableSheetController.size;
-        setState(() {
-          _sheetSize = s;
-        });
         if (s <= 0.18 && _selectedRestaurant != null) {
           setState(() {
             _selectedRestaurant = null;
@@ -524,8 +501,6 @@ class _MapScreenState extends State<MapScreen> {
 
 
   Future<void> _loadNearby(double lat, double lon) async {
-    _lastNearbyLat = lat;
-    _lastNearbyLon = lon;
     try {
       final list = await widget.api.getNearbyRestaurants(
         lat: lat,
@@ -923,11 +898,31 @@ class _MapScreenState extends State<MapScreen> {
       return [];
     }
 
-    final center = _userLocation ?? _currentCenter;
-    final sourceList = _nearbyRestaurants.where((r) {
+    // Tách biệt GPS thiết bị (_userLocation) với tâm lọc quán trên bản đồ:
+    // Khi người dùng ở ngoài vùng phủ sóng Gia Lâm (>18km), lọc theo tâm bản đồ
+    // (_currentCenter) và fallback sang toàn bộ danh sách quán Gia Lâm để không bị trắng bản đồ.
+    final userAnchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: _userLocation?.latitude,
+      deviceLon: _userLocation?.longitude,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
+    final center = userAnchor.isOutOfCoverage
+        ? _currentCenter
+        : (_userLocation ?? _currentCenter);
+    final pool = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
+    var sourceList = pool.where((r) {
       final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
       return d <= _radiusKm + 0.05;
     }).toList();
+    if (sourceList.isEmpty && userAnchor.isOutOfCoverage && _allRestaurants.isNotEmpty) {
+      sourceList = _allRestaurants.where((r) {
+        final d = _calculateDistanceKm(_currentCenter.latitude, _currentCenter.longitude, r.latitude, r.longitude);
+        return d <= math.max(_radiusKm + 0.05, 5.0);
+      }).toList();
+      if (sourceList.isEmpty) {
+        sourceList = List<Restaurant>.from(_allRestaurants);
+      }
+    }
     final availableList = widget.currentUser == null
         ? sourceList.where((r) => r.isSponsor).toList()
         : sourceList;
@@ -1065,7 +1060,6 @@ class _MapScreenState extends State<MapScreen> {
           setState(() {
             _selectedRestaurant = r;
             _searchCtrl.text = r.name;
-            _sheetSize = 0.28;
           });
           _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
           if (_draggableSheetController.isAttached) {
@@ -2900,7 +2894,6 @@ class _MapScreenState extends State<MapScreen> {
               onTap: () {
                 setState(() {
                   _selectedRestaurant = r;
-                  _sheetSize = 0.28;
                 });
                 _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
                 if (_draggableSheetController.isAttached) {
@@ -2979,350 +2972,6 @@ class _MapScreenState extends State<MapScreen> {
           },
         ),
       ],
-    );
-  }
-
-  // ============================================================================
-  // NHÓM: BOTTOM SHEET DANH SÁCH 50-50 QUÁN ĂN QUANH BẠN
-  // ============================================================================
-  Widget _buildNearbyRestaurantsSheet(ScrollController scrollController) {
-    final rawList = _getFilteredNearbyRestaurants();
-    final userPos = _userLocation ?? _currentCenter;
-
-    return ListView(
-      controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        // 1. Drag Handle
-        Center(
-          child: Container(
-            width: 36,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFCBD5E1),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-
-        // 2. Header: "Quán ăn quanh bạn" + Stats Pill Badge
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLanguage.instance.isVietnamese ? 'Quán ăn quanh bạn' : 'Nearby Restaurants',
-                  style: GoogleFonts.nunito(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFF0F291E),
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${_radiusKm.toStringAsFixed(0)} km • ${rawList.length} địa điểm',
-                  style: GoogleFonts.nunito(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-            // Nút chỉnh bán kính nhanh
-            InkWell(
-              onTap: _showRadiusPicker,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6F4F1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: kPrimaryGreen.withOpacity(0.2), width: 0.8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.radar, size: 13, color: Color(0xFF0F766E)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${_radiusKm.toStringAsFixed(0)} km',
-                      style: GoogleFonts.nunito(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F766E),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // 3. Danh sách quán ăn dạng card SaaS
-        if (_loading && rawList.isEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 36),
-            child: Center(
-              child: CircularProgressIndicator(color: Color(0xFF0F766E)),
-            ),
-          ),
-        ] else if (rawList.isEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F9),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.location_off_rounded, size: 36, color: Color(0xFF94A3B8)),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('no_restaurants_found'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1E293B),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    tr('try_adjust_filter_radius'),
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 12.5,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ] else ...[
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: rawList.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final r = rawList[index];
-              return _buildNearbyRestaurantCard(r, userPos);
-            },
-          ),
-        ],
-      ],
-    );
-  }
-
-  List<Restaurant> _getFilteredNearbyRestaurants() {
-    final center = _userLocation ?? _currentCenter;
-    final baseList = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
-    final sourceList = baseList.where((r) {
-      final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
-      return d <= _radiusKm + 0.05;
-    }).toList();
-    final availableList = widget.currentUser == null
-        ? sourceList.where((r) => r.isSponsor).toList()
-        : sourceList;
-    var rawList = availableList
-        .where((r) => _restaurantMatchesCategory(r, _selectedCategory))
-        .toList();
-    if (_onlyOpenNow) {
-      rawList = rawList.where((r) => isOpenNow(r.openTime, r.closeTime)).toList();
-    }
-
-    // Áp dụng bộ lọc thật theo 3 tab trên cùng (0: Nhà hàng, 1: Món ăn, 2: Đánh giá)
-    if (_selectedMapTab == 1) {
-      final withDishes = rawList.where((r) => r.recommendation?.featuredDish != null).toList();
-      if (withDishes.isNotEmpty) {
-        rawList = withDishes;
-      }
-    } else if (_selectedMapTab == 2) {
-      final highRated = rawList.where((r) => (r.rating ?? 0) >= 4.0).toList();
-      if (highRated.isNotEmpty) {
-        rawList = highRated;
-      }
-      rawList.sort((a, b) {
-        final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
-        if (cmp != 0) return cmp;
-        return b.reviewsCount.compareTo(a.reviewsCount);
-      });
-    }
-    rawList.sort((a, b) {
-      final da = _calculateDistanceKm(center.latitude, center.longitude, a.latitude, a.longitude);
-      final db = _calculateDistanceKm(center.latitude, center.longitude, b.latitude, b.longitude);
-      return da.compareTo(db);
-    });
-    return rawList;
-  }
-
-  Widget _buildNearbyRestaurantCard(Restaurant r, LatLng userPos) {
-    final rating = r.rating != null && r.rating! > 0 ? r.rating!.toStringAsFixed(1) : '4.5';
-    final isOpen = isOpenNow(r.openTime, r.closeTime);
-    final distKm = _calculateDistanceKm(userPos.latitude, userPos.longitude, r.latitude, r.longitude);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2EBE9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            setState(() {
-              _selectedRestaurant = r;
-              _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                // Thumbnail ảnh món tiêu biểu của quán
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 72,
-                    height: 72,
-                    child: _buildSafeImage(
-                      width: 72,
-                      height: 72,
-                      borderRadius: BorderRadius.circular(12),
-                      imageUrl: r.imageUrl,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                // Thông tin quán
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          text: '${r.name}\u200B',
-                          style: GoogleFonts.nunito(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F291E),
-                          ),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      if (r.address != null && r.address!.isNotEmpty)
-                        Text(
-                          r.address!,
-                          style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            color: const Color(0xFF64748B),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: kStarYellow, size: 14),
-                          const SizedBox(width: 2),
-                          Text(
-                            rating,
-                            style: GoogleFonts.nunito(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF334155),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '•  ${distKm.toStringAsFixed(1)} km',
-                            style: GoogleFonts.nunito(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F766E),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: isOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              isOpen
-                                  ? (AppLanguage.instance.isVietnamese ? 'Mở cửa' : 'Open')
-                                  : (AppLanguage.instance.isVietnamese ? 'Đóng cửa' : 'Closed'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: isOpen ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // Nút Chỉ đường nhanh
-                Tooltip(
-                  message: tr('directions'),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        setState(() {
-                          _selectedRestaurant = r;
-                        });
-                        _fetchWalkingRoute(r);
-                      },
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE6F4F1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.directions_outlined,
-                          size: 19,
-                          color: Color(0xFF0F766E),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 

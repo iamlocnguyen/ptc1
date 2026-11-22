@@ -17,6 +17,7 @@ class FavouritesScreen extends StatefulWidget {
   final RoleLoginResponse? currentUser;
   final VoidCallback onRequireLogin;
   final VoidCallback onExplore;
+  final void Function(double lat, double lon, [Restaurant? restaurant])? onNavigateToMap;
   final ScrollController? scrollController;
 
   const FavouritesScreen({
@@ -25,6 +26,7 @@ class FavouritesScreen extends StatefulWidget {
     this.currentUser,
     required this.onRequireLogin,
     required this.onExplore,
+    this.onNavigateToMap,
     this.scrollController,
   });
 
@@ -38,9 +40,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   // ============================================================================
   List<FavouriteDish> _favourites = [];
   List<Restaurant> _favRestaurants = [];
-  bool _loading = false;
-  String? _error;
-  int _selectedTabIndex = 0; // 0: Món ăn, 1: Quán ăn
+  int _selectedTabIndex = 1; // 1: Nhà hàng (mặc định chuẩn mẫu), 0: Món ăn, 2: Đã lưu
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -116,10 +116,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       }
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
     try {
       final list = await FavoriteDishesService().getFavorites(
         widget.currentUser!.id,
@@ -145,17 +141,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = formatErrorMessage(e);
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
+      debugPrint('Error loading favourites: $e');
     }
   }
 
@@ -445,13 +431,23 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               if (widget.currentUser == null) ...[
                 _buildGuestState(),
                 const SizedBox(height: 18),
-                const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
               ] else if (_selectedTabIndex == 1) ...[
                 // TAB NHÀ HÀNG (QUÁN ĂN)
                 if (_favRestaurants.isEmpty) ...[
                   _buildEmptyFavRestaurantsState(),
                   const SizedBox(height: 18),
-                  const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                  Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
                 ] else ...[
                   ListView.separated(
                     shrinkWrap: true,
@@ -464,14 +460,24 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     },
                   ),
                   const SizedBox(height: 24),
-                  const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                  Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
                 ],
               ] else if (_selectedTabIndex == 2) ...[
                 // TAB ĐÃ LƯU: TỔNG HỢP TOÀN BỘ QUÁN + MÓN ĐÃ LƯU THẬT
                 if (_favRestaurants.isEmpty && _favourites.isEmpty) ...[
                   _buildEmptyFavRestaurantsState(),
                   const SizedBox(height: 18),
-                  const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                  Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
                 ] else ...[
                   if (_favRestaurants.isNotEmpty) ...[
                     ListView.separated(
@@ -497,13 +503,23 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       itemBuilder: (context, index) => _buildFavDishCard(_favourites[index]),
                     ),
                   const SizedBox(height: 24),
-                  const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                  Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
                 ],
               ] else if (_favourites.isEmpty) ...[
                 // TAB MÓN ĂN RỖNG
                 _buildEmptyFavouritesState(),
                 const SizedBox(height: 18),
-                const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
               ] else ...[
                 // TAB MÓN ĂN CÓ DỮ LIỆU
                 GridView.builder(
@@ -522,7 +538,12 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-                const Center(child: CuteCatHeartArt(width: double.infinity, height: 140)),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: const CuteCatHeartArt(width: 340, height: 140),
+                  ),
+                ),
               ],
               const SizedBox(height: 16),
             ],
@@ -934,6 +955,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   restaurant: r,
                   currentUser: widget.currentUser,
                   onRequireLogin: widget.onRequireLogin,
+                  onNavigateToMap: widget.onNavigateToMap,
                 ),
               ),
             );

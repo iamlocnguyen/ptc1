@@ -186,7 +186,7 @@ void main() {
 
       // 3. Tab bar với icon
       expect(find.byIcon(Icons.restaurant_menu_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.storefront_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.storefront_rounded), findsWidgets);
       expect(find.text('Món ăn'), findsOneWidget);
       expect(find.text('Quán ăn'), findsOneWidget);
 
@@ -263,25 +263,24 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Mặc định ở tab Món ăn và chưa có món nào
-      expect(find.text('Chưa có món yêu thích nào'), findsOneWidget);
-      expect(find.text('Khám phá món ngon'), findsOneWidget);
-
-      // Bấm CTA Khám phá món ngon
-      await tester.tap(find.text('Khám phá món ngon'));
-      await tester.pumpAndSettle();
-      expect(exploreRequested, isTrue);
-
-      // Chuyển sang tab Quán ăn (cũng rỗng)
-      exploreRequested = false;
-      await tester.tap(find.text('Quán ăn'));
-      await tester.pumpAndSettle();
-
+      // Mặc định ở tab Nhà hàng (chuẩn thiết kế mẫu) và chưa có quán nào
       expect(find.text('Chưa có quán ăn yêu thích'), findsOneWidget);
       expect(find.text('Khám phá quán ngay'), findsOneWidget);
 
       // Bấm CTA Khám phá quán ngay
       await tester.tap(find.text('Khám phá quán ngay'));
+      await tester.pumpAndSettle();
+      expect(exploreRequested, isTrue);
+
+      // Chuyển sang tab Món ăn (cũng rỗng)
+      exploreRequested = false;
+      await tester.tap(find.text('Món ăn'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chưa có món yêu thích nào'), findsOneWidget);
+      expect(find.text('Khám phá món ngon'), findsOneWidget);
+
+      await tester.tap(find.text('Khám phá món ngon'));
       await tester.pumpAndSettle();
       expect(exploreRequested, isTrue);
     });

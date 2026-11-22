@@ -131,6 +131,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Chuyển sang Tab Món ăn (vì mặc định đang mở Tab Nhà hàng chuẩn thiết kế)
+    await tester.tap(find.text('Món ăn'));
+    await tester.pumpAndSettle();
+
     // Món ăn yêu thích hiển thị trên màn hình
     expect(find.text('Sườn non heo rim mắm tỏi đậm đà'), findsOneWidget);
 
