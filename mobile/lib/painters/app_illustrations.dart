@@ -820,3 +820,448 @@ class _HomeHeaderScenicPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+// ============================================================================
+// VECTOR ARTWORKS CHO 5 TAB CHÍNH (PIXEL-PERFECT DESIGN MOCKUP)
+// ============================================================================
+
+/// Tranh Phong cảnh Hà Nội & Tháp Rùa Hồ Gươm (Thẻ thời tiết & Chân trang Cá nhân)
+class HanoiScenicCardArt extends StatelessWidget {
+  final double width;
+  final double height;
+
+  const HanoiScenicCardArt({
+    super.key,
+    this.width = double.infinity,
+    this.height = 90,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _HanoiScenicPainter(),
+      ),
+    );
+  }
+}
+
+class _HanoiScenicPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Mặt nước Hồ Gươm xanh biếc
+    final waterPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Rect.fromLTWH(0, h * 0.55, w, h * 0.45));
+    canvas.drawRect(Rect.fromLTWH(0, h * 0.55, w, h * 0.45), waterPaint);
+
+    // Đảo rùa xanh ngọc
+    final islandPaint = Paint()..color = const Color(0xFF86EFAC);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.50, h * 0.72), width: w * 0.55, height: h * 0.28), islandPaint);
+
+    // Tháp Rùa cổ kính (3 tầng)
+    final towerPaint = Paint()..color = const Color(0xFF94A3B8);
+    final roofPaint = Paint()..color = const Color(0xFF64748B);
+
+    // Tầng 1
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.43, h * 0.48, w * 0.14, h * 0.16), const Radius.circular(2)),
+      towerPaint,
+    );
+    canvas.drawRect(Rect.fromLTWH(w * 0.42, h * 0.46, w * 0.16, h * 0.03), roofPaint);
+
+    // Tầng 2
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.45, h * 0.34, w * 0.10, h * 0.13), const Radius.circular(2)),
+      towerPaint,
+    );
+    canvas.drawRect(Rect.fromLTWH(w * 0.44, h * 0.32, w * 0.12, h * 0.03), roofPaint);
+
+    // Đỉnh tháp
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.47, h * 0.24, w * 0.06, h * 0.09), const Radius.circular(1)),
+      towerPaint,
+    );
+    canvas.drawRect(Rect.fromLTWH(w * 0.46, h * 0.22, w * 0.08, h * 0.03), roofPaint);
+
+    // Cửa vòm Tháp Rùa
+    final archPaint = Paint()..color = const Color(0xFF475569);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.47, h * 0.54, w * 0.06, h * 0.10), const Radius.circular(4)),
+      archPaint,
+    );
+
+    // Cành liễu rủ hai bên bờ hồ
+    final willowPaint = Paint()
+      ..color = const Color(0xFF34D399)
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final lWillow = Path()
+      ..moveTo(w * 0.15, h * 0.20)
+      ..quadraticBezierTo(w * 0.25, h * 0.35, w * 0.22, h * 0.65);
+    final rWillow = Path()
+      ..moveTo(w * 0.85, h * 0.20)
+      ..quadraticBezierTo(w * 0.75, h * 0.35, w * 0.78, h * 0.65);
+    canvas.drawPath(lWillow, willowPaint);
+    canvas.drawPath(rWillow, willowPaint);
+
+    final leafDot = Paint()..color = const Color(0xFF10B981);
+    for (int i = 0; i < 5; i++) {
+      canvas.drawCircle(Offset(w * 0.18 + i * w * 0.015, h * 0.30 + i * h * 0.07), 3, leafDot);
+      canvas.drawCircle(Offset(w * 0.82 - i * w * 0.015, h * 0.30 + i * h * 0.07), 3, leafDot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Mèo Chibi ôm tim đỏ với bóng thoại "Lưu món ngon, đừng bỏ lỡ nhé!" (Chân trang Yêu thích)
+class CuteCatHeartArt extends StatelessWidget {
+  final double width;
+  final double height;
+
+  const CuteCatHeartArt({super.key, this.width = 240, this.height = 100});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _CuteCatHeartPainter(),
+      ),
+    );
+  }
+}
+
+class _CuteCatHeartPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Vị trí mèo nằm ở bên phải (x: 0.60 -> 0.95), bóng thoại ở bên trái (x: 0.05 -> 0.55)
+    final catCenterX = w * 0.78;
+    final catCenterY = h * 0.62;
+
+    // Bóng đáy mèo
+    final shadow = Paint()
+      ..color = const Color(0x18000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawOval(Rect.fromCenter(center: Offset(catCenterX, h * 0.90), width: w * 0.35, height: h * 0.15), shadow);
+
+    // Thân mèo vàng cam chubby
+    final catBody = Paint()..color = const Color(0xFFFDBA74);
+    canvas.drawCircle(Offset(catCenterX, catCenterY), w * 0.14, catBody);
+
+    // Tai mèo tam giác
+    final earPath = Path()
+      ..moveTo(catCenterX - w * 0.10, catCenterY - w * 0.10)
+      ..lineTo(catCenterX - w * 0.14, catCenterY - w * 0.20)
+      ..lineTo(catCenterX - w * 0.04, catCenterY - w * 0.13)
+      ..close();
+    final rEarPath = Path()
+      ..moveTo(catCenterX + w * 0.04, catCenterY - w * 0.13)
+      ..lineTo(catCenterX + w * 0.14, catCenterY - w * 0.20)
+      ..lineTo(catCenterX + w * 0.10, catCenterY - w * 0.10)
+      ..close();
+    canvas.drawPath(earPath, catBody);
+    canvas.drawPath(rEarPath, catBody);
+
+    // Lòng tai hồng
+    final innerEar = Paint()..color = const Color(0xFFFCA5A5);
+    final inEarPath = Path()
+      ..moveTo(catCenterX - w * 0.09, catCenterY - w * 0.11)
+      ..lineTo(catCenterX - w * 0.12, catCenterY - w * 0.18)
+      ..lineTo(catCenterX - w * 0.05, catCenterY - w * 0.13)
+      ..close();
+    canvas.drawPath(inEarPath, innerEar);
+
+    // Mắt híp vui vẻ (curved arcs)
+    final eyePaint = Paint()
+      ..color = const Color(0xFF1E293B)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    final lEye = Path()..moveTo(catCenterX - w * 0.07, catCenterY - w * 0.02)..quadraticBezierTo(catCenterX - w * 0.04, catCenterY - w * 0.05, catCenterX - w * 0.01, catCenterY - w * 0.02);
+    final rEye = Path()..moveTo(catCenterX + w * 0.01, catCenterY - w * 0.02)..quadraticBezierTo(catCenterX + w * 0.04, catCenterY - w * 0.05, catCenterX + w * 0.07, catCenterY - w * 0.02);
+    canvas.drawPath(lEye, eyePaint);
+    canvas.drawPath(rEye, eyePaint);
+
+    // Má hồng tròn
+    final blush = Paint()..color = const Color(0x66F43F5E);
+    canvas.drawCircle(Offset(catCenterX - w * 0.08, catCenterY + w * 0.02), w * 0.025, blush);
+    canvas.drawCircle(Offset(catCenterX + w * 0.08, catCenterY + w * 0.02), w * 0.025, blush);
+
+    // Trái tim đỏ to bự ôm trước ngực
+    final heartPaint = Paint()..color = const Color(0xFFEF4444);
+    final heartPath = Path();
+    final hx = catCenterX;
+    final hy = catCenterY + w * 0.08;
+    final hw = w * 0.16;
+    heartPath.moveTo(hx, hy);
+    heartPath.cubicTo(hx - hw, hy - hw * 0.8, hx - hw * 1.3, hy + hw * 0.3, hx, hy + hw * 1.1);
+    heartPath.cubicTo(hx + hw * 1.3, hy + hw * 0.3, hx + hw, hy - hw * 0.8, hx, hy);
+    canvas.drawPath(heartPath, heartPaint);
+
+    // Tay mèo trắng vịn trái tim
+    final pawPaint = Paint()..color = Colors.white;
+    canvas.drawCircle(Offset(hx - hw * 0.65, hy + hw * 0.2), w * 0.035, pawPaint);
+    canvas.drawCircle(Offset(hx + hw * 0.65, hy + hw * 0.2), w * 0.035, pawPaint);
+
+    // Bóng thoại hình mây bên trái
+    final bubbleBg = Paint()..color = Colors.white;
+    final bubbleBorder = Paint()
+      ..color = const Color(0xFFCCFBF1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    final bubbleRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.06, h * 0.18, w * 0.48, h * 0.56),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(bubbleRect, bubbleBg);
+    canvas.drawRRect(bubbleRect, bubbleBorder);
+
+    // Mũi nhọn bóng thoại trỏ về mèo
+    final tail = Path()
+      ..moveTo(w * 0.54, h * 0.44)
+      ..lineTo(catCenterX - w * 0.14, h * 0.50)
+      ..lineTo(w * 0.52, h * 0.56)
+      ..close();
+    canvas.drawPath(tail, bubbleBg);
+    canvas.drawLine(Offset(w * 0.54, h * 0.44), Offset(catCenterX - w * 0.14, h * 0.50), bubbleBorder);
+    canvas.drawLine(Offset(catCenterX - w * 0.14, h * 0.50), Offset(w * 0.52, h * 0.56), bubbleBorder);
+
+    // Chữ trong bóng thoại: "Lưu món ngon,\nđừng bỏ lỡ nhé!"
+    final tp = TextPainter(
+      text: const TextSpan(
+        text: 'Lưu món ngon,\nđừng bỏ lỡ nhé!',
+        style: TextStyle(
+          color: Color(0xFF0F766E),
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          height: 1.25,
+          fontFamily: 'Nunito',
+        ),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: w * 0.44);
+    tp.paint(canvas, Offset(w * 0.09, h * 0.26));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Icon 3D Xúc xắc Mint cho Gacha Banner "Ăn Gì Cũng Được!"
+class Dice3DArt extends StatelessWidget {
+  final double size;
+  const Dice3DArt({super.key, this.size = 50});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _Dice3DPainter(),
+      ),
+    );
+  }
+}
+
+class _Dice3DPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    // Đổ bóng
+    final shadowPaint = Paint()
+      ..color = const Color(0x33000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+    canvas.drawOval(Rect.fromCenter(center: Offset(s * 0.5, s * 0.88), width: s * 0.8, height: s * 0.2), shadowPaint);
+
+    // Thân xúc xắc màu ngọc bích / mint gradient
+    final dicePaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF2DD4BF), Color(0xFF0F766E)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Rect.fromLTWH(s * 0.1, s * 0.1, s * 0.8, s * 0.8));
+
+    final rrect = RRect.fromRectAndRadius(Rect.fromLTWH(s * 0.1, s * 0.1, s * 0.8, s * 0.8), Radius.circular(s * 0.22));
+    canvas.drawRRect(rrect, dicePaint);
+
+    // Chấm xúc xắc trắng nổi
+    final dotPaint = Paint()..color = Colors.white;
+    canvas.drawCircle(Offset(s * 0.32, s * 0.32), s * 0.08, dotPaint);
+    canvas.drawCircle(Offset(s * 0.68, s * 0.32), s * 0.08, dotPaint);
+    canvas.drawCircle(Offset(s * 0.50, s * 0.50), s * 0.09, dotPaint);
+    canvas.drawCircle(Offset(s * 0.32, s * 0.68), s * 0.08, dotPaint);
+    canvas.drawCircle(Offset(s * 0.68, s * 0.68), s * 0.08, dotPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Họa tiết cành lá xanh thiên nhiên thanh nhã ở các góc màn hình
+class CornerFoliageArt extends StatelessWidget {
+  final double width;
+  final double height;
+  final bool isRight;
+  final bool isBottom;
+
+  const CornerFoliageArt({
+    super.key,
+    this.width = 90,
+    this.height = 80,
+    this.isRight = true,
+    this.isBottom = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.scale(
+      scaleX: isRight ? 1.0 : -1.0,
+      scaleY: isBottom ? -1.0 : 1.0,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: CustomPaint(
+          painter: _CornerFoliagePainter(),
+        ),
+      ),
+    );
+  }
+}
+
+class _CornerFoliagePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Cành cây cong nhẹ
+    final stemPaint = Paint()
+      ..color = const Color(0xFF6EE7B7).withOpacity(0.4)
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final stem = Path()
+      ..moveTo(w, 0)
+      ..quadraticBezierTo(w * 0.5, h * 0.3, w * 0.2, h * 0.85);
+    canvas.drawPath(stem, stemPaint);
+
+    void drawLeaf(Offset center, double radiusX, double radiusY, double angle, Color color) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(angle);
+      final p = Paint()..color = color;
+      final leaf = Path()
+        ..moveTo(0, -radiusY)
+        ..quadraticBezierTo(radiusX, 0, 0, radiusY)
+        ..quadraticBezierTo(-radiusX, 0, 0, -radiusY)
+        ..close();
+      canvas.drawPath(leaf, p);
+      canvas.restore();
+    }
+
+    // Các cụm lá xanh ngọc bích pastel trong veo
+    drawLeaf(Offset(w * 0.78, h * 0.18), 7, 14, -0.6, const Color(0x7734D399));
+    drawLeaf(Offset(w * 0.65, h * 0.28), 9, 17, 0.4, const Color(0x8810B981));
+    drawLeaf(Offset(w * 0.50, h * 0.40), 8, 15, -0.8, const Color(0x66059669));
+    drawLeaf(Offset(w * 0.40, h * 0.55), 10, 18, 0.5, const Color(0x7734D399));
+    drawLeaf(Offset(w * 0.24, h * 0.72), 8, 14, -0.4, const Color(0x8810B981));
+    drawLeaf(Offset(w * 0.16, h * 0.85), 6, 12, 0.2, const Color(0x66059669));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Tranh vẽ Quầy Quán Ăn Mini 3D cho Gacha Banner
+class MiniShopBoothArt extends StatelessWidget {
+  final double width;
+  final double height;
+
+  const MiniShopBoothArt({super.key, this.width = 65, this.height = 55});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _MiniShopBoothPainter(),
+      ),
+    );
+  }
+}
+
+class _MiniShopBoothPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Bóng đáy
+    final shadow = Paint()
+      ..color = const Color(0x1F000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.5, h * 0.90), width: w * 0.85, height: h * 0.18), shadow);
+
+    // Thân quầy quán
+    final bodyPaint = Paint()..color = Colors.white;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.15, h * 0.42, w * 0.70, h * 0.45), const Radius.circular(6)),
+      bodyPaint,
+    );
+
+    // Cửa sổ quầy kính
+    final windowPaint = Paint()..color = const Color(0xFFE0F2FE);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.22, h * 0.48, w * 0.56, h * 0.32), const Radius.circular(4)),
+      windowPaint,
+    );
+
+    // Mái che sọc xanh mint và trắng
+    final roofL = w * 0.08;
+    final roofW = w * 0.84;
+    final roofH = h * 0.22;
+    final stripeW = roofW / 5;
+
+    for (int i = 0; i < 5; i++) {
+      final stripePaint = Paint()..color = (i % 2 == 0) ? const Color(0xFF38BDF8) : Colors.white;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(roofL + i * stripeW, h * 0.24, stripeW, roofH),
+          const Radius.circular(3),
+        ),
+        stripePaint,
+      );
+    }
+
+    // Ghim vị trí đỏ trên nóc quán
+    final pinPaint = Paint()..color = const Color(0xFFEF4444);
+    canvas.drawCircle(Offset(w * 0.50, h * 0.14), w * 0.08, pinPaint);
+    final pinDot = Paint()..color = Colors.white;
+    canvas.drawCircle(Offset(w * 0.50, h * 0.14), w * 0.03, pinDot);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

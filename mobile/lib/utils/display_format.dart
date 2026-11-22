@@ -107,9 +107,9 @@ class DisplayFormat {
     );
     return '$formatted VND';
   }
-  /// Format điểm đánh giá: null hoặc <= 0 trả về null để UI không hiển thị số ảo.
+  /// Format điểm đánh giá: null, NaN/Inf, <= 0 hoặc > 5 trả về null để UI không hiển thị số ảo.
   static String? rating(double? r) {
-    if (r == null || r <= 0) return null;
+    if (r == null || !r.isFinite || r <= 0 || r > 5.0) return null;
     return r.toStringAsFixed(1);
   }
 
@@ -127,6 +127,39 @@ class DisplayFormat {
       return '${k.endsWith(".0") ? (count ~/ 1000).toString() : k}k';
     }
     return '$count';
+  }
+
+  /// Format cụm lượt đánh giá đầy đủ (vd: '(120 đánh giá)') hoặc null nếu chưa có đánh giá thật
+  static String? reviewsSummary(int? count) {
+    final c = reviewCount(count);
+    if (c == null) return null;
+    return AppLanguage.instance.isVietnamese ? '($c đánh giá)' : '($c reviews)';
+  }
+
+  /// Format calories thật của món ăn; trả về null nếu chưa có dữ liệu (không bịa 520 kcal)
+  static String? caloriesDisplay(int? calories) {
+    if (calories == null || calories <= 0) return null;
+    return '$calories kcal';
+  }
+
+  /// Format dòng phụ thời tiết từ dữ liệu thật (feelsLike, humidity); không bịa dải nhiệt 24° - 32°
+  static String? weatherSubline({double? feelsLike, int? humidity}) {
+    final parts = <String>[];
+    if (feelsLike != null && feelsLike.isFinite) {
+      parts.add(
+        AppLanguage.instance.isVietnamese
+            ? 'Cảm giác ${feelsLike.round()}°'
+            : 'Feels like ${feelsLike.round()}°',
+      );
+    }
+    if (humidity != null && humidity >= 0 && humidity <= 100) {
+      parts.add(
+        AppLanguage.instance.isVietnamese
+            ? 'Độ ẩm $humidity%'
+            : 'Humidity $humidity%',
+      );
+    }
+    return parts.isEmpty ? null : parts.join(' • ');
   }
 
   /// Lời chào động theo buổi thực tế trong ngày dựa trên giờ hệ thống

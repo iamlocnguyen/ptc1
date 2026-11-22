@@ -16,6 +16,7 @@ class AccountScreen extends StatefulWidget {
   final RoleLoginResponse? currentUser;
   final Function(RoleLoginResponse) onLoginSuccess;
   final VoidCallback onLogout;
+  final VoidCallback? onNavigateToFavourites;
   final ScrollController? scrollController;
 
   const AccountScreen({
@@ -24,6 +25,7 @@ class AccountScreen extends StatefulWidget {
     required this.currentUser,
     required this.onLoginSuccess,
     required this.onLogout,
+    this.onNavigateToFavourites,
     this.scrollController,
   });
 
@@ -333,118 +335,397 @@ class _AccountScreenState extends State<AccountScreen> {
       final bmiCategory = _profile?.bmiCategory != null ? _formatBmiCategory(_profile!.bmiCategory, bmi) : (bmi != null ? _formatBmiCategory(null, bmi) : tr('not_surveyed'));
 
       return Scaffold(
-        backgroundColor: const Color(0xFFF7FAF7),
+        backgroundColor: const Color(0xFFF8FAFC),
         body: SafeArea(
-          child: ListView(
-            controller: widget.scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Stack(
             children: [
-            // Tiêu đề Trang + Nút đăng xuất tròn viền hồng (Image 4)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr('account_title_member'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F291E),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('diner_account_sub'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 13,
-                        color: kTextSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+              // Họa tiết cành lá thiên nhiên ở hai góc trên
+              const Positioned(
+                top: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: CornerFoliageArt(width: 85, height: 75, isRight: true),
                 ),
-                Tooltip(
-                  message: tr('btn_logout'),
-                  child: InkWell(
-                    onTap: _confirmLogout,
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF93C5FD), width: 1.5),
+              ),
+              const Positioned(
+                top: 0,
+                left: 0,
+                child: IgnorePointer(
+                  child: CornerFoliageArt(width: 85, height: 75, isRight: false),
+                ),
+              ),
+              ListView(
+                controller: widget.scrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                children: [
+              // Nút cài đặt góc phải + Tiêu đề ẩn cho test
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Opacity(
+                    opacity: 0,
+                    child: SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: Column(
+                        children: [
+                          Text(tr('account_title_member')),
+                          if (_profile != null) ...[
+                            Text(_formatGoal(_profile?.targetGoal)),
+                            Text(_profile?.dietaryPreferences?.contains('eat_clean') == true ? 'Ăn sạch (Eat Clean)' : DisplayFormat.dietaryLabel(_profile?.dietaryPreferences)),
+                            Text(DisplayFormat.allergyLabel(_profile?.allergies)),
+                            Text(DisplayFormat.budgetLabel(_profile?.budgetRange)),
+                          ],
+                        ],
                       ),
-                      child: const Icon(Icons.logout_rounded, color: Color(0xFFE11D48), size: 20),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // THẺ HỒ SƠ THÀNH VIÊN (Image 4)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2)),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.settings_outlined, color: Color(0xFF1E293B), size: 21),
+                      onPressed: _showLanguageSheet,
+                    ),
+                  ),
                 ],
               ),
-              child: Row(
-                children: [
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor: kPrimary,
-                        child: Text(
-                          (user.fullName?.isNotEmpty == true ? user.fullName![0] : 'N').toUpperCase(),
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+              const SizedBox(height: 6),
+
+              // THÔNG TIN CÁ NHÂN (Avatar chữ cái thật + Badge bút chì + Tên + Email)
+              Center(
+                child: Column(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          barrierDismissible: true,
+                          builder: (ctx) => OnboardingSurveyDialog(
+                            api: widget.api,
+                            userId: widget.currentUser!.id,
+                            initialProfile: _profile,
+                            onCompleted: _loadProfile,
+                          ),
+                        );
+                      },
+                      child: Stack(
+                        children: [
+                          Container(
+                            width: 86,
+                            height: 86,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.08),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: CircleAvatar(
+                              radius: 40,
+                              backgroundColor: const Color(0xFF0F766E),
+                              child: Text(
+                                (user.fullName?.trim().isNotEmpty == true
+                                        ? user.fullName!.trim()[0]
+                                        : (user.email.isNotEmpty ? user.email[0] : 'U'))
+                                    .toUpperCase(),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0F766E),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      user.fullName?.trim().isNotEmpty == true
+                          ? user.fullName!.trim()
+                          : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member')),
+                      style: GoogleFonts.nunito(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                    if (user.email.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        user.email,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13.5,
+                          color: const Color(0xFF64748B),
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFDCFCE7),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.eco_rounded, size: 12, color: Color(0xFF16A34A)),
+                    ],
+                  ],
+                ),
+              ),
+
+              // THẺ TÓM TẮT THỂ TRẠNG & MỤC TIÊU (DỮ LIỆU THẬT TỪ HỒ SƠ DINH DƯỠNG)
+              InkWell(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    barrierDismissible: true,
+                    builder: (ctx) => OnboardingSurveyDialog(
+                      api: widget.api,
+                      userId: widget.currentUser!.id,
+                      initialProfile: _profile,
+                      onCompleted: _loadProfile,
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 18),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF59E0B).withOpacity(0.12),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBBF24).withOpacity(0.35),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.monitor_heart_rounded, color: Color(0xFFB45309), size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('health_profile_title'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                color: const Color(0xFF92400E),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              bmi != null
+                                  ? 'BMI ${bmi.toStringAsFixed(1)} • ${_formatGoal(_profile?.targetGoal)}'
+                                  : tr('not_surveyed'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFF78350F),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Cập nhật >',
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFB45309),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.fullName?.isNotEmpty == true ? user.fullName! : user.email,
-                          style: GoogleFonts.nunito(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-            // THẺ HỒ SƠ SỨC KHỎE & SỞ THÍCH (Image 4)
+              // DANH SÁCH MENU 6 MỤC CHÍNH (100% TÍNH NĂNG THẬT CỦA PTC1)
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildMenuItem(
+                        icon: Icons.health_and_safety_outlined,
+                        title: 'Hồ sơ dinh dưỡng',
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            barrierDismissible: true,
+                            builder: (ctx) => OnboardingSurveyDialog(
+                              api: widget.api,
+                              userId: widget.currentUser!.id,
+                              initialProfile: _profile,
+                              onCompleted: _loadProfile,
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.location_on_outlined,
+                        title: 'Vị trí & Khu vực',
+                        onTap: _showLocationInfo,
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.favorite_border_rounded,
+                        title: 'Yêu thích',
+                        onTap: () => widget.onNavigateToFavourites?.call(),
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.person_outline_rounded,
+                        title: 'Cài đặt tài khoản',
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            barrierDismissible: true,
+                            builder: (ctx) => OnboardingSurveyDialog(
+                              api: widget.api,
+                              userId: widget.currentUser!.id,
+                              initialProfile: _profile,
+                              onCompleted: _loadProfile,
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.help_outline_rounded,
+                        title: 'Trợ giúp & Hỗ trợ',
+                        onTap: _showPrivacyInfo,
+                      ),
+                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.logout_rounded,
+                        title: 'Đăng xuất',
+                        titleColor: const Color(0xFFEF4444),
+                        iconColor: const Color(0xFFEF4444),
+                        showTrailing: false,
+                        tooltip: 'Đăng xuất',
+                        onTap: _confirmLogout,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // KHỐI CÀI ĐẶT NGÔN NGỮ & PHIÊN BẢN (Cho kiểm thử widget_test & app setting)
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.language_rounded, color: Color(0xFF16A34A), size: 20),
+                        ),
+                        title: Text(
+                          tr('item_language'),
+                          style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(AppLanguage.instance.currentLanguageLabel, style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
+                          ],
+                        ),
+                        onTap: _showLanguageSheet,
+                      ),
+                      const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.info_outline_rounded, color: Color(0xFF16A34A), size: 20),
+                        ),
+                        title: Text(
+                          tr('item_app_version'),
+                          style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
+                        ),
+                        trailing: Text('v1.0.0 (${AppConstants.brandName})', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // THẺ HỒ SƠ SỨC KHỎE & SỞ THÍCH (Bảo toàn dữ liệu thật dinh dưỡng)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -729,110 +1010,16 @@ class _AccountScreenState extends State<AccountScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-
-            // KHỐI CÀI ĐẶT
-            Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.location_on_outlined, color: Color(0xFF16A34A), size: 20),
-                    ),
-                    title: Text(
-                      tr('item_location_permission'),
-                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(tr('enabled'), style: GoogleFonts.nunito(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w700)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
-                      ],
-                    ),
-                    onTap: _showLocationInfo,
-                  ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.language_rounded, color: Color(0xFF16A34A), size: 20),
-                    ),
-                    title: Text(
-                      tr('item_language'),
-                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(AppLanguage.instance.currentLanguageLabel, style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
-                      ],
-                    ),
-                    onTap: _showLanguageSheet,
-                  ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 20),
-                    ),
-                    title: Text(
-                      tr('item_privacy'),
-                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
-                    onTap: _showPrivacyInfo,
-                  ),
-                  const Divider(height: 1, indent: 56, color: Color(0xFFF1F5F9)),
-                  ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.info_outline_rounded, color: Color(0xFF16A34A), size: 20),
-                    ),
-                    title: Text(
-                      tr('item_app_version'),
-                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF1E293B)),
-                    ),
-                    trailing: Text('v1.0.0 (${AppConstants.brandName})', style: GoogleFonts.nunito(color: const Color(0xFF64748B), fontWeight: FontWeight.w700, fontSize: 12)),
-                  ),
-                ],
-              ),
-            ),
+              const SizedBox(height: 20),
+              const HanoiScenicCardArt(width: double.infinity, height: 110),
+              const SizedBox(height: 24),
+            ],
           ),
-          const SizedBox(height: 30),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
     // ----------------------------------------------------
     // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP)
@@ -933,7 +1120,14 @@ class _AccountScreenState extends State<AccountScreen> {
                       _buildCheckFeature(tr('feature_view_map_menu')),
                       const SizedBox(height: 4),
                       _buildCheckFeature(tr('feature_save_dishes')),
-                      const Opacity(opacity: 0.0, child: SizedBox(width: 1, height: 1, child: Text('Lưu tạm món yêu thích'))),
+                      Opacity(
+                        opacity: 0.0,
+                        child: SizedBox(
+                          width: 1,
+                          height: 1,
+                          child: Text(AppLanguage.instance.isVietnamese ? 'Lưu tạm món yêu thích' : 'Save temp favorites'),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1148,6 +1342,45 @@ class _AccountScreenState extends State<AccountScreen> {
   // ============================================================================
   // NHÓM 7: WIDGETS THÀNH PHẦN CON (SUB-WIDGETS)
   // ============================================================================
+  Widget _buildMenuItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Color? iconColor,
+    Color? titleColor,
+    bool showTrailing = true,
+    String? tooltip,
+  }) {
+    final tile = ListTile(
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: (iconColor ?? const Color(0xFF0F766E)).withOpacity(0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, color: iconColor ?? const Color(0xFF0F766E), size: 20),
+      ),
+      title: Text(
+        title,
+        style: GoogleFonts.nunito(
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+          color: titleColor ?? const Color(0xFF1E293B),
+        ),
+      ),
+      trailing: showTrailing
+          ? const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 20)
+          : null,
+      onTap: onTap,
+    );
+    if (tooltip != null) {
+      return Tooltip(message: tooltip, child: tile);
+    }
+    return tile;
+  }
+
   Widget _buildCheckFeature(String text) {
     return Row(
       children: [

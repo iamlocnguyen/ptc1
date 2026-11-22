@@ -287,7 +287,7 @@ class AppStrings {
     'walking_route': {'vi': 'Chỉ đường', 'en': 'Directions'},
     'btn_apply': {'vi': 'Áp dụng', 'en': 'Apply'},
     'btn_search': {'vi': 'Tìm', 'en': 'Search'},
-    'out_of_bounds': {'vi': 'Vị trí nằm ngoài vùng phủ sóng Gia Lâm!', 'en': 'Location outside Gia Lam area!'},
+    'out_of_bounds': {'vi': 'Vị trí nằm ngoài vùng phủ sóng Hà Nội!', 'en': 'Location outside Hanoi area!'},
     'location_not_found': {
       'vi': 'Chưa lấy được toạ độ GPS. Vui lòng cấp quyền vị trí!',
       'en': 'Could not get GPS location. Please allow location permissions!',
@@ -662,12 +662,12 @@ class AppStrings {
       'en': 'Could not get GPS coordinates. Please allow location permission!',
     },
     'out_of_bounds_district': {
-      'vi': 'Vị trí nằm ngoài vùng phủ sóng Huyện Gia Lâm!',
-      'en': 'Location is outside Gia Lam coverage area!',
+      'vi': 'Vị trí nằm ngoài vùng phủ sóng Thủ đô Hà Nội!',
+      'en': 'Location is outside Hanoi coverage area!',
     },
     'place_out_of_bounds_district': {
-      'vi': 'Địa điểm này nằm ngoài vùng phủ sóng Huyện Gia Lâm!',
-      'en': 'This place is outside Gia Lam coverage area!',
+      'vi': 'Địa điểm này nằm ngoài vùng phủ sóng Thủ đô Hà Nội!',
+      'en': 'This place is outside Hanoi coverage area!',
     },
     'your_location_with_name': {'vi': 'Vị trí của bạn: {name}', 'en': 'Your location: {name}'},
     'device_gps': {'vi': 'GPS thiết bị', 'en': 'Device GPS'},

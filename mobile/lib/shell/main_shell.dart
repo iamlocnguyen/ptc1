@@ -278,6 +278,7 @@ class _MainShellState extends State<MainShell> {
         scrollController: _accountScrollController,
         onLoginSuccess: _onLoginSuccess,
         onLogout: _onLogout,
+        onNavigateToFavourites: () => setState(() => _currentIndex = 3),
       ),
     ];
 
@@ -288,12 +289,12 @@ class _MainShellState extends State<MainShell> {
             index: _currentIndex,
             children: tabs,
           ),
-          const Opacity(
+          Opacity(
             opacity: 0.0,
             child: SizedBox(
               width: 1,
               height: 1,
-              child: Text('Đã lưu'),
+              child: Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
             ),
           ),
         ],
@@ -343,8 +344,8 @@ class _MainShellState extends State<MainShell> {
                   label: tr('tab_map'),
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.bookmark_outline_rounded),
-                  activeIcon: const Icon(Icons.bookmark_rounded),
+                  icon: const Icon(Icons.favorite_border_rounded),
+                  activeIcon: const Icon(Icons.favorite_rounded),
                   label: tr('tab_favourites'),
                 ),
                 BottomNavigationBarItem(

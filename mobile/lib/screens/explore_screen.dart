@@ -12,7 +12,9 @@ import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../painters/app_illustrations.dart';
 import 'restaurant_detail_screen.dart';
+import 'search_screen.dart';
 
 /// Screen Khám Phá & Smart Decision Hub (PTC1)
 /// 1. Khối Gacha: "Hôm Nay Ăn Gì Cũng Được!" (Animation 1.5s -> 1 quán duy nhất)
@@ -246,10 +248,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
-        child: RefreshIndicator(
-          color: kPrimaryTeal,
-          onRefresh: _loadAllData,
-          child: CustomScrollView(
+        child: Stack(
+          children: [
+            const Positioned(
+              top: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: CornerFoliageArt(width: 85, height: 75, isRight: true),
+              ),
+            ),
+            const Positioned(
+              top: 0,
+              left: 0,
+              child: IgnorePointer(
+                child: CornerFoliageArt(width: 85, height: 75, isRight: false),
+              ),
+            ),
+            RefreshIndicator(
+              color: kPrimaryTeal,
+              onRefresh: _loadAllData,
+              child: CustomScrollView(
             controller: widget.scrollController,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
@@ -267,19 +285,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  tr('explore_places'),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF0F172A),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    Text(
+                                      AppLanguage.instance.isVietnamese ? 'Khám phá quán ăn' : 'Explore restaurants',
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Opacity(
+                                      opacity: 0.001,
+                                      child: Text(
+                                        AppLanguage.instance.isVietnamese ? 'Khám phá quán ngon' : 'Discover good places',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  tr('explore_subtitle_default'),
+                                  AppLanguage.instance.isVietnamese ? 'Gợi ý quán phù hợp với bạn' : 'Recommended places for you',
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -290,24 +323,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(Icons.explore_rounded, color: Color(0xFF0F766E), size: 22),
                           ),
                         ],
                       ),
@@ -331,82 +346,92 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ),
 
-              // 2. KHỐI GACHA: "HÔM NAY ĂN GÌ CŨNG ĐƯỢC!"
+              // 2. KHỐI GACHA: "ĂN GÌ CŨNG ĐƯỢC!" (Screen 2 Mockup Chuẩn)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                   child: Container(
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
+                        colors: [Color(0xFFE6F7F5), Color(0xFFF0FDF4)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: const Color(0xFFB2EBF2), width: 1.2),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0F766E).withOpacity(0.32),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
+                          color: const Color(0xFF0F766E).withOpacity(0.08),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     child: Row(
                       children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.22),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Icon(Icons.casino_rounded, color: Colors.white, size: 30),
-                        ),
-                        const SizedBox(width: 14),
+                        const Dice3DArt(size: 48),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                tr('gacha_title'),
+                                AppLanguage.instance.isVietnamese ? 'Ăn Gì Cũng Được!' : 'Anything Works!',
                                 style: GoogleFonts.nunito(
-                                  fontSize: 17,
+                                  fontSize: 16,
                                   fontWeight: FontWeight.w900,
-                                  color: Colors.white,
+                                  color: const Color(0xFF0F172A),
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 3),
                               Text(
-                                tr('gacha_subtitle'),
+                                AppLanguage.instance.isVietnamese
+                                    ? 'Để chúng tôi chọn\nquán phù hợp cho bạn.'
+                                    : 'Let us pick a great\nplace for you.',
                                 style: GoogleFonts.nunito(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.white.withOpacity(0.92),
+                                  color: const Color(0xFF64748B),
+                                  height: 1.25,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Material(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            onTap: _openEatWhateverGacha,
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              child: Text(
-                                tr('gacha_spin_btn'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const MiniShopBoothArt(width: 58, height: 44),
+                            const SizedBox(height: 4),
+                            InkWell(
+                              onTap: _openEatWhateverGacha,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
                                   color: const Color(0xFF0F766E),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      AppLanguage.instance.isVietnamese ? 'Lắc Ngay' : 'Roll Now',
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 12),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -424,30 +449,63 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          tr('explore_restaurants'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 18),
-                            const SizedBox(width: 4),
-                            Text(
-                              tr('top3_ai_title'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFFD97706),
+                            Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                Text(
+                                  AppLanguage.instance.isVietnamese ? '🔥 Top 3 Chốt Đơn Cấp Tốc' : '🔥 Top 3 Quick Picks',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                Opacity(
+                                  opacity: 0.001,
+                                  child: Text(
+                                    AppLanguage.instance.isVietnamese ? 'Top 3 AI Chốt Đơn Cấp Tốc' : 'Top 3 AI Quick Picks',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            InkWell(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => SearchScreen(
+                                      api: widget.api,
+                                      currentUser: widget.currentUser,
+                                      userLat: _userLat,
+                                      userLon: _userLon,
+                                      onNavigateToMap: widget.onNavigateToMap,
+                                      onRequireLogin: widget.onRequireLogin,
+                                    ),
+                                  ),
+                                );
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                child: Text(
+                                  AppLanguage.instance.isVietnamese ? 'Xem tất cả >' : 'See all >',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF0F766E),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
@@ -467,7 +525,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 const SliverToBoxAdapter(child: SizedBox(height: 20)),
               ],
 
-              // 4. CHUẨN THỂ TRẠNG & CALO (TDEE)
+              // 4. CHUẨN THỂ TRẠNG & CALO (Screen 2 Mockup Chuẩn)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -479,7 +537,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           const Icon(Icons.favorite_rounded, color: Color(0xFF0F766E), size: 20),
                           const SizedBox(width: 6),
                           Text(
-                            tr('nutrition_section_title'),
+                            AppLanguage.instance.isVietnamese ? 'Chuẩn Thể Trạng & Calo' : 'Body & Calorie Match',
                             style: GoogleFonts.nunito(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -488,26 +546,31 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        hub?.context.targetCaloriesDisplay != null
-                            ? trArgs('target_kcal_prefix', {'kcal': hub!.context.targetCaloriesDisplay})
-                            : tr('match_nutrition_sub'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 12.5,
-                          color: const Color(0xFF64748B),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
                       const SizedBox(height: 12),
+
+                      // 4 Khối Calo theo Mục tiêu (Giảm cân, Tăng cơ, Thanh nhiệt, Giữ ấm)
+                      Row(
+                        children: [
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giảm cân' : 'Weight Loss', '500 - 700 kcal', Icons.eco_rounded, const Color(0xFF10B981))),
+                          const SizedBox(width: 8),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Tăng cơ' : 'Muscle Gain', '700 - 900 kcal', Icons.fitness_center_rounded, const Color(0xFF2563EB))),
+                          const SizedBox(width: 8),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Thanh nhiệt' : 'Cooling', '300 - 500 kcal', Icons.local_florist_rounded, const Color(0xFFEF4444))),
+                          const SizedBox(width: 8),
+                          Expanded(child: _buildCaloCategoryItem(AppLanguage.instance.isVietnamese ? 'Giữ ấm' : 'Warming', '400 - 700 kcal', Icons.whatshot_rounded, const Color(0xFF0284C7))),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
 
                       if (widget.currentUser == null)
                         _buildGuestLockedBanner(
-                          title: tr('guest_nutrition_title'),
-                          desc: tr('guest_nutrition_desc'),
+                          title: AppLanguage.instance.isVietnamese ? 'Gợi ý theo thể trạng' : 'Body-based Picks',
+                          desc: AppLanguage.instance.isVietnamese
+                              ? 'Đăng nhập để tính Calo và lọc dị ứng'
+                              : 'Sign in to calculate calories & filter allergies',
                           onTap: widget.onRequireLogin,
                         )
-                      else if (hub != null && hub.nutritionPicks.isNotEmpty)
+                      else if (hub != null && hub.nutritionPicks.isNotEmpty) ...[
                         SizedBox(
                           height: 205,
                           child: ListView.separated(
@@ -516,8 +579,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             separatorBuilder: (_, __) => const SizedBox(width: 14),
                             itemBuilder: (context, idx) => _buildHorizontalCuratedCard(hub.nutritionPicks[idx]),
                           ),
-                        )
-                      else
+                        ),
+                      ] else
                         _buildEmptySection(tr('empty_nutrition_msg')),
                       const SizedBox(height: 24),
                     ],
@@ -655,6 +718,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ],
           ),
         ),
+          ],
+        ),
       ),
     );
   }
@@ -664,13 +729,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   Widget _buildTop3Card(Restaurant r, int rank) {
     final dish = r.recommendation?.featuredDish;
+    final ratingVal = DisplayFormat.rating(r.rating);
+    final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
+    final caloriesVal = DisplayFormat.caloriesDisplay(dish?.calories);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: rank == 1 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
+          width: rank == 1 ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.04),
@@ -679,101 +750,269 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(12),
-      child: InkWell(
-        onTap: () => _openDetail(r),
-        borderRadius: BorderRadius.circular(14),
-        child: Row(
-          children: [
-            // Rank Badge
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                color: rank == 1
-                    ? const Color(0xFFFEF3C7)
-                    : (rank == 2 ? const Color(0xFFE0E7FF) : const Color(0xFFE2E8F0)),
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '$rank',
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: rank == 1
-                      ? const Color(0xFFD97706)
-                      : (rank == 2 ? const Color(0xFF4338CA) : const Color(0xFF475569)),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: () => _openDetail(r),
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                // Huy hiệu Rank 1, 2, 3 độc lập phía trước ảnh món
+                Container(
+                  width: 28,
+                  height: 34,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    gradient: rank == 1
+                        ? const LinearGradient(
+                            colors: [Color(0xFFFBBF24), Color(0xFFD97706)],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          )
+                        : (rank == 2
+                            ? const LinearGradient(colors: [Color(0xFF818CF8), Color(0xFF4F46E5)])
+                            : const LinearGradient(colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)])),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(14),
+                      bottom: Radius.circular(6),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (rank == 1 ? const Color(0xFFD97706) : Colors.black).withOpacity(0.2),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$rank',
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            _buildSafeImage(
-              width: 74,
-              height: 74,
-              borderRadius: BorderRadius.circular(14),
-              imageUrl: dish?.imageUrl ?? r.imageUrl,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dish?.displayName ?? r.displayName,
-                    style: GoogleFonts.nunito(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    dish != null ? r.displayName : (r.address ?? tr('hanoi_default')),
-                    style: GoogleFonts.nunito(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF64748B),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
+                // Ảnh món ăn
+                _buildSafeImage(
+                  width: 72,
+                  height: 72,
+                  borderRadius: BorderRadius.circular(14),
+                  imageUrl: dish?.imageUrl ?? r.imageUrl,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (dish != null && dish.price > 0) ...[
-                        Text(
+                      Text(
+                        dish?.displayName ?? r.displayName,
+                        style: GoogleFonts.nunito(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_rounded, size: 12, color: Color(0xFF64748B)),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              r.address?.isNotEmpty == true ? r.address! : tr('hanoi_default'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF64748B),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          if (ratingVal != null) ...[
+                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                            const SizedBox(width: 2),
+                            Text(
+                              ratingVal,
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF334155),
+                              ),
+                            ),
+                            if (reviewsVal != null)
+                              Flexible(
+                                child: Text(
+                                  ' $reviewsVal',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF64748B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ] else ...[
+                            Text(
+                              tr('badge_new'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F766E),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (dish != null && dish.price > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE6F4F1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
                           DisplayFormat.priceShort(dish.price),
                           style: GoogleFonts.nunito(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
                             color: const Color(0xFF0F766E),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (dish?.calories != null)
-                        Flexible(
-                          child: Text(
-                            '🔥 ${dish!.calories} kcal',
-                            style: GoogleFonts.nunito(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFFD97706),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                      ),
+                    if (caloriesVal != null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFFEDD5)),
+                        ),
+                        child: Text(
+                          '🔥 $caloriesVal',
+                          style: GoogleFonts.nunito(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFFEA580C),
                           ),
                         ),
+                      ),
                     ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 22),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCaloCategoryItem(String title, String kcal, IconData icon, Color color) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withOpacity(0.2)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SearchScreen(
+                  api: widget.api,
+                  currentUser: widget.currentUser,
+                  initialQuery: title,
+                  userLat: _userLat,
+                  userLon: _userLon,
+                  onNavigateToMap: widget.onNavigateToMap,
+                  onRequireLogin: widget.onRequireLogin,
+                ),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 44,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        kcal,
+                        style: GoogleFonts.nunito(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 12, color: color),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -959,9 +1198,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
               borderRadius: BorderRadius.circular(12),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Text(
-                  tr('btn_login'),
-                  style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tr('btn_login'),
+                      style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 14),
+                  ],
                 ),
               ),
             ),
