@@ -49,7 +49,7 @@ class Ptc1App extends StatelessWidget {
             return MediaQuery(
               data: mq.copyWith(
                 viewInsets: clampedInsets,
-                textScaler: mq.textScaler.clamp(minScaleFactor: 1.08, maxScaleFactor: 1.30),
+                textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.30),
               ),
               child: child ?? const SizedBox.shrink(),
             );

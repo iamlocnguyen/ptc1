@@ -49,8 +49,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final dt = DateTime.parse(isoString).toLocal();
       final now = DateTime.now();
       final diff = now.difference(dt);
-      if (diff.inMinutes < 1) return 'Vừa xong';
-      if (diff.inHours < 1) return '${diff.inMinutes} phút trước';
+      if (diff.inMinutes < 1) return tr('time_just_now');
+      if (diff.inHours < 1) return trArgs('time_mins_ago', {'mins': '${diff.inMinutes}'});
       if (diff.inDays < 1 && now.day == dt.day) {
         return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
       }

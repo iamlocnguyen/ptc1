@@ -132,18 +132,21 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _onTabTapped(int index) {
-    if (index == 0) {
-      _scrollToTop(_homeScrollController);
-    } else if (index == 1) {
-      _scrollToTop(_exploreScrollController);
-    } else if (index == 3) {
-      _scrollToTop(_favouritesScrollController);
-    } else if (index == 4) {
-      _scrollToTop(_accountScrollController);
+    if (_currentIndex == index) {
+      if (index == 0) {
+        _scrollToTop(_homeScrollController);
+      } else if (index == 1) {
+        _scrollToTop(_exploreScrollController);
+      } else if (index == 3) {
+        _scrollToTop(_favouritesScrollController);
+      } else if (index == 4) {
+        _scrollToTop(_accountScrollController);
+      }
+    } else {
+      setState(() {
+        _currentIndex = index;
+      });
     }
-    setState(() {
-      _currentIndex = index;
-    });
   }
 
   Future<void> _onLoginSuccess(RoleLoginResponse user) async {
@@ -325,8 +328,8 @@ class _MainShellState extends State<MainShell> {
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 56,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
             child: BottomNavigationBar(
               currentIndex: _currentIndex,
               onTap: _onTabTapped,

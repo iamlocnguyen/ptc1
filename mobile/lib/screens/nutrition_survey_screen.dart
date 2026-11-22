@@ -194,7 +194,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                           icon: Icons.straighten_rounded,
                           title: tr('survey_height_multiline'),
                           value: '$_height',
-                          onTap: () => _editNumber(tr('survey_height_cm'), _height, (v) => setState(() => _height = v)),
+                          onTap: () => _editNumber(tr('survey_height_cm'), _height, (v) => setState(() => _height = v), min: 50, max: 260),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -203,7 +203,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                           icon: Icons.scale_rounded,
                           title: tr('survey_weight_multiline'),
                           value: '$_weight',
-                          onTap: () => _editNumber(tr('survey_weight_kg'), _weight, (v) => setState(() => _weight = v)),
+                          onTap: () => _editNumber(tr('survey_weight_kg'), _weight, (v) => setState(() => _weight = v), min: 10, max: 300),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -212,7 +212,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                           icon: Icons.cake_outlined,
                           title: tr('survey_age_multiline'),
                           value: '$_age',
-                          onTap: () => _editNumber(tr('survey_age'), _age, (v) => setState(() => _age = v)),
+                          onTap: () => _editNumber(tr('survey_age'), _age, (v) => setState(() => _age = v), min: 5, max: 120),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -535,32 +535,50 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     }
   }
 
-  void _editNumber(String title, int current, Function(int) onSaved) {
+  void _editNumber(String title, int current, Function(int) onSaved, {int min = 1, int max = 300}) {
     final ctrl = TextEditingController(text: '$current');
+    String? errorMsg;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(trArgs('enter_prefix', {'title': title}), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: trArgs('enter_prefix', {'title': title})),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('cancel')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kPrimaryTeal),
-            onPressed: () {
-              final val = int.tryParse(ctrl.text);
-              if (val != null) onSaved(val);
-              Navigator.pop(ctx);
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(trArgs('enter_prefix', {'title': title}), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+          content: TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: trArgs('enter_prefix', {'title': title}),
+              errorText: errorMsg,
+            ),
+            onChanged: (_) {
+              if (errorMsg != null) {
+                setDialogState(() => errorMsg = null);
+              }
             },
-            child: Text(tr('save_btn')),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('cancel')),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: kPrimaryTeal),
+              onPressed: () {
+                final val = int.tryParse(ctrl.text);
+                if (val == null || val < min || val > max) {
+                  setDialogState(() {
+                    errorMsg = trArgs('invalid_value_range', {'min': '$min', 'max': '$max'});
+                  });
+                  return;
+                }
+                onSaved(val);
+                Navigator.pop(ctx);
+              },
+              child: Text(tr('save_btn')),
+            ),
+          ],
+        ),
       ),
     );
   }

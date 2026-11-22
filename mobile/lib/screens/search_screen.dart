@@ -103,7 +103,7 @@ class _SearchScreenState extends State<SearchScreen> {
       setState(() => _isLoading = true);
     }
     try {
-      final list = await widget.api.getRestaurants(limit: 50);
+      final list = await widget.api.getRestaurants(limit: 200);
       if (mounted) {
         setState(() {
           _allRestaurants = list;

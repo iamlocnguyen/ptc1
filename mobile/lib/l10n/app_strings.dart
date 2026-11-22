@@ -551,6 +551,18 @@ class AppStrings {
     // ----------------------------------------------------
     // ACCOUNT SCREEN & AUTH MODAL
     // ----------------------------------------------------
+    'menu_nutrition_profile': {'vi': 'Hồ sơ dinh dưỡng', 'en': 'Nutrition Profile'},
+    'menu_location_area': {'vi': 'Vị trí & Khu vực', 'en': 'Location & Area'},
+    'menu_favourites': {'vi': 'Yêu thích', 'en': 'Favourites'},
+    'menu_account_settings': {'vi': 'Cài đặt tài khoản', 'en': 'Account Settings'},
+    'menu_help_support': {'vi': 'Trợ giúp & Hỗ trợ', 'en': 'Help & Support'},
+    'update_arrow': {'vi': 'Cập nhật >', 'en': 'Update >'},
+    'time_just_now': {'vi': 'Vừa xong', 'en': 'Just now'},
+    'time_mins_ago': {'vi': '{mins} phút trước', 'en': '{mins} min ago'},
+    'role_label': {'vi': 'Vai trò', 'en': 'Role'},
+    'member_role_diner': {'vi': 'Thực khách', 'en': 'Diner'},
+    'session_status': {'vi': 'Trạng thái phiên', 'en': 'Session Status'},
+    'session_active_7d': {'vi': 'Đang hoạt động (7 ngày)', 'en': 'Active (7 days)'},
     'account_profile_summary': {
       'vi': '• Mục tiêu: {goal} • Dị ứng: {allergies}',
       'en': '• Goal: {goal} • Allergies: {allergies}',
@@ -616,6 +628,9 @@ class AppStrings {
     'opening_hours_prefix': {'vi': 'Mở cửa: {hours}', 'en': 'Open: {hours}'},
     'opening_hours_detail_prefix': {'vi': 'Giờ mở cửa: {hours}', 'en': 'Opening hours: {hours}'},
     'opening_now_fallback': {'vi': 'Đang mở cửa', 'en': 'Open now'},
+    'phone_copied_msg': {'vi': 'Đã sao chép số hotline: {phone}', 'en': 'Copied hotline: {phone}'},
+    'address_copied_msg': {'vi': 'Đã sao chép địa chỉ quán: {addr}', 'en': 'Copied restaurant address: {addr}'},
+    'open_external_map': {'vi': 'Mở bản đồ ngoài', 'en': 'Open external map'},
     'phone_not_updated_long': {'vi': 'Chưa cập nhật số điện thoại', 'en': 'Phone number not updated'},
     'directions_to_place': {'vi': 'Chỉ đường tới {name}', 'en': 'Directions to {name}'},
     'selected_dish_msg': {'vi': 'Đã chọn món: {name}', 'en': 'Selected dish: {name}'},
@@ -736,6 +751,10 @@ class AppStrings {
       'en': 'Saved profile: {h} cm, {w} kg, {goal}',
     },
     'enter_prefix': {'vi': 'Nhập {title}', 'en': 'Enter {title}'},
+    'invalid_value_range': {
+      'vi': 'Vui lòng nhập từ {min} đến {max}',
+      'en': 'Please enter a value between {min} and {max}',
+    },
     'save_btn': {'vi': 'Lưu', 'en': 'Save'},
     'onboarding_optional_hint': {
       'vi': 'Không bắt buộc. Chọn phần nào trước cũng được, bỏ qua phần nào cũng được.',

@@ -536,7 +536,11 @@ class WeatherService:
             condition = w0.get("main", "Clear")
             desc = w0.get("description", "Trời quang mát mẻ")
             icon_code = w0.get("icon", "01d")
-            location_name = data.get("name") or settings.DEFAULT_WEATHER_LOCATION_NAME
+            raw_name = (data.get("name") or "").strip()
+            if raw_name.lower() in ["xom pho", "xóm phố"]:
+                location_name = "Gia Lâm, Hà Nội"
+            else:
+                location_name = raw_name or settings.DEFAULT_WEATHER_LOCATION_NAME
         else:
             # Dữ liệu dự phòng mặc định tại HVNN
             temp = 26.0

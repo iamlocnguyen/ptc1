@@ -265,6 +265,7 @@ class _MapScreenState extends State<MapScreen> {
     _mapController = MapController();
     _loadAllRestaurants();
     _loadFavoriteRestaurants();
+    FavoriteRestaurantsService().addListener(_onFavServiceChanged);
     if (widget.initialLat != null && widget.initialLon != null) {
       _currentCenter = LatLng(widget.initialLat!, widget.initialLon!);
       if (widget.initialRestaurant != null) {
@@ -350,7 +351,14 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
+  void _onFavServiceChanged() {
+    if (mounted) {
+      _loadFavoriteRestaurants();
+    }
+  }
+
   void dispose() {
+    FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
     _draggableSheetController.dispose();
     _searchCtrl.dispose();
     _tileProvider.dispose();

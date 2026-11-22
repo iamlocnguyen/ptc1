@@ -89,11 +89,17 @@ class LocationGuard {
     }
 
     final trimmed = resolvedAreaName?.trim() ?? '';
+    final lower = trimmed.toLowerCase();
+    final bool isXomPho = lower == 'xom pho' ||
+        lower == 'xóm phố' ||
+        lower.contains('xom pho') ||
+        lower.contains('xóm phố');
+    final display = (trimmed.isNotEmpty && !isXomPho) ? trimmed : fallbackArea;
     return QueryAnchorResult(
       lat: deviceLat,
       lon: deviceLon,
       isOutOfCoverage: false,
-      displayAreaName: trimmed.isNotEmpty ? trimmed : fallbackArea,
+      displayAreaName: display,
     );
   }
 }

@@ -226,6 +226,115 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  void _showAccountSettings() {
+    if (widget.currentUser == null) return;
+    final user = widget.currentUser!;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: kPrimarySoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.manage_accounts_rounded, color: kPrimary, size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      tr('menu_account_settings'),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        color: const Color(0xFF1E293B),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                _buildAccountInfoRow(Icons.email_outlined, tr('label_email'), user.email),
+                const SizedBox(height: 10),
+                _buildAccountInfoRow(Icons.person_outline, tr('label_fullname'), user.fullName ?? tr('not_set')),
+                const SizedBox(height: 10),
+                _buildAccountInfoRow(Icons.security_outlined, tr('role_label'), user.role == 'admin' ? tr('role_admin_badge') : tr('member_role_diner')),
+                const SizedBox(height: 10),
+                _buildAccountInfoRow(Icons.verified_user_outlined, tr('session_status'), tr('session_active_7d')),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kPrimary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(tr('close'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAccountInfoRow(IconData icon, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: const Color(0xFF64748B)),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF1E293B), fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showLanguageSheet() {
     showModalBottomSheet(
       context: context,
@@ -389,7 +498,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       icon: const Icon(Icons.settings_outlined, color: Color(0xFF1E293B), size: 21),
-                      onPressed: _showLanguageSheet,
+                      tooltip: tr('menu_account_settings'),
+                      onPressed: _showAccountSettings,
                     ),
                   ),
                 ],
@@ -401,18 +511,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Column(
                   children: [
                     GestureDetector(
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          barrierDismissible: true,
-                          builder: (ctx) => OnboardingSurveyDialog(
-                            api: widget.api,
-                            userId: widget.currentUser!.id,
-                            initialProfile: _profile,
-                            onCompleted: _loadProfile,
-                          ),
-                        );
-                      },
+                      onTap: _showAccountSettings,
                       child: Stack(
                         children: [
                           Container(
@@ -553,7 +652,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Cập nhật >',
+                        tr('update_arrow'),
                         style: GoogleFonts.nunito(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -580,7 +679,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     children: [
                       _buildMenuItem(
                         icon: Icons.health_and_safety_outlined,
-                        title: 'Hồ sơ dinh dưỡng',
+                        title: tr('menu_nutrition_profile'),
                         onTap: () {
                           showDialog(
                             context: context,
@@ -596,37 +695,20 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
-                        icon: Icons.location_on_outlined,
-                        title: 'Vị trí & Khu vực',
-                        onTap: _showLocationInfo,
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      _buildMenuItem(
                         icon: Icons.favorite_border_rounded,
-                        title: 'Yêu thích',
+                        title: tr('menu_favourites'),
                         onTap: () => widget.onNavigateToFavourites?.call(),
                       ),
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
                         icon: Icons.person_outline_rounded,
-                        title: 'Cài đặt tài khoản',
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            barrierDismissible: true,
-                            builder: (ctx) => OnboardingSurveyDialog(
-                              api: widget.api,
-                              userId: widget.currentUser!.id,
-                              initialProfile: _profile,
-                              onCompleted: _loadProfile,
-                            ),
-                          );
-                        },
+                        title: tr('menu_account_settings'),
+                        onTap: _showAccountSettings,
                       ),
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
                         icon: Icons.help_outline_rounded,
-                        title: 'Trợ giúp & Hỗ trợ',
+                        title: tr('menu_help_support'),
                         onTap: _showPrivacyInfo,
                       ),
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
@@ -671,11 +753,11 @@ class _AccountScreenState extends State<AccountScreen> {
                       const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
                         icon: Icons.logout_rounded,
-                        title: 'Đăng xuất',
+                        title: tr('btn_logout'),
                         titleColor: const Color(0xFFEF4444),
                         iconColor: const Color(0xFFEF4444),
                         showTrailing: false,
-                        tooltip: 'Đăng xuất',
+                        tooltip: tr('btn_logout'),
                         onTap: _confirmLogout,
                       ),
                     ],

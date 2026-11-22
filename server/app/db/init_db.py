@@ -470,6 +470,7 @@ def apply_schema_patches(conn) -> None:
         CREATE INDEX IF NOT EXISTS ix_restaurant_reports_restaurant_status ON restaurant_reports (restaurant_id, status);
         CREATE INDEX IF NOT EXISTS ix_restaurant_reports_created_at ON restaurant_reports (created_at DESC);
     """))
+    conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS user_name VARCHAR(255);"))
     conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS device_id VARCHAR(100);"))
     conn.execute(text("ALTER TABLE IF EXISTS restaurant_reports ADD COLUMN IF NOT EXISTS client_ip VARCHAR(50);"))
 

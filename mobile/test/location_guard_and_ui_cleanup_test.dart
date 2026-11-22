@@ -157,6 +157,24 @@ void main() {
       expect(res.displayAreaName, 'Trâu Quỳ, Gia Lâm');
     });
 
+    test('Xom Pho / Xóm Phố từ OpenWeather tự động chuẩn hóa về Gia Lâm - Hà Nội', () {
+      final resVi = LocationGuard.resolveQueryAnchor(
+        deviceLat: 21.0062,
+        deviceLon: 105.9323,
+        resolvedAreaName: 'Xom Pho',
+        isVietnamese: true,
+      );
+      expect(resVi.displayAreaName, 'Gia Lâm - Hà Nội');
+
+      final resEn = LocationGuard.resolveQueryAnchor(
+        deviceLat: 21.0062,
+        deviceLon: 105.9323,
+        resolvedAreaName: 'xóm phố',
+        isVietnamese: false,
+      );
+      expect(resEn.displayAreaName, 'Gia Lam - Hanoi');
+    });
+
     test('Case SAI S1/S2: GPS ngoài vùng phủ sóng (Phú Thọ ~76km) neo về tâm Gia Lâm', () {
       final res = LocationGuard.resolveQueryAnchor(
         deviceLat: 21.282743,

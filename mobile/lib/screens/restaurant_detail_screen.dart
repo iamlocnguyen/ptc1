@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -72,6 +74,26 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       _loadFavDishes();
     }
     _loadDishes();
+  }
+
+  @override
+  void didUpdateWidget(covariant RestaurantDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
+      if (widget.currentUser != null) {
+        FavoriteRestaurantsService()
+            .isFavorite(widget.currentUser!.id, _res.id, api: widget.api)
+            .then((val) {
+          if (mounted) setState(() => _isSaved = val);
+        });
+        _loadFavDishes();
+      } else {
+        setState(() {
+          _isSaved = false;
+          _favDishIds.clear();
+        });
+      }
+    }
   }
 
   // ============================================================================
@@ -189,6 +211,34 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // ============================================================================
   String _formatCurrency(double price) => DisplayFormat.priceShort(price);
 
+  void _onPhoneTap(String? phone) {
+    if (phone == null || phone.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: phone));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(trArgs('phone_copied_msg', {'phone': phone})),
+          backgroundColor: kPrimaryTeal,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  void _onAddressTap(String? address) {
+    if (address == null || address.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: address));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(trArgs('address_copied_msg', {'addr': address})),
+          backgroundColor: kPrimaryTeal,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   // ============================================================================
   // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
@@ -225,7 +275,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       ),
                       // Nút Back tròn
                       Positioned(
-                        top: 40,
+                        top: math.max(MediaQuery.of(context).padding.top + 8, 36.0),
                         left: 16,
                         child: GestureDetector(
                           onTap: () => Navigator.of(context).maybePop(),
@@ -329,9 +379,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           trArgs('opening_hours_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
                         ),
                         const SizedBox(height: 6),
-                        _buildInfoRow(Icons.phone_outlined, res.phone ?? tr('phone_not_updated_long')),
+                        _buildInfoRow(
+                          Icons.phone_outlined,
+                          res.phone ?? tr('phone_not_updated_long'),
+                          onTap: res.phone != null && res.phone!.isNotEmpty ? () => _onPhoneTap(res.phone) : null,
+                        ),
                         const SizedBox(height: 6),
-                        _buildInfoRow(Icons.location_on_outlined, res.address ?? tr('hanoi_default')),
+                        _buildInfoRow(
+                          Icons.location_on_outlined,
+                          res.address ?? tr('hanoi_default'),
+                          onTap: res.address != null && res.address!.isNotEmpty ? () => _onAddressTap(res.address) : null,
+                        ),
                         const SizedBox(height: 14),
                       ],
                     ),
@@ -429,9 +487,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         children: [
                           Text(tr('detail_info'), style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 12),
-                          _buildInfoRow(Icons.place_rounded, res.address ?? tr('hanoi_default')),
+                          _buildInfoRow(
+                            Icons.place_rounded,
+                            res.address ?? tr('hanoi_default'),
+                            onTap: res.address != null && res.address!.isNotEmpty ? () => _onAddressTap(res.address) : null,
+                          ),
                           const SizedBox(height: 8),
-                          _buildInfoRow(Icons.phone_rounded, res.phone ?? tr('phone_not_updated_long')),
+                          _buildInfoRow(
+                            Icons.phone_rounded,
+                            res.phone ?? tr('phone_not_updated_long'),
+                            onTap: res.phone != null && res.phone!.isNotEmpty ? () => _onPhoneTap(res.phone) : null,
+                          ),
                           const SizedBox(height: 8),
                           _buildInfoRow(
                             Icons.access_time_filled_rounded,
@@ -453,100 +519,103 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           ),
 
           // 5. BOTTOM ACTION BAR: [Đã lưu] (Outline pill) & [Chỉ đường] (Dark Teal pill)
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: const Border(top: BorderSide(color: Color(0xFFE2EBE9))),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                // Nút Đã Lưu
-                Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton(
-                      key: const ValueKey('btn_detail_save'),
-                      onPressed: _toggleSave,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: kPrimaryTeal,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                              size: 18,
-                              color: kPrimaryTeal,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _isSaved ? tr('saved_place') : tr('save_place'),
-                              style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
-                            ),
-                          ],
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: const Border(top: BorderSide(color: Color(0xFFE2EBE9))),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  // Nút Đã Lưu
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        key: const ValueKey('btn_detail_save'),
+                        onPressed: _toggleSave,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kPrimaryTeal,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                size: 18,
+                                color: kPrimaryTeal,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _isSaved ? tr('saved_place') : tr('save_place'),
+                                style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                // Nút Chỉ đường
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        if (widget.onNavigateToMap != null) {
-                          widget.onNavigateToMap!(_res.lat, _res.lon, _res);
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(trArgs('directions_to_place', {'name': _res.name})),
-                              backgroundColor: kPrimaryTeal,
-                            ),
-                          );
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kPrimaryTeal,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
-                            const SizedBox(width: 6),
-                            Text(
-                              tr('directions_to'),
-                              style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
-                            ),
-                          ],
+                  const SizedBox(width: 12),
+                  // Nút Chỉ đường
+                  Expanded(
+                    flex: 3,
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (widget.onNavigateToMap != null) {
+                            widget.onNavigateToMap!(_res.lat, _res.lon, _res);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(trArgs('directions_to_place', {'name': _res.name})),
+                                backgroundColor: kPrimaryTeal,
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kPrimaryTeal,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
+                              const SizedBox(width: 6),
+                              Text(
+                                tr('directions_to'),
+                                style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -582,10 +651,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String text) {
-    return Row(
+  Widget _buildInfoRow(IconData icon, String text, {VoidCallback? onTap}) {
+    final content = Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF64748B)),
+        Icon(icon, size: 16, color: onTap != null ? kPrimaryTeal : const Color(0xFF64748B)),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -593,14 +662,30 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             style: GoogleFonts.nunito(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF475569),
+              color: onTap != null ? const Color(0xFF0F172A) : const Color(0xFF475569),
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (onTap != null) ...[
+          const SizedBox(width: 6),
+          Icon(Icons.copy_rounded, size: 13, color: kPrimaryTeal.withOpacity(0.6)),
+        ],
       ],
     );
+
+    if (onTap != null) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: content,
+        ),
+      );
+    }
+    return content;
   }
 
   void _onDishTap(Dish dish) {
@@ -669,15 +754,46 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Carbs: ${macro.carbsG}g (${macro.carbsPct}%)',
-                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs)),
-                        Text('Protein: ${macro.proteinG}g (${macro.proteinPct}%)',
-                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein)),
-                        Text('Fat: ${macro.fatG}g (${macro.fatPct}%)',
-                            style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat)),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SizedBox(
+                            height: 6,
+                            child: Row(
+                              children: [
+                                if (macro.carbsPct > 0)
+                                  Expanded(
+                                    flex: (macro.carbsPct * 10).round().clamp(1, 1000),
+                                    child: Container(color: kMacroCarbs),
+                                  ),
+                                if (macro.proteinPct > 0)
+                                  Expanded(
+                                    flex: (macro.proteinPct * 10).round().clamp(1, 1000),
+                                    child: Container(color: kMacroProtein),
+                                  ),
+                                if (macro.fatPct > 0)
+                                  Expanded(
+                                    flex: (macro.fatPct * 10).round().clamp(1, 1000),
+                                    child: Container(color: kMacroFat),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            Text('Carbs: ${macro.carbsG}g (${macro.carbsPct}%)',
+                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs)),
+                            Text('Protein: ${macro.proteinG}g (${macro.proteinPct}%)',
+                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein)),
+                            Text('Fat: ${macro.fatG}g (${macro.fatPct}%)',
+                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat)),
+                          ],
+                        ),
                       ],
                     ),
                   ),

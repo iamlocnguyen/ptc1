@@ -737,8 +737,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      const SizedBox(width: 3),
-                                      const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
                                     ],
                                   ),
                                 ),
