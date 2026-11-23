@@ -192,6 +192,7 @@ const newDishDesc = ref('');
 const newDishCategoryId = ref<number | null>(null);
 const newDishMealType = ref<MealType>('all_day');
 const newDishIngredients = ref('');
+const newDishTags = ref('');
 const newDishCalories = ref<number | null>(null);
 const newDishSpicyLevel = ref(0);
 const newDishImageUrl = ref('');
@@ -219,6 +220,7 @@ function openCreateDish() {
       : null;
   newDishMealType.value = 'all_day';
   newDishIngredients.value = '';
+  newDishTags.value = '';
   newDishCalories.value = null;
   newDishSpicyLevel.value = 0;
   newDishImageUrl.value = '';
@@ -253,6 +255,11 @@ async function handleCreateDishSubmit() {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
+    const tagsList = newDishTags.value
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
     const calNum = newDishCalories.value != null && String(newDishCalories.value).trim() !== ''
       ? Number(newDishCalories.value)
       : undefined;
@@ -270,6 +277,7 @@ async function handleCreateDishSubmit() {
       category_id: newDishCategoryId.value ? Number(newDishCategoryId.value) : undefined,
       meal_types: [newDishMealType.value],
       ingredients: ingList,
+      tags: tagsList,
       calories,
       spicy_level: Number(newDishSpicyLevel.value),
       image_url: newDishImageUrl.value.trim() || undefined,
@@ -298,6 +306,7 @@ const editDishDesc = ref('');
 const editDishCategoryId = ref<number | null>(null);
 const editDishMealType = ref<MealType>('all_day');
 const editDishIngredients = ref('');
+const editDishTags = ref('');
 const editDishCalories = ref<number | null>(null);
 const editDishSpicyLevel = ref(0);
 const editDishImageUrl = ref('');
@@ -313,6 +322,7 @@ function openEditDish(d: Dish) {
   editDishCategoryId.value = d.category_id != null ? Number(d.category_id) : null;
   editDishMealType.value = (d.meal_types?.[0] as MealType) || d.meal_type || 'all_day';
   editDishIngredients.value = (d.ingredients || []).join(', ');
+  editDishTags.value = (d.tags || []).join(', ');
   editDishCalories.value = d.calories ?? null;
   editDishSpicyLevel.value = d.spicy_level ?? 0;
   editDishImageUrl.value = d.image_url || '';
@@ -342,6 +352,11 @@ async function handleEditDishSubmit() {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
+    const tagsList = editDishTags.value
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
     const calNum = editDishCalories.value != null && String(editDishCalories.value).trim() !== ''
       ? Number(editDishCalories.value)
       : undefined;
@@ -359,6 +374,7 @@ async function handleEditDishSubmit() {
       category_id: editDishCategoryId.value ? Number(editDishCategoryId.value) : undefined,
       meal_types: [editDishMealType.value],
       ingredients: ingList,
+      tags: tagsList,
       calories,
       spicy_level: Number(editDishSpicyLevel.value),
       image_url: editDishImageUrl.value.trim() || undefined,
@@ -612,7 +628,7 @@ async function handleDeleteDishSubmit() {
                   {{ d.description || 'Đặc sản chuẩn vị được chế biến tươi mỗi ngày tại cơ sở.' }}
                 </p>
 
-                <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay -->
+                <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay, tags -->
                 <div class="dish-chips-row">
                   <Chip>
                     {{ getMealTypeLabel(d.meal_types?.[0] || d.meal_type) }}
@@ -622,6 +638,9 @@ async function handleDeleteDishSubmit() {
                   </Chip>
                   <Chip :variant="d.spicy_level && d.spicy_level > 0 ? 'warn' : 'default'">
                     {{ getSpicyLabel(d.spicy_level) }}
+                  </Chip>
+                  <Chip v-for="tag in (d.tags || []).slice(0, 2)" :key="tag" variant="default">
+                    #{{ tag }}
                   </Chip>
                 </div>
 
@@ -778,6 +797,16 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
+          <label class="form-label">Thẻ đặc tính (Tags - phân cách bằng dấu phẩy)</label>
+          <input
+            v-model="newDishTags"
+            type="text"
+            class="form-input"
+            placeholder="Ví dụ: giòn rụm, chua cay, đặc sản, ăn sáng, giảm cân..."
+          />
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Mô tả món ăn</label>
           <textarea
             v-model="newDishDesc"
@@ -927,6 +956,16 @@ async function handleDeleteDishSubmit() {
             :available-ingredients="masterIngredients"
             :ingredient-groups="ingredientGroups"
             placeholder="Tìm trong danh mục hoặc gõ tên mới rồi nhấn Enter..."
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Thẻ đặc tính (Tags - phân cách bằng dấu phẩy)</label>
+          <input
+            v-model="editDishTags"
+            type="text"
+            class="form-input"
+            placeholder="Ví dụ: giòn rụm, chua cay, đặc sản, ăn sáng, giảm cân..."
           />
         </div>
 

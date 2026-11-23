@@ -178,6 +178,7 @@ export interface Dish {
   description?: string | null;
   image_url?: string | null;
   spicy_level?: number;
+  tags?: string[];
   dietary_tags?: string[];
   meal_types?: string[];
   allergens?: string[];

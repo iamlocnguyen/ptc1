@@ -198,8 +198,10 @@ function onTabClick(tab: string) {
 <style scoped>
 .app {
   display: grid;
-  grid-template-columns: 232px 1fr;
-  min-height: 100vh;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
   background: var(--bg);
   color: var(--ink);
 }
@@ -208,13 +210,12 @@ aside {
   background: var(--card);
   border-right: 1px solid var(--line);
   padding: 18px 12px;
-  position: sticky;
-  top: 0;
   height: 100vh;
   display: flex;
   flex-direction: column;
   gap: 4px;
   z-index: 10;
+  overflow-y: auto;
 }
 
 .brand {
@@ -384,15 +385,26 @@ nav {
 }
 
 main {
-  padding: 28px 32px 48px;
+  padding: 18px 24px 20px;
   min-width: 0;
-  max-width: 1180px;
+  max-width: 100%;
   width: 100%;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 @media (max-width: 860px) {
   .app {
     grid-template-columns: 1fr;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  main {
+    height: auto;
+    overflow: visible;
+    padding: 14px 16px;
   }
   aside {
     position: static;

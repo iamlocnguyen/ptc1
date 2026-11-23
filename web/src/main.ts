@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import 'leaflet/dist/leaflet.css'
 import './style.css'
 import App from './App.vue'
 
@@ -6,3 +7,4 @@ import App from './App.vue'
 document.documentElement.removeAttribute('data-theme');
 
 createApp(App).mount('#app')
+

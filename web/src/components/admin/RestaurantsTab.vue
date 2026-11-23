@@ -1,27 +1,25 @@
 <script setup lang="ts">
-import { BRAND_NAME } from '../../constants/app';
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import PageHeader from '../common/PageHeader.vue';
-import DataTable from '../common/DataTable.vue';
-import StatusPill from '../common/StatusPill.vue';
-import Chip from '../common/Chip.vue';
-import RowActionMenu from '../common/RowActionMenu.vue';
-import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
+import L from 'leaflet';
 import {
   Plus,
   Search,
   UtensilsCrossed,
-  Edit,
-  Power,
   Trash2,
-  Clock,
-  Phone,
+  MapPin,
+  Compass,
+  Navigation,
+  Layers,
+  Save,
+  RotateCcw,
+  Store,
 } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -47,16 +45,10 @@ const { showToast } = useToast();
 
 const failedImageMap = ref<Record<number, boolean>>({});
 
-// Toolbar state
+// --- MASTER LIST STATE (SEARCH & FILTER) ---
 const searchQuery = ref('');
 const statusFilter = ref<'all' | 'on' | 'off'>('all');
-const currentPage = ref(1);
-const pageSize = 10;
-
-// Reset page to 1 when search or filter changes
-watch([searchQuery, statusFilter], () => {
-  currentPage.value = 1;
-});
+const selectedRestaurantId = ref<number | null>(null);
 
 // Vietnamese normalization function: toLowerCase() FIRST, then normalize('NFD'), then remove accents and đ
 function normalizeText(str: string): string {
@@ -73,41 +65,293 @@ function normalizeText(str: string): string {
 const filteredRestaurants = computed(() => {
   const q = normalizeText(searchQuery.value);
   return props.restaurants.filter((r) => {
-    // Status filter
     if (statusFilter.value === 'on' && !r.is_active) return false;
     if (statusFilter.value === 'off' && r.is_active) return false;
-
-    // Search query: test by name, phone, address
     if (!q) return true;
-    const textTarget = normalizeText(
-      `${r.name} ${r.phone || ''} ${r.address || ''}`
-    );
+    const textTarget = normalizeText(`${r.name} ${r.phone || ''} ${r.address || ''}`);
     return textTarget.includes(q);
   });
 });
 
-// If current page is beyond total pages after items removed/filtered, shift back to last page
-watch(filteredRestaurants, (list) => {
-  const maxPage = Math.max(1, Math.ceil(list.length / pageSize));
-  if (currentPage.value > maxPage) {
-    currentPage.value = maxPage;
+const currentSelectedRestaurant = computed(() => {
+  if (!selectedRestaurantId.value) return null;
+  return props.restaurants.find((r) => r.id === selectedRestaurantId.value) || null;
+});
+
+// --- FORM STATE ---
+type FormMode = 'edit' | 'create';
+const mode = ref<FormMode>('edit');
+
+const formName = ref('');
+const formAddress = ref('');
+const formPhone = ref('');
+const formDesc = ref('');
+const formImageUrl = ref('');
+const formOpenTime = ref('08:00');
+const formCloseTime = ref('22:00');
+const formLat = ref(21.0055);
+const formLon = ref(105.9325);
+const formIsActive = ref(true);
+const formIsSponsor = ref(false);
+const formRating = ref<number | undefined>(undefined);
+const formAdminRating = ref<number | undefined>(undefined);
+const formLicenses = ref('');
+const formSaving = ref(false);
+const isGeocoding = ref(false);
+
+// --- LEAFLET MAP STATE ---
+const mapContainer = ref<HTMLElement | null>(null);
+let mapInstance: L.Map | null = null;
+let currentTileLayer: L.TileLayer | null = null;
+let markerInstance: L.Marker | null = null;
+
+const currentTileSource = ref<'google' | 'osm'>('google');
+
+const HVNN_CENTER = { lat: 21.0055, lng: 105.9325 };
+
+function createCustomPin(isSponsor = false) {
+  return L.divIcon({
+    className: 'custom-map-pin-container',
+    html: `
+      <div style="position: relative; width: 34px; height: 42px; transform: translate(-50%, -100%); filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+        <svg width="34" height="42" viewBox="0 0 34 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 0C7.611 0 0 7.611 0 17C0 27.5 17 42 17 42C17 42 34 27.5 34 17C34 7.611 26.389 0 17 0Z" fill="${isSponsor ? '#f59e0b' : '#ef4444'}"/>
+          <circle cx="17" cy="16" r="6.5" fill="#ffffff"/>
+          <circle cx="17" cy="16" r="3" fill="${isSponsor ? '#d97706' : '#b91c1c'}"/>
+        </svg>
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, -42],
+  });
+}
+
+function initMap() {
+  if (!mapContainer.value || mapInstance) return;
+
+  const initialLat = formLat.value || HVNN_CENTER.lat;
+  const initialLon = formLon.value || HVNN_CENTER.lng;
+
+  mapInstance = L.map(mapContainer.value, {
+    center: [initialLat, initialLon],
+    zoom: 16,
+    zoomControl: true,
+  });
+
+  applyTileLayer();
+
+  // Create draggable marker
+  markerInstance = L.marker([initialLat, initialLon], {
+    icon: createCustomPin(formIsSponsor.value),
+    draggable: true,
+  }).addTo(mapInstance);
+
+  markerInstance.on('dragend', () => {
+    if (!markerInstance) return;
+    const pos = markerInstance.getLatLng();
+    const lat = Number(pos.lat.toFixed(6));
+    const lon = Number(pos.lng.toFixed(6));
+    formLat.value = lat;
+    formLon.value = lon;
+    showToast(`Đã chọn toạ độ: (${lat}, ${lon})`);
+  });
+
+  // Click on map to set position
+  mapInstance.on('click', (e: L.LeafletMouseEvent) => {
+    const lat = Number(e.latlng.lat.toFixed(6));
+    const lon = Number(e.latlng.lng.toFixed(6));
+    formLat.value = lat;
+    formLon.value = lon;
+    updateMarkerPosition(lat, lon, false);
+    showToast(`Đã chọn toạ độ: (${lat}, ${lon})`);
+  });
+
+  // Invalidate size once rendered
+  nextTick(() => {
+    mapInstance?.invalidateSize();
+  });
+}
+
+function applyTileLayer() {
+  if (!mapInstance) return;
+  if (currentTileLayer) {
+    mapInstance.removeLayer(currentTileLayer);
+  }
+
+  if (currentTileSource.value === 'google') {
+    // Google Street tile with clean POI filter (like Mobile Flutter)
+    currentTileLayer = L.tileLayer(
+      'https://mt{s}.google.com/vt/lyrs=m&hl=vi&scale=2&apistyle=s.t:2|p.v:off,s.t:4|p.v:off&x={x}&y={y}&z={z}',
+      {
+        subdomains: ['0', '1', '2', '3'],
+        maxZoom: 20,
+        attribution: 'Map &copy; Google Maps',
+      }
+    ).addTo(mapInstance);
+  } else {
+    // OpenStreetMap standard tile
+    currentTileLayer = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors',
+      }
+    ).addTo(mapInstance);
+  }
+}
+
+function toggleTileSource() {
+  currentTileSource.value = currentTileSource.value === 'google' ? 'osm' : 'google';
+  applyTileLayer();
+  showToast(
+    currentTileSource.value === 'google'
+      ? 'Đã chuyển sang nền Google Maps (Việt hoá)'
+      : 'Đã chuyển sang nền OpenStreetMap'
+  );
+}
+
+function updateMarkerPosition(lat: number, lon: number, pan = true) {
+  if (!markerInstance || !mapInstance) return;
+  if (isNaN(lat) || isNaN(lon)) return;
+  markerInstance.setLatLng([lat, lon]);
+  markerInstance.setIcon(createCustomPin(formIsSponsor.value));
+  if (pan) {
+    mapInstance.flyTo([lat, lon], Math.max(mapInstance.getZoom(), 16), {
+      duration: 0.8,
+    });
+  }
+}
+
+function centerToHvnn() {
+  formLat.value = HVNN_CENTER.lat;
+  formLon.value = HVNN_CENTER.lng;
+  updateMarkerPosition(HVNN_CENTER.lat, HVNN_CENTER.lng, true);
+  showToast('Đã định vị về Học viện Nông nghiệp (HVNN)');
+}
+
+function centerToCurrentRestaurant() {
+  if (currentSelectedRestaurant.value) {
+    const lat = currentSelectedRestaurant.value.latitude;
+    const lon = currentSelectedRestaurant.value.longitude;
+    formLat.value = lat;
+    formLon.value = lon;
+    updateMarkerPosition(lat, lon, true);
+  }
+}
+
+// Watch coordinate input changes manually typed
+watch([formLat, formLon], ([newLat, newLon]) => {
+  const lat = Number(newLat);
+  const lon = Number(newLon);
+  if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+    if (markerInstance) {
+      markerInstance.setLatLng([lat, lon]);
+    }
   }
 });
 
-// Paginated slice
-const paginatedRestaurants = computed(() => {
-  const start = (currentPage.value - 1) * pageSize;
-  return filteredRestaurants.value.slice(start, start + pageSize);
+watch(formIsSponsor, (val) => {
+  if (markerInstance) {
+    markerInstance.setIcon(createCustomPin(val));
+  }
 });
 
-function resetFilters() {
-  searchQuery.value = '';
-  statusFilter.value = 'all';
-  currentPage.value = 1;
+// --- SELECT / SWITCH LOGIC ---
+function selectRestaurant(r: Restaurant) {
+  mode.value = 'edit';
+  selectedRestaurantId.value = r.id;
+  formName.value = r.name;
+  formAddress.value = r.address || '';
+  formPhone.value = r.phone || '';
+  formDesc.value = r.description || '';
+  formImageUrl.value = r.image_url || '';
+  formOpenTime.value = r.open_time || '08:00';
+  formCloseTime.value = r.close_time || '22:00';
+  formLat.value = r.latitude;
+  formLon.value = r.longitude;
+  formIsActive.value = r.is_active;
+  formIsSponsor.value = Boolean(r.is_sponsor);
+  formRating.value = r.rating !== null && r.rating !== undefined ? r.rating : undefined;
+  formAdminRating.value = r.admin_rating !== null && r.admin_rating !== undefined ? r.admin_rating : undefined;
+  formLicenses.value = (r.service_licenses || [])
+    .map((l: any) => (typeof l === 'string' ? l : l.name || String(l)))
+    .join(', ');
+
+  updateMarkerPosition(r.latitude, r.longitude, true);
 }
 
-// --- TOGGLE STATUS (Guaranteed rollback if API fails) ---
-async function handleToggleStatus(r: Restaurant) {
+function switchToCreateMode() {
+  mode.value = 'create';
+  selectedRestaurantId.value = null;
+  formName.value = '';
+  formAddress.value = '';
+  formPhone.value = '';
+  formDesc.value = '';
+  formImageUrl.value = '';
+  formOpenTime.value = '08:00';
+  formCloseTime.value = '22:00';
+  formLat.value = HVNN_CENTER.lat;
+  formLon.value = HVNN_CENTER.lng;
+  formIsActive.value = true;
+  formIsSponsor.value = false;
+  formRating.value = undefined;
+  formAdminRating.value = undefined;
+  formLicenses.value = '';
+
+  updateMarkerPosition(HVNN_CENTER.lat, HVNN_CENTER.lng, true);
+  showToast('Đang ở chế độ Thêm quán mới. Hãy click bản đồ để chọn tọa độ!');
+}
+
+function cancelForm() {
+  if (mode.value === 'create') {
+    if (props.restaurants.length > 0) {
+      selectRestaurant(props.restaurants[0]);
+    }
+  } else if (currentSelectedRestaurant.value) {
+    selectRestaurant(currentSelectedRestaurant.value);
+  }
+}
+
+// Initialize selection on load
+watch(
+  () => props.restaurants,
+  (list) => {
+    if (list && list.length > 0) {
+      if (
+        mode.value === 'edit' &&
+        (!selectedRestaurantId.value || !list.some((r) => r.id === selectedRestaurantId.value))
+      ) {
+        selectRestaurant(list[0]);
+      }
+    }
+  },
+  { immediate: true }
+);
+
+onMounted(() => {
+  nextTick(() => {
+    initMap();
+    setTimeout(() => {
+      mapInstance?.invalidateSize();
+    }, 150);
+    if (props.restaurants.length > 0 && selectedRestaurantId.value) {
+      const found = props.restaurants.find((r) => r.id === selectedRestaurantId.value);
+      if (found) selectRestaurant(found);
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  if (mapInstance) {
+    mapInstance.remove();
+    mapInstance = null;
+  }
+});
+
+// --- TOGGLE STATUS IN MASTER LIST ---
+async function handleToggleStatus(r: Restaurant, event?: Event) {
+  if (event) event.stopPropagation();
   const previousStatus = r.is_active;
   const nextStatus = !previousStatus;
   try {
@@ -115,87 +359,53 @@ async function handleToggleStatus(r: Restaurant) {
       is_active: nextStatus,
     });
     emit('restaurantUpdated', updated);
+    if (selectedRestaurantId.value === r.id) {
+      formIsActive.value = nextStatus;
+    }
     showToast(
       nextStatus
         ? `Đã kích hoạt hoạt động quán "${r.name}"`
         : `Đã tạm dừng hoạt động quán "${r.name}"`
     );
   } catch (err: any) {
-    // If API error, keep UI at previousStatus
     emit('restaurantUpdated', { ...r, is_active: previousStatus });
     showToast(err.message || 'Không thể đổi trạng thái quán. Đã khôi phục lại.');
   }
 }
 
-// --- CREATE MODAL STATE & LOGIC ---
-const showCreateModal = ref(false);
-const newName = ref('');
-const newAddress = ref('');
-const newPhone = ref('');
-const newDesc = ref('');
-const newImageUrl = ref('');
-const newOpenTime = ref('08:00');
-const newCloseTime = ref('22:00');
-const newLat = ref(21.0055);
-const newLon = ref(105.9325);
-const newIsSponsor = ref(false);
-const newRating = ref<number | undefined>(undefined);
-const newAdminRating = ref<number | undefined>(undefined);
-const newLicenses = ref('');
-const createSaving = ref(false);
-const isGeocodingCreate = ref(false);
-
-function openCreateModal() {
-  newName.value = '';
-  newAddress.value = '';
-  newPhone.value = '';
-  newDesc.value = '';
-  newImageUrl.value = '';
-  newOpenTime.value = '08:00';
-  newCloseTime.value = '22:00';
-  newLat.value = 21.0055;
-  newLon.value = 105.9325;
-  newIsSponsor.value = false;
-  newRating.value = undefined;
-  newAdminRating.value = undefined;
-  newLicenses.value = '';
-  showCreateModal.value = true;
-}
-
-function applyHvnnPreset() {
-  newAddress.value = 'Thị trấn Trâu Quỳ, Huyện Gia Lâm, Hà Nội';
-  newLat.value = 21.0055;
-  newLon.value = 105.9325;
-}
-
-async function handleGeocodeCreate() {
-  if (!newAddress.value.trim()) {
+// --- GEOCODE SEARCH ---
+async function handleGeocodeAddress() {
+  if (!formAddress.value.trim()) {
     showToast('Vui lòng nhập địa chỉ trước khi tìm tọa độ');
     return;
   }
-  isGeocodingCreate.value = true;
+  isGeocoding.value = true;
   try {
-    const places = await api.searchMap(newAddress.value.trim(), 1);
+    const places = await api.searchMap(formAddress.value.trim(), 1);
     if (places && places.length > 0) {
-      newLat.value = Number(places[0].latitude.toFixed(6));
-      newLon.value = Number(places[0].longitude.toFixed(6));
-      showToast(`Đã tìm thấy tọa độ: (${newLat.value}, ${newLon.value})`);
+      const lat = Number(places[0].latitude.toFixed(6));
+      const lon = Number(places[0].longitude.toFixed(6));
+      formLat.value = lat;
+      formLon.value = lon;
+      updateMarkerPosition(lat, lon, true);
+      showToast(`Đã tìm thấy tọa độ: (${lat}, ${lon})`);
     } else {
-      showToast('Không tìm thấy tọa độ cho địa chỉ này, vui lòng nhập thủ công');
+      showToast('Không tìm thấy tọa độ cho địa chỉ này, bạn có thể click trực tiếp trên bản đồ');
     }
   } catch (err: any) {
     showToast(err.message || 'Lỗi khi tra cứu tọa độ từ bản đồ');
   } finally {
-    isGeocodingCreate.value = false;
+    isGeocoding.value = false;
   }
 }
 
-async function handleCreateSubmit() {
-  if (!newName.value.trim() || !newAddress.value.trim()) {
+// --- SUBMIT SAVE (CREATE OR EDIT) ---
+async function handleSubmitForm() {
+  if (!formName.value.trim() || !formAddress.value.trim()) {
     showToast('Vui lòng nhập tên quán và địa chỉ');
     return;
   }
-  const cleanPhone = newPhone.value.trim();
+  const cleanPhone = formPhone.value.trim();
   if (cleanPhone) {
     const rawDigits = cleanPhone.replace(/[-. ]/g, '');
     const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
@@ -204,209 +414,106 @@ async function handleCreateSubmit() {
       return;
     }
   }
-  const latNum = Number(newLat.value);
-  const lonNum = Number(newLon.value);
+  const latNum = Number(formLat.value);
+  const lonNum = Number(formLon.value);
   if (isNaN(latNum) || latNum < -90 || latNum > 90 || isNaN(lonNum) || lonNum < -180 || lonNum > 180) {
     showToast('Toạ độ (vĩ độ / kinh độ) không hợp lệ');
     return;
   }
-  if (newRating.value !== undefined && newRating.value !== null && String(newRating.value).trim() !== '') {
-    const rNum = Number(newRating.value);
+
+  if (formRating.value !== undefined && formRating.value !== null && String(formRating.value).trim() !== '') {
+    const rNum = Number(formRating.value);
     if (isNaN(rNum) || rNum < 0 || rNum > 5) {
       showToast('Điểm đánh giá phải từ 0.0 đến 5.0 sao');
       return;
     }
   }
-  if (newAdminRating.value !== undefined && newAdminRating.value !== null && String(newAdminRating.value).trim() !== '') {
-    const arNum = Number(newAdminRating.value);
+
+  if (formAdminRating.value !== undefined && formAdminRating.value !== null && String(formAdminRating.value).trim() !== '') {
+    const arNum = Number(formAdminRating.value);
     if (isNaN(arNum) || arNum < 0 || arNum > 5) {
       showToast('Điểm Admin thẩm định phải từ 0.0 đến 5.0 sao');
       return;
     }
   }
-  createSaving.value = true;
+
+  formSaving.value = true;
   try {
-    const created = await api.createRestaurantAsAdmin({
-      name: newName.value.trim(),
-      address: newAddress.value.trim(),
-      phone: newPhone.value.trim() || undefined,
-      description: newDesc.value.trim() || undefined,
-      image_url: newImageUrl.value.trim() || undefined,
-      open_time: newOpenTime.value || null,
-      close_time: newCloseTime.value || null,
-      latitude: Number(newLat.value),
-      longitude: Number(newLon.value),
-      is_sponsor: newIsSponsor.value,
-      rating: newRating.value !== undefined && newRating.value !== null && !isNaN(Number(newRating.value)) ? Number(newRating.value) : undefined,
-      admin_rating: newAdminRating.value !== undefined && newAdminRating.value !== null && !isNaN(Number(newAdminRating.value)) ? Number(newAdminRating.value) : undefined,
-      service_licenses: newLicenses.value
+    const payload = {
+      name: formName.value.trim(),
+      address: formAddress.value.trim(),
+      phone: formPhone.value.trim() || undefined,
+      description: formDesc.value.trim() || undefined,
+      image_url: formImageUrl.value.trim() || undefined,
+      open_time: formOpenTime.value || null,
+      close_time: formCloseTime.value || null,
+      latitude: latNum,
+      longitude: lonNum,
+      is_sponsor: formIsSponsor.value,
+      rating:
+        formRating.value !== undefined && formRating.value !== null && !isNaN(Number(formRating.value))
+          ? Number(formRating.value)
+          : undefined,
+      admin_rating:
+        formAdminRating.value !== undefined &&
+        formAdminRating.value !== null &&
+        !isNaN(Number(formAdminRating.value))
+          ? Number(formAdminRating.value)
+          : undefined,
+      service_licenses: formLicenses.value
         .split(',')
         .map((s) => s.trim())
         .filter((s) => s.length > 0),
-    });
-    emit('restaurantCreated', created);
-    showToast(`Đã thêm quán mới "${created.name}" thành công!`);
-    showCreateModal.value = false;
-  } catch (err: any) {
-    showToast(err.message || 'Không thể tạo cơ sở quán ăn');
-  } finally {
-    createSaving.value = false;
-  }
-}
+    };
 
-// --- EDIT MODAL STATE & LOGIC ---
-const showEditModal = ref(false);
-const editingRestaurant = ref<Restaurant | null>(null);
-const editName = ref('');
-const editAddress = ref('');
-const editPhone = ref('');
-const editDesc = ref('');
-const editImageUrl = ref('');
-const editOpenTime = ref('');
-const editCloseTime = ref('');
-const editLat = ref(21.0055);
-const editLon = ref(105.9325);
-const editIsActive = ref(true);
-const editIsSponsor = ref(false);
-const editRating = ref<number | undefined>(undefined);
-const editAdminRating = ref<number | undefined>(undefined);
-const editLicenses = ref('');
-const editSaving = ref(false);
-const isGeocodingEdit = ref(false);
-
-function openEditModal(r: Restaurant) {
-  editingRestaurant.value = r;
-  editName.value = r.name;
-  editAddress.value = r.address || '';
-  editPhone.value = r.phone || '';
-  editDesc.value = r.description || '';
-  editImageUrl.value = r.image_url || '';
-  editOpenTime.value = r.open_time || '';
-  editCloseTime.value = r.close_time || '';
-  editLat.value = r.latitude;
-  editLon.value = r.longitude;
-  editIsActive.value = r.is_active;
-  editIsSponsor.value = !!r.is_sponsor;
-  editRating.value = r.rating !== null && r.rating !== undefined ? r.rating : undefined;
-  editAdminRating.value = r.admin_rating !== null && r.admin_rating !== undefined ? r.admin_rating : undefined;
-  editLicenses.value = (r.service_licenses || []).map((l: any) => typeof l === 'string' ? l : (l.name || String(l))).join(', ');
-  showEditModal.value = true;
-}
-
-async function handleGeocodeEdit() {
-  if (!editAddress.value.trim()) {
-    showToast('Vui lòng nhập địa chỉ trước khi tìm tọa độ');
-    return;
-  }
-  isGeocodingEdit.value = true;
-  try {
-    const places = await api.searchMap(editAddress.value.trim(), 1);
-    if (places && places.length > 0) {
-      editLat.value = Number(places[0].latitude.toFixed(6));
-      editLon.value = Number(places[0].longitude.toFixed(6));
-      showToast(`Đã tìm thấy tọa độ: (${editLat.value}, ${editLon.value})`);
+    if (mode.value === 'create') {
+      const created = await api.createRestaurantAsAdmin(payload);
+      emit('restaurantCreated', created);
+      showToast(`Đã thêm quán mới "${created.name}" thành công!`);
+      selectRestaurant(created);
     } else {
-      showToast('Không tìm thấy tọa độ cho địa chỉ này, vui lòng nhập thủ công');
+      if (!selectedRestaurantId.value) return;
+      const updated = await api.updateRestaurantAsAdmin(selectedRestaurantId.value, {
+        ...payload,
+        is_active: formIsActive.value,
+      });
+      emit('restaurantUpdated', updated);
+      showToast(`Đã lưu thay đổi cho quán "${updated.name}"!`);
+      selectRestaurant(updated);
     }
   } catch (err: any) {
-    showToast(err.message || 'Lỗi khi tra cứu tọa độ từ bản đồ');
+    showToast(err.message || 'Lỗi khi lưu thông tin quán ăn');
   } finally {
-    isGeocodingEdit.value = false;
+    formSaving.value = false;
   }
 }
 
-function goToMenuFromEdit() {
-  if (!editingRestaurant.value) return;
-  const id = editingRestaurant.value.id;
-  showEditModal.value = false;
-  emit('selectRestaurantMenu', id);
-}
-
-async function handleEditSubmit() {
-  if (!editingRestaurant.value) return;
-  if (!editName.value.trim() || !editAddress.value.trim()) {
-    showToast('Vui lòng nhập tên quán và địa chỉ');
-    return;
-  }
-  const cleanPhone = editPhone.value.trim();
-  if (cleanPhone) {
-    const rawDigits = cleanPhone.replace(/[-. ]/g, '');
-    const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
-    if (!phoneRegex.test(rawDigits)) {
-      showToast('Số điện thoại không hợp lệ (phải từ 10-11 chữ số)');
-      return;
-    }
-  }
-  const latNum = Number(editLat.value);
-  const lonNum = Number(editLon.value);
-  if (isNaN(latNum) || latNum < -90 || latNum > 90 || isNaN(lonNum) || lonNum < -180 || lonNum > 180) {
-    showToast('Toạ độ (vĩ độ / kinh độ) không hợp lệ');
-    return;
-  }
-  if (editRating.value !== undefined && editRating.value !== null && String(editRating.value).trim() !== '') {
-    const rNum = Number(editRating.value);
-    if (isNaN(rNum) || rNum < 0 || rNum > 5) {
-      showToast('Điểm đánh giá phải từ 0.0 đến 5.0 sao');
-      return;
-    }
-  }
-  if (editAdminRating.value !== undefined && editAdminRating.value !== null && String(editAdminRating.value).trim() !== '') {
-    const arNum = Number(editAdminRating.value);
-    if (isNaN(arNum) || arNum < 0 || arNum > 5) {
-      showToast('Điểm Admin thẩm định phải từ 0.0 đến 5.0 sao');
-      return;
-    }
-  }
-  editSaving.value = true;
-  try {
-    const updated = await api.updateRestaurantAsAdmin(editingRestaurant.value.id, {
-      name: editName.value.trim(),
-      address: editAddress.value.trim(),
-      phone: editPhone.value.trim() || undefined,
-      description: editDesc.value.trim() || undefined,
-      image_url: editImageUrl.value.trim() || undefined,
-      open_time: editOpenTime.value || null,
-      close_time: editCloseTime.value || null,
-      latitude: Number(editLat.value),
-      longitude: Number(editLon.value),
-      is_active: editIsActive.value,
-      is_sponsor: editIsSponsor.value,
-      rating: editRating.value !== undefined && editRating.value !== null && !isNaN(Number(editRating.value)) ? Number(editRating.value) : undefined,
-      admin_rating: editAdminRating.value !== undefined && editAdminRating.value !== null && !isNaN(Number(editAdminRating.value)) ? Number(editAdminRating.value) : undefined,
-      service_licenses: editLicenses.value
-        .split(',')
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0),
-    });
-    emit('restaurantUpdated', updated);
-    showToast(`Đã lưu thay đổi cho "${updated.name}"!`);
-    showEditModal.value = false;
-  } catch (err: any) {
-    showToast(err.message || 'Không thể cập nhật thông tin quán');
-  } finally {
-    editSaving.value = false;
-  }
-}
-
-// --- DELETE DIALOG STATE & LOGIC ---
+// --- DELETE DIALOG ---
 const showDeleteConfirm = ref(false);
-const deletingRestaurant = ref<Restaurant | null>(null);
 const deleteLoading = ref(false);
 
-function confirmDelete(r: Restaurant) {
-  deletingRestaurant.value = r;
+function confirmDeleteCurrent() {
+  if (!currentSelectedRestaurant.value) return;
   showDeleteConfirm.value = true;
 }
 
 async function handleDeleteSubmit() {
-  if (!deletingRestaurant.value) return;
+  if (!currentSelectedRestaurant.value) return;
   deleteLoading.value = true;
-  const target = deletingRestaurant.value;
+  const targetId = currentSelectedRestaurant.value.id;
+  const targetName = currentSelectedRestaurant.value.name;
   try {
-    await api.deleteRestaurant(target.id);
-    emit('restaurantDeleted', target.id);
-    showToast(`Đã xóa quán "${target.name}" khỏi hệ thống.`);
+    await api.deleteRestaurant(targetId);
+    emit('restaurantDeleted', targetId);
+    showToast(`Đã xóa quán "${targetName}" khỏi hệ thống.`);
     showDeleteConfirm.value = false;
+    // Select next restaurant
+    const remaining = props.restaurants.filter((r) => r.id !== targetId);
+    if (remaining.length > 0) {
+      selectRestaurant(remaining[0]);
+    } else {
+      switchToCreateMode();
+    }
   } catch (err: any) {
     showToast(err.message || 'Không thể xóa cơ sở quán ăn');
   } finally {
@@ -416,566 +523,389 @@ async function handleDeleteSubmit() {
 </script>
 
 <template>
-  <div class="restaurants-tab">
+  <div class="restaurants-management-view">
     <PageHeader
-      title="Cơ sở quán ăn"
-      subtitle="Danh sách, liên hệ và trạng thái hoạt động của các điểm phục vụ ẩm thực"
+      title="Quản lý Cơ sở Quán ăn & Toạ độ"
+      description="Xem danh sách quán, click chọn toạ độ trực tiếp trên bản đồ vệ tinh/đường phố và quản lý thực đơn đồng bộ"
     >
       <template #actions>
         <button
           type="button"
           class="btn btn-primary"
-          aria-label="Thêm quán ăn mới"
-          @click="openCreateModal"
+          @click="switchToCreateMode"
         >
-          <Plus class="btn-icon" />
-          <span>Thêm quán</span>
+          <Plus :size="16" />
+          <span>Thêm quán mới</span>
         </button>
       </template>
     </PageHeader>
 
-    <DataTable
-      v-model:current-page="currentPage"
-      :total-items="filteredRestaurants.length"
-      :page-size="pageSize"
-      item-name="quán"
-      :loading="loading"
-      :error="error"
-      :empty="filteredRestaurants.length === 0"
-      empty-message="Không có quán nào khớp bộ lọc. Thử bỏ bớt từ khóa tìm kiếm hoặc đổi trạng thái lọc."
-      empty-action="Đặt lại bộ lọc"
-      @empty-action-click="resetFilters"
-      @retry="emit('refresh')"
-    >
-      <!-- Toolbar slot -->
-      <template #toolbar>
-        <label class="srch" aria-label="Tìm kiếm quán">
-          <Search class="srch-icon" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Tìm theo tên, SĐT, địa chỉ (không dấu: dang xa, de dong)..."
-          />
-        </label>
-
-        <div class="seg" role="group" aria-label="Lọc theo trạng thái">
-          <button
-            type="button"
-            :class="{ on: statusFilter === 'all' }"
-            @click="statusFilter = 'all'"
-          >
-            Tất cả
-          </button>
-          <button
-            type="button"
-            :class="{ on: statusFilter === 'on' }"
-            @click="statusFilter = 'on'"
-          >
-            Đang mở
-          </button>
-          <button
-            type="button"
-            :class="{ on: statusFilter === 'off' }"
-            @click="statusFilter = 'off'"
-          >
-            Tạm tắt
-          </button>
-        </div>
-      </template>
-
-      <!-- Table headers -->
-      <thead>
-        <tr>
-          <th>Cơ sở</th>
-          <th>Địa chỉ &amp; giờ phục vụ</th>
-          <th>Trạng thái</th>
-          <th style="text-align: right;">Thao tác</th>
-        </tr>
-      </thead>
-
-      <!-- Table body -->
-      <tbody>
-        <tr v-for="r in paginatedRestaurants" :key="r.id" :class="{ 'closure-flagged-row': r.is_closure_highlighted || (r.closure_reports_count ?? 0) >= 10 }">
-          <!-- Cột 1: Cơ sở (Ảnh / Avatar chữ cái, Tên, Hotline, Chip chứng nhận) -->
-          <td>
-            <div class="ent">
-              <img
-                v-if="r.image_url && !failedImageMap[r.id]"
-                :src="r.image_url"
-                :alt="r.name"
-                class="sq-img"
-                loading="lazy"
-                @error="failedImageMap[r.id] = true"
-              />
-              <div v-else class="sq">{{ r.name.charAt(0).toUpperCase() }}</div>
-              <div class="rest-details">
-                <div class="rest-name-row">
-                  <b class="rest-name">{{ r.name }}</b>
-                  <Chip v-if="r.is_closure_highlighted || (r.closure_reports_count ?? 0) >= 10" variant="warn" style="background: #FFE4E6; color: #E11D48; border: 1px solid #FDA4AF; font-weight: 700;">
-                    ⚠️ {{ r.closure_reports_count }}+ Báo cáo
-                  </Chip>
-                  <Chip v-if="r.rating !== undefined && r.rating !== null" variant="default">⭐ {{ Number(r.rating).toFixed(1) }}</Chip>
-                  <Chip v-if="r.admin_rating !== undefined && r.admin_rating !== null" variant="ok">👑 Admin: {{ Number(r.admin_rating).toFixed(1) }}</Chip>
-                  <Chip v-if="r.is_sponsor" variant="warn">⭐ Tài trợ</Chip>
-                </div>
-                <small v-if="r.phone" class="rest-phone">
-                  <Phone class="inline-icon" />
-                  {{ r.phone }}
-                </small>
-                <!-- Render certificate chips ONLY if available in API, ensuring string text -->
-                <div
-                  v-if="r.service_licenses && r.service_licenses.length > 0"
-                  class="licenses-row"
-                >
-                  <Chip
-                    v-for="(lic, lIdx) in r.service_licenses"
-                    :key="lIdx"
-                    variant="ok"
-                  >
-                    {{ typeof lic === 'string' ? lic : ((lic as any)?.name || String(lic)) }}
-                  </Chip>
-                </div>
-              </div>
-            </div>
-          </td>
-
-          <!-- Cột 2: Địa chỉ & giờ phục vụ -->
-          <td class="addr-cell">
-            <div class="addr-text">{{ r.address || '—' }}</div>
-            <small class="time-text">
-              <Clock class="inline-icon" />
-              <span v-if="r.open_time && r.close_time">
-                {{ r.open_time }} – {{ r.close_time }}
-              </span>
-              <span v-else>Chưa cập nhật giờ</span>
-            </small>
-          </td>
-
-          <!-- Cột 3: Trạng thái -->
-          <td>
-            <StatusPill :active="r.is_active" />
-          </td>
-
-          <!-- Cột 4: Thao tác (Kebab menu) -->
-          <td style="text-align: right;">
-            <div class="actions-wrapper">
-              <RowActionMenu :aria-label="`Thao tác với quán ${r.name}`">
-                <button type="button" @click="openEditModal(r)">
-                  <Edit class="menu-item-icon" />
-                  <span>Sửa thông tin</span>
-                </button>
-                <button type="button" @click="handleToggleStatus(r)">
-                  <Power class="menu-item-icon" />
-                  <span>{{ r.is_active ? 'Tắt hoạt động' : 'Bật hoạt động' }}</span>
-                </button>
-                <hr />
-                <button
-                  type="button"
-                  class="danger-action"
-                  @click="confirmDelete(r)"
-                >
-                  <Trash2 class="menu-item-icon" />
-                  <span>Xóa quán</span>
-                </button>
-              </RowActionMenu>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </DataTable>
-
-    <!-- BaseModal: Thêm quán ăn mới (internal scrollable body, fixed header and footer) -->
-    <BaseModal
-      v-model="showCreateModal"
-      title="Thêm quán ăn mới"
-      :subtitle="'Khởi tạo cơ sở kinh doanh ẩm thực trên hệ thống ' + BRAND_NAME"
-      max-width="540px"
-      :prevent-close="createSaving"
-    >
-      <form id="createRestaurantForm" @submit.prevent="handleCreateSubmit">
-        <div class="form-group">
-          <label class="form-label">Tên quán ăn *</label>
-          <input
-            v-model="newName"
-            type="text"
-            class="form-input"
-            placeholder="Ví dụ: Cơm tấm Sài Gòn 99"
-            required
-          />
-        </div>
-
-        <div class="form-group">
-          <div class="label-with-hint">
-            <label class="form-label">Địa chỉ cơ sở *</label>
-            <div class="hint-actions">
-              <button
-                type="button"
-                class="btn-hint"
-                @click="applyHvnnPreset"
-              >
-                Gợi ý: HVNN
-              </button>
-              <button
-                type="button"
-                class="btn-hint"
-                :disabled="isGeocodingCreate"
-                @click="handleGeocodeCreate"
-              >
-                {{ isGeocodingCreate ? 'Đang tìm...' : '📍 Tìm tọa độ' }}
-              </button>
-            </div>
-          </div>
-          <input
-            v-model="newAddress"
-            type="text"
-            class="form-input"
-            placeholder="Số nhà, ngõ/đường, thị trấn..."
-            required
-          />
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Số điện thoại</label>
+    <!-- MASTER - DETAIL LAYOUT -->
+    <div class="master-detail-container">
+      <!-- CỘT TRÁI: MASTER LIST QUÁN ĂN -->
+      <aside class="master-column">
+        <div class="master-header">
+          <div class="search-box">
+            <Search :size="15" class="search-icon" />
             <input
-              v-model="newPhone"
-              type="tel"
-              class="form-input"
-              placeholder="0987..."
+              v-model="searchQuery"
+              type="text"
+              class="search-input"
+              placeholder="Tìm quán, địa chỉ, SĐT..."
             />
           </div>
-          <div class="form-group">
-            <label class="form-label">Điểm đánh giá (0.0 - 5.0)</label>
-            <input
-              v-model.number="newRating"
-              type="number"
-              step="0.1"
-              min="0"
-              max="5"
-              class="form-input"
-              placeholder="VD: 4.5 (tùy chọn)"
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Điểm Admin thẩm định (0.0 - 5.0)</label>
-            <input
-              v-model.number="newAdminRating"
-              type="number"
-              step="0.1"
-              min="0"
-              max="5"
-              class="form-input"
-              placeholder="VD: 4.8 (tùy chọn)"
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Nhà tài trợ</label>
-            <div
-              class="toggle-box"
-              :class="{ active: newIsSponsor }"
-              @click="newIsSponsor = !newIsSponsor"
-            >
-              <SwitchToggle
-                :model-value="newIsSponsor"
-                aria-label="Bật tắt nhà tài trợ"
-                @click.stop
-                @change="newIsSponsor = $event"
-              />
-              <span class="toggle-box-text">
-                <span v-if="newIsSponsor" class="sponsor-on">⭐ Đang bật</span>
-                <span v-else class="sponsor-off">Tắt</span>
-              </span>
-            </div>
-          </div>
-        </div>
 
-        <div class="form-group">
-          <label class="form-label">Khung giờ mở cửa</label>
-          <div class="time-range-row">
-            <input v-model="newOpenTime" type="time" class="form-input" />
-            <span>–</span>
-            <input v-model="newCloseTime" type="time" class="form-input" />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Vĩ độ (Latitude) *</label>
-            <input
-              v-model.number="newLat"
-              type="number"
-              step="any"
-              class="form-input"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Kinh độ (Longitude) *</label>
-            <input
-              v-model.number="newLon"
-              type="number"
-              step="any"
-              class="form-input"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <ImageUploadInput
-            v-model="newImageUrl"
-            label="Ảnh đại diện cơ sở (Image URL)"
-            placeholder="https://... hoặc tải ảnh từ thiết bị"
-            :disabled="createSaving"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Mô tả ngắn</label>
-          <textarea
-            v-model="newDesc"
-            class="form-input"
-            rows="2"
-            placeholder="Đặc sản nổi bật, ghi chú vị trí..."
-          ></textarea>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Giấy phép dịch vụ (phân tách bằng dấu phẩy)</label>
-          <input
-            v-model="newLicenses"
-            type="text"
-            class="form-input"
-            placeholder="Ví dụ: ATTP, HACCP, ISO 22000..."
-          />
-        </div>
-      </form>
-
-      <template #footer>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="createSaving"
-          @click="showCreateModal = false"
-        >
-          Hủy
-        </button>
-        <button
-          type="submit"
-          form="createRestaurantForm"
-          class="btn btn-primary"
-          :disabled="createSaving"
-        >
-          {{ createSaving ? 'Đang tạo...' : 'Tạo cơ sở' }}
-        </button>
-      </template>
-    </BaseModal>
-
-    <!-- BaseModal: Sửa thông tin quán ăn (internal scrollable body, fixed header and footer) -->
-    <BaseModal
-      v-model="showEditModal"
-      :title="`Sửa thông tin: ${editingRestaurant?.name || ''}`"
-      :subtitle="`Mã định danh cơ sở #${editingRestaurant?.id}`"
-      max-width="540px"
-      :prevent-close="editSaving"
-    >
-      <form id="editRestaurantForm" @submit.prevent="handleEditSubmit">
-        <div class="form-group">
-          <label class="form-label">Tên quán ăn *</label>
-          <input
-            v-model="editName"
-            type="text"
-            class="form-input"
-            required
-          />
-        </div>
-
-        <div class="form-group">
-          <div class="label-with-hint">
-            <label class="form-label">Địa chỉ cơ sở *</label>
-            <button
-              type="button"
-              class="btn-hint"
-              :disabled="isGeocodingEdit"
-              @click="handleGeocodeEdit"
-            >
-              {{ isGeocodingEdit ? 'Đang tìm...' : '📍 Tìm tọa độ từ địa chỉ' }}
-            </button>
-          </div>
-          <input
-            v-model="editAddress"
-            type="text"
-            class="form-input"
-            required
-          />
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Số điện thoại</label>
-            <input
-              v-model="editPhone"
-              type="tel"
-              class="form-input"
-              placeholder="0987..."
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Trạng thái hoạt động</label>
-            <select v-model="editIsActive" class="form-input">
-              <option :value="true">Đang hoạt động</option>
-              <option :value="false">Tạm dừng phục vụ</option>
+          <div class="filter-row">
+            <select v-model="statusFilter" class="filter-select">
+              <option value="all">Tất cả trạng thái ({{ props.restaurants.length }})</option>
+              <option value="on">Đang hoạt động</option>
+              <option value="off">Tạm dừng</option>
             </select>
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Điểm đánh giá (0.0 - 5.0)</label>
-            <input
-              v-model.number="editRating"
-              type="number"
-              step="0.1"
-              min="0"
-              max="5"
-              class="form-input"
-              placeholder="VD: 4.5 (để trống nếu chưa có)"
-            />
+        <div class="restaurant-scroll-list">
+          <div
+            v-if="filteredRestaurants.length === 0"
+            class="list-empty-state"
+          >
+            <Store :size="32" class="empty-icon" />
+            <p>Không tìm thấy quán nào</p>
           </div>
-          <div class="form-group">
-            <label class="form-label">Điểm Admin thẩm định (0.0 - 5.0)</label>
-            <input
-              v-model.number="editAdminRating"
-              type="number"
-              step="0.1"
-              min="0"
-              max="5"
-              class="form-input"
-              placeholder="VD: 4.8 (để trống nếu chưa có)"
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Nhà tài trợ</label>
-            <div
-              class="toggle-box"
-              :class="{ active: editIsSponsor }"
-              @click="editIsSponsor = !editIsSponsor"
-            >
-              <SwitchToggle
-                :model-value="editIsSponsor"
-                aria-label="Bật tắt nhà tài trợ"
-                @click.stop
-                @change="editIsSponsor = $event"
+
+          <div
+            v-for="r in filteredRestaurants"
+            :key="r.id"
+            class="restaurant-list-item"
+            :class="{ active: mode === 'edit' && selectedRestaurantId === r.id }"
+            @click="selectRestaurant(r)"
+          >
+            <div class="item-avatar-wrap">
+              <img
+                v-if="r.image_url && !failedImageMap[r.id]"
+                :src="r.image_url"
+                :alt="r.name"
+                class="item-avatar"
+                @error="failedImageMap[r.id] = true"
               />
-              <span class="toggle-box-text">
-                <span v-if="editIsSponsor" class="sponsor-on">⭐ Đang bật</span>
-                <span v-else class="sponsor-off">Tắt</span>
-              </span>
+              <div v-else class="item-avatar-placeholder">
+                <Store :size="18" />
+              </div>
+            </div>
+
+            <div class="item-info">
+              <div class="item-title-row">
+                <h4 class="item-name" :title="r.name">{{ r.name }}</h4>
+                <span v-if="r.is_sponsor" class="sponsor-tag">Sponsor</span>
+              </div>
+              <p class="item-address" :title="r.address || ''">
+                <MapPin :size="12" />
+                <span>{{ r.address }}</span>
+              </p>
+              <div class="item-footer">
+                <span class="status-indicator" :class="r.is_active ? 'active' : 'inactive'">
+                  {{ r.is_active ? 'Hoạt động' : 'Tạm dừng' }}
+                </span>
+                <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
+              </div>
+            </div>
+
+            <div class="item-quick-toggle" @click.stop>
+              <SwitchToggle
+                :model-value="r.is_active"
+                @update:model-value="handleToggleStatus(r)"
+              />
             </div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Giấy phép dịch vụ</label>
-            <input
-              v-model="editLicenses"
-              type="text"
-              class="form-input"
-              placeholder="Ví dụ: ATTP, HACCP, ISO 22000..."
-            />
+        </div>
+      </aside>
+
+      <!-- CỘT PHẢI: DETAIL PANE (MAP Ở TRÊN, FORM Ở DƯỚI) -->
+      <main class="detail-column">
+        <!-- TOP: LEAFLET MAP PANEL -->
+        <div class="map-panel">
+          <div class="map-panel-header">
+            <div class="map-title-wrap">
+              <MapPin :size="15" class="text-primary" />
+              <span class="map-title">Bản đồ toạ độ (Click chọn vị trí)</span>
+              <span class="coord-badge">
+                {{ formLat.toFixed(5) }}, {{ formLon.toFixed(5) }}
+              </span>
+            </div>
+
+            <div class="map-actions">
+              <button
+                type="button"
+                class="map-btn"
+                title="Đổi nền Google Maps / OpenStreetMap"
+                @click="toggleTileSource"
+              >
+                <Layers :size="13" />
+                <span>{{ currentTileSource === 'google' ? 'Google Maps' : 'OSM' }}</span>
+              </button>
+              <button
+                type="button"
+                class="map-btn"
+                title="Định vị về Học viện Nông nghiệp"
+                @click="centerToHvnn"
+              >
+                <Compass :size="13" />
+                <span>HVNN</span>
+              </button>
+              <button
+                v-if="mode === 'edit' && currentSelectedRestaurant"
+                type="button"
+                class="map-btn"
+                title="Về toạ độ quán hiện tại"
+                @click="centerToCurrentRestaurant"
+              >
+                <Navigation :size="13" />
+                <span>Quán</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Leaflet Map Container -->
+          <div ref="mapContainer" class="leaflet-map-box"></div>
+          <div class="map-hint">
+            💡 <b>Hướng dẫn:</b> Click trực tiếp lên bất kỳ điểm nào trên bản đồ hoặc kéo thả Ghim đỏ để hệ thống tự điền Kinh độ & Vĩ độ vào Form bên dưới.
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Giờ mở cửa</label>
-            <input v-model="editOpenTime" type="time" class="form-input" />
+        <!-- BOTTOM: RESTAURANT FORM PANEL -->
+        <div class="form-panel">
+          <div class="form-panel-header">
+            <div class="header-left">
+              <h3 class="form-panel-title">
+                {{ mode === 'create' ? 'Thêm cơ sở quán ăn mới' : `Chỉnh sửa: ${formName || 'Quán ăn'}` }}
+              </h3>
+              <span v-if="mode === 'edit'" class="restaurant-id-pill">
+                ID: #{{ selectedRestaurantId }}
+              </span>
+            </div>
+
+            <div v-if="mode === 'edit'" class="header-right">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                @click="emit('selectRestaurantMenu', selectedRestaurantId!)"
+              >
+                <UtensilsCrossed :size="15" />
+                <span>Xem thực đơn quán này</span>
+              </button>
+            </div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Giờ đóng cửa</label>
-            <input v-model="editCloseTime" type="time" class="form-input" />
-          </div>
+
+          <form class="restaurant-form" @submit.prevent="handleSubmitForm">
+            <!-- Row 1: Tên quán -->
+            <div class="form-row">
+              <div class="form-group flex-2">
+                <label class="form-label">Tên quán ăn *</label>
+                <input
+                  v-model="formName"
+                  type="text"
+                  class="form-input"
+                  placeholder="Ví dụ: Bún Bò Huế Ngự Uyển..."
+                  required
+                />
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label">Số điện thoại</label>
+                <input
+                  v-model="formPhone"
+                  type="tel"
+                  class="form-input"
+                  placeholder="0988776655"
+                />
+              </div>
+            </div>
+
+            <!-- Row 2: Địa chỉ + Button tra cứu tọa độ -->
+            <div class="form-group">
+              <label class="form-label">Địa chỉ cơ sở *</label>
+              <div class="input-with-button">
+                <input
+                  v-model="formAddress"
+                  type="text"
+                  class="form-input"
+                  placeholder="Số nhà, đường, thị trấn Trâu Quỳ, Gia Lâm, Hà Nội..."
+                  required
+                />
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  :disabled="isGeocoding"
+                  @click="handleGeocodeAddress"
+                >
+                  <Search :size="14" />
+                  <span>{{ isGeocoding ? 'Đang dò...' : 'Tìm toạ độ' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Row 3: Kinh độ - Vĩ độ (Tự động cập nhật theo click Map) -->
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label class="form-label">
+                  Vĩ độ (Latitude) *
+                  <span class="label-badge">Từ bản đồ</span>
+                </label>
+                <input
+                  v-model.number="formLat"
+                  type="number"
+                  step="any"
+                  class="form-input"
+                  required
+                />
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label">
+                  Kinh độ (Longitude) *
+                  <span class="label-badge">Từ bản đồ</span>
+                </label>
+                <input
+                  v-model.number="formLon"
+                  type="number"
+                  step="any"
+                  class="form-input"
+                  required
+                />
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label">Khung giờ hoạt động</label>
+                <div class="time-range-group">
+                  <input v-model="formOpenTime" type="time" class="form-input time-input" />
+                  <span class="time-sep">–</span>
+                  <input v-model="formCloseTime" type="time" class="form-input time-input" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 4: Ảnh đại diện -->
+            <div class="form-group">
+              <ImageUploadInput
+                v-model="formImageUrl"
+                label="Ảnh đại diện quán ăn"
+                placeholder="https://... hoặc tải ảnh từ máy tính"
+                :disabled="formSaving"
+              />
+            </div>
+
+            <!-- Row 5: Đánh giá, Giấy phép & Tùy chọn -->
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label class="form-label">Đánh giá thực khách (0 - 5★)</label>
+                <input
+                  v-model.number="formRating"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="5"
+                  class="form-input"
+                  placeholder="4.5"
+                />
+              </div>
+
+              <div class="form-group flex-1">
+                <label class="form-label">Admin thẩm định (0 - 5★)</label>
+                <input
+                  v-model.number="formAdminRating"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="5"
+                  class="form-input"
+                  placeholder="5.0"
+                />
+              </div>
+
+              <div class="form-group flex-2">
+                <label class="form-label">Giấy phép dịch vụ (phân cách dấu phẩy)</label>
+                <input
+                  v-model="formLicenses"
+                  type="text"
+                  class="form-input"
+                  placeholder="ATTP, PCCC, Giấy phép kinh doanh..."
+                />
+              </div>
+            </div>
+
+            <!-- Row 6: Tùy chọn cờ Sponsor & Trạng thái -->
+            <div class="form-options-row">
+              <label class="checkbox-label">
+                <input v-model="formIsSponsor" type="checkbox" />
+                <span>Quán ăn được tài trợ (Sponsor - Ghim nổi bật)</span>
+              </label>
+
+              <label v-if="mode === 'edit'" class="checkbox-label">
+                <input v-model="formIsActive" type="checkbox" />
+                <span>Đang mở cửa kinh doanh (Active)</span>
+              </label>
+            </div>
+
+            <!-- Row 7: Mô tả -->
+            <div class="form-group">
+              <label class="form-label">Mô tả giới thiệu quán</label>
+              <textarea
+                v-model="formDesc"
+                rows="2"
+                class="form-input"
+                placeholder="Món đặc sắc, không gian quán, thông tin giữ xe..."
+              ></textarea>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="form-actions-bar">
+              <div class="actions-left">
+                <button
+                  v-if="mode === 'edit'"
+                  type="button"
+                  class="btn btn-danger btn-outline"
+                  :disabled="formSaving"
+                  @click="confirmDeleteCurrent"
+                >
+                  <Trash2 :size="15" />
+                  <span>Xóa quán này</span>
+                </button>
+              </div>
+
+              <div class="actions-right">
+                <button
+                  type="button"
+                  class="btn btn-outline"
+                  :disabled="formSaving"
+                  @click="cancelForm"
+                >
+                  <RotateCcw :size="15" />
+                  <span>Hủy thay đổi</span>
+                </button>
+
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  :disabled="formSaving"
+                >
+                  <Save :size="15" />
+                  <span>{{ formSaving ? 'Đang lưu...' : (mode === 'create' ? 'Tạo cơ sở quán' : 'Lưu thay đổi') }}</span>
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
+      </main>
+    </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Vĩ độ (Latitude) *</label>
-            <input
-              v-model.number="editLat"
-              type="number"
-              step="any"
-              class="form-input"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Kinh độ (Longitude) *</label>
-            <input
-              v-model.number="editLon"
-              type="number"
-              step="any"
-              class="form-input"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <ImageUploadInput
-            v-model="editImageUrl"
-            label="Ảnh đại diện cơ sở (Image URL)"
-            placeholder="https://... hoặc tải ảnh từ thiết bị"
-            :disabled="editSaving"
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Mô tả quán</label>
-          <textarea
-            v-model="editDesc"
-            class="form-input"
-            rows="2"
-          ></textarea>
-        </div>
-      </form>
-
-      <template #footer>
-        <button
-          v-if="editingRestaurant"
-          type="button"
-          class="btn btn-secondary"
-          style="margin-right: auto;"
-          title="Mở quản lý món ăn và danh mục của quán này"
-          @click="goToMenuFromEdit"
-        >
-          <UtensilsCrossed class="btn-icon" />
-          <span>Thực đơn</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="editSaving"
-          @click="showEditModal = false"
-        >
-          Hủy
-        </button>
-        <button
-          type="submit"
-          form="editRestaurantForm"
-          class="btn btn-primary"
-          :disabled="editSaving"
-        >
-          {{ editSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
-        </button>
-      </template>
-    </BaseModal>
-
-    <!-- ConfirmDialog: Xác nhận xóa quán ăn -->
+    <!-- CONFIRM DELETE DIALOG -->
     <ConfirmDialog
       v-model="showDeleteConfirm"
       title="Xác nhận xóa cơ sở quán ăn"
-      :message="`Bạn có chắc muốn xoá vĩnh viễn quán '${deletingRestaurant?.name}'? Toàn bộ danh mục, thực đơn và món ăn thuộc cơ sở này sẽ bị xóa kèm khỏi hệ thống.`"
+      :message="`Bạn có chắc chắn muốn xóa vĩnh viễn quán '${currentSelectedRestaurant?.name}'? Toàn bộ thực đơn và đánh giá liên quan sẽ bị xóa theo.`"
       confirm-text="Xóa vĩnh viễn"
-      cancel-text="Hủy"
-      :danger="true"
+      cancel-text="Giữ lại"
+      confirm-button-class="btn-danger"
       :loading="deleteLoading"
       @confirm="handleDeleteSubmit"
     />
@@ -983,182 +913,603 @@ async function handleDeleteSubmit() {
 </template>
 
 <style scoped>
-.restaurants-tab {
+.restaurants-management-view {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  height: calc(100vh - 44px);
+  max-height: calc(100vh - 44px);
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* MASTER - DETAIL LAYOUT */
+.master-detail-container {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 16px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  align-items: stretch;
 }
 
-.btn-icon {
-  width: 15px;
-  height: 15px;
+@media (max-width: 1024px) {
+  .restaurants-management-view {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .master-detail-container {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+  .master-column {
+    height: 360px;
+  }
+  .detail-column {
+    height: auto;
+    overflow: visible;
+  }
+  .map-panel {
+    position: sticky;
+    top: 10px;
+    z-index: 20;
+  }
+  .form-panel {
+    overflow: visible;
+    height: auto;
+  }
 }
 
-.srch-icon {
-  width: 15px;
-  height: 15px;
-  color: var(--mut);
-  flex: none;
+/* MASTER COLUMN (LEFT) */
+.master-column {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
-.sq-img {
-  width: 36px;
-  height: 36px;
+.master-header {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #fafafa;
+  flex-shrink: 0;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 7px 10px 7px 32px;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  outline: none;
+  background: #ffffff;
+  transition: border-color 0.15s;
+}
+
+.search-input:focus {
+  border-color: #2563eb;
+}
+
+.filter-row {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-select {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  outline: none;
+}
+
+.restaurant-scroll-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.restaurant-scroll-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.restaurant-scroll-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.restaurant-scroll-list::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+}
+
+.restaurant-scroll-list::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+.list-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 10px;
+  color: #94a3b8;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.restaurant-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 8px;
-  object-fit: cover;
-  flex: none;
-  background-color: var(--line, #e2e8f0);
-  border: 1px solid var(--line, #e2e8f0);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: #ffffff;
 }
 
-.rest-details {
+.restaurant-list-item:hover {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.restaurant-list-item.active {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.12);
+}
+
+.item-avatar-wrap {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+}
+
+.item-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.item-avatar-placeholder {
+  color: #64748b;
+}
+
+.item-info {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.rest-name-row {
+.item-title-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
 }
 
-.rest-name {
-  color: var(--ink);
-  font-size: 13.5px;
-}
-
-.rest-phone {
-  color: var(--mut);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.inline-icon {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-
-.licenses-row {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-top: 3px;
-}
-
-.addr-cell {
-  max-width: 300px;
-}
-
-.addr-text {
+.item-name {
+  margin: 0;
   font-size: 13px;
-  color: var(--ink);
-  line-height: 1.4;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.time-text {
-  color: var(--mut);
+.sponsor-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #d97706;
+  background: #fef3c7;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.item-address {
+  margin: 0;
+  font-size: 11px;
+  color: #64748b;
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.actions-wrapper {
+.item-footer {
   display: flex;
-  gap: 6px;
-  justify-content: flex-end;
   align-items: center;
+  gap: 8px;
+  margin-top: 2px;
 }
 
-.label-with-hint {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.hint-actions {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.label-with-hint .form-label {
-  margin-bottom: 0;
-}
-
-.btn-hint {
-  background: none;
-  border: none;
-  color: var(--pri);
-  font-size: 12px;
+.status-indicator {
+  font-size: 10px;
   font-weight: 500;
-  cursor: pointer;
-  padding: 0;
+  padding: 1px 6px;
+  border-radius: 10px;
 }
 
-.btn-hint:hover {
-  text-decoration: underline;
+.status-indicator.active {
+  background: #dcfce7;
+  color: #166534;
 }
 
-.time-range-row {
+.status-indicator.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.item-rating {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f59e0b;
+}
+
+.item-quick-toggle {
+  flex-shrink: 0;
+}
+
+/* DETAIL COLUMN (RIGHT) */
+.detail-column {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
-  gap: 6px;
-  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* TOP: MAP PANEL (CỐ ĐỊNH Ở ĐỈNH CỘT PHẢI - KHÔNG BAO GIỜ TRÔI) */
+.map-panel {
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.map-panel-header {
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.map-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.text-primary {
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.map-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+.coord-badge {
+  font-size: 11px;
+  font-family: monospace;
+  background: #e2e8f0;
+  color: #334155;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.map-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.map-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.leaflet-map-box {
+  width: 100%;
+  height: 200px;
+  background: #e2e8f0;
+}
+
+.map-hint {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  color: #475569;
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* BOTTOM: FORM PANEL (CUỘN RIÊNG BÊN DƯỚI BẢN ĐỒ) */
+.form-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.form-panel::-webkit-scrollbar {
+  width: 5px;
+}
+
+.form-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.form-panel::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+}
+
+.form-panel::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+.form-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 14px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.form-panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.restaurant-id-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 1px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.restaurant-form {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.toggle-box {
+.form-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.flex-1 {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.flex-2 {
+  flex: 2 1 200px;
+  min-width: 0;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.label-badge {
+  font-size: 10px;
+  font-weight: 600;
+  background: #fef3c7;
+  color: #b45309;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.form-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+  transition: border-color 0.15s;
+}
+
+.form-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+.input-with-button {
+  display: flex;
+  gap: 8px;
+}
+
+.time-range-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-input {
+  padding: 6px 8px;
+}
+
+.time-sep {
+  color: #94a3b8;
+  font-weight: bold;
+}
+
+.form-options-row {
+  display: flex;
+  gap: 24px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+}
+
+.form-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+  margin-top: 6px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.actions-right {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
-  background-color: var(--card, #ffffff);
-  cursor: pointer;
-  user-select: none;
-  transition: all 0.15s ease;
+  margin-left: auto;
 }
 
-.toggle-box:hover {
-  border-color: var(--pri);
+.btn-danger {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
 }
 
-.toggle-box.active {
-  background: var(--warn-s, #fffbeb);
-  border-color: var(--warn, #f59e0b);
+.btn-danger.btn-outline {
+  background: transparent;
+  color: #dc2626;
+  border-color: #fca5a5;
 }
 
-.toggle-box-text {
-  font-size: 13.5px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
+.btn-danger.btn-outline:hover {
+  background: #fef2f2;
 }
 
-.sponsor-on {
-  color: var(--warn, #d97706);
-  font-weight: 600;
-}
-
-.sponsor-off {
-  color: var(--mut, #64748b);
-}
-
-@media (max-width: 600px) {
-  .form-row {
-    grid-template-columns: 1fr;
-  }
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
 }
 </style>

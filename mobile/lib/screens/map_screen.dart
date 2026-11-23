@@ -19,6 +19,8 @@ import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
 import '../widgets/map/marker_legend_sheet.dart';
+import '../widgets/student_preferences_sheet.dart';
+import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -336,6 +338,9 @@ class _MapScreenState extends State<MapScreen> {
       }
     });
     _mapController = MapController();
+    StudentPreferencesSheet.getSavedRadius().then((r) {
+      if (mounted) setState(() => _radiusKm = r);
+    });
     _loadAllRestaurants();
     _loadFavoriteRestaurants();
     FavoriteRestaurantsService().addListener(_onFavServiceChanged);
@@ -1156,7 +1161,7 @@ class _MapScreenState extends State<MapScreen> {
             _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
             if (_draggableSheetController.isAttached) {
               _draggableSheetController.animateTo(
-                0.28,
+                0.35,
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
               );
@@ -2028,6 +2033,7 @@ class _MapScreenState extends State<MapScreen> {
                                           _searchCtrl.text = target.name;
                                         });
                                         _mapController.move(LatLng(target.latitude, target.longitude), 16.0);
+                                        _openRestaurantDetail(target);
                                       },
                                       child: Container(
                                         constraints: BoxConstraints(
@@ -2253,11 +2259,11 @@ class _MapScreenState extends State<MapScreen> {
             DraggableScrollableSheet(
               key: const ValueKey('restaurant_details_sheet'),
               controller: _draggableSheetController,
-              initialChildSize: 0.28,
-              minChildSize: 0.16,
-              maxChildSize: 0.40,
+              initialChildSize: 0.35,
+              minChildSize: 0.18,
+              maxChildSize: 0.52,
               snap: true,
-              snapSizes: const [0.16, 0.28, 0.40],
+              snapSizes: const [0.18, 0.35, 0.52],
               builder: (context, scrollController) {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -2488,7 +2494,7 @@ class _MapScreenState extends State<MapScreen> {
                   AppLanguage.instance.isVietnamese ? 'Chi tiết quán' : 'Details',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
-                onPressed: _clearRoute,
+                onPressed: () => _openRestaurantDetail(_selectedRestaurant!),
               ),
             ],
           ),
@@ -2497,6 +2503,28 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  void _openRestaurantDetail(Restaurant r) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RestaurantDetailScreen(
+          api: widget.api,
+          restaurant: r,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
+          onNavigateToMap: (lat, lon, [res]) {
+            Navigator.pop(context);
+            final target = res ?? r;
+            setState(() {
+              _selectedRestaurant = target;
+            });
+            _mapController.move(LatLng(lat, lon), 16.0);
+            _fetchWalkingRoute(target);
+          },
+        ),
+      ),
+    );
+  }
 
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
     final r = _selectedRestaurant!;
@@ -2508,7 +2536,10 @@ class _MapScreenState extends State<MapScreen> {
       r.latitude,
       r.longitude,
     );
-    final distKmText = '${realDistKm.toStringAsFixed(1)} km';
+    final distKmText = realDistKm < 1.0
+        ? '${(realDistKm * 1000).round()} m'
+        : '${realDistKm.toStringAsFixed(1)} km';
+    final isCurrentlyOpen = isOpenNow(r.openTime, r.closeTime);
 
     return SingleChildScrollView(
       controller: scrollController,
@@ -2528,57 +2559,158 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  r.name,
-                  style: GoogleFonts.nunito(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: const Color(0xFF0F291E),
+          InkWell(
+            onTap: () => _openRestaurantDetail(r),
+            borderRadius: BorderRadius.circular(8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          r.name,
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: const Color(0xFF0F291E),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF0F766E)),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              InkWell(
-                key: const ValueKey('restaurant_sheet_close_btn'),
-                onTap: () => setState(() => _selectedRestaurant = null),
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                InkWell(
+                  key: const ValueKey('restaurant_sheet_close_btn'),
+                  onTap: () => setState(() => _selectedRestaurant = null),
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          if (r.address != null && r.address!.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    r.address!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 16, color: Color(0xFF0F766E)),
+              const Icon(Icons.place_outlined, size: 15, color: Color(0xFF0F766E)),
               const SizedBox(width: 4),
               Text(
                 isVi ? 'Khoảng cách: $distKmText' : 'Distance: $distKmText',
                 key: const ValueKey('restaurant_distance_km_text'),
                 style: GoogleFonts.nunito(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+                  fontSize: 13,
                   color: const Color(0xFF1E293B),
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: isCurrentlyOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: isCurrentlyOpen ? const Color(0xFF86EFAC) : const Color(0xFFFECACA),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCurrentlyOpen ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      isCurrentlyOpen
+                          ? (isVi ? 'Đang mở cửa' : 'Open now')
+                          : (isVi ? 'Đã đóng cửa' : 'Closed'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isCurrentlyOpen ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (r.rating != null && r.rating! > 0) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
+                const SizedBox(width: 2),
+                Text(
+                  r.rating!.toStringAsFixed(1),
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
+          if (r.openTime != null && r.closeTime != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF64748B)),
+                const SizedBox(width: 4),
+                Text(
+                  isVi
+                      ? 'Giờ mở cửa: ${r.openTime} – ${r.closeTime}'
+                      : 'Hours: ${r.openTime} – ${r.closeTime}',
+                  style: GoogleFonts.nunito(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
           Text(
             isVi ? 'Di chuyển bằng:' : 'Travel by:',
             style: GoogleFonts.nunito(
               fontWeight: FontWeight.w700,
-              fontSize: 12.5,
+              fontSize: 12,
               color: const Color(0xFF64748B),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
@@ -2605,6 +2737,56 @@ class _MapScreenState extends State<MapScreen> {
                   chipKey: const ValueKey('travel_mode_car'),
                   icon: Icons.directions_car_rounded,
                   label: isVi ? 'Ô tô' : 'Car',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  onPressed: () => _openRestaurantDetail(r),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F766E),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                  label: Text(
+                    isVi ? 'Xem thực đơn & Chi tiết' : 'Menu & Details',
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  onPressed: () => _fetchWalkingRoute(r),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0F766E),
+                    side: const BorderSide(color: Color(0xFF0F766E)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.directions_rounded, size: 18),
+                  label: Text(
+                    isVi ? 'Chỉ đường' : 'Directions',
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
                 ),
               ),
             ],

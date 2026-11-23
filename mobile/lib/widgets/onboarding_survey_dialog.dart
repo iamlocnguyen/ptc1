@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../utils/display_format.dart';
+import 'student_preferences_sheet.dart';
 
 // ============================================================================
 // NHÓM 1: CUSTOM PAINTERS & BADGES (FOOD BOWL PAINTER)
@@ -122,6 +124,23 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _bodyStatus;
   String? _spicyTolerance;
   String? _budgetRange;
+  double? _maxBudget;
+  double _searchRadiusKm = 2.0;
+
+  static const List<String> availableFoodTags = [
+    '#cơm_bình_dân',
+    '#phở_bún',
+    '#bánh_mì',
+    '#đồ_ăn_vặt',
+    '#trà_sữa',
+    '#lẩu_nướng',
+    '#thanh_đạm',
+    '#cay_nồng',
+    '#ít_calo',
+    '#đồ_uống',
+    '#sinh_viên_tiết_kiệm',
+    '#món_cuốn',
+  ];
 
   final Set<String> _selectedDiets = {};
   final Set<String> _selectedAllergies = {'Hải sản'};
@@ -219,6 +238,18 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
     _allergyOptions = List.from(_defaultAllergyOptions);
     _categories = List.from(_defaultCategories);
+
+    StudentPreferencesSheet.getSavedRadius().then((r) {
+      if (mounted) setState(() => _searchRadiusKm = r);
+    });
+    StudentPreferencesSheet.getSavedMaxBudget().then((b) {
+      if (mounted && b != null) setState(() => _maxBudget = b);
+    });
+    StudentPreferencesSheet.getSavedFavoriteTags().then((tags) {
+      if (mounted && tags.isNotEmpty) {
+        setState(() => _selectedDiets.addAll(tags));
+      }
+    });
 
     final p = widget.initialProfile;
     if (p != null) {
@@ -409,6 +440,19 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       if (by != null) payload['birth_year'] = by;
 
       await widget.api.updateUserProfile(widget.userId, payload);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setDouble(StudentPreferencesSheet.keySearchRadius, _searchRadiusKm);
+        if (_maxBudget != null) {
+          await prefs.setDouble(StudentPreferencesSheet.keyMaxBudget, _maxBudget!);
+        } else {
+          await prefs.remove(StudentPreferencesSheet.keyMaxBudget);
+        }
+        final tags = _selectedDiets.where((d) => d.startsWith('#')).toList();
+        if (tags.isNotEmpty) {
+          await prefs.setStringList(StudentPreferencesSheet.keyFavoriteTags, tags);
+        }
+      } catch (_) {}
       widget.onCompleted();
       if (mounted) {
         Navigator.of(context).pop();
@@ -713,6 +757,89 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     );
   }
 
+  Widget _buildRadiusCard({
+    required double km,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = (_searchRadiusKm - km).abs() < 0.1;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _searchRadiusKm = km),
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFEBF6F3) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+              width: selected ? 1.5 : 1.2,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? const Color(0xFF0D7A65) : const Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: GoogleFonts.nunito(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMaxBudgetPill(double? value, String label, String associatedBudgetRange) {
+    final selected = _maxBudget == value;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _maxBudget = value;
+          if (value != null) {
+            _budgetRange = associatedBudgetRange;
+          }
+        });
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF0D7A65) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+            width: selected ? 1.4 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.nunito(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: selected ? Colors.white : const Color(0xFF1E293B),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ============================================================================
   // NHÓM 7: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
@@ -958,6 +1085,77 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             );
                           }).toList(),
                         ),
+                      const SizedBox(height: 24),
+                      Text(
+                        AppLanguage.instance.isVietnamese
+                            ? 'Tag món ăn sinh viên yêu thích'
+                            : 'Favorite Food Tags',
+                        style: GoogleFonts.nunito(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        AppLanguage.instance.isVietnamese
+                            ? 'Chọn các tag bạn thích để nhận gợi ý quán ăn phù hợp hơn'
+                            : 'Select tags to personalize your food recommendations',
+                        style: GoogleFonts.nunito(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 9,
+                        children: availableFoodTags.map((tag) {
+                          final selected = _selectedDiets.contains(tag);
+                          return InkWell(
+                            onTap: () {
+                              setState(() {
+                                if (selected) {
+                                  _selectedDiets.remove(tag);
+                                } else {
+                                  _selectedDiets.add(tag);
+                                }
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
+                              decoration: BoxDecoration(
+                                color: selected ? const Color(0xFF0D7A65) : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (selected) ...[
+                                    const Icon(Icons.check, size: 14, color: Colors.white),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Text(
+                                    tag,
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 13,
+                                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                      color: selected ? Colors.white : const Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     ],
                   ),
 
@@ -1357,6 +1555,100 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             subtitle: tr('sub_over_80k'),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        AppLanguage.instance.isVietnamese
+                            ? 'Mức ngân sách tối đa mong muốn:'
+                            : 'Maximum budget per meal:',
+                        style: GoogleFonts.nunito(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _buildMaxBudgetPill(30000, '30.000đ', 'budget'),
+                          _buildMaxBudgetPill(50000, '50.000đ', 'moderate'),
+                          _buildMaxBudgetPill(70000, '70.000đ', 'moderate'),
+                          _buildMaxBudgetPill(100000, '100.000đ', 'premium'),
+                          _buildMaxBudgetPill(null, AppLanguage.instance.isVietnamese ? 'Không giới hạn' : 'Unlimited', 'moderate'),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 4. Bán kính tìm kiếm quanh trường
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            AppLanguage.instance.isVietnamese
+                                ? 'Bán kính tìm kiếm quanh trường'
+                                : 'Search Radius',
+                            style: GoogleFonts.nunito(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF1E293B),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEBF6F3),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${_searchRadiusKm.toStringAsFixed(1)} km',
+                              style: GoogleFonts.nunito(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF0D7A65),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          _buildRadiusCard(
+                            km: 1.0,
+                            title: '1.0 km',
+                            subtitle: AppLanguage.instance.isVietnamese ? 'Gần trường' : 'Near',
+                          ),
+                          const SizedBox(width: 8),
+                          _buildRadiusCard(
+                            km: 2.0,
+                            title: '2.0 km',
+                            subtitle: AppLanguage.instance.isVietnamese ? 'Chuẩn HVNN' : 'Standard',
+                          ),
+                          const SizedBox(width: 8),
+                          _buildRadiusCard(
+                            km: 3.0,
+                            title: '3.0 km',
+                            subtitle: AppLanguage.instance.isVietnamese ? 'Đặng Xá/Ocean' : 'Nearby',
+                          ),
+                          const SizedBox(width: 8),
+                          _buildRadiusCard(
+                            km: 5.0,
+                            title: '5.0 km',
+                            subtitle: AppLanguage.instance.isVietnamese ? 'Gia Lâm' : 'Wide',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Slider(
+                        value: _searchRadiusKm.clamp(1.0, 10.0),
+                        min: 1.0,
+                        max: 10.0,
+                        divisions: 18,
+                        activeColor: const Color(0xFF0D7A65),
+                        inactiveColor: const Color(0xFFE2E8F0),
+                        onChanged: (val) => setState(() => _searchRadiusKm = val),
                       ),
                     ],
                   ),

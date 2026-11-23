@@ -604,7 +604,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           _buildEditorialSettingsTile(
                             key: const ValueKey('account_nutrition_profile_link'),
                             icon: Icons.assignment_outlined,
-                            title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition profile',
+                            title: isVi ? 'Hồ sơ dinh dưỡng & Sở thích' : 'Nutrition & Preferences',
                             trailingText: isOnboarded
                                 ? (isVi ? 'Đã thiết lập' : 'Completed')
                                 : (isVi ? 'Chưa thiết lập' : 'Not set'),
