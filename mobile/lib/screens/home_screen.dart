@@ -1200,9 +1200,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
 
-                    // 3. Tiêu đề Gợi ý cho bạn hôm nay
+                    // 3. Tiêu đề Gợi ý cho bạn
                     EditorialSectionHeader(
-                      title: isVi ? 'Gợi ý cho bạn hôm nay' : 'Recommended for you today',
+                      title: isVi ? 'Gợi ý cho bạn' : 'Recommended for you',
                     ),
                     const SizedBox(height: 14),
 

@@ -479,8 +479,12 @@ class _MapScreenState extends State<MapScreen> {
               _mapController.move(targetPos, 15.0);
               _loadNearby(targetPos.latitude, targetPos.longitude);
             } else {
-              // Định vị GPS ngầm thành công: Dần dần cập nhật hiển thị các quán xung quanh vị trí thực tế của user
-              _loadNearby(targetPos.latitude, targetPos.longitude);
+              // Định vị GPS ngầm thành công: chỉ cập nhật nếu quanh vị trí thực tế có quán, tránh xoá mất preset HVNN
+              _loadNearby(
+                targetPos.latitude,
+                targetPos.longitude,
+                keepExistingIfEmpty: true,
+              );
             }
           } else {
             if (moveToUser) {
@@ -582,7 +586,11 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
-  Future<void> _loadNearby(double lat, double lon) async {
+  Future<void> _loadNearby(
+    double lat,
+    double lon, {
+    bool keepExistingIfEmpty = false,
+  }) async {
     try {
       final list = await widget.api.getNearbyRestaurants(
         lat: lat,
@@ -596,6 +604,9 @@ class _MapScreenState extends State<MapScreen> {
           final dist = _calculateDistanceKm(lat, lon, r.latitude, r.longitude);
           return dist <= _radiusKm + 0.05;
         }).toList();
+        if (keepExistingIfEmpty && giaLamOnly.isEmpty && _nearbyRestaurants.isNotEmpty) {
+          return;
+        }
         setState(() {
           _nearbyRestaurants = giaLamOnly;
         });
@@ -983,22 +994,32 @@ class _MapScreenState extends State<MapScreen> {
     }
 
     // Tách biệt GPS thiết bị (_userLocation) với tâm lọc quán trên bản đồ:
-    // Khi người dùng ở ngoài vùng phủ sóng Gia Lâm (>18km), lọc theo tâm bản đồ
-    // (_currentCenter) và fallback sang toàn bộ danh sách quán Gia Lâm để không bị trắng bản đồ.
+    // Khi người dùng ở ngoài vùng phủ sóng (>18km) hoặc đang xem khu vực khác với GPS
+    // (ví dụ GPS nội thành Hà Nội nhưng bản đồ đang mở tại HVNN), lọc theo tâm bản đồ
+    // (_currentCenter) và fallback sang _allRestaurants để luôn hiển thị quán có trong DB.
     final userAnchor = LocationGuard.resolveQueryAnchor(
       deviceLat: _userLocation?.latitude,
       deviceLon: _userLocation?.longitude,
       isVietnamese: AppLanguage.instance.isVietnamese,
     );
-    final center = userAnchor.isOutOfCoverage
-        ? _currentCenter
-        : (_userLocation ?? _currentCenter);
-    final pool = _nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants;
+    final useMapCenter = userAnchor.isOutOfCoverage ||
+        _userLocation == null ||
+        _calculateDistanceKm(
+              _userLocation!.latitude,
+              _userLocation!.longitude,
+              _currentCenter.latitude,
+              _currentCenter.longitude,
+            ) >
+            _radiusKm + 0.05;
+    final center = useMapCenter ? _currentCenter : _userLocation!;
+    final pool = useMapCenter && _allRestaurants.isNotEmpty
+        ? _allRestaurants
+        : (_nearbyRestaurants.isNotEmpty ? _nearbyRestaurants : _allRestaurants);
     var sourceList = pool.where((r) {
       final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
       return d <= _radiusKm + 0.05;
     }).toList();
-    if (sourceList.isEmpty && userAnchor.isOutOfCoverage && _allRestaurants.isNotEmpty) {
+    if (sourceList.isEmpty && _allRestaurants.isNotEmpty) {
       sourceList = _allRestaurants.where((r) {
         final d = _calculateDistanceKm(_currentCenter.latitude, _currentCenter.longitude, r.latitude, r.longitude);
         return d <= math.max(_radiusKm + 0.05, 5.0);
