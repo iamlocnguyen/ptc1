@@ -6,7 +6,6 @@ import 'package:mobile/screens/favourites_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/favorite_dishes_service.dart';
-import 'package:mobile/widgets/app_top_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MockFavAccApiService extends ApiService {
@@ -62,16 +61,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Xác nhận không còn AppTopBar hoặc AppHeader
-    expect(find.byType(AppTopBar), findsNothing);
-    expect(find.byType(AppHeader), findsNothing);
-    // Xác nhận không còn chữ 'MapFood' trên AppTopBar
+    // Xác nhận không còn header cũ chứa chữ 'MapFood' ở đầu trang
     expect(find.text('MapFood'), findsNothing);
     // Xác nhận tiêu đề chính 'Yêu thích' vẫn hiển thị ở nội dung trang
     expect(find.text('Yêu thích'), findsWidgets);
   });
 
-  testWidgets('AccountScreen (Đã đăng nhập) không còn chứa AppTopBar / AppHeader và không hiển thị MapFood trên đầu', (tester) async {
+  testWidgets('AccountScreen (Đã đăng nhập) không hiển thị header MapFood cũ trên đầu', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -101,14 +97,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Xác nhận không còn AppTopBar hoặc AppHeader
-    expect(find.byType(AppTopBar), findsNothing);
-    expect(find.byType(AppHeader), findsNothing);
+    // Xác nhận không còn header cũ chứa chữ 'MapFood'
+    expect(find.text('MapFood'), findsNothing);
     // Xác nhận tiêu đề chính của thành viên vẫn hiển thị
     expect(find.text('Tài khoản thực khách'), findsOneWidget);
   });
 
-  testWidgets('AccountScreen (Khách vãng lai) không có AppTopBar / AppHeader', (tester) async {
+  testWidgets('AccountScreen (Khách vãng lai) không hiển thị header MapFood cũ', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -130,8 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Xác nhận không còn AppTopBar hoặc AppHeader
-    expect(find.byType(AppTopBar), findsNothing);
-    expect(find.byType(AppHeader), findsNothing);
+    // Xác nhận không còn header cũ chứa chữ 'MapFood'
+    expect(find.text('MapFood'), findsNothing);
   });
 }

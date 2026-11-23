@@ -77,13 +77,14 @@ void main() {
     });
   });
 
-  group('CuisineGlyphPainter & GoogleMapsPinWidget Rendering', () {
+  group('GoogleMapsPinPainter & GoogleMapsPinWidget Rendering', () {
     test('S2: paint() với Size.zero không throw cho cả 11 CuisineKind và PinPainter', () {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       for (final kind in CuisineKind.values) {
-        final painter = CuisineGlyphPainter(kind: kind, color: Colors.white);
-        expect(() => painter.paint(canvas, Size.zero), returnsNormally);
+        expect(iconForCuisineKind(kind), isNotNull);
+        final pinPainter = GoogleMapsPinPainter(pinColor: kCuisineSpecs[kind]!.color);
+        expect(() => pinPainter.paint(canvas, Size.zero), returnsNormally);
       }
       const pinPainter = GoogleMapsPinPainter(pinColor: kTextDark);
       expect(() => pinPainter.paint(canvas, Size.zero), returnsNormally);

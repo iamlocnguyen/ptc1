@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'cuisine_kind.dart';
 
-export 'cuisine_glyphs.dart';
 export 'cuisine_kind.dart';
 
 class CuisineStyle {

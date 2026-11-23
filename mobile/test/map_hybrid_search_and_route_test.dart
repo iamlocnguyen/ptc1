@@ -108,6 +108,7 @@ class MockHybridApiService extends ApiService {
   @override
   Future<Map<String, dynamic>> reportRestaurantClosure(
     int restaurantId, {
+    String reportType = 'CLOSED',
     String? note,
     int? userId,
     String? userName,
@@ -117,6 +118,7 @@ class MockHybridApiService extends ApiService {
       'success': true,
       'message': 'Đã ghi nhận báo cáo. Cảm ơn bạn!',
       'restaurant_id': restaurantId,
+      'report_type': reportType,
     };
   }
 }
