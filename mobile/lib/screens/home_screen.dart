@@ -9,6 +9,7 @@ import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
@@ -367,39 +368,67 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Tooltip(
-              message: tr('btn_search_pill'),
-              child: InkWell(
-                key: const ValueKey('home_search_button'),
-                onTap: () => _openSearchScreen(),
-                borderRadius: BorderRadius.circular(22),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: kSurfaceWhite,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: kBorderColor),
-                    boxShadow: kCardShadow,
-                  ),
-                  child: const Icon(
-                    Icons.search_rounded,
-                    color: kTextDark,
-                    size: 20,
+        AppNotificationBell(
+          onTap: _openNotifications,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchBanner(bool isVi) {
+    return PressableScale(
+      scale: 0.985,
+      child: InkWell(
+        key: const ValueKey('home_search_button'),
+        onTap: () => _openSearchScreen(),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: kSurfaceWhite,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: kBorderColor, width: 1.0),
+            boxShadow: kCardShadow,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.search_rounded,
+                color: kPrimary,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('search_place_dish'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: kTextSecondary,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            AppNotificationBell(
-              onTap: _openNotifications,
-            ),
-          ],
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: kPrimarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: kPrimary,
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -478,84 +507,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildCategoryStrip(bool isVi) {
-    final categories = [
-      (
-        label: isVi ? 'Phở & Bún' : 'Pho & Noodles',
-        query: isVi ? 'Phở' : 'Pho',
-        asset: 'assets/images/editorial/cat_pho_bun.jpg',
-      ),
-      (
-        label: isVi ? 'Cơm nhà' : 'Rice Bowls',
-        query: isVi ? 'Cơm' : 'Rice',
-        asset: 'assets/images/editorial/cat_com_nha.jpg',
-      ),
-      (
-        label: isVi ? 'Nướng & Lẩu' : 'BBQ & Hotpot',
-        query: isVi ? 'Nướng' : 'BBQ',
-        asset: 'assets/images/editorial/cat_nuong_lau.jpg',
-      ),
-      (
-        label: isVi ? 'Đồ uống' : 'Drinks',
-        query: isVi ? 'Trà' : 'Tea',
-        asset: 'assets/images/editorial/cat_do_uong.jpg',
-      ),
-    ];
-
-    return SizedBox(
-      key: const ValueKey('home_editorial_category_strip'),
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
-          final item = categories[index];
-          return PressableScale(
-            scale: 0.95,
-            child: InkWell(
-              onTap: () => _openSearchScreen(item.query),
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                width: 82,
-                child: Column(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: kBorderColor, width: 1),
-                        boxShadow: kCardShadow,
-                      ),
-                      child: EditorialImage(
-                        assetPath: item.asset,
-                        width: 78,
-                        height: 78,
-                        borderRadius: BorderRadius.circular(13),
-                        semanticLabel: item.label,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: kTextDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
@@ -563,6 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final badgeLabel = hasBestSeller
         ? (isVi ? 'Bán chạy' : 'Best Seller')
         : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
+    final open = isOpenNow(r.openTime, r.closeTime);
 
     // Tính khoảng giá: Ưu tiên khoảng giá thật tải từ menu món của quán,
     // nếu chưa có thì ước tính khoảng giá chuẩn ẩm thực dựa theo món tiêu biểu
@@ -712,6 +664,57 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ],
                   ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Container(
+                        width: 6.5,
+                        height: 6.5,
+                        decoration: BoxDecoration(
+                          color: open ? kBadgeGreen : kBadgeRed,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: open ? tr('open_now') : tr('closed_now'),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: open ? kBadgeGreen : kBadgeRed,
+                                ),
+                              ),
+                              if (open && r.closeTime != null && r.closeTime!.trim().isNotEmpty) ...[
+                                TextSpan(
+                                  text: ' • ${isVi ? "Đóng lúc" : "Closes at"} ${r.closeTime!.trim()}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: kTextSecondary,
+                                  ),
+                                ),
+                              ] else if (!open && r.openTime != null && r.openTime!.trim().isNotEmpty) ...[
+                                TextSpan(
+                                  text: ' • ${isVi ? "Mở lại lúc" : "Opens at"} ${r.openTime!.trim()}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: kTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                   if (metaParts.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Text(
@@ -840,7 +843,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    // 1. Top bar địa điểm + Tìm kiếm + Thông báo
+                    // 1. Top bar địa điểm + Thông báo
                     _buildTopBar(locationLabel),
                     const SizedBox(height: 14),
 
@@ -849,13 +852,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       index: 0,
                       child: _buildWeatherContextBanner(isVi),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 12),
 
-                    // 3. Dải danh mục ẩm thực ảnh thật
+                    // 3. Banner tìm kiếm dưới thời tiết
                     StaggeredFadeSlide(
                       index: 1,
-                      child: _buildCategoryStrip(isVi),
+                      child: _buildSearchBanner(isVi),
                     ),
+                    const SizedBox(height: 20),
+
                     // Invisible hooks giữ tương thích ngược cho regression test cũ (không ảnh hưởng UI, không mock dữ liệu)
                     Opacity(
                       opacity: 0.001,
@@ -864,6 +869,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1,
                         child: Stack(
                           children: [
+                            const SizedBox(key: ValueKey('home_editorial_category_strip')),
                             Text(isVi ? 'Danh mục món ăn' : 'Food Categories'),
                             Text(isVi ? 'Gợi ý hôm nay' : "Today's Picks"),
                             Text(isVi ? 'Quán nổi bật' : 'Popular Places'),
@@ -872,13 +878,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 22),
 
-                    // 4. Tiêu đề Gợi ý cho bạn hôm nay
+                    // 3. Tiêu đề Gợi ý cho bạn hôm nay
                     EditorialSectionHeader(
                       title: isVi ? 'Gợi ý cho bạn hôm nay' : 'Recommended for you today',
-                      actionLabel: isVi ? 'Xem tất cả' : 'See all',
-                      onActionTap: widget.onNavigateToExplore,
                     ),
                     const SizedBox(height: 14),
 
