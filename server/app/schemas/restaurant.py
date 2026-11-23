@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, time
 from typing import Optional, List, Annotated
-from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator, model_validator
 
 
 def parse_time_or_none(v: Optional[object]) -> Optional[object]:
@@ -212,12 +212,54 @@ class RestaurantRouteResponse(BaseModel):
     is_fallback: bool = Field(False, description="Đánh dấu nếu đang dùng tuyến ước lượng đường chim bay")
 
 
+VALID_REPORT_TYPES = (
+    "CLOSED",
+    "WRONG_INFO",
+    "FOOD_SAFETY",
+    "PRICE_SCAM",
+    "INAPPROPRIATE",
+    "OTHER",
+)
+
+
 class RestaurantReportCreate(BaseModel):
-    report_type: str = Field("CLOSED", description="Loại báo cáo (mặc định: CLOSED)")
-    note: Optional[str] = Field(None, max_length=1000, description="Ghi chú chi tiết lý do đóng cửa")
+    report_type: str = Field("CLOSED", description="Loại báo cáo: CLOSED, WRONG_INFO, FOOD_SAFETY, PRICE_SCAM, INAPPROPRIATE, OTHER")
+    note: Optional[str] = Field(None, max_length=1000, description="Ghi chú chi tiết lý do báo cáo")
     device_id: Optional[str] = Field(None, max_length=100, description="Mã thiết bị / UUID client (nếu có)")
     user_id: Optional[int] = Field(None, description="ID người dùng đã đăng nhập (nếu có)")
     user_name: Optional[str] = Field(None, description="Tên hiển thị người dùng (nếu có)")
+
+    @field_validator("report_type", mode="before")
+    @classmethod
+    def validate_report_type(cls, v: object) -> str:
+        if v is None:
+            return "CLOSED"
+        if not isinstance(v, str):
+            raise ValueError("Loại báo cáo phải là chuỗi ký tự hợp lệ.")
+        normalized = v.strip().upper()
+        if not normalized:
+            return "CLOSED"
+        if normalized not in VALID_REPORT_TYPES:
+            raise ValueError(
+                f"Loại báo cáo không hợp lệ. Chỉ chấp nhận: {', '.join(VALID_REPORT_TYPES)}."
+            )
+        return normalized
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def normalize_note(cls, v: object) -> Optional[str]:
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("Ghi chú phải là chuỗi ký tự.")
+        stripped = v.strip()
+        return stripped if stripped else None
+
+    @model_validator(mode="after")
+    def validate_other_requires_note(self) -> "RestaurantReportCreate":
+        if self.report_type == "OTHER" and (not self.note or len(self.note) < 5):
+            raise ValueError("Vui lòng nhập mô tả chi tiết tối thiểu 5 ký tự khi chọn 'Sai phạm khác'.")
+        return self
 
 
 class RestaurantReportItemResponse(BaseModel):
@@ -251,5 +293,8 @@ class RestaurantReportAdminListResponse(BaseModel):
 
 
 class RestaurantReportResolveRequest(BaseModel):
-    action: str = Field(..., description="APPROVE (xác nhận đóng cửa và ẩn quán) hoặc REJECT (bác bỏ báo cáo)")
+    action: str = Field(
+        ...,
+        description="APPROVE (xác nhận & ẩn quán), RESOLVE_KEEP (đánh dấu đã xử lý & giữ quán hiển thị) hoặc REJECT (bác bỏ báo cáo)",
+    )
 

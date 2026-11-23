@@ -104,3 +104,150 @@ def test_submit_closure_report_and_highlight_at_10(client: TestClient, db_sessio
     # Kiểm tra trong DB không còn báo cáo lịch sử nào của quán này
     rem_reports = db_session.query(RestaurantReport).filter(RestaurantReport.restaurant_id == rest_id).all()
     assert len(rem_reports) == 0
+
+
+def _create_sample_restaurant(db_session: Session, name: str = "Quán Test Sai Phạm") -> Restaurant:
+    r = Restaurant(
+        name=name,
+        address="456 Trâu Quỳ, Gia Lâm, Hà Nội",
+        latitude=21.0060,
+        longitude=105.9360,
+        is_active=True,
+        closure_reports_count=0,
+        is_closure_highlighted=False,
+    )
+    db_session.add(r)
+    db_session.commit()
+    db_session.refresh(r)
+    return r
+
+
+def test_submit_all_violation_report_types_and_resolve_keep(client: TestClient, db_session: Session):
+    restaurant = _create_sample_restaurant(db_session)
+    rest_id = restaurant.id
+
+    cases = [
+        ("CLOSED", None, "dev_closed"),
+        ("WRONG_INFO", "Sai giờ mở cửa", "dev_wrong"),
+        ("food_safety", "Bàn ăn không sạch sẽ", "dev_food"),
+        ("PRICE_SCAM", "Tính thêm phụ phí vô lý", "dev_price"),
+        ("INAPPROPRIATE", "Hình ảnh không đúng thực tế", "dev_inapp"),
+        ("OTHER", "12345", "dev_other"),  # biên min = 5 ký tự
+    ]
+    for r_type, note, dev in cases:
+        res = client.post(
+            f"/api/v1/restaurants/{rest_id}/reports",
+            json={"report_type": r_type, "note": note, "device_id": dev},
+        )
+        assert res.status_code == 201, res.text
+        data = res.json()
+        assert data["success"] is True
+        assert data["report_type"] == r_type.upper()
+
+    # Không truyền report_type -> mặc định CLOSED
+    res_default = client.post(
+        f"/api/v1/restaurants/{rest_id}/reports",
+        json={"device_id": "dev_default"},
+    )
+    assert res_default.status_code == 201
+    assert res_default.json()["report_type"] == "CLOSED"
+
+    # Kiểm tra admin lấy danh sách trả đúng report_type
+    admin_res = client.get("/api/v1/admin/restaurant-reports")
+    assert admin_res.status_code == 200
+    group = next(g for g in admin_res.json()["restaurants"] if g["restaurant_id"] == rest_id)
+    returned_types = {rp["report_type"] for rp in group["reports"]}
+    assert {"CLOSED", "WRONG_INFO", "FOOD_SAFETY", "PRICE_SCAM", "INAPPROPRIATE", "OTHER"} <= returned_types
+
+    # Admin chọn RESOLVE_KEEP -> đóng báo cáo nhưng vẫn giữ quán hoạt động
+    keep_res = client.post(
+        f"/api/v1/admin/restaurant-reports/{rest_id}/resolve",
+        json={"action": "RESOLVE_KEEP"},
+    )
+    assert keep_res.status_code == 200
+    keep_data = keep_res.json()
+    assert keep_data["success"] is True
+    assert keep_data["is_active"] is True
+    assert keep_data["resolved_count"] == 7
+
+    db_session.refresh(restaurant)
+    assert restaurant.is_active is True
+    assert restaurant.closure_reports_count == 0
+    assert restaurant.is_closure_highlighted is False
+    reports = db_session.query(RestaurantReport).filter(RestaurantReport.restaurant_id == rest_id).all()
+    assert all(rp.status == "APPROVED" for rp in reports)
+
+
+def test_report_validation_and_error_cases_s1_to_s4(client: TestClient, db_session: Session):
+    restaurant = _create_sample_restaurant(db_session, name="Quán Test Validation")
+    rest_id = restaurant.id
+
+    def count_reports() -> int:
+        return db_session.query(RestaurantReport).filter(RestaurantReport.restaurant_id == rest_id).count()
+
+    assert count_reports() == 0
+
+    # S1: OTHER thiếu note / rỗng / chỉ khoảng trắng -> 422, không ghi DB
+    for bad_note in [None, "", "   \t\n "]:
+        res = client.post(
+            f"/api/v1/restaurants/{rest_id}/reports",
+            json={"report_type": "OTHER", "note": bad_note, "device_id": "dev_bad_other"},
+        )
+        assert res.status_code == 422
+        assert count_reports() == 0
+
+    # S2: OTHER có note 4 ký tự (min - 1) -> 422, không ghi DB
+    res_short = client.post(
+        f"/api/v1/restaurants/{rest_id}/reports",
+        json={"report_type": "OTHER", "note": "  abcd  ", "device_id": "dev_short"},
+    )
+    assert res_short.status_code == 422
+    assert count_reports() == 0
+
+    # S1 & S2: report_type sai kiểu hoặc ngoài danh sách -> 422, không ghi DB
+    for bad_type in [123, "UNKNOWN_TYPE", "HACK"]:
+        res = client.post(
+            f"/api/v1/restaurants/{rest_id}/reports",
+            json={"report_type": bad_type, "note": "Valid note", "device_id": "dev_bad_type"},
+        )
+        assert res.status_code == 422
+        assert count_reports() == 0
+
+    # S2: note vượt quá 1000 ký tự (max + 1) -> 422
+    res_long = client.post(
+        f"/api/v1/restaurants/{rest_id}/reports",
+        json={"report_type": "WRONG_INFO", "note": "x" * 1001, "device_id": "dev_long"},
+    )
+    assert res_long.status_code == 422
+    assert count_reports() == 0
+
+    # S4: Gửi 1 báo cáo hợp lệ rồi gửi tiếp loại khác từ cùng device_id trong 24h -> 400
+    res_ok = client.post(
+        f"/api/v1/restaurants/{rest_id}/reports",
+        json={"report_type": "WRONG_INFO", "note": "Sai địa chỉ", "device_id": "dev_dup"},
+    )
+    assert res_ok.status_code == 201
+    assert count_reports() == 1
+
+    res_dup = client.post(
+        f"/api/v1/restaurants/{rest_id}/reports",
+        json={"report_type": "FOOD_SAFETY", "note": "Gửi tiếp loại khác", "device_id": "dev_dup"},
+    )
+    assert res_dup.status_code == 400
+    assert count_reports() == 1
+
+    # S2: Resolve với action không hợp lệ -> 400, report vẫn PENDING
+    res_bad_action = client.post(
+        f"/api/v1/admin/restaurant-reports/{rest_id}/resolve",
+        json={"action": "DELETE_ALL"},
+    )
+    assert res_bad_action.status_code == 400
+    rp = db_session.query(RestaurantReport).filter(RestaurantReport.restaurant_id == rest_id).first()
+    assert rp is not None and rp.status == "PENDING"
+
+    # S1/S4: Quán không tồn tại -> 404
+    res_404 = client.post(
+        "/api/v1/restaurants/99999999/reports",
+        json={"report_type": "CLOSED", "device_id": "dev_404"},
+    )
+    assert res_404.status_code == 404

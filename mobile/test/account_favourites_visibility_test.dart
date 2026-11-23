@@ -31,7 +31,7 @@ void main() {
     AppLanguage.instance.setLocale(const Locale('vi'));
   });
 
-  testWidgets('Guest (chưa đăng nhập) không thấy Danh sách yêu thích nhưng vẫn có chọn Tiếng Việt / English', (tester) async {
+  testWidgets('Guest (chưa đăng nhập) không hiển thị phần Cài đặt và các mục cài đặt', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -46,18 +46,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Khách'), findsOneWidget);
+    expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+
+    expect(find.text('Cài đặt'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Quyền vị trí'), findsNothing);
+    expect(find.text('Ngôn ngữ'), findsNothing);
+    expect(find.text('Chính sách bảo mật'), findsNothing);
+    expect(find.text('Phiên bản ứng dụng'), findsNothing);
     expect(find.text('Danh sách yêu thích'), findsNothing);
     expect(find.text('Saved Favourites'), findsNothing);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    AppLanguage.instance.setLocale(const Locale('en'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ngôn ngữ'), findsOneWidget);
-    await tester.tap(find.text('Ngôn ngữ'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Tiếng Việt'), findsWidgets);
-    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Language'), findsNothing);
   });
 
   testWidgets('User đã đăng nhập thấy Danh sách yêu thích và mở được khi bấm', (tester) async {
@@ -81,7 +86,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final favTile = find.text('Danh sách yêu thích');
+    expect(find.text('Cài đặt'), findsOneWidget);
+    expect(find.text('Ngôn ngữ'), findsOneWidget);
     expect(favTile, findsOneWidget);
+    expect(find.text('Cá nhân hóa'), findsNothing);
+    expect(find.text('Personalization'), findsNothing);
+    expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
 
     await tester.ensureVisible(favTile);
     await tester.pumpAndSettle();

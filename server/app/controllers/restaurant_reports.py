@@ -22,7 +22,7 @@ router = APIRouter()
 @router.post(
     "/restaurants/{restaurant_id}/reports",
     status_code=status.HTTP_201_CREATED,
-    summary="Khách hàng báo cáo quán ăn đã đóng cửa hoặc ngừng hoạt động",
+    summary="Khách hàng báo cáo quán ăn đóng cửa hoặc sai phạm",
     tags=["Restaurant Reports (Public)"],
 )
 def submit_closure_report(
@@ -108,7 +108,7 @@ def get_reports_stats(db: Session = Depends(get_db)):
 
 @router.post(
     "/admin/restaurant-reports/{restaurant_id}/resolve",
-    summary="Admin xử lý duyệt báo cáo đóng cửa (APPROVE để ẩn quán, REJECT để giữ quán)",
+    summary="Admin xử lý duyệt báo cáo (APPROVE ẩn quán, RESOLVE_KEEP xử lý & giữ quán, REJECT bác bỏ)",
     tags=["Restaurant Reports (Admin)"],
 )
 def resolve_restaurant_reports(

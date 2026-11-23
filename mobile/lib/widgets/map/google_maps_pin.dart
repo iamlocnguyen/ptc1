@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'cuisine_glyphs.dart';
 import 'cuisine_kind.dart';
 
 export 'cuisine_glyphs.dart';
@@ -19,30 +18,31 @@ class CuisineStyle {
   });
 }
 
-IconData _legacyFallbackIconFor(CuisineKind kind) {
+/// Biểu tượng Material Symbols dạng solid (đổ đặc) chuẩn Google Maps POI cho từng nhóm ẩm thực.
+IconData iconForCuisineKind(CuisineKind kind) {
   switch (kind) {
     case CuisineKind.vegetarian:
-      return Icons.eco;
+      return Icons.eco_rounded;
     case CuisineKind.bar:
-      return Icons.sports_bar;
+      return Icons.sports_bar_rounded;
     case CuisineKind.dessert:
-      return Icons.icecream;
+      return Icons.icecream_rounded;
     case CuisineKind.traditional:
-      return Icons.lunch_dining;
+      return Icons.lunch_dining_rounded;
     case CuisineKind.noodle:
-      return Icons.ramen_dining;
+      return Icons.ramen_dining_rounded;
     case CuisineKind.rice:
-      return Icons.rice_bowl;
+      return Icons.rice_bowl_rounded;
     case CuisineKind.grill:
-      return Icons.outdoor_grill;
+      return Icons.outdoor_grill_rounded;
     case CuisineKind.cafe:
-      return Icons.local_cafe;
+      return Icons.local_cafe_rounded;
     case CuisineKind.bakery:
-      return Icons.bakery_dining;
+      return Icons.bakery_dining_rounded;
     case CuisineKind.fastFood:
-      return Icons.fastfood;
+      return Icons.fastfood_rounded;
     case CuisineKind.general:
-      return Icons.restaurant;
+      return Icons.restaurant_rounded;
   }
 }
 
@@ -52,13 +52,14 @@ CuisineStyle getCuisineStyle(String? name, String? description) {
   final spec = kCuisineSpecs[kind]!;
   return CuisineStyle(
     kind: kind,
-    icon: _legacyFallbackIconFor(kind),
+    icon: iconForCuisineKind(kind),
     color: spec.color,
     label: spec.label,
   );
 }
 
-/// Custom painter vẽ Marker hình hạt nước hiện đại, viền sắc nét và đổ bóng nhẹ.
+/// Custom painter vẽ Marker hình hạt nước chuẩn Google Maps POI:
+/// nền màu đặc sắc nét, viền trắng nổi bật trên cả nền Đường phố & Vệ tinh, và bóng tiếp đất 2 tầng mềm.
 class GoogleMapsPinPainter extends CustomPainter {
   final Color pinColor;
   final Color borderColor;
@@ -69,7 +70,7 @@ class GoogleMapsPinPainter extends CustomPainter {
   const GoogleMapsPinPainter({
     required this.pinColor,
     this.borderColor = Colors.white,
-    this.borderWidth = 1.6,
+    this.borderWidth = 1.9,
     this.hasShadow = true,
     this.isSelected = false,
   });
@@ -83,40 +84,40 @@ class GoogleMapsPinPainter extends CustomPainter {
     final r = w / 2;
 
     if (hasShadow) {
-      // Đổ bóng hạt nước mềm trên mặt đường (không dùng MaskFilter.blur để giữ 60 FPS)
+      // Đổ bóng chạm đất 2 tầng chuẩn Google Maps (không dùng MaskFilter.blur để giữ 60 FPS)
       final outerShadow = Paint()
-        ..color = const Color(0x18000000)
+        ..color = Color(isSelected ? 0x26000000 : 0x1A000000)
         ..style = PaintingStyle.fill;
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(r, h + 1.0),
-          width: w * 0.62,
-          height: 4.0,
+          width: w * (isSelected ? 0.68 : 0.56),
+          height: isSelected ? 4.4 : 3.6,
         ),
         outerShadow,
       );
 
       final coreShadow = Paint()
-        ..color = const Color(0x2E000000)
+        ..color = Color(isSelected ? 0x3D000000 : 0x2E000000)
         ..style = PaintingStyle.fill;
       canvas.drawOval(
         Rect.fromCenter(
-          center: Offset(r, h + 0.8),
-          width: w * 0.38,
+          center: Offset(r, h + 0.7),
+          width: w * (isSelected ? 0.40 : 0.34),
           height: 2.2,
         ),
         coreShadow,
       );
     }
 
-    // Đường cong hạt nước ghim bản đồ cân đối
+    // Hình giọt nước Google Maps chuẩn: đầu tròn đầy đặn, đuôi thuôn gọn về đúng điểm neo (r, h)
     final path = Path()
       ..moveTo(r, h)
       ..cubicTo(
-        r * 0.24,
-        h * 0.62,
+        r * 0.30,
+        h * 0.66,
         0,
-        r * 1.32,
+        r * 1.38,
         0,
         r,
       )
@@ -127,28 +128,28 @@ class GoogleMapsPinPainter extends CustomPainter {
       )
       ..cubicTo(
         w,
-        r * 1.32,
-        w - r * 0.24,
-        h * 0.62,
+        r * 1.38,
+        w - r * 0.30,
+        h * 0.66,
         r,
         h,
       )
       ..close();
 
-    // Đổ màu pin với chuyển sắc nhẹ tạo chiều sâu tinh tế
-    final topHighlight = Color.lerp(pinColor, Colors.white, isSelected ? 0.14 : 0.10)!;
-    final bottomShade = Color.lerp(pinColor, Colors.black, 0.12)!;
+    // Nền màu đặc chuẩn Google Maps với độ chuyển sắc rất nhẹ tạo độ sắc nét
+    final topTint = Color.lerp(pinColor, Colors.white, isSelected ? 0.08 : 0.05)!;
+    final bottomTint = Color.lerp(pinColor, Colors.black, 0.10)!;
     final fillPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [topHighlight, pinColor, bottomShade],
-        stops: const [0.0, 0.55, 1.0],
+        colors: [topTint, pinColor, bottomTint],
+        stops: const [0.0, 0.62, 1.0],
       ).createShader(Rect.fromLTWH(0, 0, w, h))
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, fillPaint);
 
-    // Viền trắng sắc nét
+    // Viền trắng sắc nét tách pin khỏi cả nền bản đồ đường phố lẫn ảnh vệ tinh
     if (borderWidth > 0) {
       final borderPaint = Paint()
         ..color = borderColor
@@ -168,7 +169,8 @@ class GoogleMapsPinPainter extends CustomPainter {
       oldDelegate.isSelected != isSelected;
 }
 
-/// Widget pin bản đồ tích hợp biểu tượng vector ẩm thực tinh tế và badge tài trợ / chọn quán.
+/// Widget pin bản đồ chuẩn Google Maps POI:
+/// nền màu đặc + icon trắng đổ đặc (solid Material Symbols) + viền trắng sắc nét.
 class GoogleMapsPinWidget extends StatelessWidget {
   final Color pinColor;
   final CuisineKind kind;
@@ -178,8 +180,8 @@ class GoogleMapsPinWidget extends StatelessWidget {
   final double width;
   final double height;
 
-  static const Color kSelectedPinColor = Color(0xFFB83232);
-  static const Color kSponsorPinColor = Color(0xFFB8893A);
+  static const Color kSelectedPinColor = Color(0xFFEA4335);
+  static const Color kSponsorPinColor = Color(0xFFF9AB00);
 
   const GoogleMapsPinWidget({
     super.key,
@@ -198,8 +200,8 @@ class GoogleMapsPinWidget extends StatelessWidget {
     final effectivePinColor = isSelected
         ? kSelectedPinColor
         : (isSponsor ? kSponsorPinColor : pinColor);
-    final glyphSize = isSelected ? width * 0.44 : width * 0.50;
-    final innerCircleSize = width * 0.72;
+    final effectiveIcon = icon ?? iconForCuisineKind(kind);
+    final iconSize = (headDiameter * (isSelected ? 0.56 : 0.54)).clamp(11.0, 24.0);
 
     return SizedBox(
       width: width,
@@ -213,56 +215,31 @@ class GoogleMapsPinWidget extends StatelessWidget {
             painter: GoogleMapsPinPainter(
               pinColor: effectivePinColor,
               borderColor: Colors.white,
-              borderWidth: isSelected ? 2.0 : 1.5,
+              borderWidth: isSelected ? 2.4 : 1.9,
               hasShadow: true,
               isSelected: isSelected,
             ),
           ),
-          // Biểu tượng vector bên trong đầu ghim
+          // Icon trắng đổ đặc (solid) đặt trực tiếp giữa đầu pin chuẩn Google Maps POI
           Positioned(
-            top: (headDiameter - (isSelected ? innerCircleSize : glyphSize)) / 2,
-            child: isSelected
-                ? Container(
-                    width: innerCircleSize,
-                    height: innerCircleSize,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 1.5,
-                          offset: Offset(0, 0.5),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: CuisineGlyph(
-                        kind: kind,
-                        size: glyphSize,
-                        color: kSelectedPinColor,
-                        strokeWidth: 2.1,
-                      ),
-                    ),
-                  )
-                : CuisineGlyph(
-                    kind: kind,
-                    size: glyphSize,
-                    color: Colors.white,
-                    strokeWidth: 2.0,
-                  ),
+            top: (headDiameter - iconSize) / 2,
+            child: Icon(
+              effectiveIcon,
+              size: iconSize,
+              color: Colors.white,
+            ),
           ),
-          // Ngôi sao tài trợ nổi bật ở góc trên phải
-          if (isSponsor && !isSelected)
+          // Huy hiệu sao tài trợ gọn ở góc trên phải (giữ độc lập, không che icon chính kể cả khi chọn)
+          if (isSponsor)
             Positioned(
-              top: -2,
-              right: -2,
+              top: -2.5,
+              right: -2.5,
               child: Container(
                 padding: const EdgeInsets.all(2.0),
                 decoration: BoxDecoration(
                   color: kSponsorPinColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.3),
+                  border: Border.all(color: Colors.white, width: 1.4),
                   boxShadow: const [
                     BoxShadow(color: Color(0x33000000), blurRadius: 2),
                   ],

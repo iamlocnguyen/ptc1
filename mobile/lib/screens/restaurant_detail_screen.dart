@@ -11,6 +11,7 @@ import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/report_restaurant_dialog.dart';
 import '../widgets/restaurant_reviews_section.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
@@ -288,6 +289,32 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF1E293B)),
+                          ),
+                        ),
+                      ),
+                      // Nút Báo cáo đóng cửa / sai phạm
+                      Positioned(
+                        top: math.max(MediaQuery.of(context).padding.top + 8, 36.0),
+                        right: 16,
+                        child: Tooltip(
+                          message: tr('report_place_tooltip'),
+                          child: GestureDetector(
+                            key: const ValueKey('detail_report_btn'),
+                            onTap: () => showReportRestaurantDialog(
+                              context: context,
+                              restaurant: res,
+                              api: widget.api,
+                              currentUser: widget.currentUser,
+                            ),
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.flag_outlined, size: 19, color: kBadgeRed),
+                            ),
                           ),
                         ),
                       ),

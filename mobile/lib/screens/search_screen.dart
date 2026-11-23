@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/search_history_block.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -382,8 +383,8 @@ class _SearchScreenState extends State<SearchScreen> {
   void _openRestaurantDetail(Restaurant restaurant) {
     SearchHistoryManager.add(restaurant.name);
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RestaurantDetailScreen(
+      AppPageRoutes.fadeSlide(
+        RestaurantDetailScreen(
           api: widget.api,
           restaurant: restaurant,
           currentUser: widget.currentUser,
@@ -637,37 +638,39 @@ class _SearchScreenState extends State<SearchScreen> {
             spacing: 8,
             runSpacing: 10,
             children: _trendingTags.map((tag) {
-              return InkWell(
-                onTap: () => _selectSearchTerm(tag),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2EBE9)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.trending_up_rounded, size: 15, color: Color(0xFF0F766E)),
-                      const SizedBox(width: 6),
-                      Text(
-                        tag,
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1E293B),
+              return PressableScale(
+                child: InkWell(
+                  onTap: () => _selectSearchTerm(tag),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2EBE9)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.trending_up_rounded, size: 15, color: Color(0xFF0F766E)),
+                        const SizedBox(width: 6),
+                        Text(
+                          tag,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -744,7 +747,10 @@ class _SearchScreenState extends State<SearchScreen> {
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final restaurant = _filteredRestaurants[index];
-              return _buildRestaurantResultCard(restaurant);
+              return StaggeredFadeSlide(
+                index: index,
+                child: _buildRestaurantResultCard(restaurant),
+              );
             },
           ),
         ),
@@ -760,9 +766,10 @@ class _SearchScreenState extends State<SearchScreen> {
       distanceMeters: restaurant.distanceMeters,
     );
 
-    return InkWell(
-      onTap: () => _openRestaurantDetail(restaurant),
-      borderRadius: BorderRadius.circular(16),
+    return PressableScale(
+      child: InkWell(
+        onTap: () => _openRestaurantDetail(restaurant),
+        borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -864,6 +871,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

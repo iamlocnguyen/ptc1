@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../painters/app_illustrations.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_animations.dart';
 
 /// Screen 1 trong thiết kế: Màn hình Chào Mừng / Bắt đầu (Welcome & Onboarding Landing)
 class WelcomeScreen extends StatefulWidget {
@@ -47,59 +48,68 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               children: [
                 const SizedBox(height: 20),
                 // Tiêu đề nghệ thuật "Tìm Quán Ăn" (Screen 1 chuẩn Mockup)
-                RichText(
-                  textAlign: TextAlign.center,
-                  text: TextSpan(
-                    children: [
-                      TextSpan(
-                        text: tr('welcome_find'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F2423),
-                          letterSpacing: -0.5,
+                StaggeredFadeSlide(
+                  index: 0,
+                  child: RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      children: [
+                        TextSpan(
+                          text: tr('welcome_find'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF0F2423),
+                            letterSpacing: -0.5,
+                          ),
                         ),
-                      ),
-                      TextSpan(
-                        text: tr('welcome_places'),
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 48,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
-                          color: kPrimaryTeal,
-                          letterSpacing: -0.5,
+                        TextSpan(
+                          text: tr('welcome_places'),
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 48,
+                            fontWeight: FontWeight.w900,
+                            fontStyle: FontStyle.italic,
+                            color: kPrimaryTeal,
+                            letterSpacing: -0.5,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  tr('welcome_tagline'),
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF134E48),
-                    height: 1.3,
+                StaggeredFadeSlide(
+                  index: 1,
+                  child: Text(
+                    tr('welcome_tagline'),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF134E48),
+                      height: 1.3,
+                    ),
                   ),
                 ),
                 const Spacer(),
                 // Minh họa Bát Mì / Phở Thơm Lừng
-                Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 260,
-                        height: 260,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFC7ECE6).withAlpha(80),
+                StaggeredFadeSlide(
+                  index: 2,
+                  child: Center(
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 260,
+                          height: 260,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFFC7ECE6).withAlpha(80),
+                          ),
                         ),
-                      ),
-                      const NoodleBowlArt(size: 240),
-                    ],
+                        const NoodleBowlArt(size: 240),
+                      ],
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -125,55 +135,65 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 const SizedBox(height: 32),
                 // Nút "Bắt đầu ngay"
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: widget.onStart ?? () => Navigator.of(context).pushReplacementNamed('/home'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kPrimaryTeal,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          tr('btn_get_started'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
+                StaggeredFadeSlide(
+                  index: 3,
+                  child: PressableScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: ElevatedButton(
+                        onPressed: widget.onStart ?? () => Navigator.of(context).pushReplacementNamed('/home'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kPrimaryTeal,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(28),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, size: 20),
-                      ],
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              tr('btn_get_started'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward_rounded, size: 20),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 // Nút "Đăng nhập"
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton(
-                    onPressed: widget.onLogin ?? () => Navigator.of(context).pushReplacementNamed('/home'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: kPrimaryTeal,
-                      backgroundColor: const Color(0xFFF0FDF4),
-                      side: const BorderSide(color: Color(0xFFD1FAE5), width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    child: Text(
-                      tr('btn_login'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                StaggeredFadeSlide(
+                  index: 4,
+                  child: PressableScale(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: widget.onLogin ?? () => Navigator.of(context).pushReplacementNamed('/home'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kPrimaryTeal,
+                          backgroundColor: const Color(0xFFF0FDF4),
+                          side: const BorderSide(color: Color(0xFFD1FAE5), width: 1.2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                        ),
+                        child: Text(
+                          tr('btn_login'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ),

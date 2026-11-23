@@ -9,6 +9,7 @@ from server.app.models.restaurant import Restaurant
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.user import User
 from server.app.schemas.restaurant import (
+    VALID_REPORT_TYPES,
     RestaurantReportCreate,
     RestaurantReportItemResponse,
     RestaurantReportGroupResponse,
@@ -65,8 +66,15 @@ class RestaurantReportService:
             if existing_report:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Bạn đã gửi báo cáo đóng cửa cho quán này gần đây. Hệ thống đang tiến hành kiểm duyệt.",
+                    detail="Bạn đã gửi báo cáo cho quán này gần đây. Hệ thống đang tiến hành kiểm duyệt.",
                 )
+
+        normalized_type = (payload.report_type or "CLOSED").strip().upper()
+        if normalized_type not in VALID_REPORT_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Loại báo cáo không hợp lệ. Chỉ chấp nhận: {', '.join(VALID_REPORT_TYPES)}.",
+            )
 
         # 2. Tạo bản ghi báo cáo mới
         resolved_name = payload.user_name
@@ -81,7 +89,7 @@ class RestaurantReportService:
             user_name=resolved_name,
             device_id=payload.device_id,
             client_ip=client_ip,
-            report_type=payload.report_type or "CLOSED",
+            report_type=normalized_type,
             note=payload.note,
             status="PENDING",
             created_at=datetime.now(timezone.utc),
@@ -104,7 +112,7 @@ class RestaurantReportService:
         db.commit()
 
         logger.info(
-            f"[RestaurantReport] Quán #{restaurant_id} ({restaurant.name}) có thêm báo cáo đóng cửa. "
+            f"[RestaurantReport] Quán #{restaurant_id} ({restaurant.name}) có thêm báo cáo ({normalized_type}). "
             f"Tổng pending: {pending_count}, Highlight: {is_highlighted}"
         )
 
@@ -112,6 +120,7 @@ class RestaurantReportService:
             "success": True,
             "message": "Báo cáo của bạn đã được ghi nhận để kiểm duyệt. Cảm ơn sự đóng góp của bạn!",
             "restaurant_id": restaurant_id,
+            "report_type": normalized_type,
             "pending_reports_count": pending_count,
             "is_highlighted": is_highlighted,
         }
@@ -238,10 +247,10 @@ class RestaurantReportService:
             )
 
         action_upper = action.upper().strip()
-        if action_upper not in ("APPROVE", "REJECT"):
+        if action_upper not in ("APPROVE", "RESOLVE_KEEP", "REJECT"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Thao tác không hợp lệ. Chỉ chấp nhận 'APPROVE' hoặc 'REJECT'.",
+                detail="Thao tác không hợp lệ. Chỉ chấp nhận 'APPROVE', 'RESOLVE_KEEP' hoặc 'REJECT'.",
             )
 
         now = datetime.now(timezone.utc)
@@ -258,7 +267,11 @@ class RestaurantReportService:
             # Ẩn quán khỏi hệ thống bản đồ
             restaurant.is_active = False
             target_status = "APPROVED"
-            msg = f"Đã xác nhận đóng cửa quán '{restaurant.name}'. Quán đã được ẩn khỏi ứng dụng."
+            msg = f"Đã xác nhận báo cáo và ẩn quán '{restaurant.name}' khỏi ứng dụng."
+        elif action_upper == "RESOLVE_KEEP":
+            # Đánh dấu đã xử lý nhưng giữ quán tiếp tục hiển thị (ví dụ sau khi đã sửa thông tin)
+            target_status = "APPROVED"
+            msg = f"Đã đánh dấu xử lý xong các báo cáo của quán '{restaurant.name}'. Quán vẫn tiếp tục hiển thị."
         else:
             # Bác bỏ báo cáo, giữ quán hoạt động bình thường
             target_status = "REJECTED"

@@ -101,27 +101,29 @@ final List<BoxShadow> kElevatedShadow = [
 
 // Atmospheric Weather Card Gradients & Scrim (WCAG-compliant contrast for white text)
 const List<Color> kWeatherSunnyColors = [
-  Color(0xFF7A4A22),
-  Color(0xFF533118),
-  Color(0xFF2D190C),
+  Color(0xFF539FE0),
+  Color(0xFF7BB7DF),
+  Color(0xFFD8A86E),
 ];
 const List<Color> kWeatherRainColors = [
-  Color(0xFF1F4068),
-  Color(0xFF162447),
-  Color(0xFF101626),
+  Color(0xFF5682AB),
+  Color(0xFF3A6087),
+  Color(0xFF274363),
 ];
 const List<Color> kWeatherCloudyColors = [
-  Color(0xFF435261),
-  Color(0xFF2B3642),
-  Color(0xFF1A2129),
+  Color(0xFF7AA2C4),
+  Color(0xFF5E81A1),
+  Color(0xFF425F7B),
 ];
 const List<Color> kWeatherStormColors = [
-  Color(0xFF3E2D60),
-  Color(0xFF2A1C46),
-  Color(0xFF180F2B),
+  Color(0xFF565F8C),
+  Color(0xFF3B416B),
+  Color(0xFF252A4C),
 ];
-const Color kWeatherScrimLeft = Color(0x66000000);
-const Color kWeatherScrimClear = Color(0x00000000);
+const Color kWeatherScrimLeft = Color(0x520B1726);
+const Color kWeatherScrimMid = Color(0x220B1726);
+const Color kWeatherScrimBottom = Color(0x240B1726);
+const Color kWeatherScrimClear = Color(0x000B1726);
 
 // Auth CTA (Login / Register) — Bright Fresh Teal Gradient
 const Color kAuthCtaTealLight = Color(0xFF14B8A6);

@@ -286,99 +286,6 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  void _showLocationInfo() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: kPrimarySoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.location_on, color: Color(0xFF16A34A), size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                tr('location_service_title'),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 16.5, color: const Color(0xFF1E293B)),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          tr('location_service_desc'),
-          style: GoogleFonts.nunito(fontSize: 13.5, height: 1.45, color: const Color(0xFF475569)),
-        ),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: kPrimary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('close'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showPrivacyInfo() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: kPrimarySoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 20),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                tr('privacy_title'),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 16.5, color: const Color(0xFF1E293B)),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          tr('privacy_desc'),
-          style: GoogleFonts.nunito(fontSize: 13.5, height: 1.45, color: const Color(0xFF475569)),
-        ),
-        actions: [
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: kPrimary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('close'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5)),
-          ),
-        ],
-      ),
-    );
-  }
-
-
   void _showLanguageSheet() {
     showModalBottomSheet(
       context: context,
@@ -617,60 +524,6 @@ class _AccountScreenState extends State<AccountScreen> {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                InkWell(
-                                  key: const ValueKey('account_edit_profile_link'),
-                                  onTap: _openEditProfile,
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 2),
-                                    child: Text(
-                                      tr('edit_profile_btn'),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: kPrimary,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: kPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const Text(
-                                  '·',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: kTextSecondary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                InkWell(
-                                  key: const ValueKey('account_nutrition_profile_link'),
-                                  onTap: _openNutritionSurvey,
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 2),
-                                    child: Text(
-                                      isOnboarded
-                                          ? (isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition profile')
-                                          : (isVi ? 'Thiết lập hồ sơ dinh dưỡng' : 'Set up nutrition profile'),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: kPrimary,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: kPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
                           ],
                         ),
                       ),
@@ -722,47 +575,9 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const SizedBox(height: 22),
 
-              // 4. NHÓM CÁ NHÂN HÓA (CHUẨN IOS / AIRBNB)
+              // 4. NHÓM CÀI ĐẶT (GỘP THÔNG TIN, DINH DƯỠNG, YÊU THÍCH & NGÔN NGỮ)
               StaggeredFadeSlide(
                 index: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isVi ? 'Cá nhân hóa' : 'Personalization',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: kTextDark,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    EditorialSurface(
-                      borderRadius: 16,
-                      child: Column(
-                        children: [
-                          _buildEditorialSettingsTile(
-                            icon: Icons.assignment_outlined,
-                            title: isVi ? 'Khảo sát dinh dưỡng & Thể trạng' : 'Nutrition & Body Survey',
-                            onTap: _openNutritionSurvey,
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            icon: Icons.favorite_border_rounded,
-                            title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                            onTap: _openFavourites,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 5. NHÓM CÀI ĐẶT
-              StaggeredFadeSlide(
-                index: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -779,6 +594,29 @@ class _AccountScreenState extends State<AccountScreen> {
                       borderRadius: 16,
                       child: Column(
                         children: [
+                          _buildEditorialSettingsTile(
+                            key: const ValueKey('account_edit_profile_link'),
+                            icon: Icons.person_outline_rounded,
+                            title: tr('edit_profile_btn'),
+                            onTap: _openEditProfile,
+                          ),
+                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                          _buildEditorialSettingsTile(
+                            key: const ValueKey('account_nutrition_profile_link'),
+                            icon: Icons.assignment_outlined,
+                            title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition profile',
+                            trailingText: isOnboarded
+                                ? (isVi ? 'Đã thiết lập' : 'Completed')
+                                : (isVi ? 'Chưa thiết lập' : 'Not set'),
+                            onTap: _openNutritionSurvey,
+                          ),
+                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                          _buildEditorialSettingsTile(
+                            icon: Icons.favorite_border_rounded,
+                            title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                            onTap: _openFavourites,
+                          ),
+                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
                           _buildEditorialSettingsTile(
                             icon: Icons.language_rounded,
                             title: tr('item_language'),
@@ -919,49 +757,6 @@ class _AccountScreenState extends State<AccountScreen> {
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              isVi ? 'Cài đặt' : 'Settings',
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: kTextDark,
-              ),
-            ),
-            const SizedBox(height: 10),
-            EditorialSurface(
-              borderRadius: 16,
-              child: Column(
-                children: [
-                  _buildEditorialSettingsTile(
-                    icon: Icons.location_on_outlined,
-                    title: tr('item_location_permission'),
-                    trailingText: tr('enabled'),
-                    onTap: _showLocationInfo,
-                  ),
-                  const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                  _buildEditorialSettingsTile(
-                    icon: Icons.language_rounded,
-                    title: tr('item_language'),
-                    trailingText: AppLanguage.instance.currentLanguageLabel,
-                    onTap: _showLanguageSheet,
-                  ),
-                  const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                  _buildEditorialSettingsTile(
-                    icon: Icons.shield_outlined,
-                    title: tr('item_privacy'),
-                    onTap: _showPrivacyInfo,
-                  ),
-                  const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                  _buildEditorialSettingsTile(
-                    icon: Icons.info_outline_rounded,
-                    title: tr('item_app_version'),
-                    trailingText: 'v1.0.0',
-                    showChevron: false,
                   ),
                 ],
               ),

@@ -118,7 +118,12 @@ void main() {
       await tester.pump();
 
       expect(find.byType(GoogleMapsPinWidget), findsNWidgets(CuisineKind.values.length + 1));
-      expect(find.byType(CuisineGlyph), findsNWidgets(CuisineKind.values.length + 1));
+      // Mỗi pin dùng solid white Material Icon trực tiếp trên nền pin chuẩn Google Maps POI
+      for (final kind in CuisineKind.values) {
+        expect(find.byIcon(iconForCuisineKind(kind)), findsWidgets);
+      }
+      // S3: Trạng thái đồng thời isSelected + isSponsor vẫn hiển thị huy hiệu sao tài trợ độc lập
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     });
 
     testWidgets('MarkerLegendSheet hiển thị đủ các mục từ kCuisineLegendOrder', (tester) async {
@@ -150,8 +155,8 @@ void main() {
     });
   });
 
-  group('MapScreen CartoDB Voyager TileLayer & Circuit Breaker', () {
-    testWidgets('MapScreen dùng TileLayer CartoDB Voyager, backgroundColor kSurfaceSunken và fallback sau 8 lỗi',
+  group('MapScreen Google Maps TileLayer, Layer Toggle & Circuit Breaker', () {
+    testWidgets('Happy path, S3 & S4: Google Street/Satellite tiles, đổi lớp không nhân đôi TileLayer, fallback Esri sau đúng 8 lỗi',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -164,25 +169,52 @@ void main() {
       await tester.pump();
 
       final flutterMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
-      expect(flutterMap.options.backgroundColor, kSurfaceMuted);
+      expect(flutterMap.options.backgroundColor, const Color(0xFFE8EAED));
 
       final tileLayer = tester.widget<TileLayer>(find.byType(TileLayer));
-      expect(tileLayer.urlTemplate, contains('basemaps.cartocdn.com/rastertiles/voyager'));
-      expect(tileLayer.subdomains, ['a', 'b', 'c', 'd']);
+      expect(tileLayer.urlTemplate, contains('mt{s}.google.com/vt/lyrs=m&hl=vi'));
+      expect(tileLayer.subdomains, equals(const ['0', '1', '2', '3']));
 
-      // S3: Giả lập 8 lỗi tile liên tiếp -> chuyển sang OSM HOT fallback
+      // S3: Bấm nút chuyển lớp Đường phố <-> Vệ tinh (chuẩn Google Maps Layers)
+      final layerBtn = find.byKey(const ValueKey('map_layer_toggle_btn'));
+      expect(layerBtn, findsOneWidget);
+
+      await tester.tap(layerBtn);
+      await tester.pump();
+
+      final satMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(satMap.options.backgroundColor, const Color(0xFF1F2937));
+      expect(find.byType(TileLayer), findsOneWidget);
+      final satLayer = tester.widget<TileLayer>(find.byType(TileLayer));
+      expect(satLayer.urlTemplate, contains('mt{s}.google.com/vt/lyrs=y&hl=vi'));
+
+      // Bấm lại về Đường phố
+      await tester.tap(layerBtn);
+      await tester.pump();
+      expect(
+        tester.widget<TileLayer>(find.byType(TileLayer)).urlTemplate,
+        contains('mt{s}.google.com/vt/lyrs=m&hl=vi'),
+      );
+
+      // S4: Biên dưới ngưỡng (7 lỗi trong 20s chưa kích hoạt fallback)
       final dynamic state = tester.state(find.byType(MapScreen));
       expect(state.usingFallbackTiles, isFalse);
 
       final t0 = DateTime(2026, 11, 23, 20, 0, 0);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 7; i++) {
         state.recordTileError(now: t0.add(Duration(seconds: i)));
       }
+      await tester.pump();
+      expect(state.usingFallbackTiles, isFalse);
+
+      // Lỗi thứ 8 trong cửa sổ 20s -> tự động chuyển sang Esri World Street Map fallback
+      state.recordTileError(now: t0.add(const Duration(seconds: 7)));
       await tester.pump();
 
       expect(state.usingFallbackTiles, isTrue);
       final fallbackLayer = tester.widget<TileLayer>(find.byType(TileLayer));
-      expect(fallbackLayer.urlTemplate, contains('tile.openstreetmap.fr/hot'));
+      expect(fallbackLayer.urlTemplate, contains('server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map'));
+      expect(fallbackLayer.subdomains, isEmpty);
     });
   });
 }

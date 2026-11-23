@@ -181,5 +181,84 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
+
+    test('WeatherShaderManager fallback an toàn khi forceFallback hoặc status=failed (S4)', () async {
+      WeatherShaderManager.resetForTesting();
+      expect(WeatherShaderManager.status, WeatherShaderStatus.idle);
+      expect(await WeatherShaderManager.load(forceFallback: true), isNull);
+
+      WeatherShaderManager.resetForTesting(status: WeatherShaderStatus.failed);
+      expect(await WeatherShaderManager.load(), isNull);
+      expect(WeatherShaderManager.cachedProgram, isNull);
+
+      WeatherShaderManager.resetForTesting();
+    });
+
+    test('4 Painter hoạt động an toàn ở cả chế độ Hybrid và Fallback, kể cả t ngoài [0, 1] và size lớn/nhỏ (S2/S4)', () {
+      const testSizes = [Size.zero, Size(1, 1), Size(340, 120), Size(1000, 300)];
+      const testTs = [-0.25, 0.0, 0.09, 0.35, 0.45, 0.79, 0.999999, 1.35];
+
+      for (final hasShader in [false, true]) {
+        for (final t in testTs) {
+          final anim = AlwaysStoppedAnimation<double>(t);
+          final painters = <CustomPainter>[
+            WeatherRainCardPainter(animation: anim, hasAtmosphereShader: hasShader),
+            WeatherStormCardPainter(animation: anim, hasAtmosphereShader: hasShader),
+            WeatherSunnyCardPainter(animation: anim, hasAtmosphereShader: hasShader),
+            WeatherCloudyCardPainter(animation: anim, hasAtmosphereShader: hasShader),
+          ];
+
+          for (final size in testSizes) {
+            for (final painter in painters) {
+              final recorder = PictureRecorder();
+              final canvas = Canvas(recorder);
+              painter.paint(canvas, size);
+              recorder.endRecording();
+            }
+          }
+        }
+      }
+
+      for (final type in WeatherCardType.values) {
+        expect(weatherCardGradientColors(type).length, 3);
+      }
+    });
+
+    testWidgets('Chuyển đổi enableShader và animate không gây lỗi hay rò rỉ tài nguyên (S3/S4)', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              height: 110,
+              child: AnimatedWeatherBackground(
+                type: WeatherCardType.sunny,
+                animate: true,
+                enableShader: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              height: 110,
+              child: AnimatedWeatherBackground(
+                type: WeatherCardType.storm,
+                animate: false,
+                enableShader: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AnimatedWeatherBackground), findsOneWidget);
+    });
   });
 }

@@ -568,7 +568,7 @@ export const api = {
     request<RestaurantReportsStats>("/admin/restaurant-reports/stats"),
   resolveRestaurantReports: (
     restaurantId: number,
-    action: "APPROVE" | "REJECT",
+    action: "APPROVE" | "RESOLVE_KEEP" | "REJECT",
   ) =>
     request<{
       success: boolean;

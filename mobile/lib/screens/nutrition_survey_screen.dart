@@ -6,6 +6,7 @@ import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../utils/display_format.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_animations.dart';
 
 /// Screen 4 trong thiết kế: Màn hình Khảo Sát Thể Trạng & Dinh Dưỡng
 /// "Khám phá vị ngon phù hợp với bạn! Cùng chúng tôi tìm hiểu một chút nhé ♡"
@@ -156,31 +157,37 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 children: [
                   // TIÊU ĐỀ & PHỤ ĐỀ
-                  Text(
-                    tr('survey_title'),
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF0F2423),
-                      height: 1.2,
+                  StaggeredFadeSlide(
+                    index: 0,
+                    child: Column(
+                      children: [
+                        Text(
+                          tr('survey_title'),
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.nunito(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF0F2423),
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          tr('survey_subtitle_heart'),
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // MINH HỌA ANIME CHIBI GIRL SALAD
+                        const Center(
+                          child: AnimeHealthyGirlArt(size: 140),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr('survey_subtitle_heart'),
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // MINH HỌA ANIME CHIBI GIRL SALAD
-                  const Center(
-                    child: AnimeHealthyGirlArt(size: 140),
                   ),
                   const SizedBox(height: 16),
 
@@ -309,32 +316,37 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             // NÚT "Tiếp tục ➔"
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _submitSurvey,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kPrimaryTeal,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        tr('btn_continue'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
+              child: StaggeredFadeSlide(
+                index: 1,
+                child: PressableScale(
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _submitSurvey,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimaryTeal,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward_rounded, size: 20),
-                    ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            tr('btn_continue'),
+                            style: GoogleFonts.nunito(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, size: 20),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

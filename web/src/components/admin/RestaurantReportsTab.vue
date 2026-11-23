@@ -56,11 +56,13 @@ async function loadReports() {
   }
 }
 
-async function handleResolve(groupId: number, action: 'APPROVE' | 'REJECT') {
-  const isApprove = action === 'APPROVE';
-  const confirmMsg = isApprove
-    ? 'Bạn có chắc chắn muốn xác nhận đóng cửa quán này? Quán sẽ bị ẩn khỏi toàn bộ ứng dụng người dùng.'
-    : 'Bạn có chắc chắn muốn bác bỏ toàn bộ báo cáo của quán này? Quán vẫn sẽ hoạt động bình thường.';
+async function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'REJECT') {
+  let confirmMsg = 'Bạn có chắc chắn muốn bác bỏ toàn bộ báo cáo của quán này? Quán vẫn sẽ hoạt động bình thường.';
+  if (action === 'APPROVE') {
+    confirmMsg = 'Bạn có chắc chắn muốn xác nhận báo cáo và ẩn quán này? Quán sẽ bị ẩn khỏi toàn bộ ứng dụng người dùng.';
+  } else if (action === 'RESOLVE_KEEP') {
+    confirmMsg = 'Bạn xác nhận đã tiếp nhận/xử lý xong các báo cáo và vẫn giữ quán này hiển thị trên ứng dụng?';
+  }
 
   if (!window.confirm(confirmMsg)) return;
 
@@ -123,6 +125,20 @@ function formatRelativeTime(isoStr: string) {
   if (hours < 24) return `${hours} giờ trước`;
   const days = Math.floor(hours / 24);
   return `${days} ngày trước`;
+}
+
+const REPORT_TYPE_META: Record<string, { label: string; badgeClass: string }> = {
+  CLOSED: { label: 'Đóng cửa', badgeClass: 'type-closed' },
+  WRONG_INFO: { label: 'Sai thông tin', badgeClass: 'type-info' },
+  FOOD_SAFETY: { label: 'Mất vệ sinh / ATTP', badgeClass: 'type-danger' },
+  PRICE_SCAM: { label: 'Chặt chém / Sai giá', badgeClass: 'type-warn' },
+  INAPPROPRIATE: { label: 'Không phù hợp / Quán ảo', badgeClass: 'type-danger' },
+  OTHER: { label: 'Sai phạm khác', badgeClass: 'type-other' },
+};
+
+function getReportTypeMeta(reportType?: string) {
+  const key = (reportType || 'CLOSED').toUpperCase();
+  return REPORT_TYPE_META[key] || { label: key, badgeClass: 'type-other' };
 }
 
 onMounted(() => {
@@ -274,11 +290,22 @@ onMounted(() => {
               </span>
             </td>
 
-            <!-- Ghi chú gần nhất -->
+            <!-- Loại & Ghi chú gần nhất -->
             <td class="col-note">
-              <span class="note-text" :title="group.reports[0]?.note || 'Báo cáo quán đã đóng cửa'">
-                {{ group.reports[0]?.note || 'Báo cáo quán đóng cửa / ngừng hoạt động' }}
-              </span>
+              <div class="note-with-type">
+                <span
+                  class="report-type-badge"
+                  :class="getReportTypeMeta(group.reports[0]?.report_type).badgeClass"
+                >
+                  {{ getReportTypeMeta(group.reports[0]?.report_type).label }}
+                </span>
+                <span
+                  class="note-text"
+                  :title="group.reports[0]?.note || getReportTypeMeta(group.reports[0]?.report_type).label"
+                >
+                  {{ group.reports[0]?.note || `Báo cáo: ${getReportTypeMeta(group.reports[0]?.report_type).label}` }}
+                </span>
+              </div>
             </td>
 
             <!-- Thời gian -->
@@ -327,7 +354,7 @@ onMounted(() => {
                   </button>
                 </template>
 
-                <!-- Nếu đang ở tab Chờ kiểm duyệt / Cần xử lý gấp: CÓ NÚT DUYỆT / BÁC BỎ -->
+                <!-- Nếu đang ở tab Chờ kiểm duyệt / Cần xử lý gấp: CÓ NÚT DUYỆT / XỬ LÝ GIỮ QUÁN / BÁC BỎ -->
                 <template v-else>
                   <button
                     type="button"
@@ -336,7 +363,18 @@ onMounted(() => {
                     @click="handleResolve(group.restaurant_id, 'APPROVE')"
                   >
                     <CheckCircle class="btn-icon" />
-                    Xác nhận đóng cửa
+                    Xác nhận &amp; Ẩn quán
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-keep"
+                    title="Đánh dấu đã xử lý nhưng vẫn giữ quán hiển thị"
+                    :disabled="resolvingId === group.restaurant_id"
+                    @click="handleResolve(group.restaurant_id, 'RESOLVE_KEEP')"
+                  >
+                    <CheckCircle class="btn-icon" />
+                    Đã xử lý (Giữ quán)
                   </button>
 
                   <button
@@ -386,6 +424,12 @@ onMounted(() => {
                 <div class="timeline-meta">
                   <b>Lượt báo cáo #{{ idx + 1 }}</b>
                   <span
+                    class="report-type-badge"
+                    :class="getReportTypeMeta(rp.report_type).badgeClass"
+                  >
+                    {{ getReportTypeMeta(rp.report_type).label }}
+                  </span>
+                  <span
                     class="report-status-badge"
                     :class="{
                       'status-approved': rp.status === 'APPROVED',
@@ -393,7 +437,7 @@ onMounted(() => {
                       'status-pending': rp.status === 'PENDING',
                     }"
                   >
-                    {{ rp.status === 'APPROVED' ? 'Đã duyệt ẩn' : rp.status === 'REJECTED' ? 'Đã bác bỏ' : 'Chờ duyệt' }}
+                    {{ rp.status === 'APPROVED' ? 'Đã duyệt' : rp.status === 'REJECTED' ? 'Đã bác bỏ' : 'Chờ duyệt' }}
                   </span>
                   <span class="date">{{ formatDate(rp.created_at) }}</span>
                 </div>
@@ -405,7 +449,7 @@ onMounted(() => {
                   </span>
                 </div>
                 <p class="timeline-note">
-                  {{ rp.note ? `"${rp.note}"` : 'Người dùng báo cáo quán đã đóng cửa hoặc ngừng hoạt động' }}
+                  {{ rp.note ? `"${rp.note}"` : `Báo cáo: ${getReportTypeMeta(rp.report_type).label}` }}
                 </p>
                 <small class="timeline-ip" v-if="rp.client_ip">IP/Mạng: {{ rp.client_ip }}</small>
               </div>
@@ -445,10 +489,17 @@ onMounted(() => {
             </button>
             <button
               type="button"
+              class="btn btn-keep"
+              @click="handleResolve(selectedGroupForDetail.restaurant_id, 'RESOLVE_KEEP')"
+            >
+              Đã xử lý (Giữ quán)
+            </button>
+            <button
+              type="button"
               class="btn btn-danger"
               @click="handleResolve(selectedGroupForDetail.restaurant_id, 'APPROVE')"
             >
-              Xác nhận đóng cửa (Ẩn quán khỏi App)
+              Xác nhận &amp; Ẩn quán
             </button>
           </template>
         </footer>
@@ -1054,5 +1105,62 @@ onMounted(() => {
 .btn-outline-danger:hover:not(:disabled) {
   background: #FFF1F2;
   border-color: #E11D48;
+}
+
+.note-with-type {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.report-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.report-type-badge.type-closed {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+}
+
+.report-type-badge.type-info {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border: 1px solid #BFDBFE;
+}
+
+.report-type-badge.type-danger {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.report-type-badge.type-warn {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.report-type-badge.type-other {
+  background: #F5F3FF;
+  color: #6D28D9;
+  border: 1px solid #DDD6FE;
+}
+
+.btn-keep {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.btn-keep:hover:not(:disabled) {
+  background: #D1FAE5;
 }
 </style>

@@ -529,8 +529,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         end: Alignment.centerRight,
                         colors: [
                           kWeatherScrimLeft,
+                          kWeatherScrimMid,
                           kWeatherScrimClear,
                         ],
+                        stops: [0.0, 0.52, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          kWeatherScrimBottom,
+                          kWeatherScrimClear,
+                        ],
+                        stops: [0.0, 0.48],
                       ),
                     ),
                   ),

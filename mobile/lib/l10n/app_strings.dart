@@ -692,6 +692,8 @@ class AppStrings {
     'legend_modal_title': {'vi': 'Chú thích biểu tượng bản đồ', 'en': 'Map Icon Legend'},
     'legend_sponsor_place': {'vi': 'Quán nổi bật (Tài trợ)', 'en': 'Featured Place (Sponsored)'},
     'legend_selected_place': {'vi': 'Địa điểm đang chọn', 'en': 'Selected Location'},
+    'map_layer_satellite': {'vi': 'Chế độ Vệ tinh', 'en': 'Satellite view'},
+    'map_layer_street': {'vi': 'Chế độ Bản đồ', 'en': 'Default map'},
     'shortest_walking_to': {
       'vi': 'tuyến đường ngắn nhất đến {name}',
       'en': 'shortest route to {name}',
@@ -711,13 +713,53 @@ class AppStrings {
     'report_place_tooltip': {'vi': 'Báo cáo', 'en': 'Report'},
     'report_closed_title': {'vi': 'Báo cáo quán ăn', 'en': 'Report Restaurant'},
     'report_closed_confirm_msg': {
-      'vi': 'Bạn muốn gửi báo cáo về quán "{name}"?',
-      'en': 'Do you want to report "{name}"?',
+      'vi': 'Chọn vấn đề bạn gặp phải với quán "{name}":',
+      'en': 'Select the issue you found with "{name}":',
     },
-    'report_closed_submit': {'vi': 'Báo cáo', 'en': 'Report'},
+    'report_type_closed': {
+      'vi': 'Quán đã đóng cửa / Ngừng hoạt động',
+      'en': 'Permanently closed',
+    },
+    'report_type_wrong_info': {
+      'vi': 'Sai thông tin (địa chỉ, giờ mở, giá, SĐT)',
+      'en': 'Wrong info (address, hours, price, phone)',
+    },
+    'report_type_food_safety': {
+      'vi': 'Mất vệ sinh / An toàn thực phẩm',
+      'en': 'Food safety / Hygiene issue',
+    },
+    'report_type_price_scam': {
+      'vi': 'Chặt chém / Thu phí sai niêm yết',
+      'en': 'Overcharging / Hidden fees',
+    },
+    'report_type_inappropriate': {
+      'vi': 'Nội dung, ảnh không phù hợp / Quán ảo',
+      'en': 'Inappropriate content / Fake listing',
+    },
+    'report_type_other': {
+      'vi': 'Sai phạm khác',
+      'en': 'Other violation',
+    },
+    'report_note_hint': {
+      'vi': 'Ghi chú thêm (ví dụ: dỡ biển, sai giờ mở cửa... tuỳ chọn)',
+      'en': 'Additional note (optional)',
+    },
+    'report_note_hint_required': {
+      'vi': 'Mô tả chi tiết sai phạm (bắt buộc, tối thiểu 5 ký tự)...',
+      'en': 'Describe the violation in detail (required, min 5 chars)...',
+    },
+    'report_other_note_required': {
+      'vi': 'Vui lòng nhập mô tả tối thiểu 5 ký tự cho mục "Sai phạm khác".',
+      'en': 'Please enter at least 5 characters for "Other violation".',
+    },
+    'report_closed_submit': {'vi': 'Gửi báo cáo', 'en': 'Submit Report'},
     'report_closed_success': {
       'vi': 'Đã ghi nhận báo cáo. Cảm ơn bạn!',
       'en': 'Report recorded. Thank you!',
+    },
+    'report_failed_generic': {
+      'vi': 'Không thể gửi báo cáo',
+      'en': 'Could not submit report',
     },
     'report_btn_cancel': {'vi': 'Hủy', 'en': 'Cancel'},
 

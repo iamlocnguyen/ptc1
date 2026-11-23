@@ -180,9 +180,10 @@ void main() {
     expect(find.text('Find places near you'), findsOneWidget);
     expect(find.text('View map & menus'), findsOneWidget);
     expect(find.text('Save favorite dishes'), findsOneWidget);
-    expect(find.text('Language'), findsOneWidget);
-    expect(find.text('Terms & Privacy'), findsOneWidget);
-    expect(find.text('App Version'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Language'), findsNothing);
+    expect(find.text('Terms & Privacy'), findsNothing);
+    expect(find.text('App Version'), findsNothing);
     expect(find.text('Log in / Sign up'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsNothing);
     _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
@@ -205,7 +206,8 @@ void main() {
 
     expect(find.text('Trang chủ'), findsOneWidget);
     expect(find.text('Khách'), findsOneWidget);
-    expect(find.text('Ngôn ngữ'), findsOneWidget);
+    expect(find.text('Cài đặt'), findsNothing);
+    expect(find.text('Ngôn ngữ'), findsNothing);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
   });
 

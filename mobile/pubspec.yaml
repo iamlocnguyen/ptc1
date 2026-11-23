@@ -35,6 +35,9 @@ flutter:
     - assets/images/
     - assets/images/editorial/
 
+  shaders:
+    - shaders/weather_atmosphere.frag
+
   fonts:
     - family: BeVietnamPro
       fonts:

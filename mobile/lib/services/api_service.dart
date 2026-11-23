@@ -695,10 +695,12 @@ class ApiService {
   }
 
   // ============================================================================
-  // NHÓM 10: BÁO CÁO QUÁN ĐÓNG CỬA (RESTAURANT CLOSURE REPORTS)
+  // ============================================================================
+  // NHÓM 10: BÁO CÁO QUÁN ĐÓNG CỬA / SAI PHẠM (RESTAURANT REPORTS)
   // ============================================================================
   Future<Map<String, dynamic>> reportRestaurantClosure(
     int restaurantId, {
+    String reportType = 'CLOSED',
     String? note,
     int? userId,
     String? userName,
@@ -711,7 +713,7 @@ class ApiService {
           uri,
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
-            'report_type': 'CLOSED',
+            'report_type': reportType,
             if (note != null) 'note': note,
             if (userId != null) 'user_id': userId,
             if (userName != null) 'user_name': userName,

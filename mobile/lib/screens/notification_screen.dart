@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_animations.dart';
 
 class NotificationScreen extends StatefulWidget {
   final ApiService api;
@@ -137,45 +138,48 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   SizedBox(height: MediaQuery.of(context).size.height * 0.25),
-                  Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: const BoxDecoration(
-                            color: kPrimarySoft,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.notifications_none_rounded,
-                            size: 40,
-                            color: kPrimaryTeal,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          tr('no_notifications'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Text(
-                            tr('no_notifications_desc'),
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.nunito(
-                              fontSize: 13,
-                              color: const Color(0xFF64748B),
+                  StaggeredFadeSlide(
+                    index: 0,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 80,
+                            height: 80,
+                            decoration: const BoxDecoration(
+                              color: kPrimarySoft,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.notifications_none_rounded,
+                              size: 40,
+                              color: kPrimaryTeal,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            tr('no_notifications'),
+                            style: GoogleFonts.nunito(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 40),
+                            child: Text(
+                              tr('no_notifications_desc'),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.nunito(
+                                fontSize: 13,
+                                color: const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -194,13 +198,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 final item = items[index];
                 final isRead = _service.isRead(item.id);
 
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      _service.markAsRead(item.id);
-                    },
-                    borderRadius: BorderRadius.circular(14),
+                return StaggeredFadeSlide(
+                  index: index,
+                  child: PressableScale(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          _service.markAsRead(item.id);
+                        },
+                        borderRadius: BorderRadius.circular(14),
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -289,7 +296,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       ),
                     ),
                   ),
-                );
+                ),
+              ),
+            );
               },
             ),
           );
