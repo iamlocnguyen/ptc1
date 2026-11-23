@@ -54,6 +54,10 @@ class Dish(Base, table=True):
         default=0,
         sa_column=Column(SmallInteger, nullable=False, default=0, server_default="0"),
     )
+    tags: List[str] = Field(
+        default_factory=list,
+        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    )
     dietary_tags: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),

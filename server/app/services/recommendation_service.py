@@ -13,6 +13,7 @@ from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.option_user import OptionUser
 from server.app.models.weather import Weather
 from server.app.models.weather_category import WeatherCategory
+from server.app.models.context_rule import ContextRule
 from server.app.services.season_service import SeasonService
 from server.app.core.weather_food_rules import (
     classify_food_categories,
@@ -145,6 +146,34 @@ def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float
     if rating is not None:
         return round(float(rating), 1)
     return None
+
+
+def get_active_context_tags(db: Session, temp: Optional[float], period_name: str) -> List[str]:
+    """Lấy danh sách suggested_tags từ bảng context_rules khớp với nhiệt độ và buổi ăn."""
+    try:
+        t = float(temp) if temp is not None else 24.0
+        rules = db.execute(
+            select(ContextRule).where(ContextRule.is_active == True)
+        ).scalars().all()
+        if not rules:
+            return []
+
+        # 1. Tìm luật khớp cả nhiệt độ lẫn buổi ăn
+        p_lower = normalize_text(period_name).lower()
+        for r in rules:
+            if r.min_temp <= t <= r.max_temp:
+                r_meal = normalize_text(r.meal_period).lower()
+                if p_lower in r_meal or "cả ngày" in r_meal or any(p in r_meal for p in p_lower.split()):
+                    return r.suggested_tags or []
+
+        # 2. Fallback: Lấy luật khớp dải nhiệt độ
+        for r in rules:
+            if r.min_temp <= t <= r.max_temp:
+                return r.suggested_tags or []
+    except Exception:
+        pass
+    return []
+
 
 
 class RecommendationService:
@@ -297,6 +326,13 @@ class RecommendationService:
             condition=eff_cond,
         )
 
+        # Lấy từ khóa ngữ cảnh từ bảng context_rules khớp nhiệt độ & buổi trong ngày
+        active_context_tags = get_active_context_tags(
+            db=db,
+            temp=eff_temp,
+            period_name=period_info.get("name", ""),
+        )
+
         # 6. Tải sở thích cá nhân của User (Favourited, Explicit, Implicit)
         favourite_dish_ids: Set[int] = set()
         explicit_category_ids: Set[int] = set()
@@ -365,6 +401,7 @@ class RecommendationService:
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                d.meal_types as dish_meal_types, d.category_id as dish_category_id,
                d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+               d.tags as dish_tags,
                d.best_seller as dish_best_seller
         FROM nearby_restaurants nr
         JOIN dishes d ON nr.id = d.restaurant_id
@@ -434,6 +471,7 @@ class RecommendationService:
                    d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                    d.meal_types as dish_meal_types, d.category_id as dish_category_id,
                    d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+                   d.tags as dish_tags,
                    d.best_seller as dish_best_seller
             FROM nearby_restaurants nr
             JOIN dishes d ON nr.id = d.restaurant_id
@@ -528,6 +566,7 @@ class RecommendationService:
                 "spicy_level": row.dish_spicy_level,
                 "allergens": row.dish_allergens or [],
                 "dietary_tags": row.dish_dietary_tags or [],
+                "tags": getattr(row, "dish_tags", []) or [],
                 "meal_types": row.dish_meal_types or [],
                 "category_id": row.dish_category_id,
                 "image_url": row.dish_image_url,
@@ -620,11 +659,25 @@ class RecommendationService:
                             break
                 s_personal = min(100.0, s_personal_raw)
 
-                # 5. S_weather (Khớp danh mục theo thời tiết)
-                if d["category_id"] in weather_category_ids:
-                    s_weather = 100.0
+                # 5. S_weather (Khớp danh mục thời tiết + Ma trận luật ngữ cảnh context_rules)
+                cat_is_match = (d["category_id"] in weather_category_ids)
+                base_cat_score = 100.0 if cat_is_match else 40.0
+
+                dish_tags_set = {normalize_text(t).lower() for t in (d.get("tags") or []) if t}
+                if active_context_tags and dish_tags_set:
+                    norm_context_tags = {normalize_text(t).lower() for t in active_context_tags if t}
+                    matched_tags = dish_tags_set.intersection(norm_context_tags)
+                    if matched_tags:
+                        overlap_ratio = len(matched_tags) / min(3, len(norm_context_tags))
+                        overlap_ratio = min(1.0, overlap_ratio)
+                        # Điểm kết hợp: 65% Danh mục + 35% Khớp từ khóa ngữ cảnh
+                        s_weather = clamp(base_cat_score * 0.65 + (overlap_ratio * 100.0) * 0.35, 10.0, 100.0)
+                        if len(matched_tags) >= 2 and cat_is_match:
+                            d["context_badge"] = "Hợp thời tiết"
+                    else:
+                        s_weather = base_cat_score
                 else:
-                    s_weather = 40.0
+                    s_weather = base_cat_score
 
                 # Điểm món thô theo trọng số thích ứng
                 raw_dish_score = (
@@ -666,6 +719,8 @@ class RecommendationService:
                     if d.get("best_seller"):
                         badges.append("🔥 Bán chạy")
                     badges.append(f"Hợp {period_info['name']}")
+                    if d.get("context_badge"):
+                        badges.append(d["context_badge"])
                     if d["calories"]:
                         badges.append(f"{d['calories']} kcal")
                     badges.append(f"Cách {r_info['distance_display']}")

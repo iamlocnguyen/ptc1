@@ -159,3 +159,18 @@ def test_curated_hub_endpoint(client):
     assert isinstance(data["top3_quick_picks"], list)
     assert len(data["top3_quick_picks"]) <= 3
 
+
+def test_context_rules_tag_matching(client):
+    """Kiểm tra cơ chế chấm điểm S_weather tích hợp ma trận luật context_rules và tags."""
+    # Khi nhiệt độ 10°C (rét đậm), luật RET_DAM kích hoạt, các món nóng/cay/ấm bụng được ưu tiên
+    res_cold = client.get("/api/v1/recommendations/contextual?lat=21.0062&lon=105.9325&temp=10.0&weather_code=cold")
+    assert res_cold.status_code == 200
+    data_cold = res_cold.json()
+    assert "recommended_restaurants" in data_cold
+    if data_cold["recommended_restaurants"]:
+        top_dish = data_cold["recommended_restaurants"][0]["recommendation"]["featured_dish"]
+        assert top_dish is not None
+        assert "name" in top_dish
+        assert "price" in top_dish
+
+

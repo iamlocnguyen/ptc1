@@ -19,6 +19,7 @@ from server.app.models.seed_meta import SeedMeta
 from server.app.models.notification import Notification
 from server.app.models.hub_preset import PrecomputedHubRestaurant
 from server.app.models.restaurant_report import RestaurantReport
+from server.app.models.context_rule import ContextRule
 
 __all__ = [
     "User",
@@ -41,4 +42,5 @@ __all__ = [
     "SeedMeta",
     "Notification",
     "PrecomputedHubRestaurant",
+    "ContextRule",
 ]
