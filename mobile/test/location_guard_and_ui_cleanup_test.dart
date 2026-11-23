@@ -337,7 +337,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Đăng nhập 1 chạm (user@example.com)'), findsOneWidget);
+      // Không còn nút đăng nhập 1 chạm
+      expect(find.text('Đăng nhập 1 chạm (user@example.com)'), findsNothing);
       expect(find.textContaining('⚡'), findsNothing);
       expect(find.text('Lợi ích khi đăng nhập thành viên'), findsNothing);
 

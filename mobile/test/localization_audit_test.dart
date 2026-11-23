@@ -113,6 +113,13 @@ void main() {
     });
 
     testWidgets('6. RestaurantDetailScreen hiển thị tên quán tiếng Việt và mô tả tiếng Anh khi bật English', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       AppLanguage.instance.setLocale(const Locale('en'));
 
       await tester.pumpWidget(
@@ -131,11 +138,7 @@ void main() {
       // Tên món ăn hiển thị bằng tiếng Anh (ở Tab thực đơn index 0)
       expect(find.text('Wok-tossed Rare Beef Pho'), findsOneWidget);
 
-      // Chuyển sang Tab Thông tin (Info tab) để kiểm tra mô tả quán tiếng Anh
-      await tester.tap(find.text(tr('info_tab')));
-      await tester.pumpAndSettle();
-
-      // Mô tả quán hiển thị bằng tiếng Anh
+      // Mô tả quán hiển thị bằng tiếng Anh (nằm ở header)
       expect(find.text('Traditional Vietnamese pho restaurant famous for stir-fried rare beef pho.'), findsOneWidget);
     });
   });

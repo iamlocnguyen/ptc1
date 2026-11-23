@@ -52,7 +52,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -368,13 +368,24 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           res.address ?? tr('hanoi_default'),
                           onTap: res.address != null && res.address!.isNotEmpty ? () => _onAddressTap(res.address) : null,
                         ),
+                        if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            res.displayDescription!,
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              color: const Color(0xFF475569),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                       ],
                     ),
                   ),
                 ),
 
-                // 3. TAB BAR: Thực đơn | Đánh giá | Thông tin
+                // 3. TAB BAR: Thực đơn | Đánh giá
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _SliverAppBarDelegate(
@@ -389,7 +400,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       tabs: [
                         Tab(text: tr('menu_tab')),
                         Tab(text: tr('reviews_tab')),
-                        Tab(text: tr('info_tab')),
                       ],
                     ),
                   ),
@@ -437,7 +447,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 childCount: _dishes.length,
                               ),
                             ),
-                ] else if (_tabController.index == 1) ...[
+                ] else ...[
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -456,39 +466,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             });
                           }
                         },
-                      ),
-                    ),
-                  ),
-                ] else ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(tr('detail_info'), style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 12),
-                          _buildInfoRow(
-                            Icons.place_rounded,
-                            res.address ?? tr('hanoi_default'),
-                            onTap: res.address != null && res.address!.isNotEmpty ? () => _onAddressTap(res.address) : null,
-                          ),
-                          const SizedBox(height: 8),
-                          _buildInfoRow(
-                            Icons.phone_rounded,
-                            res.phone ?? tr('phone_not_updated_long'),
-                            onTap: res.phone != null && res.phone!.isNotEmpty ? () => _onPhoneTap(res.phone) : null,
-                          ),
-                          const SizedBox(height: 8),
-                          _buildInfoRow(
-                            Icons.access_time_filled_rounded,
-                            trArgs('opening_hours_detail_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
-                          ),
-                          if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Text(res.displayDescription!, style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569), height: 1.4)),
-                          ],
-                        ],
                       ),
                     ),
                   ),

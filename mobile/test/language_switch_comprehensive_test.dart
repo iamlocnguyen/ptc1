@@ -278,7 +278,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Customer Sign In'), findsOneWidget);
-    expect(find.text('Demo accounts (1-tap sign in):'), findsOneWidget);
+    expect(find.text('Demo accounts (1-tap sign in):'), findsNothing);
     expect(find.text('Forgot password?'), findsOneWidget);
     _expectNoLeakedVietnameseUiText(tester);
 

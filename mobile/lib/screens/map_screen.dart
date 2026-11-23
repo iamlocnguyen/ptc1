@@ -1301,23 +1301,106 @@ class _MapScreenState extends State<MapScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(tr('radius_filter'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text('${_radiusKm.toStringAsFixed(0)} km', style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryGreen, fontSize: 16)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: kPrimaryGreen.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${_radiusKm.toStringAsFixed(0)} km',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryGreen, fontSize: 16),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Slider(
-                value: _radiusKm,
-                min: 1.0,
-                max: 20.0,
-                divisions: 19,
-                activeColor: Colors.deepOrange,
-                label: '${_radiusKm.toStringAsFixed(0)} km',
-                onChanged: (val) {
-                  setSheetState(() => _radiusKm = val);
-                  setState(() => _radiusKm = val);
-                },
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _radiusKm > 1.0
+                        ? () {
+                            final next = (_radiusKm - 1.0).clamp(1.0, 20.0);
+                            setSheetState(() => _radiusKm = next);
+                            setState(() => _radiusKm = next);
+                          }
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                    color: Colors.deepOrange,
+                    disabledColor: Colors.grey[300],
+                    iconSize: 30,
+                    tooltip: 'Giảm 1 km',
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: _radiusKm,
+                      min: 1.0,
+                      max: 20.0,
+                      divisions: 19,
+                      activeColor: Colors.deepOrange,
+                      label: '${_radiusKm.toStringAsFixed(0)} km',
+                      onChanged: (val) {
+                        setSheetState(() => _radiusKm = val);
+                        setState(() => _radiusKm = val);
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _radiusKm < 20.0
+                        ? () {
+                            final next = (_radiusKm + 1.0).clamp(1.0, 20.0);
+                            setSheetState(() => _radiusKm = next);
+                            setState(() => _radiusKm = next);
+                          }
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                    color: Colors.deepOrange,
+                    disabledColor: Colors.grey[300],
+                    iconSize: 30,
+                    tooltip: 'Tăng 1 km',
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              // Các mốc bán kính nhanh
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [1, 2, 3, 5, 10, 15, 20].map((km) {
+                    final isSelected = _radiusKm.round() == km;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InkWell(
+                        onTap: () {
+                          setSheetState(() => _radiusKm = km.toDouble());
+                          setState(() => _radiusKm = km.toDouble());
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isSelected ? Colors.deepOrange : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected ? Colors.deepOrange : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Text(
+                            '$km km',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected ? Colors.white : const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(

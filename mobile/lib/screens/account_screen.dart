@@ -927,37 +927,6 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: kPrimary,
-                        side: const BorderSide(color: kTealAccentBorder, width: 1.2),
-                        backgroundColor: kTealSoftBg,
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: () async {
-                        try {
-                          final res = await widget.api.loginUser('user@example.com', '123456');
-                          if (mounted) {
-                            widget.onLoginSuccess(res);
-                            _loadRoleData();
-                          }
-                        } catch (_) {
-                          if (mounted) _openAuthSheet(false);
-                        }
-                      },
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          tr('btn_quick_login_guest'),
-                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),

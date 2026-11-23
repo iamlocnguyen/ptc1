@@ -239,7 +239,6 @@ void main() {
     expect(find.text('Nhà hàng Phố Nướng'), findsOneWidget);
     expect(find.text('Thực đơn'), findsOneWidget);
     expect(find.text('Đánh giá'), findsOneWidget);
-    expect(find.text('Thông tin'), findsOneWidget);
     expect(find.text('Chỉ đường'), findsOneWidget);
   });
 
@@ -299,11 +298,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(AnimeEaterArt), findsOneWidget);
+    expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
     expect(find.text('Khách'), findsOneWidget);
     expect(find.text('Tìm quán gần bạn'), findsOneWidget);
     expect(find.text('Xem bản đồ & thực đơn'), findsOneWidget);
-    expect(find.text('Lưu tạm món yêu thích'), findsOneWidget);
+    expect(find.text('Lưu món yêu thích'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
   });
 }
