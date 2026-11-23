@@ -261,7 +261,7 @@ void main() {
     AppLanguage.instance.setLocale(const Locale('vi'));
   });
 
-  testWidgets('Kiểm thử khởi chạy Ptc1App và chuyển đổi 5 tab NavigationBar', (WidgetTester tester) async {
+  testWidgets('Kiểm thử khởi chạy Ptc1App và chuyển đổi 4 tab NavigationBar', (WidgetTester tester) async {
     final fakeApi = FakeApiService();
 
     // Khởi chạy ứng dụng với fake api
@@ -284,18 +284,22 @@ void main() {
     expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsWidgets);
 
-    // 4. Chuyển sang Tab "Đã lưu"
-    await tester.tap(find.text('Yêu thích'));
-    await tester.pumpAndSettle();
-    expect(find.text('Yêu thích'), findsWidgets);
-
-    // 5. Chuyển sang Tab "Cá nhân" (Chế độ Khách với giao diện mới)
+    // 4. Chuyển sang Tab "Cá nhân" (Chế độ Khách với giao diện mới)
     await tester.tap(find.text('Cá nhân'));
     await tester.pumpAndSettle();
     expect(find.text('Chào bạn!'), findsOneWidget);
     expect(find.text('Bạn đang trải nghiệm với tư cách Khách'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
     expect(find.text('Tìm quán gần bạn'), findsOneWidget);
+
+    // Mở tính năng Yêu thích từ bên trong Tab Cá nhân
+    expect(find.text('Danh sách yêu thích'), findsOneWidget);
+    await tester.tap(find.text('Danh sách yêu thích'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yêu thích'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(find.text('Quyền truy cập vị trí'), findsOneWidget);
@@ -906,11 +910,10 @@ void main() {
     await tester.pumpWidget(Ptc1App(apiService: fakeApi));
     await tester.pumpAndSettle();
 
-    // 1. Mặc định 5 tab thanh điều hướng là Tiếng Việt
+    // 1. Mặc định 4 tab thanh điều hướng là Tiếng Việt
     expect(find.text('Trang chủ'), findsOneWidget);
     expect(find.text('Khám phá'), findsOneWidget);
     expect(find.text('Bản đồ'), findsOneWidget);
-    expect(find.text('Yêu thích'), findsOneWidget);
     expect(find.text('Cá nhân'), findsOneWidget);
 
     // 2. Di chuyển sang tab Cá nhân
@@ -941,7 +944,6 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Explore'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
-    expect(find.text('Favourites'), findsOneWidget);
     expect(find.text('Account'), findsWidgets);
 
     // 8. Chạm lại vào Language để đổi ngược lại Tiếng Việt

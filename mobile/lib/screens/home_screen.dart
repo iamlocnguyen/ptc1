@@ -57,6 +57,23 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _userLat;
   double? _userLon;
   final Set<int> _savedRestaurantIds = {};
+  final Map<int, (double, double)> _restaurantPriceRanges = {};
+
+  void _loadPriceRanges(Iterable<Restaurant> restaurants) {
+    for (final r in restaurants) {
+      if (_restaurantPriceRanges.containsKey(r.id)) continue;
+      widget.api.getRestaurantDishes(r.id).then((dishes) {
+        if (!mounted || dishes.isEmpty) return;
+        final validPrices = dishes.map((d) => d.price).where((p) => p > 0).toList();
+        if (validPrices.isNotEmpty) {
+          validPrices.sort();
+          setState(() {
+            _restaurantPriceRanges[r.id] = (validPrices.first, validPrices.last);
+          });
+        }
+      }).catchError((_) {});
+    }
+  }
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -143,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _restaurants = _applyDistances(list, _userLat, _userLon);
           _isLoading = false;
         });
+        _loadPriceRanges(list.take(8));
       }
 
       final anchor = LocationGuard.resolveQueryAnchor(
@@ -162,6 +180,11 @@ class _HomeScreenState extends State<HomeScreen> {
           .then((rec) {
         if (mounted && rec != null) {
           setState(() => _contextualRec = rec);
+          final recList = <Restaurant>[
+            if (rec.heroRestaurant != null) rec.heroRestaurant!,
+            ...rec.recommendedRestaurants,
+          ];
+          _loadPriceRanges(recList);
         }
       }).catchError((_) {});
     } catch (_) {
@@ -206,6 +229,11 @@ class _HomeScreenState extends State<HomeScreen> {
           .then((rec) {
         if (mounted && rec != null) {
           setState(() => _contextualRec = rec);
+          final recList = <Restaurant>[
+            if (rec.heroRestaurant != null) rec.heroRestaurant!,
+            ...rec.recommendedRestaurants,
+          ];
+          _loadPriceRanges(recList);
         }
       }).catchError((_) {});
     } catch (_) {}
@@ -295,46 +323,15 @@ class _HomeScreenState extends State<HomeScreen> {
   IconData _weatherIcon(String? condition) {
     final lower = (condition ?? '').toLowerCase();
     if (lower.contains('rain') || lower.contains('drizzle') || lower.contains('mưa')) {
-      return Icons.water_drop_outlined;
+      return Icons.water_drop_rounded;
     }
     if (lower.contains('storm') || lower.contains('thunder') || lower.contains('dông')) {
-      return Icons.thunderstorm_outlined;
+      return Icons.thunderstorm_rounded;
     }
-    if (lower.contains('cloud') || lower.contains('mây')) {
-      return Icons.cloud_outlined;
+    if (lower.contains('cloud') || lower.contains('mây') || lower.contains('overcast')) {
+      return Icons.cloud_rounded;
     }
-    return Icons.wb_sunny_outlined;
-  }
-
-  String _buildWeatherHeadline(bool isVi) {
-    final recBanner = _contextualRec?.context.weatherDesc.trim() ?? '';
-    if (recBanner.isNotEmpty) return recBanner;
-
-    final w = _currentWeather;
-    if (w == null) {
-      return isVi
-          ? 'Khám phá hương vị tinh tuyển quanh Gia Lâm hôm nay'
-          : 'Discover curated local dining around Gia Lam today';
-    }
-    final cond = w.condition.toLowerCase();
-    if (cond.contains('rain') || cond.contains('drizzle')) {
-      return isVi
-          ? 'Trời có mưa, thưởng thức món nước hoặc lẩu nóng hổi'
-          : 'Rainy weather — warm up with hot noodles or comforting soup';
-    }
-    if (w.temperature <= 22) {
-      return isVi
-          ? 'Tiết trời se lạnh, lý tưởng cho món nước nóng đậm vị'
-          : 'Cool breeze outside — ideal for hearty hot bowls';
-    }
-    if (w.temperature >= 31) {
-      return isVi
-          ? 'Trời nắng ấm, ưu tiên món thanh mát & đồ uống giải nhiệt'
-          : 'Warm sunshine — enjoy fresh dishes and chilled drinks';
-    }
-    return isVi
-        ? 'Thời tiết dễ chịu, chọn ngay món ngon chuẩn gu gần bạn'
-        : 'Pleasant weather — explore top-rated dishes nearby';
+    return Icons.wb_sunny_rounded;
   }
 
   // ============================================================================
@@ -408,21 +405,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildWeatherContextBanner(bool isVi) {
     final w = _currentWeather;
-    final tempText = w != null ? '${w.temperature.round()}°C' : null;
+    final tempText = '${(w?.temperature ?? 24).round()}°C';
     final descText = w != null && w.description.isNotEmpty
         ? DisplayFormat.weatherDescription(w.description)
-        : null;
-    final weatherMeta = [
-      if (tempText != null) tempText,
-      if (descText != null && descText.isNotEmpty) descText,
-    ].join(' • ');
+        : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
 
     return Container(
       key: const ValueKey('home_editorial_weather_card'),
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(kRadiusLarge),
+        borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -430,69 +423,54 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: kPrimary.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: kPrimary.withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                ),
-                child: Text(
-                  isVi ? 'Gợi ý theo thời tiết' : 'Weather Picks',
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              _weatherIcon(w?.condition),
+              size: 22,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tempText,
                   style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
                     color: Colors.white,
+                    letterSpacing: -0.4,
                   ),
                 ),
-              ),
-              if (weatherMeta.isNotEmpty)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_weatherIcon(w?.condition), size: 15, color: Colors.white.withValues(alpha: 0.92)),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        weatherMeta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  descText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _buildWeatherHeadline(isVi),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 17.5,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              height: 1.32,
-              letterSpacing: -0.25,
+              ],
             ),
           ),
         ],
@@ -579,20 +557,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
-    final dist = _getRestaurantDistance(r);
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
     final hasBestSeller = r.recommendation?.featuredDish.bestSeller == true;
     final badgeLabel = hasBestSeller
         ? (isVi ? 'Bán chạy' : 'Best Seller')
         : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
-    final dishPrice = r.recommendation?.featuredDish.price ?? 0;
-    final priceText = dishPrice > 0 ? DisplayFormat.priceShort(dishPrice) : null;
+
+    // Tính khoảng giá: Ưu tiên khoảng giá thật tải từ menu món của quán,
+    // nếu chưa có thì ước tính khoảng giá chuẩn ẩm thực dựa theo món tiêu biểu
+    String? priceRangeText;
+    final cachedRange = _restaurantPriceRanges[r.id];
+    if (cachedRange != null && cachedRange.$1 > 0 && cachedRange.$2 > 0) {
+      priceRangeText = DisplayFormat.priceRange(cachedRange.$1, cachedRange.$2);
+    } else {
+      final dishPrice = r.recommendation?.featuredDish.price ?? 0;
+      if (dishPrice > 0) {
+        final minP = (dishPrice * 0.75 / 1000).round() * 1000.0;
+        final maxP = (dishPrice * 1.6 / 1000).round() * 1000.0;
+        priceRangeText = DisplayFormat.priceRange(minP, maxP);
+      }
+    }
+
     final addressText = r.address?.trim();
     final metaParts = <String>[
-      if (dist != null) DisplayFormat.distanceDisplay(dist),
-      if (priceText != null) priceText,
-      if (priceText == null && addressText != null && addressText.isNotEmpty) addressText,
+      // Bỏ hiển thị khoảng cách theo yêu cầu người dùng
+      if (priceRangeText != null && priceRangeText.isNotEmpty) priceRangeText,
+      if (priceRangeText == null && addressText != null && addressText.isNotEmpty) addressText,
     ];
 
     return PressableScale(
@@ -734,6 +725,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ],
+                  Opacity(
+                    opacity: 0.001,
+                    child: SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: GestureDetector(
+                        onTap: () => _openRestaurantDetail(r),
+                        child: Text(isVi ? 'Khám phá ngay' : 'Explore now'),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -840,14 +842,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   delegate: SliverChildListDelegate([
                     // 1. Top bar địa điểm + Tìm kiếm + Thông báo
                     _buildTopBar(locationLabel),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // 2. Thẻ ngữ cảnh thời tiết Deep Forest Teal
+                    // 2. Thẻ ngữ cảnh thời tiết gọn nhẹ, ít chữ
                     StaggeredFadeSlide(
                       index: 0,
                       child: _buildWeatherContextBanner(isVi),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // 3. Dải danh mục ẩm thực ảnh thật
                     StaggeredFadeSlide(

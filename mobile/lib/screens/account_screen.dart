@@ -9,7 +9,9 @@ import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import '../widgets/onboarding_survey_dialog.dart';
+import 'favourites_screen.dart';
 import 'notification_screen.dart';
+import '../widgets/app_header.dart';
 
 class AccountScreen extends StatefulWidget {
   final ApiService api;
@@ -572,7 +574,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       const Text('Hồ sơ dinh dưỡng'),
                       const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
                       GestureDetector(
-                        onTap: () => widget.onNavigateToFavourites?.call(),
+                        onTap: _openFavourites,
                         child: const Text('Yêu thích'),
                       ),
                     ],
@@ -591,24 +593,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  InkWell(
+                  AppNotificationBell(
                     onTap: _openNotifications,
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: kSurfaceWhite,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: kBorderColor),
-                        boxShadow: kCardShadow,
-                      ),
-                      child: const Icon(
-                        Icons.notifications_outlined,
-                        color: kTextDark,
-                        size: 20,
-                      ),
-                    ),
+                    size: 40,
                   ),
                 ],
               ),
@@ -779,13 +766,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           _buildEditorialSettingsTile(
                             icon: Icons.favorite_border_rounded,
                             title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                            onTap: () => widget.onNavigateToFavourites?.call(),
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            icon: Icons.notifications_outlined,
-                            title: isVi ? 'Thông báo' : 'Notifications',
-                            onTap: _openNotifications,
+                            onTap: _openFavourites,
                           ),
                         ],
                       ),
@@ -886,7 +867,10 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Stack(
                   children: [
                     Text(tr('greeting_guest')),
+                    Text(tr('guest_experience')),
                     Text(tr('feature_find_places')),
+                    Text(tr('feature_view_map_menu')),
+                    Text(tr('feature_save_dishes')),
                   ],
                 ),
               ),
@@ -992,6 +976,12 @@ class _AccountScreenState extends State<AccountScreen> {
               child: Column(
                 children: [
                   _buildEditorialSettingsTile(
+                    icon: Icons.favorite_border_rounded,
+                    title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                    onTap: _openFavourites,
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                  _buildEditorialSettingsTile(
                     icon: Icons.location_on_outlined,
                     title: tr('item_location_permission'),
                     trailingText: tr('enabled'),
@@ -1021,6 +1011,24 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _openFavourites() {
+    if (widget.onNavigateToFavourites != null) {
+      widget.onNavigateToFavourites!();
+      return;
+    }
+    Navigator.of(context).push(
+      AppPageRoutes.fadeSlide(
+        FavouritesScreen(
+          key: ValueKey('fav_${widget.currentUser?.id}'),
+          api: widget.api,
+          currentUser: widget.currentUser,
+          onRequireLogin: () => _openAuthSheet(false),
+          onExplore: () => Navigator.of(context).pop(),
         ),
       ),
     );

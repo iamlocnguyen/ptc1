@@ -107,6 +107,35 @@ class DisplayFormat {
     );
     return '$formatted VND';
   }
+
+  /// Format khoảng giá từ bao nhiêu đến bao nhiêu (ví dụ: '30.000đ - 65.000đ' ở VI, '30,000 - 65,000 VND' ở EN)
+  static String priceRange(double min, double max) {
+    if (min <= 0 && max <= 0) return '';
+    if (min <= 0) return priceShort(max);
+    if (max <= 0 || (min - max).abs() < 1) return priceShort(min);
+    final minVal = min.round();
+    final maxVal = max.round();
+    if (AppLanguage.instance.isVietnamese) {
+      final fMin = minVal.toString().replaceAllMapped(
+        RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]}.',
+      );
+      final fMax = maxVal.toString().replaceAllMapped(
+        RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+        (m) => '${m[1]}.',
+      );
+      return '$fMin\u0111 - $fMax\u0111';
+    }
+    final fMin = minVal.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    final fMax = maxVal.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return '$fMin - $fMax VND';
+  }
   /// Format điểm đánh giá: null, NaN/Inf, <= 0 hoặc > 5 trả về null để UI không hiển thị số ảo.
   static String? rating(double? r) {
     if (r == null || !r.isFinite || r <= 0 || r > 5.0) return null;

@@ -152,7 +152,6 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Explore'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
-    expect(find.text('Favourites'), findsOneWidget);
     expect(find.text('Account'), findsWidgets);
 
     // 4. HomeScreen nội dung đã chuyển sang English
@@ -173,17 +172,8 @@ void main() {
     expect(find.text('Body & Calorie Match'), findsOneWidget);
     _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
 
-    // 6. Chuyển sang Tab Favourites
-    await tester.tap(find.text('Favourites'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('My Favourites'), findsOneWidget);
-    expect(find.text('Dishes'), findsOneWidget);
-    expect(find.text('Restaurants'), findsOneWidget);
-    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
-
-    // 7. Chuyển sang Tab Account
-    await tester.tap(find.text('Account'));
+    // 6. Chuyển sang Tab Account
+    await tester.tap(find.text('Account').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Guest User'), findsOneWidget);
@@ -196,6 +186,18 @@ void main() {
     expect(find.text('Log in / Sign up'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsNothing);
     _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
+
+    // 7. Mở tính năng Favourites bên trong Tab Account
+    expect(find.text('Saved Favourites'), findsOneWidget);
+    await tester.tap(find.text('Saved Favourites'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Favourites'), findsOneWidget);
+    expect(find.text('Dishes'), findsOneWidget);
+    expect(find.text('Restaurants'), findsOneWidget);
+    _expectNoLeakedVietnameseUiText(tester, allowProperNouns: {'Pho Ha Noi', 'Gia Lam, Ha Noi'});
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
 
     // 8. Chuyển lại về Tiếng Việt
     AppLanguage.instance.setLocale(const Locale('vi'));

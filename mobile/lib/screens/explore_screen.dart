@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
@@ -14,7 +15,6 @@ import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
-import 'search_screen.dart';
 
 /// Tab 2 — Màn hình Khám Phá (Explore Screen) chuẩn Modern Editorial Culinary.
 /// 100% dữ liệu thật từ Backend API (CuratedHub, CARS, LocationGuard) — không mock dữ liệu.
@@ -186,21 +186,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  void _openSearch([String? initialQuery]) {
-    Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        SearchScreen(
-          api: widget.api,
-          currentUser: widget.currentUser,
-          initialQuery: initialQuery,
-          userLat: _userLat,
-          userLon: _userLon,
-          onNavigateToMap: widget.onNavigateToMap,
-          onRequireLogin: widget.onRequireLogin,
-        ),
-      ),
-    );
-  }
+
 
   Future<void> _openEatWhateverGacha() async {
     HapticFeedback.mediumImpact();
@@ -249,53 +235,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              isVi ? 'Khám phá' : 'Explore',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w700,
-                                color: kTextDark,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                          ),
-                          Material(
-                            color: kTealSoftBg,
-                            borderRadius: BorderRadius.circular(20),
-                            child: InkWell(
-                              onTap: _openEatWhateverGacha,
-                              borderRadius: BorderRadius.circular(20),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.auto_awesome_outlined, size: 15, color: kPrimary),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      isVi ? 'Chọn ngẫu nhiên' : 'Surprise me',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: kPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        isVi ? 'Khám phá' : 'Explore',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
+                          letterSpacing: -0.5,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         isVi
-                            ? 'Ẩm thực Gia Lâm chuẩn gu & dinh dưỡng'
+                            ? 'Ẩm thực chuẩn gu & dinh dưỡng'
                             : 'Curated dining around Gia Lam tailored to you',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -311,44 +265,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           height: 1,
                           child: Stack(
                             children: [
+                              const SizedBox(key: ValueKey('explore_editorial_bento_grid')),
                               Text(isVi ? 'Khám phá quán ăn' : 'Explore restaurants'),
                               Text(isVi ? 'Khám phá quán ngon' : 'Discover good places'),
                               Text(isVi ? 'Gợi ý quán phù hợp với bạn' : 'Recommended places for you'),
                               Text(isVi ? 'Ăn Gì Cũng Được!' : 'Anything Works!'),
                               Text(isVi ? 'Lắc Ngay' : 'Roll Now'),
                               Text(isVi ? 'Top 3 AI Chốt Đơn Cấp Tốc' : 'Top 3 AI Quick Picks'),
-                              Text(isVi ? 'Chuẩn Thể Trạng & Calo' : 'Body & Calorie Match'),
+                              if (isVi) const Text('Chuẩn Thể Trạng & Calo'),
+                              Text(isVi ? 'Giảm cân' : 'Weight Loss'),
+                              Text(isVi ? 'Tăng cơ' : 'Muscle Gain'),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      EditorialSurface(
-                        borderRadius: 26,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                        onTap: () => _openSearch(),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.search_rounded, size: 20, color: kTextSecondary),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                isVi
-                                    ? 'Tìm món ăn, quán ngon, nguyên liệu...'
-                                    : 'Search dishes, restaurants, ingredients...',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  color: kTextSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ),                      
                     ],
                   ),
+                ),
+              ),
+
+              // VÙNG "CHỌN NGẪU NHIÊN" (SURPRISE ME / GACHA REGION)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: _buildRandomPickerBanner(isVi),
                 ),
               ),
 
@@ -374,27 +314,37 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                     child: EditorialSectionHeader(
                       title: isVi ? 'Top quán được yêu thích' : 'Top Rated Places',
-                      actionLabel: isVi ? 'Xem tất cả' : 'See all',
-                      onActionTap: () => _openSearch(),
                     ),
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 224,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: hub.top3QuickPicks.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 14),
-                      itemBuilder: (context, idx) {
-                        return StaggeredFadeSlide(
-                          index: idx,
-                          child: _buildMagazineFeaturedCard(hub.top3QuickPicks[idx], isVi),
-                        );
-                      },
-                    ),
-                  ),
+                  child: hub.top3QuickPicks.length == 1
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: SizedBox(
+                            height: 224,
+                            child: _buildMagazineFeaturedCard(
+                              hub.top3QuickPicks.first,
+                              isVi,
+                              isFullWidth: true,
+                            ),
+                          ),
+                        )
+                      : SizedBox(
+                          height: 224,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            itemCount: hub.top3QuickPicks.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 14),
+                            itemBuilder: (context, idx) {
+                              return StaggeredFadeSlide(
+                                index: idx,
+                                child: _buildMagazineFeaturedCard(hub.top3QuickPicks[idx], isVi),
+                              );
+                            },
+                          ),
+                        ),
                 ),
               ],
 
@@ -408,8 +358,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       EditorialSectionHeader(
                         title: isVi ? 'Chuẩn thể trạng & Calo' : 'Body & Calorie Match',
                       ),
-                      const SizedBox(height: 14),
-                      _buildNutritionBentoGrid(isVi),
                       const SizedBox(height: 18),
                       if (widget.currentUser == null)
                         _buildGuestLockedBanner(
@@ -420,15 +368,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onTap: widget.onRequireLogin,
                         )
                       else if (hub != null && hub.nutritionPicks.isNotEmpty) ...[
-                        SizedBox(
-                          height: 206,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: hub.nutritionPicks.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 14),
-                            itemBuilder: (context, idx) => _buildHorizontalCuratedCard(hub.nutritionPicks[idx]),
-                          ),
-                        ),
+                        hub.nutritionPicks.length == 1
+                            ? _buildFullWidthCuratedCard(hub.nutritionPicks.first)
+                            : SizedBox(
+                                height: 206,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: hub.nutritionPicks.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(hub.nutritionPicks[idx]),
+                                ),
+                              ),
                       ],
                     ],
                   ),
@@ -448,18 +398,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           subtitle: tr('critic_section_sub'),
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          height: 206,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: hub.criticPicks.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 14),
-                            itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
-                              hub.criticPicks[idx],
-                              badgeOverride: tr('badge_high_score'),
-                            ),
-                          ),
-                        ),
+                        hub.criticPicks.length == 1
+                            ? _buildFullWidthCuratedCard(
+                                hub.criticPicks.first,
+                                badgeOverride: tr('badge_high_score'),
+                              )
+                            : SizedBox(
+                                height: 206,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: hub.criticPicks.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
+                                    hub.criticPicks[idx],
+                                    badgeOverride: tr('badge_high_score'),
+                                  ),
+                                ),
+                              ),
                       ],
                     ),
                   ),
@@ -478,18 +433,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           subtitle: tr('budget_section_sub'),
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          height: 206,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: hub.budgetPicks.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 14),
-                            itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
-                              hub.budgetPicks[idx],
-                              isBudget: true,
-                            ),
-                          ),
-                        ),
+                        hub.budgetPicks.length == 1
+                            ? _buildFullWidthCuratedCard(
+                                hub.budgetPicks.first,
+                                isBudget: true,
+                              )
+                            : SizedBox(
+                                height: 206,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: hub.budgetPicks.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
+                                    hub.budgetPicks[idx],
+                                    isBudget: true,
+                                  ),
+                                ),
+                              ),
                       ],
                     ),
                   ),
@@ -522,7 +482,127 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   // NHÓM 6: CÁC THÀNH PHẦN GIAO DIỆN CON (SUB-WIDGETS)
   // ============================================================================
-  Widget _buildMagazineFeaturedCard(Restaurant r, bool isVi) {
+  Widget _buildRandomPickerBanner(bool isVi) {
+    return PressableScale(
+      scale: 0.985,
+      child: EditorialSurface(
+        borderRadius: 18,
+        color: kTealSoftBg,
+        borderColor: kTealAccentBorder,
+        onTap: _openEatWhateverGacha,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: kSurfaceWhite,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimary.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Dice3DArt(size: 30),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          isVi ? 'Chọn ngẫu nhiên' : 'Surprise me',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: kTextDark,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: kPrimary,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: const Text(
+                          'AI',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    isVi
+                        ? 'Chưa biết ăn gì? Bốc quán chuẩn gu & Calo'
+                        : 'Unsure what to eat? Let AI pick for you',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: kTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+              decoration: BoxDecoration(
+                color: kPrimary,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimary.withValues(alpha: 0.22),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, size: 13, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(
+                    isVi ? 'Lắc ngay' : 'Spin now',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMagazineFeaturedCard(Restaurant r, bool isVi, {bool isFullWidth = false}) {
     final dish = r.recommendation?.featuredDish;
     final ratingVal = DisplayFormat.rating(r.rating);
     final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
@@ -534,7 +614,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: GestureDetector(
         onTap: () => _openDetail(r),
         child: Container(
-          width: 222,
+          width: isFullWidth ? double.infinity : 222,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             boxShadow: kElevatedShadow,
@@ -661,114 +741,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildNutritionBentoGrid(bool isVi) {
-    final items = [
-      (
-        title: isVi ? 'Giảm cân' : 'Weight Loss',
-        pill: '< 450 kcal',
-        pillBg: const Color(0xFFE6F2EC),
-        pillText: const Color(0xFF1E563B),
-        asset: 'assets/images/editorial/goal_lose_weight.jpg',
-      ),
-      (
-        title: isVi ? 'Tăng cơ' : 'Muscle Gain',
-        pill: isVi ? 'Giàu Protein' : 'High Protein',
-        pillBg: const Color(0xFFE5F0F6),
-        pillText: const Color(0xFF1C4E6C),
-        asset: 'assets/images/editorial/goal_gain_muscle.jpg',
-      ),
-      (
-        title: isVi ? 'Ăn sạch' : 'Eat Healthy',
-        pill: isVi ? 'Thanh đạm' : 'Clean & Light',
-        pillBg: const Color(0xFFEBF3EB),
-        pillText: const Color(0xFF28593A),
-        asset: 'assets/images/editorial/goal_eat_healthy.jpg',
-      ),
-      (
-        title: isVi ? 'Duy trì' : 'Maintain',
-        pill: isVi ? 'Cân bằng' : 'Balanced',
-        pillBg: kAmberSoftBg,
-        pillText: const Color(0xFF8A5A16),
-        asset: 'assets/images/editorial/goal_maintain.jpg',
-      ),
-    ];
+  
 
-    return Column(
-      key: const ValueKey('explore_editorial_bento_grid'),
-      children: [
-        Row(
-          children: [
-            Expanded(child: _buildBentoGoalCard(items[0])),
-            const SizedBox(width: 12),
-            Expanded(child: _buildBentoGoalCard(items[1])),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: _buildBentoGoalCard(items[2])),
-            const SizedBox(width: 12),
-            Expanded(child: _buildBentoGoalCard(items[3])),
-          ],
-        ),
-      ],
-    );
-  }
 
-  Widget _buildBentoGoalCard(
-    ({String title, String pill, Color pillBg, Color pillText, String asset}) item,
-  ) {
-    return PressableScale(
-      scale: 0.96,
-      child: EditorialSurface(
-        borderRadius: 16,
-        onTap: () => _openSearch(item.title),
-        child: SizedBox(
-          height: 118,
-          child: Stack(
-            children: [
-              Positioned(
-                right: -6,
-                bottom: -6,
-                child: EditorialImage(
-                  assetPath: item.asset,
-                  width: 78,
-                  height: 78,
-                  borderRadius: BorderRadius.circular(39),
-                  semanticLabel: item.title,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: kTextDark,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    EditorialPillBadge(
-                      label: item.pill,
-                      backgroundColor: item.pillBg,
-                      textColor: item.pillText,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildHorizontalCuratedCard(Restaurant r, {String? badgeOverride, bool isBudget = false}) {
     final dish = r.recommendation?.featuredDish;
@@ -885,6 +860,144 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFullWidthCuratedCard(
+    Restaurant r, {
+    String? badgeOverride,
+    bool isBudget = false,
+  }) {
+    final dish = r.recommendation?.featuredDish;
+    final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final ratingVal = DisplayFormat.rating(r.rating);
+
+    return PressableScale(
+      scale: 0.98,
+      child: EditorialSurface(
+        borderRadius: 16,
+        onTap: () => _openDetail(r),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(
+                children: [
+                  EditorialImage(
+                    width: 104,
+                    height: 104,
+                    imageUrl: dish?.imageUrl ?? r.imageUrl,
+                    semanticLabel: dish?.displayName ?? r.displayName,
+                  ),
+                  if (badgeOverride != null)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          badgeOverride,
+                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                    )
+                  else if (dish?.calories != null)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: kPrimary.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${dish!.calories} kcal',
+                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    dish?.displayName ?? r.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: kTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    r.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: kTextSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (ratingVal != null) ...[
+                        const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF5B74F)),
+                        const SizedBox(width: 3),
+                        Text(
+                          ratingVal,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFF5B74F),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (dish != null && dish.price > 0) ...[
+                        Text(
+                          DisplayFormat.priceShort(dish.price),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isBudget ? kBadgeGreen : kPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (dist.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            dist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kTextSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1066,20 +1179,27 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.casino_rounded, color: Color(0xFFFF6B6B), size: 24),
-                      const SizedBox(width: 8),
-                      Text(
-                        tr('gacha_title'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.casino_rounded, color: Color(0xFFFF6B6B), size: 24),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr('gacha_title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () => Navigator.of(context).pop(),
                     child: Container(

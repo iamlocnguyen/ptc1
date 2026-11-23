@@ -1585,7 +1585,7 @@ class _UserAvatarPainter extends CustomPainter {
     canvas.drawPath(rightTuft, tuftPaint);
 
     // 3. Hai tai nhỏ xinh ở hai bên
-    final skinTone = const Color(0xFFFFE0CA);
+    const skinTone = Color(0xFFFFE0CA);
     final earPaint = Paint()..color = skinTone;
     final earShadow = Paint()..color = const Color(0xFFFCA5A5).withValues(alpha: 0.45);
     canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.22, h * 0.54), width: w * 0.11, height: h * 0.14), earPaint);
@@ -1596,7 +1596,6 @@ class _UserAvatarPainter extends CustomPainter {
     // 4. Áo Hoodie màu xanh ngọc/rừng đậm (Green Hoodie) & dây áo
     final hoodieDark = Paint()..color = const Color(0xFF14532D);
     final hoodieMain = Paint()..color = const Color(0xFF166534);
-    final hoodieLight = Paint()..color = const Color(0xFF15803D);
 
     // Thân áo hoodie
     final hoodieBody = Path()

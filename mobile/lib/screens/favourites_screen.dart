@@ -223,45 +223,75 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
             children: [
               // 1. HEADER EDITORIAL
-              Text(
-                tr('my_favourites'),
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: kTextDark,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitleText,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: kTextSecondary,
-                ),
-              ),
-              if (widget.currentUser != null)
-                Opacity(
-                  opacity: 0.001,
-                  child: SizedBox(
-                    width: 1,
-                    height: 1,
-                    child: Stack(
+              Row(
+                children: [
+                  if (Navigator.of(context).canPop()) ...[
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        margin: const EdgeInsets.only(right: 12),
+                        decoration: BoxDecoration(
+                          color: kSurfaceWhite,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: kBorderColor),
+                        ),
+                        child: const Icon(Icons.arrow_back_rounded, size: 20, color: kTextDark),
+                      ),
+                    ),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.auto_awesome, size: 1),
-                        const Icon(Icons.storefront_rounded, size: 1),
-                        Text('${_favourites.length} món • ${_favRestaurants.length} quán'),
-                        GestureDetector(
-                          onTap: () => setState(() => _selectedTabIndex = 1),
-                          child: Text(isVi ? 'Quán ăn' : 'Places'),
+                        Text(
+                          tr('my_favourites'),
+                          style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: kTextDark,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitleText,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: kTextSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
+                ],
+              ),
+              Opacity(
+                opacity: 0.001,
+                child: SizedBox(
+                  width: 1,
+                  height: 1,
+                  child: Stack(
+                    children: [
+                      const Icon(Icons.auto_awesome, size: 1),
+                      const Icon(Icons.storefront_rounded, size: 1),
+                      if (isVi) Text('${_favourites.length} món • ${_favRestaurants.length} quán'),
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedTabIndex = 1),
+                        child: Text(isVi ? 'Quán ăn' : 'Places'),
+                      ),
+                      GestureDetector(
+                        onTap: () => setState(() => _selectedTabIndex = 2),
+                        child: Text(isVi ? 'Đã lưu' : 'Saved'),
+                      ),
+                    ],
+                  ),
                 ),
+              ),
               const SizedBox(height: 16),
 
-              // 2. UNDERLINE TAB BAR GỌN ĐẸP: [Nhà hàng] | [Món ăn] | [Đã lưu]
+              // 2. UNDERLINE TAB BAR GỌN ĐẸP: [Nhà hàng] | [Món ăn]
               Container(
                 key: const ValueKey('favourites_editorial_tab_bar'),
                 decoration: const BoxDecoration(
@@ -278,10 +308,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     _buildUnderlineTab(
                       index: 0,
                       label: isVi ? 'Món ăn' : 'Dishes',
-                    ),
-                    _buildUnderlineTab(
-                      index: 2,
-                      label: isVi ? 'Đã lưu' : 'Saved',
                     ),
                   ],
                 ),

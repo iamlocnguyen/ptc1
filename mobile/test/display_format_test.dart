@@ -122,5 +122,15 @@ void main() {
       expect(DisplayFormat.searchTagLabel('Custom Query'), 'Custom Query');
       expect(trArgs('search_found_other', {'n': 5}), 'Found 5 matching results');
     });
+
+    test('priceRange định dạng khoảng giá min - max chuẩn Việt và Anh', () {
+      expect(DisplayFormat.priceRange(35000, 70000), '35.000đ - 70.000đ');
+      expect(DisplayFormat.priceRange(45000, 45000), '45.000đ');
+      expect(DisplayFormat.priceRange(0, 50000), '50.000đ');
+
+      addTearDown(() => AppLanguage.instance.setLocale(const Locale('vi')));
+      AppLanguage.instance.setLocale(const Locale('en'));
+      expect(DisplayFormat.priceRange(35000, 70000), '35,000 - 70,000 VND');
+    });
   });
 }

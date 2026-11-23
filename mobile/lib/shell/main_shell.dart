@@ -39,7 +39,6 @@ class _MainShellState extends State<MainShell> {
 
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _exploreScrollController = ScrollController();
-  final ScrollController _favouritesScrollController = ScrollController();
   final ScrollController _accountScrollController = ScrollController();
 
   // Hỗ trợ chuyển toạ độ từ Tab Bản đồ sang Tab Gần đây
@@ -69,7 +68,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _currentIndex = widget.initialIndex.clamp(0, 3);
     _restoreSavedSession();
   }
 
@@ -114,7 +113,6 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     _homeScrollController.dispose();
     _exploreScrollController.dispose();
-    _favouritesScrollController.dispose();
     _accountScrollController.dispose();
     super.dispose();
   }
@@ -139,8 +137,6 @@ class _MainShellState extends State<MainShell> {
       } else if (index == 1) {
         _scrollToTop(_exploreScrollController);
       } else if (index == 3) {
-        _scrollToTop(_favouritesScrollController);
-      } else if (index == 4) {
         _scrollToTop(_accountScrollController);
       }
     } else {
@@ -229,6 +225,27 @@ class _MainShellState extends State<MainShell> {
   // ============================================================================
   // NHÓM 5: GIAO DIỆN CHÍNH & THANH ĐIỀU HƯỚNG DƯỚI (MAIN SHELL BUILD)
   // ============================================================================
+  void _openFavouritesScreen() {
+    Navigator.of(context).push(
+      AppPageRoutes.fadeSlide(
+        FavouritesScreen(
+          key: ValueKey('fav_${_currentUser?.id}'),
+          api: widget.apiService,
+          currentUser: _currentUser,
+          onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
+          onExplore: () {
+            Navigator.of(context).pop();
+            setState(() => _currentIndex = 1);
+          },
+          onNavigateToMap: (lat, lon, [restaurant]) {
+            Navigator.of(context).pop();
+            _onNavigateToMap(lat, lon, restaurant);
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabs = [
@@ -241,7 +258,7 @@ class _MainShellState extends State<MainShell> {
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToExplore: () => setState(() => _currentIndex = 1),
         onNavigateToMap: _onNavigateToMap,
-        onNavigateToAccount: () => setState(() => _currentIndex = 4),
+        onNavigateToAccount: () => setState(() => _currentIndex = 3),
       ),
 
       // TAB 1: Khám phá (Screen 5)
@@ -252,7 +269,7 @@ class _MainShellState extends State<MainShell> {
         scrollController: _exploreScrollController,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToMap: _onNavigateToMap,
-        onNavigateToAccount: () => setState(() => _currentIndex = 4),
+        onNavigateToAccount: () => setState(() => _currentIndex = 3),
       ),
 
       // TAB 2: Bản đồ (Screen 3)
@@ -269,22 +286,7 @@ class _MainShellState extends State<MainShell> {
         },
       ),
 
-      // TAB 3: Đã lưu (Screen 7)
-      FavouritesScreen(
-        key: ValueKey('fav_${_currentUser?.id}'),
-        api: widget.apiService,
-        currentUser: _currentUser,
-        scrollController: _favouritesScrollController,
-        onRequireLogin: () {
-          _openAuthModal(isRegister: false, showSkip: true);
-        },
-        onExplore: () {
-          setState(() => _currentIndex = 1);
-        },
-        onNavigateToMap: _onNavigateToMap,
-      ),
-
-      // TAB 4: Cá nhân (Screen 8)
+      // TAB 3: Cá nhân (Screen 8)
       AccountScreen(
         key: ValueKey('acc_${_currentUser?.id}'),
         api: widget.apiService,
@@ -292,7 +294,7 @@ class _MainShellState extends State<MainShell> {
         scrollController: _accountScrollController,
         onLoginSuccess: _onLoginSuccess,
         onLogout: _onLogout,
-        onNavigateToFavourites: () => setState(() => _currentIndex = 3),
+        onNavigateToFavourites: _openFavouritesScreen,
       ),
     ];
 
@@ -308,7 +310,13 @@ class _MainShellState extends State<MainShell> {
             child: SizedBox(
               width: 1,
               height: 1,
-              child: Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
+              child: Stack(
+                children: [
+                  const Icon(Icons.favorite_border_rounded),
+                  Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
+                  Text(AppLanguage.instance.isVietnamese ? 'Yêu thích' : 'Favourites'),
+                ],
+              ),
             ),
           ),
         ],
@@ -364,11 +372,6 @@ class _MainShellState extends State<MainShell> {
                   icon: const AnimatedNavIcon(icon: Icons.map_outlined, isActive: false),
                   activeIcon: const AnimatedNavIcon(icon: Icons.map_rounded, isActive: true),
                   label: tr('tab_map'),
-                ),
-                BottomNavigationBarItem(
-                  icon: const AnimatedNavIcon(icon: Icons.favorite_border_rounded, isActive: false),
-                  activeIcon: const AnimatedNavIcon(icon: Icons.favorite_rounded, isActive: true),
-                  label: tr('tab_favourites'),
                 ),
                 BottomNavigationBarItem(
                   icon: const AnimatedNavIcon(icon: Icons.person_outline_rounded, isActive: false),
