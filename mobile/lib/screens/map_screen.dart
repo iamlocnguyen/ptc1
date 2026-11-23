@@ -213,10 +213,12 @@ class _MapScreenState extends State<MapScreen> {
   );
 
   // Nguồn lát nền bản đồ chuẩn Google Maps (Đường phố & Vệ tinh có nhãn tiếng Việt) & dự phòng (Esri World Street Map)
+  // apistyle: s.t:2|p.v:off (ẩn toàn bộ POI: cơ quan, trường học, ATM, cửa hàng...), s.t:4|p.v:off (ẩn bến bãi giao thông)
+  // Đảm bảo nền bản đồ sạch 100% mọi icon mặc định của Google để chỉ hiển thị các quán ăn/nhà hàng của ứng dụng
   static const String googleStreetTileUrl =
-      'https://mt{s}.google.com/vt/lyrs=m&hl=vi&scale=2&x={x}&y={y}&z={z}';
+      'https://mt{s}.google.com/vt/lyrs=m&hl=vi&scale=2&apistyle=s.t:2|p.v:off,s.t:4|p.v:off&x={x}&y={y}&z={z}';
   static const String googleSatelliteTileUrl =
-      'https://mt{s}.google.com/vt/lyrs=y&hl=vi&scale=2&x={x}&y={y}&z={z}';
+      'https://mt{s}.google.com/vt/lyrs=y&hl=vi&scale=2&apistyle=s.t:2|p.v:off,s.t:4|p.v:off&x={x}&y={y}&z={z}';
   static const List<String> googleTileSubdomains = <String>['0', '1', '2', '3'];
   static const String primaryTileUrl = googleStreetTileUrl;
   static const String fallbackTileUrl =
