@@ -173,6 +173,20 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Future<void> _onUserUpdated(RoleLoginResponse updatedUser) async {
+    setState(() {
+      _currentUser = updatedUser;
+    });
+    try {
+      await _secureStorage.write(
+        key: _secureStorageKey,
+        value: jsonEncode(updatedUser.toJson()),
+      );
+    } catch (e) {
+      debugPrint('Error updating session in secure storage: $e');
+    }
+  }
+
   Future<void> _onLogout() async {
     // Dọn sạch RAM cache yêu thích & chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
     FavoriteRestaurantsService().clearCache();
@@ -293,6 +307,7 @@ class _MainShellState extends State<MainShell> {
         currentUser: _currentUser,
         scrollController: _accountScrollController,
         onLoginSuccess: _onLoginSuccess,
+        onUserUpdated: _onUserUpdated,
         onLogout: _onLogout,
         onNavigateToFavourites: _openFavouritesScreen,
       ),
@@ -303,7 +318,13 @@ class _MainShellState extends State<MainShell> {
         children: [
           IndexedStack(
             index: _currentIndex,
-            children: tabs,
+            children: [
+              for (int i = 0; i < tabs.length; i++)
+                TickerMode(
+                  enabled: i == _currentIndex,
+                  child: tabs[i],
+                ),
+            ],
           ),
           Opacity(
             opacity: 0.0,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import '../painters/weather_card_painters.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const double _nearbyRadiusKm = 2.0;
   CurrentWeather? _currentWeather;
   ContextualRecommendation? _contextualRec;
+  int _weatherPreviewIndex = 0;
   double? _userLat;
   double? _userLon;
   final Set<int> _savedRestaurantIds = {};
@@ -441,74 +443,171 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildWeatherContextBanner(bool isVi) {
     final w = _currentWeather;
     final tempText = '${(w?.temperature ?? 24).round()}°C';
-    final descText = w != null && w.description.isNotEmpty
-        ? DisplayFormat.weatherDescription(w.description)
-        : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
 
-    return Container(
-      key: const ValueKey('home_editorial_weather_card'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF146B64), kPrimary, kPrimaryDark],
+    const previewCycle = <WeatherCardType>[
+      WeatherCardType.rain,
+      WeatherCardType.sunny,
+      WeatherCardType.cloudy,
+      WeatherCardType.storm,
+    ];
+    final bool isPreview = _weatherPreviewIndex > 0 && _weatherPreviewIndex <= previewCycle.length;
+    final WeatherCardType effectiveType = isPreview
+        ? previewCycle[_weatherPreviewIndex - 1]
+        : resolveWeatherCardType(w?.condition, description: w?.description);
+
+    final String descText;
+    final IconData bannerIcon;
+    if (isPreview) {
+      switch (effectiveType) {
+        case WeatherCardType.rain:
+          descText = tr('weather_preview_rain');
+          bannerIcon = Icons.water_drop_rounded;
+          break;
+        case WeatherCardType.sunny:
+          descText = tr('weather_preview_sunny');
+          bannerIcon = Icons.wb_sunny_rounded;
+          break;
+        case WeatherCardType.cloudy:
+          descText = tr('weather_preview_cloudy');
+          bannerIcon = Icons.cloud_rounded;
+          break;
+        case WeatherCardType.storm:
+          descText = tr('weather_preview_storm');
+          bannerIcon = Icons.thunderstorm_rounded;
+          break;
+      }
+    } else {
+      descText = w != null && w.description.isNotEmpty
+          ? DisplayFormat.weatherDescription(w.description)
+          : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
+      bannerIcon = _weatherIcon(w?.condition);
+    }
+
+    final gradientColors = weatherCardGradientColors(effectiveType);
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _weatherPreviewIndex = (_weatherPreviewIndex + 1) % (previewCycle.length + 1);
+        });
+      },
+      child: AnimatedContainer(
+        key: const ValueKey('home_editorial_weather_card'),
+        duration: const Duration(milliseconds: 300),
+        width: double.infinity,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: gradientColors,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: gradientColors.first.withValues(alpha: 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: kPrimary.withValues(alpha: 0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              _weatherIcon(w?.condition),
-              size: 22,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tempText,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.4,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedWeatherBackground(
+                  key: const ValueKey('home_weather_animated_bg'),
+                  type: effectiveType,
+                ),
+              ),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          kWeatherScrimLeft,
+                          kWeatherScrimClear,
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  descText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        bannerIcon,
+                        size: 22,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tempText,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            descText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isPreview)
+                      Container(
+                        key: const ValueKey('home_weather_preview_tag'),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          tr('weather_preview_tag'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

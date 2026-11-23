@@ -182,7 +182,7 @@ class AppStrings {
     'weather_hot': {'vi': 'Trời oi nóng', 'en': 'Hot & humid'},
     'search_explore_hint': {'vi': 'Thêm món gì? Tìm quán, món ăn...', 'en': 'Craving something? Search dishes, places...'},
     'search_hint': {'vi': 'Tìm món ăn, quán ăn...', 'en': 'Search food, restaurants...'},
-    'search_place_dish': {'vi': 'Tìm quán ăn, món ăn...', 'en': 'Search places, dishes...'},
+    'search_place_dish': {'vi': 'Tìm quán ăn...', 'en': 'Search restaurants...'},
     'search_place_hint': {'vi': 'Tìm quán, món ăn...', 'en': 'Search places, dishes...'},
     'hungry_explore': {'vi': 'Đói rồi, khám phá thôi!', 'en': "Hungry? Let's explore!"},
     'rec_for_you': {'vi': 'Gợi ý dành riêng cho bạn hôm nay', 'en': 'Personalized picks for you today'},
@@ -1122,6 +1122,77 @@ class AppStrings {
     'avatar_updated_ok': {'vi': 'Đã cập nhật ảnh đại diện', 'en': 'Avatar updated successfully'},
     'avatar_removed_ok': {'vi': 'Đã xoá ảnh đại diện về mặc định', 'en': 'Avatar reset to default'},
     'avatar_update_err': {'vi': 'Không thể cập nhật ảnh đại diện', 'en': 'Failed to update avatar'},
+    'avatar_pick_gallery': {'vi': 'Chọn ảnh từ thư viện', 'en': 'Choose from Gallery'},
+    'avatar_pick_camera': {'vi': 'Chụp ảnh mới', 'en': 'Take a Photo'},
+    'avatar_or_url': {'vi': 'Hoặc dán đường dẫn ảnh', 'en': 'Or paste image URL'},
+    'avatar_uploading': {'vi': 'Đang tải ảnh lên...', 'en': 'Uploading photo...'},
+    'avatar_file_too_large': {
+      'vi': 'Ảnh vượt quá giới hạn 10MB. Vui lòng chọn ảnh nhỏ hơn.',
+      'en': 'Image exceeds 10MB limit. Please choose a smaller file.',
+    },
+    'avatar_unsupported_format': {
+      'vi': 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.',
+      'en': 'Only JPG, PNG, or WEBP images are supported.',
+    },
+    'avatar_permission_denied': {
+      'vi': 'Chưa được cấp quyền truy cập thư viện ảnh/máy ảnh.',
+      'en': 'Permission to access photos or camera was denied.',
+    },
+    'avatar_pick_error': {
+      'vi': 'Không thể mở trình chọn ảnh trên thiết bị.',
+      'en': 'Could not open the device image picker.',
+    },
+
+    // ----------------------------------------------------
+    // EDIT USER PROFILE
+    // ----------------------------------------------------
+    'edit_profile_btn': {'vi': 'Sửa thông tin', 'en': 'Edit Profile'},
+    'edit_profile_title': {'vi': 'Chỉnh sửa thông tin cá nhân', 'en': 'Edit Personal Info'},
+    'edit_profile_subtitle': {
+      'vi': 'Cập nhật hồ sơ để gợi ý món ăn và theo dõi sức khoẻ chính xác hơn.',
+      'en': 'Keep your profile updated for better food and health insights.',
+    },
+    'profile_email_readonly': {'vi': 'Email (không thể đổi)', 'en': 'Email (read-only)'},
+    'profile_full_name': {'vi': 'Họ và tên', 'en': 'Full name'},
+    'profile_full_name_hint': {'vi': 'Nhập họ và tên của bạn', 'en': 'Enter your full name'},
+    'profile_full_name_err': {
+      'vi': 'Họ tên không được để trống (tối đa 255 ký tự).',
+      'en': 'Full name cannot be empty (max 255 characters).',
+    },
+    'profile_phone': {'vi': 'Số điện thoại', 'en': 'Phone number'},
+    'profile_phone_hint': {'vi': 'Ví dụ: 0912345678', 'en': 'e.g. 0912345678'},
+    'profile_phone_err': {
+      'vi': 'Số điện thoại không hợp lệ (8–20 chữ số).',
+      'en': 'Invalid phone number (8–20 digits).',
+    },
+    'profile_gender': {'vi': 'Giới tính', 'en': 'Gender'},
+    'profile_birth_year': {'vi': 'Năm sinh', 'en': 'Birth year'},
+    'profile_birth_year_err': {
+      'vi': 'Năm sinh hợp lệ từ 1920 đến năm hiện tại.',
+      'en': 'Birth year must be between 1920 and current year.',
+    },
+    'profile_height_cm': {'vi': 'Chiều cao (cm)', 'en': 'Height (cm)'},
+    'profile_height_err': {
+      'vi': 'Chiều cao hợp lệ từ 50 đến 260 cm.',
+      'en': 'Height must be between 50 and 260 cm.',
+    },
+    'profile_weight_kg': {'vi': 'Cân nặng (kg)', 'en': 'Weight (kg)'},
+    'profile_weight_err': {
+      'vi': 'Cân nặng hợp lệ từ 10 đến 500 kg.',
+      'en': 'Weight must be between 10 and 500 kg.',
+    },
+    'profile_save_btn': {'vi': 'Lưu thay đổi', 'en': 'Save Changes'},
+    'profile_updated_ok': {'vi': 'Đã cập nhật thông tin cá nhân', 'en': 'Profile updated successfully'},
+    'profile_update_err': {'vi': 'Không thể cập nhật thông tin', 'en': 'Failed to update profile'},
+
+    // ----------------------------------------------------
+    // WEATHER PREVIEW
+    // ----------------------------------------------------
+    'weather_preview_tag': {'vi': 'Xem thử', 'en': 'Preview'},
+    'weather_preview_sunny': {'vi': 'Trời nắng', 'en': 'Sunny'},
+    'weather_preview_rain': {'vi': 'Mưa rào', 'en': 'Rainy'},
+    'weather_preview_cloudy': {'vi': 'Nhiều mây', 'en': 'Cloudy'},
+    'weather_preview_storm': {'vi': 'Dông bão', 'en': 'Stormy'},
   };
 
   /// Toàn bộ tập key đang khai báo (phục vụ kiểm thử đối chiếu song ngữ)

@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../config/env.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -568,6 +570,70 @@ class ApiService {
       );
     });
     if (res.statusCode == 200) {
+      return UserProfile.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    _throwError(res);
+  }
+
+  static const int maxAvatarBytes = 10 * 1024 * 1024;
+
+  static String resolveAvatarMimeType(String? mimeType, String filename) {
+    final normalized = mimeType?.trim().toLowerCase();
+    if (normalized == 'image/jpeg' || normalized == 'image/jpg') {
+      return 'image/jpeg';
+    }
+    if (normalized == 'image/png' || normalized == 'image/webp') {
+      return normalized!;
+    }
+    final ext = filename.split('.').last.trim().toLowerCase();
+    switch (ext) {
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      default:
+        throw Exception(tr('avatar_unsupported_format'));
+    }
+  }
+
+  /// Upload ảnh đại diện người dùng từ thiết bị (JPG/PNG/WEBP, tối đa 10MB).
+  Future<UserProfile> uploadUserAvatar(
+    int userId,
+    Uint8List bytes, {
+    required String filename,
+    String? mimeType,
+    String? token,
+  }) async {
+    if (bytes.isEmpty) {
+      throw Exception(tr('avatar_update_err'));
+    }
+    if (bytes.lengthInBytes > maxAvatarBytes) {
+      throw Exception(tr('avatar_file_too_large'));
+    }
+    final resolvedMime = resolveAvatarMimeType(mimeType, filename);
+
+    final res = await _requestWithFallback((base) async {
+      final uri = Uri.parse('$base/users/$userId/avatar');
+      final req = http.MultipartRequest('POST', uri);
+      if (token != null && token.isNotEmpty) {
+        req.headers['Authorization'] = 'Bearer $token';
+      }
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename.isNotEmpty ? filename : 'avatar.jpg',
+          contentType: MediaType.parse(resolvedMime),
+        ),
+      );
+      final streamed = await _client.send(req).timeout(const Duration(seconds: 40));
+      return http.Response.fromStream(streamed);
+    });
+
+    if (res.statusCode == 200 || res.statusCode == 201) {
       return UserProfile.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
     }
     _throwError(res);

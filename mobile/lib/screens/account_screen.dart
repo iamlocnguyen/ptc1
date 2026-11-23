@@ -1,34 +1,42 @@
-import '../utils/display_format.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/app_header.dart';
 import '../widgets/auth_form_modal.dart';
+import '../widgets/edit_profile_sheet.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import '../widgets/onboarding_survey_dialog.dart';
 import 'favourites_screen.dart';
 import 'notification_screen.dart';
-import '../widgets/app_header.dart';
 
 class AccountScreen extends StatefulWidget {
   final ApiService api;
   final RoleLoginResponse? currentUser;
   final Function(RoleLoginResponse) onLoginSuccess;
+  final ValueChanged<RoleLoginResponse>? onUserUpdated;
   final VoidCallback onLogout;
   final VoidCallback? onNavigateToFavourites;
   final ScrollController? scrollController;
+  final ImagePicker? imagePicker;
 
   const AccountScreen({
     super.key,
     required this.api,
     required this.currentUser,
     required this.onLoginSuccess,
+    this.onUserUpdated,
     required this.onLogout,
     this.onNavigateToFavourites,
     this.scrollController,
+    this.imagePicker,
   });
 
   @override
@@ -40,6 +48,8 @@ class _AccountScreenState extends State<AccountScreen> {
   // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
   UserProfile? _profile;
+  int _avatarRevision = 0;
+  late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
 
   void _openNotifications() {
     Navigator.of(context).push(
@@ -129,6 +139,12 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  String _cacheBustedAvatarUrl(String url) {
+    if (_avatarRevision == 0) return url;
+    final sep = url.contains('?') ? '&' : '?';
+    return '$url${sep}v=$_avatarRevision';
+  }
+
   Widget _buildUserAvatarContent() {
     final avatarUrl = _effectiveAvatarUrl;
     if (avatarUrl == null) {
@@ -136,7 +152,8 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     return ClipOval(
       child: Image.network(
-        avatarUrl,
+        _cacheBustedAvatarUrl(avatarUrl),
+        key: ValueKey('$avatarUrl#$_avatarRevision'),
         width: 68,
         height: 68,
         fit: BoxFit.cover,
@@ -149,13 +166,41 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  void _syncUserFromProfile(UserProfile updated) {
+    final cur = widget.currentUser;
+    if (cur == null) return;
+    widget.onUserUpdated?.call(
+      cur.copyWith(
+        fullName: updated.fullName ?? cur.fullName,
+        phone: updated.phone ?? cur.phone,
+        avatarUrl: updated.avatarUrl,
+      ),
+    );
+  }
+
+  Future<void> _openEditProfile() async {
+    final user = widget.currentUser;
+    if (user == null) return;
+    final updated = await EditProfileSheet.show(
+      context,
+      api: widget.api,
+      user: user,
+      initialProfile: _profile,
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _profile = updated);
+    _syncUserFromProfile(updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('profile_updated_ok')),
+        backgroundColor: kPrimary,
+      ),
+    );
+  }
+
   void _showAvatarEditor() {
     if (widget.currentUser == null) return;
     final user = widget.currentUser!;
-    final controller = TextEditingController(text: _effectiveAvatarUrl ?? '');
-    String? errorText;
-    bool isSaving = false;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -163,126 +208,21 @@ class _AccountScreenState extends State<AccountScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            Future<void> submitAvatar(String? nextUrl, {required bool isRemove}) async {
-              if (!isRemove && !isValidAvatarUrl(nextUrl)) {
-                setModalState(() => errorText = tr('avatar_url_invalid'));
-                return;
-              }
-              setModalState(() {
-                isSaving = true;
-                errorText = null;
-              });
-              try {
-                final updated = await widget.api.updateUserProfile(
-                  user.id,
-                  {'avatar_url': isRemove ? null : nextUrl!.trim()},
-                );
-                if (!mounted) return;
-                setState(() => _profile = updated);
-                if (modalCtx.mounted) Navigator.pop(modalCtx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(isRemove ? tr('avatar_removed_ok') : tr('avatar_updated_ok')),
-                    backgroundColor: kPrimary,
-                  ),
-                );
-              } catch (_) {
-                if (modalCtx.mounted) {
-                  setModalState(() {
-                    isSaving = false;
-                    errorText = tr('avatar_update_err');
-                  });
-                }
-              }
-            }
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                14,
-                20,
-                MediaQuery.of(modalCtx).viewInsets.bottom + 20,
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      tr('avatar_edit_title'),
-                      style: GoogleFonts.nunito(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
-                        color: const Color(0xFF1E293B),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      enabled: !isSaving,
-                      keyboardType: TextInputType.url,
-                      decoration: InputDecoration(
-                        labelText: tr('avatar_url_label'),
-                        hintText: tr('avatar_url_hint'),
-                        errorText: errorText,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        if (_effectiveAvatarUrl != null) ...[
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: isSaving ? null : () => submitAvatar(null, isRemove: true),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFDC2626),
-                                side: const BorderSide(color: Color(0xFFFECACA)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                              child: Text(tr('avatar_remove_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: isSaving ? null : () => submitAvatar(controller.text, isRemove: false),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: kPrimary,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                            child: Text(tr('avatar_save_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(controller.dispose);
+      builder: (_) => _AvatarEditorSheet(
+        api: widget.api,
+        picker: _picker,
+        user: user,
+        initialAvatarUrl: _effectiveAvatarUrl,
+        onAvatarUpdated: (updated) {
+          if (!mounted) return;
+          setState(() {
+            _profile = updated;
+            _avatarRevision++;
+          });
+          _syncUserFromProfile(updated);
+        },
+      ),
+    );
   }
 
   // ============================================================================
@@ -651,9 +591,11 @@ class _AccountScreenState extends State<AccountScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              user.fullName?.trim().isNotEmpty == true
-                                  ? user.fullName!.trim()
-                                  : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member')),
+                              (_profile?.fullName?.trim().isNotEmpty == true)
+                                  ? _profile!.fullName!.trim()
+                                  : (user.fullName?.trim().isNotEmpty == true
+                                      ? user.fullName!.trim()
+                                      : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member'))),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -676,16 +618,58 @@ class _AccountScreenState extends State<AccountScreen> {
                               ),
                             ],
                             const SizedBox(height: 8),
-                            GestureDetector(
-                              onTap: _openNutritionSurvey,
-                              child: EditorialPillBadge(
-                                label: isOnboarded
-                                    ? (isVi ? 'Hồ sơ dinh dưỡng: Hoàn tất' : 'Nutrition profile: Ready')
-                                    : (isVi ? 'Thiết lập hồ sơ dinh dưỡng' : 'Set up nutrition profile'),
-                                icon: isOnboarded ? Icons.check_circle_rounded : Icons.tune_rounded,
-                                backgroundColor: kTealSoftBg,
-                                textColor: kPrimary,
-                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                InkWell(
+                                  key: const ValueKey('account_edit_profile_link'),
+                                  onTap: _openEditProfile,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Text(
+                                      tr('edit_profile_btn'),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: kPrimary,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: kPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const Text(
+                                  '·',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: kTextSecondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                InkWell(
+                                  key: const ValueKey('account_nutrition_profile_link'),
+                                  onTap: _openNutritionSurvey,
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Text(
+                                      isOnboarded
+                                          ? (isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition profile')
+                                          : (isVi ? 'Thiết lập hồ sơ dinh dưỡng' : 'Set up nutrition profile'),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: kPrimary,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: kPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -911,19 +895,28 @@ class _AccountScreenState extends State<AccountScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  SizedBox(
+                  Container(
                     width: double.infinity,
                     height: 46,
+                    decoration: BoxDecoration(
+                      gradient: kAuthCtaGradient,
+                      borderRadius: BorderRadius.circular(23),
+                      boxShadow: kAuthCtaShadow,
+                    ),
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: kPrimary,
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
                         foregroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),
                       onPressed: () => _openAuthSheet(false),
                       child: Text(
                         tr('btn_login_register'),
-                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -944,12 +937,6 @@ class _AccountScreenState extends State<AccountScreen> {
               borderRadius: 16,
               child: Column(
                 children: [
-                  _buildEditorialSettingsTile(
-                    icon: Icons.favorite_border_rounded,
-                    title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                    onTap: _openFavourites,
-                  ),
-                  const Divider(height: 1, indent: 52, color: kBorderSubtle),
                   _buildEditorialSettingsTile(
                     icon: Icons.location_on_outlined,
                     title: tr('item_location_permission'),
@@ -986,6 +973,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _openFavourites() {
+    if (widget.currentUser == null) return;
     if (widget.onNavigateToFavourites != null) {
       widget.onNavigateToFavourites!();
       return;
@@ -1072,6 +1060,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _buildEditorialSettingsTile({
+    Key? key,
     required IconData icon,
     required String title,
     String? trailingText,
@@ -1079,6 +1068,7 @@ class _AccountScreenState extends State<AccountScreen> {
     VoidCallback? onTap,
   }) {
     return InkWell(
+      key: key,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
@@ -1113,6 +1103,280 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(width: 4),
               const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarEditorSheet extends StatefulWidget {
+  final ApiService api;
+  final ImagePicker picker;
+  final RoleLoginResponse user;
+  final String? initialAvatarUrl;
+  final ValueChanged<UserProfile> onAvatarUpdated;
+
+  const _AvatarEditorSheet({
+    required this.api,
+    required this.picker,
+    required this.user,
+    required this.initialAvatarUrl,
+    required this.onAvatarUpdated,
+  });
+
+  @override
+  State<_AvatarEditorSheet> createState() => _AvatarEditorSheetState();
+}
+
+class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialAvatarUrl ?? '');
+  String? _errorText;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    if (_isSaving) return;
+    try {
+      final picked = await widget.picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+        requestFullMetadata: false,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.lengthInBytes > ApiService.maxAvatarBytes) {
+        setState(() => _errorText = tr('avatar_file_too_large'));
+        return;
+      }
+      setState(() {
+        _isSaving = true;
+        _errorText = null;
+      });
+      final updated = await widget.api.uploadUserAvatar(
+        widget.user.id,
+        bytes,
+        filename: picked.name.isNotEmpty ? picked.name : 'avatar.jpg',
+        mimeType: picked.mimeType,
+        token: widget.user.accessToken,
+      );
+      if (!mounted) return;
+      widget.onAvatarUpdated(updated);
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tr('avatar_updated_ok')),
+          backgroundColor: kPrimary,
+        ),
+      );
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _errorText = e.code.toLowerCase().contains('denied')
+              ? tr('avatar_permission_denied')
+              : tr('avatar_pick_error');
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _errorText = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _submitAvatar(String? nextUrl, {required bool isRemove}) async {
+    if (_isSaving) return;
+    if (!isRemove && !isValidAvatarUrl(nextUrl)) {
+      setState(() => _errorText = tr('avatar_url_invalid'));
+      return;
+    }
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+    try {
+      final updated = await widget.api.updateUserProfile(
+        widget.user.id,
+        {'avatar_url': isRemove ? null : nextUrl!.trim()},
+      );
+      if (!mounted) return;
+      widget.onAvatarUpdated(updated);
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(isRemove ? tr('avatar_removed_ok') : tr('avatar_updated_ok')),
+          backgroundColor: kPrimary,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _errorText = tr('avatar_update_err');
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('avatar_edit_title'),
+              style: GoogleFonts.nunito(
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                color: const Color(0xFF1E293B),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('avatar_pick_gallery_btn'),
+                    onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: Text(
+                      tr('avatar_pick_gallery'),
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: kTextDark,
+                      side: const BorderSide(color: kBorderColor),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                    ),
+                  ),
+                ),
+                if (!kIsWeb) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('avatar_pick_camera_btn'),
+                      onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.camera),
+                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      label: Text(
+                        tr('avatar_pick_camera'),
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: kTextDark,
+                        side: const BorderSide(color: kBorderColor),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (_isSaving) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: kPrimary),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    tr('avatar_uploading'),
+                    style: const TextStyle(fontSize: 13, color: kTextSecondary),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
+            Text(
+              tr('avatar_or_url'),
+              style: const TextStyle(fontSize: 12, color: kTextSecondary, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _controller,
+              enabled: !_isSaving,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: tr('avatar_url_label'),
+                hintText: tr('avatar_url_hint'),
+                errorText: _errorText,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (widget.initialAvatarUrl != null) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _isSaving ? null : () => _submitAvatar(null, isRemove: true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text(tr('avatar_remove_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _isSaving ? null : () => _submitAvatar(_controller.text, isRemove: false),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kPrimary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: Text(tr('avatar_save_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

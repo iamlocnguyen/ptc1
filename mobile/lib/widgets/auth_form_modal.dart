@@ -349,15 +349,24 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         borderRadius: BorderRadius.circular(18),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: !_isRegister ? const Color(0xFF064E3B) : Colors.transparent,
+                            color: !_isRegister ? Colors.white : Colors.transparent,
                             borderRadius: BorderRadius.circular(18),
+                            boxShadow: !_isRegister
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           alignment: Alignment.center,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               if (!_isRegister) ...[
-                                const Icon(Icons.login_rounded, size: 16, color: Colors.white),
+                                const Icon(Icons.login_rounded, size: 16, color: kAuthCtaTeal),
                                 const SizedBox(width: 6),
                               ],
                               Text(
@@ -365,7 +374,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 style: GoogleFonts.nunito(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: !_isRegister ? Colors.white : const Color(0xFF475569),
+                                  color: !_isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -391,15 +400,24 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         borderRadius: BorderRadius.circular(18),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: _isRegister ? const Color(0xFF064E3B) : Colors.transparent,
+                            color: _isRegister ? Colors.white : Colors.transparent,
                             borderRadius: BorderRadius.circular(18),
+                            boxShadow: _isRegister
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           alignment: Alignment.center,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               if (_isRegister) ...[
-                                const Icon(Icons.person_add_alt_1_rounded, size: 16, color: Colors.white),
+                                const Icon(Icons.person_add_alt_1_rounded, size: 16, color: kAuthCtaTeal),
                                 const SizedBox(width: 6),
                               ],
                               Text(
@@ -407,7 +425,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 style: GoogleFonts.nunito(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: _isRegister ? Colors.white : const Color(0xFF475569),
+                                  color: _isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -817,12 +835,20 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     const SizedBox(height: 16),
 
                     // G. NÚT SUBMIT CHÍNH: [Đăng nhập ->] hoặc [Đăng ký tài khoản ->]
-                    SizedBox(
+                    Container(
                       height: 48,
                       width: double.infinity,
+                      decoration: BoxDecoration(
+                        gradient: _loading ? null : kAuthCtaGradient,
+                        color: _loading ? kAuthCtaTeal.withValues(alpha: 0.5) : null,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: _loading ? null : kAuthCtaShadow,
+                      ),
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF064E3B),
+                          backgroundColor: Colors.transparent,
+                          disabledBackgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                         ),

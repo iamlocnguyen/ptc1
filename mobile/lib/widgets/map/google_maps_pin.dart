@@ -1,115 +1,160 @@
 import 'package:flutter/material.dart';
+import 'cuisine_glyphs.dart';
+import 'cuisine_kind.dart';
+
+export 'cuisine_glyphs.dart';
+export 'cuisine_kind.dart';
 
 class CuisineStyle {
+  final CuisineKind kind;
   final IconData icon;
   final Color color;
   final String label;
 
-  const CuisineStyle(this.icon, this.color, this.label);
+  const CuisineStyle({
+    required this.kind,
+    required this.icon,
+    required this.color,
+    required this.label,
+  });
 }
 
-CuisineStyle getCuisineStyle(String name, String? description) {
-  final lower = ('$name ${description ?? ""}').toLowerCase();
-  if (lower.contains('chay') || lower.contains('thực dưỡng')) {
-    return const CuisineStyle(Icons.eco, Color(0xFF1E8E3E), 'Ẩm thực Chay & Thực dưỡng');
+IconData _legacyFallbackIconFor(CuisineKind kind) {
+  switch (kind) {
+    case CuisineKind.vegetarian:
+      return Icons.eco;
+    case CuisineKind.bar:
+      return Icons.sports_bar;
+    case CuisineKind.dessert:
+      return Icons.icecream;
+    case CuisineKind.traditional:
+      return Icons.lunch_dining;
+    case CuisineKind.noodle:
+      return Icons.ramen_dining;
+    case CuisineKind.rice:
+      return Icons.rice_bowl;
+    case CuisineKind.grill:
+      return Icons.outdoor_grill;
+    case CuisineKind.cafe:
+      return Icons.local_cafe;
+    case CuisineKind.bakery:
+      return Icons.bakery_dining;
+    case CuisineKind.fastFood:
+      return Icons.fastfood;
+    case CuisineKind.general:
+      return Icons.restaurant;
   }
-  if (lower.contains('ốc') || lower.contains('sò') || lower.contains('ngao') || lower.contains('nhậu') || lower.contains('hàu') || lower.contains('hến')) {
-    return const CuisineStyle(Icons.sports_bar, Color(0xFF0097A7), 'Ốc & Quán lai rai');
-  }
-  if (lower.contains('chè') || lower.contains('kem') || lower.contains('caramen') || lower.contains('tàu hũ') || lower.contains('flan')) {
-    return const CuisineStyle(Icons.icecream, Color(0xFFD81B60), 'Chè & Tráng miệng');
-  }
-  if (lower.contains('bánh cuốn') || lower.contains('bánh xèo') || lower.contains('gỏi cuốn') || lower.contains('bún chả') || lower.contains('bún đậu') || lower.contains('bánh bèo') || lower.contains('bột lọc')) {
-    return const CuisineStyle(Icons.lunch_dining, Color(0xFFF57C00), 'Bánh truyền thống & Món cuốn');
-  }
-  if (lower.contains('phở') || lower.contains('bún') || lower.contains('miến') || lower.contains('mỳ') || lower.contains('mì') || lower.contains('hủ tiếu') || lower.contains('bánh canh')) {
-    return const CuisineStyle(Icons.ramen_dining, Color(0xFFE65100), 'Phở, Bún & Món nước');
-  }
-  if (lower.contains('cơm') || lower.contains('xôi') || lower.contains('niêu') || lower.contains('sườn nướng')) {
-    return const CuisineStyle(Icons.rice_bowl, Color(0xFFEF6C00), 'Cơm & Xôi');
-  }
-  if (lower.contains('lẩu') || lower.contains('nướng') || lower.contains('bbq') || lower.contains('bò tảng')) {
-    return const CuisineStyle(Icons.outdoor_grill, Color(0xFFD32F2F), 'Lẩu & Nướng');
-  }
-  if (lower.contains('cà phê') || lower.contains('cafe') || lower.contains('coffee') || lower.contains('trà sữa') || lower.contains('trà đào') || lower.contains('trà') || lower.contains('tea')) {
-    return const CuisineStyle(Icons.local_cafe, Color(0xFF795548), 'Cà phê & Thức uống giải khát');
-  }
-  if (lower.contains('bánh mì') || lower.contains('bánh mỳ') || lower.contains('bakery') || lower.contains('pate')) {
-    return const CuisineStyle(Icons.bakery_dining, Color(0xFFE65100), 'Bánh mì');
-  }
-  if (lower.contains('ăn vặt') || lower.contains('nem') || lower.contains('khoai') || lower.contains('bánh tráng')) {
-    return const CuisineStyle(Icons.fastfood, Color(0xFFFA7B17), 'Đồ ăn vặt');
-  }
-  return const CuisineStyle(Icons.restaurant, Color(0xFFEA580C), 'Ẩm thực');
 }
 
-/// Custom painter vẽ Marker hình hạt nước (Teardrop Pin) chuẩn Google Maps với đổ bóng chân thực
+/// Phân loại phong cách ẩm thực từ tên và mô tả quán (nguồn sự thật duy nhất từ [CuisineKind]).
+CuisineStyle getCuisineStyle(String? name, String? description) {
+  final kind = resolveCuisineKind(name, description);
+  final spec = kCuisineSpecs[kind]!;
+  return CuisineStyle(
+    kind: kind,
+    icon: _legacyFallbackIconFor(kind),
+    color: spec.color,
+    label: spec.label,
+  );
+}
+
+/// Custom painter vẽ Marker hình hạt nước hiện đại, viền sắc nét và đổ bóng nhẹ.
 class GoogleMapsPinPainter extends CustomPainter {
   final Color pinColor;
   final Color borderColor;
   final double borderWidth;
   final bool hasShadow;
+  final bool isSelected;
 
   const GoogleMapsPinPainter({
     required this.pinColor,
     this.borderColor = Colors.white,
-    this.borderWidth = 1.4,
+    this.borderWidth = 1.6,
     this.hasShadow = true,
+    this.isSelected = false,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || size.width <= 0 || size.height <= 0) return;
+
     final w = size.width;
     final h = size.height;
     final r = w / 2;
 
     if (hasShadow) {
-      // Đổ bóng hạt nước trên mặt đường
-      final shadowPaint = Paint()
-        ..color = const Color(0x28000000)
+      // Đổ bóng hạt nước mềm trên mặt đường (không dùng MaskFilter.blur để giữ 60 FPS)
+      final outerShadow = Paint()
+        ..color = const Color(0x18000000)
         ..style = PaintingStyle.fill;
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(r, h + 1.0),
-          width: w * 0.55,
-          height: 3.5,
+          width: w * 0.62,
+          height: 4.0,
         ),
-        shadowPaint,
+        outerShadow,
+      );
+
+      final coreShadow = Paint()
+        ..color = const Color(0x2E000000)
+        ..style = PaintingStyle.fill;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(r, h + 0.8),
+          width: w * 0.38,
+          height: 2.2,
+        ),
+        coreShadow,
       );
     }
 
-    // Đường cong hạt nước ghim bản đồ Google
-    final path = Path();
-    path.moveTo(r, h);
-    path.cubicTo(
-      r * 0.22, h * 0.62,
-      0, r * 1.32,
-      0, r,
-    );
-    path.arcToPoint(
-      Offset(w, r),
-      radius: Radius.circular(r),
-      clockwise: true,
-    );
-    path.cubicTo(
-      w, r * 1.32,
-      w - r * 0.22, h * 0.62,
-      r, h,
-    );
-    path.close();
+    // Đường cong hạt nước ghim bản đồ cân đối
+    final path = Path()
+      ..moveTo(r, h)
+      ..cubicTo(
+        r * 0.24,
+        h * 0.62,
+        0,
+        r * 1.32,
+        0,
+        r,
+      )
+      ..arcToPoint(
+        Offset(w, r),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..cubicTo(
+        w,
+        r * 1.32,
+        w - r * 0.24,
+        h * 0.62,
+        r,
+        h,
+      )
+      ..close();
 
-    // Đổ màu pin
+    // Đổ màu pin với chuyển sắc nhẹ tạo chiều sâu tinh tế
+    final topHighlight = Color.lerp(pinColor, Colors.white, isSelected ? 0.14 : 0.10)!;
+    final bottomShade = Color.lerp(pinColor, Colors.black, 0.12)!;
     final fillPaint = Paint()
-      ..color = pinColor
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [topHighlight, pinColor, bottomShade],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(Rect.fromLTWH(0, 0, w, h))
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, fillPaint);
 
-    // Viền trắng
+    // Viền trắng sắc nét
     if (borderWidth > 0) {
       final borderPaint = Paint()
         ..color = borderColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = borderWidth;
+        ..strokeWidth = borderWidth
+        ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, borderPaint);
     }
   }
@@ -119,22 +164,28 @@ class GoogleMapsPinPainter extends CustomPainter {
       oldDelegate.pinColor != pinColor ||
       oldDelegate.borderColor != borderColor ||
       oldDelegate.borderWidth != borderWidth ||
-      oldDelegate.hasShadow != hasShadow;
+      oldDelegate.hasShadow != hasShadow ||
+      oldDelegate.isSelected != isSelected;
 }
 
-/// Widget pin Google Maps tích hợp biểu tượng loại hình ăn uống và badge tài trợ / chọn quán
+/// Widget pin bản đồ tích hợp biểu tượng vector ẩm thực tinh tế và badge tài trợ / chọn quán.
 class GoogleMapsPinWidget extends StatelessWidget {
   final Color pinColor;
-  final IconData icon;
+  final CuisineKind kind;
+  final IconData? icon;
   final bool isSelected;
   final bool isSponsor;
   final double width;
   final double height;
 
+  static const Color kSelectedPinColor = Color(0xFFB83232);
+  static const Color kSponsorPinColor = Color(0xFFB8893A);
+
   const GoogleMapsPinWidget({
     super.key,
     required this.pinColor,
-    required this.icon,
+    this.kind = CuisineKind.general,
+    this.icon,
     this.isSelected = false,
     this.isSponsor = false,
     this.width = 28,
@@ -145,8 +196,10 @@ class GoogleMapsPinWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final headDiameter = width;
     final effectivePinColor = isSelected
-        ? const Color(0xFFEA4335) // Google Maps Red ghim chọn
-        : (isSponsor ? const Color(0xFFF59E0B) : pinColor);
+        ? kSelectedPinColor
+        : (isSponsor ? kSponsorPinColor : pinColor);
+    final glyphSize = isSelected ? width * 0.44 : width * 0.50;
+    final innerCircleSize = width * 0.72;
 
     return SizedBox(
       width: width,
@@ -160,60 +213,63 @@ class GoogleMapsPinWidget extends StatelessWidget {
             painter: GoogleMapsPinPainter(
               pinColor: effectivePinColor,
               borderColor: Colors.white,
-              borderWidth: isSelected ? 2.0 : 1.4,
+              borderWidth: isSelected ? 2.0 : 1.5,
               hasShadow: true,
+              isSelected: isSelected,
             ),
           ),
-          // Biểu tượng bên trong đầu ghim
+          // Biểu tượng vector bên trong đầu ghim
           Positioned(
-            top: (headDiameter - (isSelected ? 20.0 : 16.0)) / 2,
+            top: (headDiameter - (isSelected ? innerCircleSize : glyphSize)) / 2,
             child: isSelected
                 ? Container(
-                    width: 20,
-                    height: 20,
+                    width: innerCircleSize,
+                    height: innerCircleSize,
                     decoration: const BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x25000000),
+                          color: Color(0x22000000),
                           blurRadius: 1.5,
                           offset: Offset(0, 0.5),
                         ),
                       ],
                     ),
                     child: Center(
-                      child: Icon(
-                        icon,
-                        size: 13,
-                        color: const Color(0xFFEA4335),
+                      child: CuisineGlyph(
+                        kind: kind,
+                        size: glyphSize,
+                        color: kSelectedPinColor,
+                        strokeWidth: 2.1,
                       ),
                     ),
                   )
-                : Icon(
-                    icon,
-                    size: 15,
+                : CuisineGlyph(
+                    kind: kind,
+                    size: glyphSize,
                     color: Colors.white,
+                    strokeWidth: 2.0,
                   ),
           ),
-          // Ngôi sao tài trợ phong cách Google Ads pin
+          // Ngôi sao tài trợ nổi bật ở góc trên phải
           if (isSponsor && !isSelected)
             Positioned(
-              top: -1,
-              right: -1,
+              top: -2,
+              right: -2,
               child: Container(
-                padding: const EdgeInsets.all(1.5),
+                padding: const EdgeInsets.all(2.0),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B),
+                  color: kSponsorPinColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.2),
+                  border: Border.all(color: Colors.white, width: 1.3),
                   boxShadow: const [
-                    BoxShadow(color: Colors.black26, blurRadius: 2),
+                    BoxShadow(color: Color(0x33000000), blurRadius: 2),
                   ],
                 ),
                 child: const Icon(
-                  Icons.star,
-                  size: 8,
+                  Icons.star_rounded,
+                  size: 8.5,
                   color: Colors.white,
                 ),
               ),

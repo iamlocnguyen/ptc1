@@ -98,3 +98,43 @@ final List<BoxShadow> kElevatedShadow = [
     offset: const Offset(0, 2),
   ),
 ];
+
+// Atmospheric Weather Card Gradients & Scrim (WCAG-compliant contrast for white text)
+const List<Color> kWeatherSunnyColors = [
+  Color(0xFF7A4A22),
+  Color(0xFF533118),
+  Color(0xFF2D190C),
+];
+const List<Color> kWeatherRainColors = [
+  Color(0xFF1F4068),
+  Color(0xFF162447),
+  Color(0xFF101626),
+];
+const List<Color> kWeatherCloudyColors = [
+  Color(0xFF435261),
+  Color(0xFF2B3642),
+  Color(0xFF1A2129),
+];
+const List<Color> kWeatherStormColors = [
+  Color(0xFF3E2D60),
+  Color(0xFF2A1C46),
+  Color(0xFF180F2B),
+];
+const Color kWeatherScrimLeft = Color(0x66000000);
+const Color kWeatherScrimClear = Color(0x00000000);
+
+// Auth CTA (Login / Register) — Bright Fresh Teal Gradient
+const Color kAuthCtaTealLight = Color(0xFF14B8A6);
+const Color kAuthCtaTeal = Color(0xFF0D9488);
+const LinearGradient kAuthCtaGradient = LinearGradient(
+  colors: [kAuthCtaTealLight, kAuthCtaTeal],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
+final List<BoxShadow> kAuthCtaShadow = [
+  BoxShadow(
+    color: kAuthCtaTeal.withValues(alpha: 0.28),
+    blurRadius: 14,
+    offset: const Offset(0, 6),
+  ),
+];

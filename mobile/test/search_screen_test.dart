@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/screens/search_screen.dart';
@@ -225,5 +226,73 @@ void main() {
     // Sau khi bấm, SearchScreen được mở với TextField autofocus
     expect(find.byType(SearchScreen), findsOneWidget);
     expect(find.text('Xu hướng tìm kiếm hôm nay'), findsOneWidget);
+  });
+
+  testWidgets('SearchScreen và HomeScreen chỉ hiển thị placeholder tìm quán ăn (VI/EN)', (tester) async {
+    AppLanguage.instance.setLocale(const Locale('vi'));
+    addTearDown(() => AppLanguage.instance.setLocale(const Locale('vi')));
+
+    final mockApi = MockSearchApiService();
+
+    // 1. Tiếng Việt trên SearchScreen
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: mockApi,
+          onRequireLogin: () {},
+          initialRestaurants: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final textFieldVi = tester.widget<TextField>(find.byType(TextField));
+    final hintVi = textFieldVi.decoration?.hintText ?? '';
+    expect(hintVi, 'Tìm quán ăn...');
+    expect(hintVi.toLowerCase(), isNot(contains('món ăn')));
+
+    // 2. Tiếng Việt trên HomeScreen banner
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: mockApi,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final homeSearchButton = find.byKey(const ValueKey('home_search_button'));
+    expect(
+      find.descendant(
+        of: homeSearchButton,
+        matching: find.text('Tìm quán ăn...'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: homeSearchButton,
+        matching: find.textContaining('món ăn'),
+      ),
+      findsNothing,
+    );
+
+    // 3. Tiếng Anh trên SearchScreen
+    AppLanguage.instance.setLocale(const Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          api: mockApi,
+          onRequireLogin: () {},
+          initialRestaurants: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final textFieldEn = tester.widget<TextField>(find.byType(TextField));
+    final hintEn = textFieldEn.decoration?.hintText ?? '';
+    expect(hintEn, 'Search restaurants...');
+    expect(hintEn.toLowerCase(), isNot(contains('dish')));
   });
 }

@@ -292,13 +292,9 @@ void main() {
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
     expect(find.text('Tìm quán gần bạn'), findsOneWidget);
 
-    // Mở tính năng Yêu thích từ bên trong Tab Cá nhân
-    expect(find.text('Danh sách yêu thích'), findsOneWidget);
-    await tester.tap(find.text('Danh sách yêu thích'));
-    await tester.pumpAndSettle();
-    expect(find.text('Yêu thích'), findsWidgets);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
+    // Khi chưa đăng nhập (Khách), mục Danh sách yêu thích không hiển thị
+    expect(find.text('Danh sách yêu thích'), findsNothing);
+    expect(find.text('Saved Favourites'), findsNothing);
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();

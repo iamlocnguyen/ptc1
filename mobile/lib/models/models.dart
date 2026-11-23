@@ -663,6 +663,8 @@ class OptionUser {
 class UserProfile {
   final int id;
   final int userId;
+  final String? fullName;
+  final String? phone;
   final String? avatarUrl;
   final double? heightCm;
   final double? weightKg;
@@ -683,6 +685,8 @@ class UserProfile {
   UserProfile({
     required this.id,
     required this.userId,
+    this.fullName,
+    this.phone,
     this.avatarUrl,
     this.heightCm,
     this.weightKg,
@@ -720,6 +724,8 @@ class UserProfile {
     return UserProfile(
       id: json['id'] as int? ?? 0,
       userId: json['user_id'] as int? ?? 0,
+      fullName: json['full_name'] as String?,
+      phone: json['phone'] as String?,
       avatarUrl: json['avatar_url'] as String?,
       heightCm: json['height_cm'] != null ? (json['height_cm'] as num).toDouble() : null,
       weightKg: json['weight_kg'] != null ? (json['weight_kg'] as num).toDouble() : null,

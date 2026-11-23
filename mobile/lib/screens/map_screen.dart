@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
@@ -208,6 +209,46 @@ class _MapScreenState extends State<MapScreen> {
     silenceExceptions: true,
   );
 
+  // Nguồn lát nền bản đồ chính (CartoDB Voyager sáng sạch) & dự phòng (OSM HOT)
+  static const String primaryTileUrl =
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  static const String fallbackTileUrl =
+      'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
+  int _tileErrCount = 0;
+  DateTime? _tileErrSince;
+  bool _useFallbackTiles = false;
+  Timer? _tileRetryTimer;
+
+  bool get usingFallbackTiles => _useFallbackTiles;
+
+  void _onTileError(TileImage tile, Object error, StackTrace? st) {
+    recordTileError();
+  }
+
+  /// Bộ ngắt mạch (circuit breaker) chuyển sang tile dự phòng khi lỗi liên tiếp >= 8 lần trong 20 giây.
+  @visibleForTesting
+  void recordTileError({DateTime? now}) {
+    final current = now ?? DateTime.now();
+    if (_tileErrSince == null || current.difference(_tileErrSince!) > const Duration(seconds: 20)) {
+      _tileErrSince = current;
+      _tileErrCount = 0;
+    }
+    _tileErrCount++;
+    if (_tileErrCount >= 8 && !_useFallbackTiles && mounted) {
+      setState(() => _useFallbackTiles = true);
+      _tileRetryTimer?.cancel();
+      _tileRetryTimer = Timer(const Duration(minutes: 2), () {
+        if (mounted) {
+          setState(() {
+            _useFallbackTiles = false;
+            _tileErrCount = 0;
+            _tileErrSince = null;
+          });
+        }
+      });
+    }
+  }
+
 
   // 1.2 Viewport, Tâm bản đồ & Bán kính tìm kiếm (Mặc định Giảng đường ND: 21.00625592917445, 105.93236514421855)
   static const LatLng _defaultLocationNguyenDang = LatLng(21.00625592917445, 105.93236514421855);
@@ -361,6 +402,7 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
+    _tileRetryTimer?.cancel();
     FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
     _draggableSheetController.dispose();
     _searchCtrl.dispose();
@@ -1090,6 +1132,7 @@ class _MapScreenState extends State<MapScreen> {
                         curve: Curves.easeOutBack,
                         child: GoogleMapsPinWidget(
                           pinColor: style.color,
+                          kind: style.kind,
                           icon: style.icon,
                           isSelected: isSelected,
                           isSponsor: r.isSponsor,
@@ -1201,13 +1244,14 @@ class _MapScreenState extends State<MapScreen> {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: kSurfaceWhite,
           shape: BoxShape.circle,
+          border: Border.all(color: kBorderColor, width: 1.0),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -1595,7 +1639,7 @@ class _MapScreenState extends State<MapScreen> {
       backgroundColor: const Color(0xFFF7FAF7),
       body: Stack(
         children: [
-          // 1. BẢN ĐỒ OPENSTREETMAP TƯƠNG TÁC TOÀN HÀ NỘI
+          // 1. BẢN ĐỒ CARTODB VOYAGER TƯƠNG TÁC TOÀN HÀ NỘI (DỰ PHÒNG OSM HOT)
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
@@ -1603,6 +1647,7 @@ class _MapScreenState extends State<MapScreen> {
               initialZoom: 13.5,
               minZoom: 9.5,
               maxZoom: 20.0,
+              backgroundColor: kSurfaceMuted,
               cameraConstraint: CameraConstraint.containCenter(
                 bounds: haNoiPaddedBounds,
               ),
@@ -1621,13 +1666,17 @@ class _MapScreenState extends State<MapScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-                subdomains: const ['a', 'b', 'c'],
+                urlTemplate: _useFallbackTiles ? fallbackTileUrl : primaryTileUrl,
+                subdomains: _useFallbackTiles ? const ['a', 'b', 'c'] : const ['a', 'b', 'c', 'd'],
+                retinaMode: !_useFallbackTiles && RetinaMode.isHighDensity(context),
                 userAgentPackageName: 'com.ptc1.mobile',
                 tileBounds: haNoiPaddedBounds,
-                maxNativeZoom: 19,
+                maxNativeZoom: _useFallbackTiles ? 19 : 20,
                 maxZoom: 20.0,
+                keepBuffer: 2,
+                panBuffer: 1,
                 tileProvider: _tileProvider,
+                errorTileCallback: _onTileError,
                 evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
               ),
               // 1.1 LỚP MẶT NẠ LÀM MỜ BÁN TRONG SUỐT VÙNG LÂN CẬN NGOÀI HÀ NỘI
@@ -1696,30 +1745,30 @@ class _MapScreenState extends State<MapScreen> {
                         alignment: Alignment.center,
                         children: [
                           Container(
-                            width: 52,
-                            height: 52,
+                            width: 48,
+                            height: 48,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6).withValues(alpha: 0.18),
+                              color: const Color(0xFF0F766E).withValues(alpha: 0.14),
                               shape: BoxShape.circle,
                             ),
                           ),
                           Container(
-                            width: 34,
-                            height: 34,
+                            width: 30,
+                            height: 30,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6).withValues(alpha: 0.32),
+                              color: const Color(0xFF0F766E).withValues(alpha: 0.24),
                               shape: BoxShape.circle,
                             ),
                           ),
                           Container(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB),
+                              color: const Color(0xFF0F766E),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
+                              border: Border.all(color: Colors.white, width: 2.8),
                               boxShadow: const [
-                                BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
+                                BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1.5)),
                               ],
                             ),
                           ),
@@ -2163,7 +2212,7 @@ class _MapScreenState extends State<MapScreen> {
                             color: Color(0xFF0F766E),
                           ),
                         )
-                      : const Icon(Icons.my_location, color: Color(0xFF1E293B), size: 20),
+                      : const Icon(Icons.my_location_rounded, color: kTextDark, size: 19),
                   onTap: () {
                     if (_userLocation != null) {
                       _mapController.move(_userLocation!, 15.0);
@@ -2175,7 +2224,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Nút 2: Zoom +
                 _buildMapControlCircle(
                   tooltip: 'Phóng to',
-                  child: const Icon(Icons.add, color: Color(0xFF1E293B), size: 20),
+                  child: const Icon(Icons.add_rounded, color: kTextDark, size: 20),
                   onTap: () {
                     _mapController.move(
                       _mapController.camera.center,
@@ -2187,7 +2236,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Nút 3: Zoom -
                 _buildMapControlCircle(
                   tooltip: 'Thu nhỏ',
-                  child: const Icon(Icons.remove, color: Color(0xFF1E293B), size: 20),
+                  child: const Icon(Icons.remove_rounded, color: kTextDark, size: 20),
                   onTap: () {
                     _mapController.move(
                       _mapController.camera.center,
@@ -2201,7 +2250,7 @@ class _MapScreenState extends State<MapScreen> {
                   tooltip: 'Khôi phục hướng Bắc',
                   child: Transform.rotate(
                     angle: -0.785,
-                    child: const Icon(Icons.navigation_rounded, color: Color(0xFF0F766E), size: 20),
+                    child: const Icon(Icons.navigation_rounded, color: Color(0xFF0F766E), size: 19),
                   ),
                   onTap: () {
                     _mapController.rotate(0.0);

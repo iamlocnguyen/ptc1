@@ -1,0 +1,412 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_language.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+
+/// Bottom sheet chỉnh sửa thông tin cá nhân người dùng.
+/// Trả về [UserProfile] mới qua [Navigator.pop] khi lưu thành công.
+class EditProfileSheet extends StatefulWidget {
+  final ApiService api;
+  final RoleLoginResponse user;
+  final UserProfile? initialProfile;
+
+  const EditProfileSheet({
+    super.key,
+    required this.api,
+    required this.user,
+    this.initialProfile,
+  });
+
+  static Future<UserProfile?> show(
+    BuildContext context, {
+    required ApiService api,
+    required RoleLoginResponse user,
+    UserProfile? initialProfile,
+  }) {
+    return showModalBottomSheet<UserProfile>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSurfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => EditProfileSheet(
+        api: api,
+        user: user,
+        initialProfile: initialProfile,
+      ),
+    );
+  }
+
+  @override
+  State<EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<EditProfileSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _birthYearCtrl;
+  late final TextEditingController _heightCtrl;
+  late final TextEditingController _weightCtrl;
+
+  String? _gender;
+  bool _saving = false;
+  String? _submitError;
+
+  static final RegExp _phoneRegex = RegExp(r'^[0-9+\-\s()]{8,20}$');
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initialProfile;
+    _nameCtrl = TextEditingController(
+      text: (p?.fullName?.trim().isNotEmpty == true)
+          ? p!.fullName!.trim()
+          : (widget.user.fullName?.trim() ?? ''),
+    );
+    _phoneCtrl = TextEditingController(
+      text: (p?.phone?.trim().isNotEmpty == true)
+          ? p!.phone!.trim()
+          : (widget.user.phone?.trim() ?? ''),
+    );
+    _birthYearCtrl = TextEditingController(
+      text: p?.birthYear != null ? '${p!.birthYear}' : '',
+    );
+    _heightCtrl = TextEditingController(
+      text: p?.heightCm != null ? _fmtNum(p!.heightCm!) : '',
+    );
+    _weightCtrl = TextEditingController(
+      text: p?.weightKg != null ? _fmtNum(p!.weightKg!) : '',
+    );
+    const allowedGenders = {'male', 'female', 'other'};
+    _gender = allowedGenders.contains(p?.gender) ? p!.gender : null;
+  }
+
+  String _fmtNum(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _birthYearCtrl.dispose();
+    _heightCtrl.dispose();
+    _weightCtrl.dispose();
+    super.dispose();
+  }
+
+  double? _parseNormalizedDouble(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '.');
+    if (cleaned.isEmpty) return null;
+    return double.tryParse(cleaned);
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    setState(() => _submitError = null);
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final name = _nameCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    final birthYearText = _birthYearCtrl.text.trim();
+    final heightVal = _parseNormalizedDouble(_heightCtrl.text);
+    final weightVal = _parseNormalizedDouble(_weightCtrl.text);
+
+    final payload = <String, dynamic>{
+      'full_name': name,
+      'phone': phone.isEmpty ? null : phone,
+      'gender': _gender,
+      'birth_year': birthYearText.isEmpty ? null : int.parse(birthYearText),
+      'height_cm': heightVal,
+      'weight_kg': weightVal,
+    };
+
+    setState(() => _saving = true);
+    try {
+      final updated = await widget.api.updateUserProfile(widget.user.id, payload);
+      if (!mounted) return;
+      Navigator.of(context).pop(updated);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _submitError = tr('profile_update_err');
+      });
+    }
+  }
+
+  InputDecoration _inputDeco(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(color: kTextSecondary, fontSize: 13),
+      filled: true,
+      fillColor: kScaffoldBg,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: kBorderColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: kBorderColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: kPrimary, width: 1.5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isVi = AppLanguage.instance.isVietnamese;
+    final currentYear = DateTime.now().year;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: kBorderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  tr('edit_profile_title'),
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
+                    color: kTextDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('edit_profile_subtitle'),
+                  style: const TextStyle(fontSize: 13, color: kTextSecondary),
+                ),
+                const SizedBox(height: 16),
+
+                // Email (chỉ đọc)
+                TextFormField(
+                  initialValue: widget.user.email,
+                  readOnly: true,
+                  enabled: false,
+                  decoration: _inputDeco(tr('profile_email_readonly')),
+                ),
+                const SizedBox(height: 12),
+
+                // Họ và tên
+                TextFormField(
+                  key: const ValueKey('edit_profile_name_field'),
+                  controller: _nameCtrl,
+                  enabled: !_saving,
+                  textInputAction: TextInputAction.next,
+                  decoration: _inputDeco(
+                    tr('profile_full_name'),
+                    hint: tr('profile_full_name_hint'),
+                  ),
+                  validator: (val) {
+                    final v = val?.trim() ?? '';
+                    if (v.isEmpty || v.length > 255) {
+                      return tr('profile_full_name_err');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Số điện thoại
+                TextFormField(
+                  key: const ValueKey('edit_profile_phone_field'),
+                  controller: _phoneCtrl,
+                  enabled: !_saving,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  decoration: _inputDeco(
+                    tr('profile_phone'),
+                    hint: tr('profile_phone_hint'),
+                  ),
+                  validator: (val) {
+                    final v = val?.trim() ?? '';
+                    if (v.isEmpty) return null;
+                    if (v.length > 50 || !_phoneRegex.hasMatch(v)) {
+                      return tr('profile_phone_err');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Giới tính & Năm sinh
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        key: const ValueKey('edit_profile_gender_field'),
+                        initialValue: _gender,
+                        decoration: _inputDeco(tr('profile_gender')),
+                        items: [
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(isVi ? 'Chưa chọn' : 'Unset'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'male',
+                            child: Text(isVi ? 'Nam' : 'Male'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'female',
+                            child: Text(isVi ? 'Nữ' : 'Female'),
+                          ),
+                          DropdownMenuItem<String?>(
+                            value: 'other',
+                            child: Text(isVi ? 'Khác' : 'Other'),
+                          ),
+                        ],
+                        onChanged: _saving ? null : (val) => setState(() => _gender = val),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        key: const ValueKey('edit_profile_birth_year_field'),
+                        controller: _birthYearCtrl,
+                        enabled: !_saving,
+                        keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
+                        decoration: _inputDeco(tr('profile_birth_year'), hint: '1998'),
+                        validator: (val) {
+                          final v = val?.trim() ?? '';
+                          if (v.isEmpty) return null;
+                          final yr = int.tryParse(v);
+                          if (yr == null || yr < 1920 || yr > currentYear) {
+                            return tr('profile_birth_year_err');
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Chiều cao & Cân nặng
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        key: const ValueKey('edit_profile_height_field'),
+                        controller: _heightCtrl,
+                        enabled: !_saving,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textInputAction: TextInputAction.next,
+                        decoration: _inputDeco(tr('profile_height_cm'), hint: '170'),
+                        validator: (val) {
+                          final raw = val?.trim() ?? '';
+                          if (raw.isEmpty) return null;
+                          final h = _parseNormalizedDouble(raw);
+                          if (h == null || h < 50 || h > 260) {
+                            return tr('profile_height_err');
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        key: const ValueKey('edit_profile_weight_field'),
+                        controller: _weightCtrl,
+                        enabled: !_saving,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textInputAction: TextInputAction.done,
+                        decoration: _inputDeco(tr('profile_weight_kg'), hint: '65'),
+                        validator: (val) {
+                          final raw = val?.trim() ?? '';
+                          if (raw.isEmpty) return null;
+                          final w = _parseNormalizedDouble(raw);
+                          if (w == null || w < 10 || w > 500) {
+                            return tr('profile_weight_err');
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (_submitError != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _submitError!,
+                    style: const TextStyle(
+                      color: kBadgeRed,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('edit_profile_save_btn'),
+                    onPressed: _saving ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kPrimary,
+                      foregroundColor: kSurfaceWhite,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: kSurfaceWhite,
+                            ),
+                          )
+                        : Text(
+                            tr('profile_save_btn'),
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
