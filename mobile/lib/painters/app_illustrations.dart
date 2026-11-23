@@ -1543,79 +1543,223 @@ class _UserAvatarPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Nền pastel ấm dịu
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, h),
+    // 1. Nền tròn gradient pastel xanh ngọc dịu dàng chuẩn mockup
+    final bgPaint = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.2, -0.3),
+        radius: 0.95,
+        colors: [
+          Color(0xFFE8FBF0),
+          Color(0xFFDCFCE7),
+          Color(0xFFD1FAE5),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), bgPaint);
+
+    // 2. Tóc phía sau đầu (khối tóc phồng tự nhiên màu nâu chocolate ấm)
+    final backHairPaint = Paint()..color = const Color(0xFF382318);
+    final backHairPath = Path()
+      ..moveTo(w * 0.16, h * 0.60)
+      ..cubicTo(w * 0.08, h * 0.42, w * 0.12, h * 0.18, w * 0.35, h * 0.12)
+      ..cubicTo(w * 0.45, h * 0.06, w * 0.65, h * 0.06, w * 0.78, h * 0.14)
+      ..cubicTo(w * 0.94, h * 0.22, w * 0.94, h * 0.48, w * 0.84, h * 0.62)
+      ..cubicTo(w * 0.80, h * 0.70, w * 0.68, h * 0.68, w * 0.50, h * 0.68)
+      ..cubicTo(w * 0.32, h * 0.68, w * 0.20, h * 0.70, w * 0.16, h * 0.60)
+      ..close();
+    canvas.drawPath(backHairPath, backHairPaint);
+
+    // Lọn tóc nhọn vểnh ra phía sau bên trái & phải
+    final tuftPaint = Paint()..color = const Color(0xFF382318);
+    final leftTuft = Path()
+      ..moveTo(w * 0.15, h * 0.40)
+      ..quadraticBezierTo(w * 0.06, h * 0.38, w * 0.08, h * 0.48)
+      ..quadraticBezierTo(w * 0.12, h * 0.48, w * 0.17, h * 0.52)
+      ..close();
+    canvas.drawPath(leftTuft, tuftPaint);
+
+    final rightTuft = Path()
+      ..moveTo(w * 0.85, h * 0.38)
+      ..quadraticBezierTo(w * 0.95, h * 0.36, w * 0.92, h * 0.46)
+      ..quadraticBezierTo(w * 0.88, h * 0.46, w * 0.83, h * 0.50)
+      ..close();
+    canvas.drawPath(rightTuft, tuftPaint);
+
+    // 3. Hai tai nhỏ xinh ở hai bên
+    final skinTone = const Color(0xFFFFE0CA);
+    final earPaint = Paint()..color = skinTone;
+    final earShadow = Paint()..color = const Color(0xFFFCA5A5).withValues(alpha: 0.45);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.22, h * 0.54), width: w * 0.11, height: h * 0.14), earPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.78, h * 0.54), width: w * 0.11, height: h * 0.14), earPaint);
+    canvas.drawCircle(Offset(w * 0.22, h * 0.54), w * 0.025, earShadow);
+    canvas.drawCircle(Offset(w * 0.78, h * 0.54), w * 0.025, earShadow);
+
+    // 4. Áo Hoodie màu xanh ngọc/rừng đậm (Green Hoodie) & dây áo
+    final hoodieDark = Paint()..color = const Color(0xFF14532D);
+    final hoodieMain = Paint()..color = const Color(0xFF166534);
+    final hoodieLight = Paint()..color = const Color(0xFF15803D);
+
+    // Thân áo hoodie
+    final hoodieBody = Path()
+      ..moveTo(w * 0.08, h * 1.05)
+      ..cubicTo(w * 0.12, h * 0.76, w * 0.30, h * 0.72, w * 0.50, h * 0.72)
+      ..cubicTo(w * 0.70, h * 0.72, w * 0.88, h * 0.76, w * 0.92, h * 1.05)
+      ..close();
+    canvas.drawPath(hoodieBody, hoodieMain);
+
+    // Cổ áo hoodie (cowl/hood fold)
+    final hoodCollar = Path()
+      ..moveTo(w * 0.28, h * 0.72)
+      ..cubicTo(w * 0.32, h * 0.82, w * 0.42, h * 0.88, w * 0.50, h * 0.88)
+      ..cubicTo(w * 0.58, h * 0.88, w * 0.68, h * 0.82, w * 0.72, h * 0.72)
+      ..cubicTo(w * 0.64, h * 0.78, w * 0.36, h * 0.78, w * 0.28, h * 0.72)
+      ..close();
+    canvas.drawPath(hoodCollar, hoodieDark);
+
+    // Viền sáng vai áo
+    final shoulderHighlight = Path()
+      ..moveTo(w * 0.15, h * 0.96)
+      ..quadraticBezierTo(w * 0.25, h * 0.77, w * 0.40, h * 0.76);
+    canvas.drawPath(
+      shoulderHighlight,
       Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFFFEF3C7), Color(0xFFE0F2FE)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(Rect.fromLTWH(0, 0, w, h)),
+        ..color = const Color(0xFF22C55E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
     );
 
-    // Tóc phía sau (nâu ấm)
-    final hairPaint = Paint()..color = const Color(0xFF7C4A2D);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.44), width: w * 0.64, height: h * 0.58),
-      hairPaint,
-    );
-
-    // Áo cổ tròn màu Teal
-    final shirtPaint = Paint()..color = const Color(0xFF0F766E);
-    final shirtPath = Path()
-      ..moveTo(w * 0.18, h * 1.02)
-      ..quadraticBezierTo(w * 0.24, h * 0.72, w * 0.50, h * 0.72)
-      ..quadraticBezierTo(w * 0.76, h * 0.72, w * 0.82, h * 1.02)
-      ..close();
-    canvas.drawPath(shirtPath, shirtPaint);
-
-    // Cổ & Khuôn mặt
-    final skinPaint = Paint()..color = const Color(0xFFFFDFC4);
+    // Cổ & cằm
+    final neckPaint = Paint()..color = const Color(0xFFF8CCA8);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * 0.50, h * 0.68), width: w * 0.16, height: h * 0.16), const Radius.circular(6)),
-      skinPaint,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.46), width: w * 0.44, height: h * 0.46),
-      skinPaint,
+      RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w * 0.50, h * 0.69), width: w * 0.20, height: h * 0.16), const Radius.circular(8)),
+      neckPaint,
     );
 
-    // Tóc mái mềm mại
-    final bangsPath = Path()
-      ..moveTo(w * 0.27, h * 0.42)
-      ..quadraticBezierTo(w * 0.34, h * 0.22, w * 0.50, h * 0.22)
-      ..quadraticBezierTo(w * 0.66, h * 0.22, w * 0.73, h * 0.42)
-      ..quadraticBezierTo(w * 0.60, h * 0.34, w * 0.50, h * 0.36)
-      ..quadraticBezierTo(w * 0.40, h * 0.34, w * 0.27, h * 0.42)
+    // Khuôn mặt anime mềm mại bo tròn má
+    final facePath = Path()
+      ..moveTo(w * 0.25, h * 0.45)
+      ..cubicTo(w * 0.24, h * 0.60, w * 0.32, h * 0.72, w * 0.50, h * 0.72)
+      ..cubicTo(w * 0.68, h * 0.72, w * 0.76, h * 0.60, w * 0.75, h * 0.45)
+      ..cubicTo(w * 0.74, h * 0.30, w * 0.26, h * 0.30, w * 0.25, h * 0.45)
       ..close();
-    canvas.drawPath(bangsPath, hairPaint);
+    canvas.drawPath(facePath, Paint()..color = skinTone);
 
-    // Đôi mắt dễ thương
-    final eyePaint = Paint()..color = const Color(0xFF1E293B);
-    canvas.drawCircle(Offset(w * 0.41, h * 0.48), w * 0.032, eyePaint);
-    canvas.drawCircle(Offset(w * 0.59, h * 0.48), w * 0.032, eyePaint);
-    canvas.drawCircle(Offset(w * 0.42, h * 0.47), w * 0.011, Paint()..color = Colors.white);
-    canvas.drawCircle(Offset(w * 0.60, h * 0.47), w * 0.011, Paint()..color = Colors.white);
-
-    // Má hồng nhẹ
-    final blush = Paint()..color = const Color(0xFFFCA5A5).withValues(alpha: 0.55);
-    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.35, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
-    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.65, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
-
-    // Nụ cười tươi
-    final smile = Paint()
-      ..color = const Color(0xFFDC2626)
+    // Dây áo hoodie màu trắng (Hoodie drawstrings)
+    final stringPaint = Paint()
+      ..color = Colors.white
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
+      ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(w * 0.50, h * 0.55), width: w * 0.14, height: h * 0.10),
-      0.2,
-      math.pi - 0.4,
-      false,
-      smile,
-    );
+    canvas.drawLine(Offset(w * 0.43, h * 0.80), Offset(w * 0.42, h * 0.95), stringPaint);
+    canvas.drawLine(Offset(w * 0.57, h * 0.80), Offset(w * 0.58, h * 0.95), stringPaint);
+    // Đầu bọc dây kim loại
+    final agletPaint = Paint()..color = const Color(0xFFCBD5E1);
+    canvas.drawCircle(Offset(w * 0.42, h * 0.95), 1.6, agletPaint);
+    canvas.drawCircle(Offset(w * 0.58, h * 0.95), 1.6, agletPaint);
+
+    // 5. Tóc mái xếp tầng (Layered anime bangs)
+    final bangsPaint = Paint()..color = const Color(0xFF452B1B);
+    final hairHighlightPaint = Paint()..color = const Color(0xFF6B442B);
+
+    // Mái chính giữa và 2 bên
+    final bangsPath = Path()
+      // Góc trái
+      ..moveTo(w * 0.22, h * 0.46)
+      ..quadraticBezierTo(w * 0.24, h * 0.30, w * 0.32, h * 0.24)
+      ..quadraticBezierTo(w * 0.45, h * 0.18, w * 0.65, h * 0.22)
+      ..quadraticBezierTo(w * 0.76, h * 0.30, w * 0.78, h * 0.46)
+      // Lọn phải
+      ..quadraticBezierTo(w * 0.74, h * 0.40, w * 0.70, h * 0.46)
+      ..quadraticBezierTo(w * 0.66, h * 0.35, w * 0.60, h * 0.44)
+      // Lọn giữa nhọn
+      ..quadraticBezierTo(w * 0.55, h * 0.35, w * 0.50, h * 0.48)
+      ..quadraticBezierTo(w * 0.46, h * 0.36, w * 0.40, h * 0.46)
+      // Lọn trái
+      ..quadraticBezierTo(w * 0.36, h * 0.38, w * 0.30, h * 0.45)
+      ..quadraticBezierTo(w * 0.26, h * 0.40, w * 0.22, h * 0.46)
+      ..close();
+    canvas.drawPath(bangsPath, bangsPaint);
+
+    // Vệt bóng sáng highlight trên đỉnh tóc
+    final hairGleam = Path()
+      ..moveTo(w * 0.35, h * 0.24)
+      ..quadraticBezierTo(w * 0.50, h * 0.20, w * 0.65, h * 0.24)
+      ..quadraticBezierTo(w * 0.50, h * 0.22, w * 0.35, h * 0.24)
+      ..close();
+    canvas.drawPath(hairGleam, hairHighlightPaint);
+
+    // 6. Lông mày anime nhỏ xinh
+    final browPaint = Paint()
+      ..color = const Color(0xFF382318)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    final leftBrow = Path()
+      ..moveTo(w * 0.34, h * 0.41)
+      ..quadraticBezierTo(w * 0.40, h * 0.39, w * 0.44, h * 0.41);
+    final rightBrow = Path()
+      ..moveTo(w * 0.56, h * 0.41)
+      ..quadraticBezierTo(w * 0.60, h * 0.39, w * 0.66, h * 0.41);
+    canvas.drawPath(leftBrow, browPaint);
+    canvas.drawPath(rightBrow, browPaint);
+
+    // 7. Đôi mắt Anime long lanh, to tròn, rạng rỡ (Big sparkling anime eyes)
+    final eyeWhite = Paint()..color = Colors.white;
+    final eyeBlack = Paint()..color = const Color(0xFF1E1B18);
+    final eyeIris = Paint()..color = const Color(0xFF3B2516);
+
+    // Mắt trái
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.39, h * 0.49), width: w * 0.12, height: h * 0.13), eyeWhite);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.39, h * 0.49), width: w * 0.10, height: h * 0.12), eyeIris);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.39, h * 0.48), width: w * 0.07, height: h * 0.08), eyeBlack);
+    // Đốm sáng phản chiếu mắt (Double Catchlights)
+    canvas.drawCircle(Offset(w * 0.37, h * 0.46), w * 0.022, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(w * 0.41, h * 0.51), w * 0.010, Paint()..color = Colors.white);
+    // Mi trên đậm nét
+    final lashPaint = Paint()
+      ..color = const Color(0xFF1E1B18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(w * 0.39, h * 0.47), width: w * 0.13, height: h * 0.10), 3.4, 2.5, false, lashPaint);
+
+    // Mắt phải
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.61, h * 0.49), width: w * 0.12, height: h * 0.13), eyeWhite);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.61, h * 0.49), width: w * 0.10, height: h * 0.12), eyeIris);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.61, h * 0.48), width: w * 0.07, height: h * 0.08), eyeBlack);
+    // Đốm sáng phản chiếu mắt
+    canvas.drawCircle(Offset(w * 0.59, h * 0.46), w * 0.022, Paint()..color = Colors.white);
+    canvas.drawCircle(Offset(w * 0.63, h * 0.51), w * 0.010, Paint()..color = Colors.white);
+    canvas.drawArc(Rect.fromCenter(center: Offset(w * 0.61, h * 0.47), width: w * 0.13, height: h * 0.10), 3.5, 2.5, false, lashPaint);
+
+    // 8. Đôi má ửng hồng phấn siêu đáng yêu (Anime blush)
+    final blushPaint = Paint()..color = const Color(0xFFFF7A85).withValues(alpha: 0.55);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.33, h * 0.56), width: w * 0.11, height: h * 0.05), blushPaint);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.67, h * 0.56), width: w * 0.11, height: h * 0.05), blushPaint);
+
+    // 9. Nụ cười tươi hở răng/lưỡi vui vẻ chuẩn mẫu
+    final mouthCavity = Paint()..color = const Color(0xFF991B1B);
+    final tonguePaint = Paint()..color = const Color(0xFFF87171);
+    final mouthPath = Path()
+      ..moveTo(w * 0.43, h * 0.58)
+      ..quadraticBezierTo(w * 0.50, h * 0.68, w * 0.57, h * 0.58)
+      ..close();
+    canvas.drawPath(mouthPath, mouthCavity);
+
+    // Lưỡi hồng trong miệng
+    final tonguePath = Path()
+      ..moveTo(w * 0.46, h * 0.62)
+      ..quadraticBezierTo(w * 0.50, h * 0.67, w * 0.54, h * 0.62)
+      ..close();
+    canvas.drawPath(tonguePath, tonguePaint);
+
+    // Viền môi mỏng
+    final lipPaint = Paint()
+      ..color = const Color(0xFF7F1D1D)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(w * 0.50, h * 0.58), width: w * 0.14, height: h * 0.09), 0.2, math.pi - 0.4, false, lipPaint);
   }
 
   @override

@@ -361,7 +361,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ngôn ngữ'), findsOneWidget);
-      expect(find.text('Phiên bản ứng dụng'), findsNothing);
+      expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
       expect(find.text('Chiều cao'), findsNothing);
     });
   });
