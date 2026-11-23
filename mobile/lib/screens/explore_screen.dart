@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../painters/app_illustrations.dart';
+import '../widgets/app_animations.dart';
 import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 
@@ -179,8 +180,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   void _openDetail(Restaurant res) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RestaurantDetailScreen(
+      AppPageRoutes.fadeSlide(
+        RestaurantDetailScreen(
           api: widget.api,
           restaurant: res,
           currentUser: widget.currentUser,
@@ -361,92 +362,97 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
               // 2. KHỐI GACHA: "ĂN GÌ CŨNG ĐƯỢC!" (Screen 2 Mockup Chuẩn)
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFE6F7F5), Color(0xFFF0FDF4)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFFB2EBF2), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0F766E).withOpacity(0.08),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    child: Row(
-                      children: [
-                        const Dice3DArt(size: 48),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppLanguage.instance.isVietnamese ? 'Ăn Gì Cũng Được!' : 'Anything Works!',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                AppLanguage.instance.isVietnamese
-                                    ? 'Để chúng tôi chọn\nquán phù hợp cho bạn.'
-                                    : 'Let us pick a great\nplace for you.',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF64748B),
-                                  height: 1.25,
-                                ),
-                              ),
-                            ],
+                child: StaggeredFadeSlide(
+                  index: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                    child: PressableScale(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFE6F7F5), Color(0xFFF0FDF4)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                        ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const MiniShopBoothArt(width: 58, height: 44),
-                            const SizedBox(height: 4),
-                            InkWell(
-                              onTap: _openEatWhateverGacha,
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0F766E),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      AppLanguage.instance.isVietnamese ? 'Lắc Ngay' : 'Roll Now',
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 12),
-                                  ],
-                                ),
-                              ),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: const Color(0xFFB2EBF2), width: 1.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F766E).withOpacity(0.08),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
-                      ],
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        child: Row(
+                          children: [
+                            const Dice3DArt(size: 48),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppLanguage.instance.isVietnamese ? 'Ăn Gì Cũng Được!' : 'Anything Works!',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: const Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    AppLanguage.instance.isVietnamese
+                                        ? 'Để chúng tôi chọn\nquán phù hợp cho bạn.'
+                                        : 'Let us pick a great\nplace for you.',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF64748B),
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const MiniShopBoothArt(width: 58, height: 44),
+                                const SizedBox(height: 4),
+                                InkWell(
+                                  onTap: _openEatWhateverGacha,
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F766E),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          AppLanguage.instance.isVietnamese ? 'Lắc Ngay' : 'Roll Now',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 12),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -536,7 +542,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     delegate: SliverChildBuilderDelegate(
                       (context, idx) {
                         final r = hub.top3QuickPicks[idx];
-                        return _buildTop3Card(r, idx + 1);
+                        return StaggeredFadeSlide(
+                          index: idx + 1,
+                          child: _buildTop3Card(r, idx + 1),
+                        );
                       },
                       childCount: hub.top3QuickPicks.length,
                     ),
@@ -757,197 +766,199 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
     final caloriesVal = DisplayFormat.caloriesDisplay(dish?.calories);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: rank == 1 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
-          width: rank == 1 ? 1.5 : 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: () => _openDetail(r),
+    return PressableScale(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                // Huy hiệu Rank 1, 2, 3 độc lập phía trước ảnh món
-                Container(
-                  width: 28,
-                  height: 34,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    gradient: rank == 1
-                        ? const LinearGradient(
-                            colors: [Color(0xFFFBBF24), Color(0xFFD97706)],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          )
-                        : (rank == 2
-                            ? const LinearGradient(colors: [Color(0xFF818CF8), Color(0xFF4F46E5)])
-                            : const LinearGradient(colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)])),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(14),
-                      bottom: Radius.circular(6),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (rank == 1 ? const Color(0xFFD97706) : Colors.black).withOpacity(0.2),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
+          border: Border.all(
+            color: rank == 1 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
+            width: rank == 1 ? 1.5 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            onTap: () => _openDetail(r),
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  // Huy hiệu Rank 1, 2, 3 độc lập phía trước ảnh món
+                  Container(
+                    width: 28,
+                    height: 34,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      gradient: rank == 1
+                          ? const LinearGradient(
+                              colors: [Color(0xFFFBBF24), Color(0xFFD97706)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            )
+                          : (rank == 2
+                              ? const LinearGradient(colors: [Color(0xFF818CF8), Color(0xFF4F46E5)])
+                              : const LinearGradient(colors: [Color(0xFFCBD5E1), Color(0xFF94A3B8)])),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(14),
+                        bottom: Radius.circular(6),
                       ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$rank',
-                      style: GoogleFonts.nunito(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-                // Ảnh món ăn
-                _buildSafeImage(
-                  width: 72,
-                  height: 72,
-                  borderRadius: BorderRadius.circular(14),
-                  imageUrl: dish?.imageUrl ?? r.imageUrl,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dish?.displayName ?? r.displayName,
-                        style: GoogleFonts.nunito(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (rank == 1 ? const Color(0xFFD97706) : Colors.black).withOpacity(0.2),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$rank',
+                        style: GoogleFonts.nunito(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_rounded, size: 12, color: Color(0xFF64748B)),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: Text(
-                              r.address?.isNotEmpty == true ? r.address! : tr('hanoi_default'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF64748B),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                    ),
+                  ),
+                  // Ảnh món ăn
+                  _buildSafeImage(
+                    width: 72,
+                    height: 72,
+                    borderRadius: BorderRadius.circular(14),
+                    imageUrl: dish?.imageUrl ?? r.imageUrl,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          dish?.displayName ?? r.displayName,
+                          style: GoogleFonts.nunito(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (ratingVal != null) ...[
-                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_rounded, size: 12, color: Color(0xFF64748B)),
                             const SizedBox(width: 2),
-                            Text(
-                              ratingVal,
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF334155),
-                              ),
-                            ),
-                            if (reviewsVal != null)
-                              Flexible(
-                                child: Text(
-                                  ' $reviewsVal',
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                            Expanded(
+                              child: Text(
+                                r.address?.isNotEmpty == true ? r.address! : tr('hanoi_default'),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF64748B),
                                 ),
-                              ),
-                          ] else ...[
-                            Text(
-                              tr('badge_new'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F766E),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            if (ratingVal != null) ...[
+                              const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                              const SizedBox(width: 2),
+                              Text(
+                                ratingVal,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                              if (reviewsVal != null)
+                                Flexible(
+                                  child: Text(
+                                    ' $reviewsVal',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF64748B),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ] else ...[
+                              Text(
+                                tr('badge_new'),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF0F766E),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (dish != null && dish.price > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE6F4F1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            DisplayFormat.priceShort(dish.price),
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF0F766E),
+                            ),
+                          ),
+                        ),
+                      if (caloriesVal != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7ED),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFFEDD5)),
+                          ),
+                          child: Text(
+                            '🔥 $caloriesVal',
+                            style: GoogleFonts.nunito(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFFEA580C),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                ),
-                const SizedBox(width: 6),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (dish != null && dish.price > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE6F4F1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          DisplayFormat.priceShort(dish.price),
-                          style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F766E),
-                          ),
-                        ),
-                      ),
-                    if (caloriesVal != null) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF7ED),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFFEDD5)),
-                        ),
-                        child: Text(
-                          '🔥 $caloriesVal',
-                          style: GoogleFonts.nunito(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFFEA580C),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -956,93 +967,96 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Widget _buildCaloCategoryItem(String title, String kcal, String goalKey, IconData icon, Color color) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.18)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SearchScreen(
-                  api: widget.api,
-                  currentUser: widget.currentUser,
-                  initialQuery: title,
-                  userLat: _userLat,
-                  userLon: _userLon,
-                  onNavigateToMap: widget.onNavigateToMap,
-                  onRequireLogin: widget.onRequireLogin,
-                ),
-              ),
-            );
-          },
+    return PressableScale(
+      scale: 0.95,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 7, 6, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 48,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.09),
-                    borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withOpacity(0.18)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                AppPageRoutes.fadeSlide(
+                  SearchScreen(
+                    api: widget.api,
+                    currentUser: widget.currentUser,
+                    initialQuery: title,
+                    userLat: _userLat,
+                    userLon: _userLon,
+                    onNavigateToMap: widget.onNavigateToMap,
+                    onRequireLogin: widget.onRequireLogin,
                   ),
-                  child: Center(
-                    child: CalorieMealArt(goalKey: goalKey, width: 54, height: 42),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 7, 6, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 48,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.09),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Center(
+                      child: CalorieMealArt(goalKey: goalKey, width: 54, height: 42),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(icon, color: color, size: 11.5),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: GoogleFonts.nunito(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(icon, color: color, size: 11.5),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.nunito(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        kcal,
-                        style: GoogleFonts.nunito(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          kcal,
+                          style: GoogleFonts.nunito(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, size: 12, color: color),
-                  ],
-                ),
-              ],
+                      Icon(Icons.chevron_right_rounded, size: 12, color: color),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1055,119 +1069,121 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
 
-    return Container(
-      width: 170,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () => _openDetail(r),
-        borderRadius: BorderRadius.circular(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                _buildSafeImage(
-                  width: 170,
-                  height: 105,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                  imageUrl: dish?.imageUrl ?? r.imageUrl,
-                ),
-                if (badgeOverride != null)
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badgeOverride,
-                        style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
-                      ),
-                    ),
-                  )
-                else if (dish?.calories != null)
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F766E).withOpacity(0.85),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '🔥 ${dish!.calories} kcal',
-                        style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dish?.displayName ?? r.displayName,
-                    style: GoogleFonts.nunito(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    r.displayName,
-                    style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      if (dish != null && dish.price > 0)
-                        Text(
-                          DisplayFormat.priceShort(dish.price),
-                          style: GoogleFonts.nunito(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: isBudget ? const Color(0xFF059669) : const Color(0xFF0F766E),
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_rounded, size: 11, color: Color(0xFF64748B)),
-                          const SizedBox(width: 2),
-                          Text(
-                            dist,
-                            style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+    return PressableScale(
+      child: Container(
+        width: 170,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
+        ),
+        child: InkWell(
+          onTap: () => _openDetail(r),
+          borderRadius: BorderRadius.circular(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  _buildSafeImage(
+                    width: 170,
+                    height: 105,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                    imageUrl: dish?.imageUrl ?? r.imageUrl,
+                  ),
+                  if (badgeOverride != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.65),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          badgeOverride,
+                          style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ),
+                    )
+                  else if (dish?.calories != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F766E).withOpacity(0.85),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '🔥 ${dish!.calories} kcal',
+                          style: GoogleFonts.nunito(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dish?.displayName ?? r.displayName,
+                      style: GoogleFonts.nunito(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      r.displayName,
+                      style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        if (dish != null && dish.price > 0)
+                          Text(
+                            DisplayFormat.priceShort(dish.price),
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isBudget ? const Color(0xFF059669) : const Color(0xFF0F766E),
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_rounded, size: 11, color: Color(0xFF64748B)),
+                            const SizedBox(width: 2),
+                            Text(
+                              dist,
+                              style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

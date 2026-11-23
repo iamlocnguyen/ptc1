@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
@@ -1089,28 +1090,19 @@ class _MapScreenState extends State<MapScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                if (isSelected)
-                  AnimatedScale(
-                    scale: 1.08,
-                    duration: const Duration(milliseconds: 200),
-                    child: GoogleMapsPinWidget(
-                      pinColor: style.color,
-                      icon: style.icon,
-                      isSelected: true,
-                      isSponsor: r.isSponsor,
-                      width: pinW,
-                      height: pinH,
-                    ),
-                  )
-                else
-                  GoogleMapsPinWidget(
+                AnimatedScale(
+                  scale: isSelected ? 1.08 : 1.0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: GoogleMapsPinWidget(
                     pinColor: style.color,
                     icon: style.icon,
-                    isSelected: false,
+                    isSelected: isSelected,
                     isSponsor: r.isSponsor,
                     width: pinW,
                     height: pinH,
                   ),
+                ),
                 if (r.isClosureHighlighted || r.closureReportsCount >= 10)
                   Positioned(
                     top: -2,
@@ -1994,132 +1986,139 @@ class _MapScreenState extends State<MapScreen> {
                   ),
 
                   // FLOATING PREVIEW CARD (HIỆN CALLOUT CHO QUÁN ĐANG CHỌN - 100% DỮ LIỆU THẬT)
-                  if (_selectedRestaurant != null)
-                    Builder(
-                      builder: (context) {
-                        final visiblePool = widget.currentUser == null
-                            ? _restaurants.where((r) => r.isSponsor).toList()
-                            : List<Restaurant>.from(_restaurants);
-                        if (visiblePool.isEmpty) return const SizedBox.shrink();
+                  SmoothContentSwitcher(
+                    beginOffset: const Offset(0.0, -0.08),
+                    child: _selectedRestaurant == null
+                        ? const SizedBox.shrink(key: ValueKey('no_map_preview'))
+                        : Builder(
+                            key: ValueKey('map_preview_${_selectedRestaurant!.id}'),
+                            builder: (context) {
+                              final visiblePool = widget.currentUser == null
+                                  ? _restaurants.where((r) => r.isSponsor).toList()
+                                  : List<Restaurant>.from(_restaurants);
+                              if (visiblePool.isEmpty) return const SizedBox.shrink();
 
-                        final refPos = _userLocation ?? _currentCenter;
-                        if (_selectedMapTab == 2) {
-                          visiblePool.sort((a, b) {
-                            final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
-                            if (cmp != 0) return cmp;
-                            return b.reviewsCount.compareTo(a.reviewsCount);
-                          });
-                        } else {
-                          visiblePool.sort((a, b) {
-                            final da = _calculateDistanceKm(refPos.latitude, refPos.longitude, a.latitude, a.longitude);
-                            final db = _calculateDistanceKm(refPos.latitude, refPos.longitude, b.latitude, b.longitude);
-                            return da.compareTo(db);
-                          });
-                        }
-
-                        final target = _selectedRestaurant ?? visiblePool.first;
-                        final targetDistKm = _calculateDistanceKm(
-                          refPos.latitude,
-                          refPos.longitude,
-                          target.latitude,
-                          target.longitude,
-                        );
-                        final targetRating = DisplayFormat.rating(target.rating);
-                        final targetDistStr = DisplayFormat.distanceDisplay(targetDistKm);
-
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _selectedRestaurant = target;
-                                  _searchCtrl.text = target.name;
+                              final refPos = _userLocation ?? _currentCenter;
+                              if (_selectedMapTab == 2) {
+                                visiblePool.sort((a, b) {
+                                  final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
+                                  if (cmp != 0) return cmp;
+                                  return b.reviewsCount.compareTo(a.reviewsCount);
                                 });
-                                _mapController.move(LatLng(target.latitude, target.longitude), 16.0);
-                              },
-                              child: Container(
-                                constraints: BoxConstraints(
-                                  maxWidth: MediaQuery.of(context).size.width * 0.75,
-                                ),
-                                padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.12),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _buildSafeImage(
-                                      width: 38,
-                                      height: 38,
-                                      borderRadius: BorderRadius.circular(14),
-                                      imageUrl: target.imageUrl,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            target.name,
-                                            style: GoogleFonts.nunito(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 12.5,
-                                              color: const Color(0xFF1E293B),
+                              } else {
+                                visiblePool.sort((a, b) {
+                                  final da = _calculateDistanceKm(refPos.latitude, refPos.longitude, a.latitude, a.longitude);
+                                  final db = _calculateDistanceKm(refPos.latitude, refPos.longitude, b.latitude, b.longitude);
+                                  return da.compareTo(db);
+                                });
+                              }
+
+                              final target = _selectedRestaurant ?? visiblePool.first;
+                              final targetDistKm = _calculateDistanceKm(
+                                refPos.latitude,
+                                refPos.longitude,
+                                target.latitude,
+                                target.longitude,
+                              );
+                              final targetRating = DisplayFormat.rating(target.rating);
+                              final targetDistStr = DisplayFormat.distanceDisplay(targetDistKm);
+
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: PressableScale(
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedRestaurant = target;
+                                          _searchCtrl.text = target.name;
+                                        });
+                                        _mapController.move(LatLng(target.latitude, target.longitude), 16.0);
+                                      },
+                                      child: Container(
+                                        constraints: BoxConstraints(
+                                          maxWidth: MediaQuery.of(context).size.width * 0.75,
+                                        ),
+                                        padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.12),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 3),
                                             ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (targetRating != null) ...[
-                                                const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
-                                                const SizedBox(width: 2),
-                                                Text(
-                                                  '$targetRating ($targetDistStr)',
-                                                  style: GoogleFonts.nunito(
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 11,
-                                                    color: const Color(0xFF64748B),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _buildSafeImage(
+                                              width: 38,
+                                              height: 38,
+                                              borderRadius: BorderRadius.circular(14),
+                                              imageUrl: target.imageUrl,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    target.name,
+                                                    style: GoogleFonts.nunito(
+                                                      fontWeight: FontWeight.w800,
+                                                      fontSize: 12.5,
+                                                      color: const Color(0xFF1E293B),
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
                                                   ),
-                                                ),
-                                              ] else
-                                                Text(
-                                                  targetDistStr,
-                                                  style: GoogleFonts.nunito(
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 11,
-                                                    color: const Color(0xFF64748B),
+                                                  const SizedBox(height: 2),
+                                                  Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      if (targetRating != null) ...[
+                                                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                                                        const SizedBox(width: 2),
+                                                        Text(
+                                                          '$targetRating ($targetDistStr)',
+                                                          style: GoogleFonts.nunito(
+                                                            fontWeight: FontWeight.w700,
+                                                            fontSize: 11,
+                                                            color: const Color(0xFF64748B),
+                                                          ),
+                                                        ),
+                                                      ] else
+                                                        Text(
+                                                          targetDistStr,
+                                                          style: GoogleFonts.nunito(
+                                                            fontWeight: FontWeight.w700,
+                                                            fontSize: 11,
+                                                            color: const Color(0xFF64748B),
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
-                                                ),
-                                            ],
-                                          ),
-                                        ],
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(width: 4),
-                                    const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF94A3B8)),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
+                  ),
 
                   if (_error != null)
                     Container(
@@ -2574,10 +2573,13 @@ class _MapScreenState extends State<MapScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 child: Padding(
                                   padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                                  child: AnimatedFavoriteHeart(
+                                    isFavorite: isSaved,
                                     size: 19,
-                                    color: isSaved ? kPrimaryGreen : const Color(0xFF64748B),
+                                    activeColor: kPrimaryGreen,
+                                    inactiveColor: const Color(0xFF64748B),
+                                    activeIcon: Icons.bookmark_rounded,
+                                    inactiveIcon: Icons.bookmark_border_rounded,
                                   ),
                                 ),
                               ),

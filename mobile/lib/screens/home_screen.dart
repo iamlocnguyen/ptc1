@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -17,6 +16,7 @@ import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 import 'notification_screen.dart';
 import '../services/notification_service.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
 
 /// Screen 2 trong thiết kế: Màn hình Trang Chủ (Home Screen)
@@ -194,8 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================================
   void _openSearchScreen([String? query]) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SearchScreen(
+      AppPageRoutes.fadeSlide(
+        SearchScreen(
           api: widget.api,
           currentUser: widget.currentUser,
           onRequireLogin: widget.onRequireLogin,
@@ -212,8 +212,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openNotifications() {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NotificationScreen(api: widget.api),
+      AppPageRoutes.fadeSlide(
+        NotificationScreen(api: widget.api),
       ),
     );
   }
@@ -343,8 +343,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================================
   void _openRestaurantDetail(Restaurant restaurant) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RestaurantDetailScreen(
+      AppPageRoutes.fadeSlide(
+        RestaurantDetailScreen(
           api: widget.api,
           restaurant: restaurant,
           currentUser: widget.currentUser,
@@ -414,202 +414,211 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCategoryCircle(String title, String categoryKey, Color bgColor, Color accentColor) {
-    return InkWell(
-      onTap: () => _openSearchScreen(title),
-      borderRadius: BorderRadius.circular(30),
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: bgColor,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: accentColor.withOpacity(0.14),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+    return PressableScale(
+      scale: 0.94,
+      child: InkWell(
+        onTap: () => _openSearchScreen(title),
+        borderRadius: BorderRadius.circular(30),
+        child: Column(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: bgColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: accentColor.withOpacity(0.14),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: FoodCategoryArt(categoryKey: categoryKey, size: 42),
+              ),
             ),
-            child: Center(
-              child: FoodCategoryArt(categoryKey: categoryKey, size: 42),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              style: GoogleFonts.nunito(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1E293B),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            style: GoogleFonts.nunito(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E293B),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildFeaturedRestaurantCard(Restaurant r) {
+  Widget _buildFeaturedRestaurantCard(Restaurant r, {bool isSkeleton = false}) {
     final dist = _getRestaurantDistance(r);
     final ratingStr = DisplayFormat.rating(r.rating);
     final reviewsStr = DisplayFormat.reviewsSummary(r.reviewsCount);
     final isSaved = _savedRestaurantIds.contains(r.id);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2EBE9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: () => _openRestaurantDetail(r),
+    final cardWidget = PressableScale(
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                _buildSafeImage(
-                  width: 92,
-                  height: 86,
-                  borderRadius: BorderRadius.circular(14),
-                  imageUrl: r.imageUrl,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              r.name,
-                              style: GoogleFonts.nunito(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          InkWell(
-                            key: ValueKey('home_featured_fav_${r.id}'),
-                            onTap: () => _toggleFavoriteRestaurant(r),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                color: isSaved ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (ratingStr != null) ...[
-                            const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
-                            const SizedBox(width: 3),
-                            Text(
-                              ratingStr,
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF334155),
-                              ),
-                            ),
-                            if (reviewsStr != null)
-                              Flexible(
-                                child: Text(
-                                  ' $reviewsStr',
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+          border: Border.all(color: const Color(0xFFE2EBE9)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            onTap: () => _openRestaurantDetail(r),
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  _buildSafeImage(
+                    width: 92,
+                    height: 86,
+                    borderRadius: BorderRadius.circular(14),
+                    imageUrl: r.imageUrl,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                r.name,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF0F172A),
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                          ] else ...[
-                            Text(
-                              tr('badge_new'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0F766E),
+                            ),
+                            InkWell(
+                              key: ValueKey('home_featured_fav_${r.id}'),
+                              onTap: () => _toggleFavoriteRestaurant(r),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: AnimatedFavoriteHeart(
+                                  isFavorite: isSaved,
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.location_on_rounded, color: Color(0xFF64748B), size: 14),
-                              const SizedBox(width: 2),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            if (ratingStr != null) ...[
+                              const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
+                              const SizedBox(width: 3),
                               Text(
-                                DisplayFormat.distanceDisplay(dist),
+                                ratingStr,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                              if (reviewsStr != null)
+                                Flexible(
+                                  child: Text(
+                                    ' $reviewsStr',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF64748B),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ] else ...[
+                              Text(
+                                tr('badge_new'),
                                 style: GoogleFonts.nunito(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF64748B),
+                                  color: const Color(0xFF0F766E),
                                 ),
                               ),
                             ],
-                          ),
-                          GestureDetector(
-                            onTap: () => _openRestaurantDetail(r),
-                            child: Stack(
-                              alignment: Alignment.center,
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
                               children: [
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: Color(0xFF0F766E),
-                                  size: 20,
-                                ),
-                                Opacity(
-                                  opacity: 0,
-                                  child: SizedBox(
-                                    width: 1,
-                                    height: 1,
-                                    child: Text(tr('explore_now')),
+                                const Icon(Icons.location_on_rounded, color: Color(0xFF64748B), size: 14),
+                                const SizedBox(width: 2),
+                                Text(
+                                  DisplayFormat.distanceDisplay(dist),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF64748B),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                            GestureDetector(
+                              onTap: () => _openRestaurantDetail(r),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: Color(0xFF0F766E),
+                                    size: 20,
+                                  ),
+                                  Opacity(
+                                    opacity: 0,
+                                    child: SizedBox(
+                                      width: 1,
+                                      height: 1,
+                                      child: Text(tr('explore_now')),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+
+    return ShimmerLoadingWrapper(
+      isLoading: isSkeleton,
+      child: cardWidget,
     );
   }
 
@@ -801,142 +810,148 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(height: 12),
 
                           // 2. GREETING SECTION (Đặt trực tiếp trên nền trời mây HomeHeaderScenicBackground theo thiết kế mẫu)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppLanguage.instance.isVietnamese ? 'Chào bạn,' : 'Hello,',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF0F172A),
-                                          height: 1.15,
+                          StaggeredFadeSlide(
+                            index: 0,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AppLanguage.instance.isVietnamese ? 'Chào bạn,' : 'Hello,',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 19,
+                                            fontWeight: FontWeight.w800,
+                                            color: const Color(0xFF0F172A),
+                                            height: 1.15,
+                                          ),
                                         ),
-                                      ),
-                                      Text(
-                                        '$greetingUserName! 👋',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          color: const Color(0xFF0F172A),
-                                          height: 1.15,
+                                        Text(
+                                          '$greetingUserName! 👋',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w900,
+                                            color: const Color(0xFF0F172A),
+                                            height: 1.15,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 5),
-                                      Text(
-                                        AppLanguage.instance.isVietnamese
-                                            ? 'Thưởng thức món ngon\ncùng PTC1 nhé! Hôm nay ăn gì nhỉ?'
-                                            : 'Not sure what to eat today?',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF334155),
-                                          height: 1.3,
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          AppLanguage.instance.isVietnamese
+                                              ? 'Thưởng thức món ngon\ncùng PTC1 nhé! Hôm nay ăn gì nhỉ?'
+                                              : 'Not sure what to eat today?',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: const Color(0xFF334155),
+                                            height: 1.3,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Image.asset(
-                                  'assets/images/anime_chef.png',
-                                  width: 102,
-                                  height: 102,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const AnimeChefArt(width: 96, height: 96),
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Image.asset(
+                                    'assets/images/anime_chef.png',
+                                    width: 102,
+                                    height: 102,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const AnimeChefArt(width: 96, height: 96),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(height: 12),
 
                           // 3. WEATHER CARD (28°C - Trời nắng đẹp - C 24° - 32° & Tháp Rùa Hà Nội)
-                          Container(
-                            height: 98,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFE0F2FE), Color(0xFFF0FDF4)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              border: Border.all(color: const Color(0xFFBAE6FD), width: 1.2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF38BDF8).withOpacity(0.12),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                          StaggeredFadeSlide(
+                            index: 1,
+                            child: Container(
+                              height: 98,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFE0F2FE), Color(0xFFF0FDF4)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
-                              ],
-                            ),
-                            child: Stack(
-                              children: [
-                                const Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  bottom: 0,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.horizontal(right: Radius.circular(19)),
-                                    child: HanoiScenicCardArt(width: 140, height: 96),
+                                border: Border.all(color: const Color(0xFFBAE6FD), width: 1.2),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF38BDF8).withOpacity(0.12),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
                                   ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 12, 140, 10),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          WeatherSunCloudArt(width: 32, height: 28, condition: rawWeatherDesc),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            weatherTemp,
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w900,
-                                              color: const Color(0xFF0F172A),
-                                              height: 1.0,
+                                ],
+                              ),
+                              child: Stack(
+                                children: [
+                                  const Positioned(
+                                    right: 0,
+                                    top: 0,
+                                    bottom: 0,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.horizontal(right: Radius.circular(19)),
+                                      child: HanoiScenicCardArt(width: 140, height: 96),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 12, 140, 10),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            WeatherSunCloudArt(width: 32, height: 28, condition: rawWeatherDesc),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              weatherTemp,
+                                              style: GoogleFonts.nunito(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w900,
+                                                color: const Color(0xFF0F172A),
+                                                height: 1.0,
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _capitalize(weatherDesc),
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF334155),
+                                          ],
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      if (weatherSub != null) ...[
-                                        const SizedBox(height: 2),
+                                        const SizedBox(height: 4),
                                         Text(
-                                          weatherSub,
+                                          _capitalize(weatherDesc),
                                           style: GoogleFonts.nunito(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF64748B),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: const Color(0xFF334155),
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
+                                        if (weatherSub != null) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            weatherSub,
+                                            style: GoogleFonts.nunito(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF64748B),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -1022,30 +1037,44 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       // Thẻ Ngang Quán Ăn Nổi Bật
                       if (hotList.isNotEmpty)
-                        _buildFeaturedRestaurantCard(hotList.first)
+                        StaggeredFadeSlide(
+                          index: 2,
+                          child: _buildFeaturedRestaurantCard(hotList.first, isSkeleton: showSkeleton),
+                        )
                       else if (nearbyList.isNotEmpty)
-                        _buildFeaturedRestaurantCard(nearbyList.first),
+                        StaggeredFadeSlide(
+                          index: 2,
+                          child: _buildFeaturedRestaurantCard(nearbyList.first, isSkeleton: showSkeleton),
+                        ),
 
                       const SizedBox(height: 22),
 
                       // DANH MỤC MÓN ĂN
-                      Text(
-                        AppLanguage.instance.isVietnamese ? 'Danh mục món ăn' : 'Food Categories',
-                        style: GoogleFonts.nunito(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: const Color(0xFF0F172A),
+                      StaggeredFadeSlide(
+                        index: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLanguage.instance.isVietnamese ? 'Danh mục món ăn' : 'Food Categories',
+                              style: GoogleFonts.nunito(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Phở' : 'Pho', 'pho', const Color(0xFFFFFBEB), const Color(0xFFD97706)),
+                                _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Bún' : 'Noodles', 'bun', const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
+                                _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Cơm' : 'Rice', 'com', const Color(0xFFEFF6FF), const Color(0xFF2563EB)),
+                                _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Đồ uống' : 'Drinks', 'drink', const Color(0xFFFFF1F2), const Color(0xFFE11D48)),
+                              ],
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Phở' : 'Pho', 'pho', const Color(0xFFFFFBEB), const Color(0xFFD97706)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Bún' : 'Noodles', 'bun', const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Cơm' : 'Rice', 'com', const Color(0xFFEFF6FF), const Color(0xFF2563EB)),
-                          _buildCategoryCircle(AppLanguage.instance.isVietnamese ? 'Đồ uống' : 'Drinks', 'drink', const Color(0xFFFFF1F2), const Color(0xFFE11D48)),
-                        ],
                       ),
                       const SizedBox(height: 24),
                     ],

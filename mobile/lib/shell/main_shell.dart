@@ -13,6 +13,7 @@ import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
 
 class MainShell extends StatefulWidget {
@@ -342,28 +343,28 @@ class _MainShellState extends State<MainShell> {
               unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 10.5),
               items: [
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.home_outlined),
-                  activeIcon: const Icon(Icons.home_rounded),
+                  icon: const AnimatedNavIcon(icon: Icons.home_outlined, isActive: false),
+                  activeIcon: const AnimatedNavIcon(icon: Icons.home_rounded, isActive: true),
                   label: tr('tab_home'),
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.explore_outlined),
-                  activeIcon: const Icon(Icons.explore_rounded),
+                  icon: const AnimatedNavIcon(icon: Icons.explore_outlined, isActive: false),
+                  activeIcon: const AnimatedNavIcon(icon: Icons.explore_rounded, isActive: true),
                   label: tr('tab_explore'),
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.map_outlined),
-                  activeIcon: const Icon(Icons.map_rounded),
+                  icon: const AnimatedNavIcon(icon: Icons.map_outlined, isActive: false),
+                  activeIcon: const AnimatedNavIcon(icon: Icons.map_rounded, isActive: true),
                   label: tr('tab_map'),
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.favorite_border_rounded),
-                  activeIcon: const Icon(Icons.favorite_rounded),
+                  icon: const AnimatedNavIcon(icon: Icons.favorite_border_rounded, isActive: false),
+                  activeIcon: const AnimatedNavIcon(icon: Icons.favorite_rounded, isActive: true),
                   label: tr('tab_favourites'),
                 ),
                 BottomNavigationBarItem(
-                  icon: const Icon(Icons.person_outline_rounded),
-                  activeIcon: const Icon(Icons.person_rounded),
+                  icon: const AnimatedNavIcon(icon: Icons.person_outline_rounded, isActive: false),
+                  activeIcon: const AnimatedNavIcon(icon: Icons.person_rounded, isActive: true),
                   label: tr('tab_account'),
                 ),
               ],

@@ -1,0 +1,392 @@
+import 'package:flutter/material.dart';
+
+/// Hằng số cấu hình thời gian, độ trễ và đường cong chuyển động chuẩn Teal Foodie Modern UI.
+/// Toàn bộ các hiệu ứng đều là hữu hạn (finite), sử dụng Ticker chuẩn của Flutter (không tạo
+/// `Future.delayed`/`Timer` ngầm), đảm bảo mượt 60fps và tương thích 100% với cả
+/// `tester.pump()` lẫn `tester.pumpAndSettle()` trong bộ kiểm thử tự động.
+class AppAnimationConfig {
+  AppAnimationConfig._();
+
+  static const Duration entranceDuration = Duration(milliseconds: 320);
+  static const Duration staggerDelay = Duration(milliseconds: 45);
+  static const Duration pressDuration = Duration(milliseconds: 110);
+  static const Duration favoriteDuration = Duration(milliseconds: 360);
+  static const Duration switchDuration = Duration(milliseconds: 240);
+  static const Duration routeDuration = Duration(milliseconds: 260);
+  static const Duration shimmerDuration = Duration(milliseconds: 900);
+
+  static const Curve entranceCurve = Curves.easeOutCubic;
+  static const Curve switchInCurve = Curves.easeOutCubic;
+  static const Curve switchOutCurve = Curves.easeInCubic;
+  static const Curve favoriteCurve = Curves.elasticOut;
+
+  static const int maxStaggerIndex = 6;
+  static const double defaultPressedScale = 0.97;
+  static const double minAllowedScale = 0.85;
+  static const double maxAllowedScale = 1.0;
+  static const double entranceSlideOffsetY = 0.06;
+
+  /// Kiểm tra xem thiết bị hoặc môi trường có đang yêu cầu tắt hiệu ứng chuyển động không.
+  static bool shouldDisableAnimations(BuildContext context, {bool enabled = true}) {
+    if (!enabled) return true;
+    return MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  }
+}
+
+/// 1. STAGGERED FADE + SLIDE ENTRANCE
+/// Hiệu ứng xuất hiện tuần tự từ dưới lên kèm rõ dần theo `index`.
+/// Sử dụng `TweenAnimationBuilder` kết hợp `Interval` trên cùng 1 timeline Ticker (không tạo `Timer` rời),
+/// giúp tránh hoàn toàn lỗi `Pending timers` trong widget tests chỉ gọi `tester.pump()` ngắn.
+class StaggeredFadeSlide extends StatelessWidget {
+  final Widget child;
+  final int index;
+  final Duration? duration;
+  final Duration? staggerDelay;
+  final double slideOffsetY;
+  final bool enabled;
+
+  const StaggeredFadeSlide({
+    super.key,
+    required this.child,
+    this.index = 0,
+    this.duration,
+    this.staggerDelay,
+    this.slideOffsetY = AppAnimationConfig.entranceSlideOffsetY,
+    this.enabled = true,
+  });
+
+  /// Giá trị `index` sau khi chuẩn hóa an toàn vào miền `[0..maxStaggerIndex]`.
+  int get effectiveIndex => index.clamp(0, AppAnimationConfig.maxStaggerIndex);
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled)) {
+      return child;
+    }
+
+    final animDuration = duration ?? AppAnimationConfig.entranceDuration;
+    final stepDelay = staggerDelay ?? AppAnimationConfig.staggerDelay;
+    final clampedIndex = effectiveIndex;
+    final clampedOffset = slideOffsetY.clamp(-0.5, 0.5);
+
+    final delayMs = stepDelay.inMilliseconds * clampedIndex;
+    final totalMs = delayMs + animDuration.inMilliseconds;
+    final intervalStart = totalMs > 0 ? (delayMs / totalMs).clamp(0.0, 0.85) : 0.0;
+    final curve = Interval(intervalStart, 1.0, curve: AppAnimationConfig.entranceCurve);
+
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        duration: Duration(milliseconds: totalMs),
+        curve: curve,
+        builder: (context, progress, animatedChild) {
+          return Opacity(
+            opacity: progress.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0.0, (1.0 - progress) * clampedOffset * 180.0),
+              child: animatedChild,
+            ),
+          );
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 2. PRESSABLE SCALE (TAP BOUNCE MICRO-INTERACTION)
+/// Hiệu ứng thu nhỏ nhẹ (mặc định `0.97x`) khi người dùng chạm giữ vào thẻ hoặc nút,
+/// sau đó bật lại kích thước `1.0x` khi nhả tay.
+/// Sử dụng `Listener` ở tầng pointer event nên hoàn toàn KHÔNG tranh chấp gesture arena
+/// với `InkWell` hoặc `GestureDetector` bên trong `child`.
+class PressableScale extends StatefulWidget {
+  final Widget child;
+  final bool enabled;
+  final double scale;
+  final Duration duration;
+
+  const PressableScale({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.scale = AppAnimationConfig.defaultPressedScale,
+    this.duration = AppAnimationConfig.pressDuration,
+  });
+
+  /// Hệ số thu phóng đã được clamp an toàn trong khoảng `[0.85..1.0]`.
+  double get effectiveScale => scale.clamp(
+        AppAnimationConfig.minAllowedScale,
+        AppAnimationConfig.maxAllowedScale,
+      );
+
+  @override
+  State<PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<PressableScale> {
+  bool _isPressed = false;
+
+  void _updatePressed(bool value) {
+    if (!mounted || _isPressed == value) return;
+    setState(() {
+      _isPressed = value;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      return widget.child;
+    }
+
+    final targetScale = _isPressed ? widget.effectiveScale : 1.0;
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _updatePressed(true),
+      onPointerUp: (_) => _updatePressed(false),
+      onPointerCancel: (_) => _updatePressed(false),
+      child: AnimatedScale(
+        scale: targetScale,
+        duration: widget.duration,
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// 3. ANIMATED FAVORITE HEART (ELASTIC POP ICON)
+/// Hiển thị icon trái tim yêu thích và kích hoạt hiệu ứng nảy đàn hồi (`Curves.elasticOut`)
+/// mỗi khi trạng thái `isFavorite` thay đổi sau lần render đầu tiên.
+class AnimatedFavoriteHeart extends StatefulWidget {
+  final bool isFavorite;
+  final double size;
+  final Color activeColor;
+  final Color inactiveColor;
+  final IconData activeIcon;
+  final IconData inactiveIcon;
+  final bool enabled;
+
+  const AnimatedFavoriteHeart({
+    super.key,
+    required this.isFavorite,
+    this.size = 20,
+    this.activeColor = const Color(0xFFEF4444),
+    this.inactiveColor = const Color(0xFF94A3B8),
+    this.activeIcon = Icons.favorite_rounded,
+    this.inactiveIcon = Icons.favorite_border_rounded,
+    this.enabled = true,
+  });
+
+  @override
+  State<AnimatedFavoriteHeart> createState() => _AnimatedFavoriteHeartState();
+}
+
+class _AnimatedFavoriteHeartState extends State<AnimatedFavoriteHeart> {
+  int _toggleCount = 0;
+
+  @override
+  void didUpdateWidget(covariant AnimatedFavoriteHeart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isFavorite != widget.isFavorite) {
+      _toggleCount++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final iconWidget = Icon(
+      widget.isFavorite ? widget.activeIcon : widget.inactiveIcon,
+      color: widget.isFavorite ? widget.activeColor : widget.inactiveColor,
+      size: widget.size.clamp(10.0, 64.0),
+    );
+
+    if (_toggleCount == 0 ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      return iconWidget;
+    }
+
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<int>(_toggleCount),
+      tween: Tween<double>(begin: 0.62, end: 1.0),
+      duration: AppAnimationConfig.favoriteDuration,
+      curve: AppAnimationConfig.favoriteCurve,
+      builder: (context, scale, child) {
+        return Transform.scale(
+          scale: scale,
+          child: child,
+        );
+      },
+      child: iconWidget,
+    );
+  }
+}
+
+/// 4. ANIMATED NAV ICON (BOTTOM NAVIGATION BAR BOUNCE)
+/// Hiệu ứng phóng nhẹ và chuyển đổi mượt mà cho icon trên thanh điều hướng dưới (`MainShell`).
+class AnimatedNavIcon extends StatelessWidget {
+  final IconData icon;
+  final bool isActive;
+  final bool enabled;
+
+  const AnimatedNavIcon({
+    super.key,
+    required this.icon,
+    required this.isActive,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rawIcon = Icon(icon);
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled)) {
+      return rawIcon;
+    }
+
+    return AnimatedScale(
+      scale: isActive ? 1.12 : 1.0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutBack,
+      child: rawIcon,
+    );
+  }
+}
+
+/// 5. SHIMMER LOADING WRAPPER (PUMP-AND-SETTLE SAFE)
+/// Bọc widget skeleton với hiệu ứng quét sáng shimmer hữu hạn (1 chu kỳ)
+/// khi `isLoading == true`, giúp giao diện sống động khi tải dữ liệu mà không làm treo
+/// `tester.pumpAndSettle()` như vòng lặp vô hạn.
+class ShimmerLoadingWrapper extends StatelessWidget {
+  final Widget child;
+  final bool isLoading;
+  final bool enabled;
+
+  const ShimmerLoadingWrapper({
+    super.key,
+    required this.child,
+    required this.isLoading,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isLoading ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled)) {
+      return child;
+    }
+
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: -1.0, end: 2.0),
+        duration: AppAnimationConfig.shimmerDuration,
+        curve: Curves.easeInOut,
+        builder: (context, shimmerPos, shimmerChild) {
+          return ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) {
+              return LinearGradient(
+                begin: Alignment(shimmerPos - 1.0, -0.2),
+                end: Alignment(shimmerPos, 0.2),
+                colors: [
+                  Colors.white.withValues(alpha: 0.0),
+                  Colors.white.withValues(alpha: 0.45),
+                  Colors.white.withValues(alpha: 0.0),
+                ],
+                stops: const [0.0, 0.5, 1.0],
+              ).createShader(bounds);
+            },
+            child: shimmerChild,
+          );
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// 6. SMOOTH SUB-TAB & FLOATING CARD SWITCHER
+/// Hiệu ứng chuyển đổi mượt mà (Fade + Slide nhẹ theo trục Y) khi đổi tab con
+/// hoặc khi bật/tắt thẻ quán đang chọn trên `MapScreen`.
+class SmoothContentSwitcher extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+  final Offset beginOffset;
+  final bool enabled;
+
+  const SmoothContentSwitcher({
+    super.key,
+    required this.child,
+    this.duration = AppAnimationConfig.switchDuration,
+    this.beginOffset = const Offset(0.0, 0.05),
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled)) {
+      return child;
+    }
+
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: AppAnimationConfig.switchInCurve,
+      switchOutCurve: AppAnimationConfig.switchOutCurve,
+      transitionBuilder: (widgetChild, animation) {
+        final offsetAnimation = Tween<Offset>(
+          begin: beginOffset,
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: offsetAnimation,
+            child: widgetChild,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// 7. APP PAGE ROUTES (SMOOTH FADE + SLIDE PAGE TRANSITION)
+/// Cung cấp hiệu ứng chuyển trang mượt mà (Fade + Slide nhẹ từ dưới lên) thay cho
+/// chuyển trang giật cục mặc định.
+class AppPageRoutes {
+  AppPageRoutes._();
+
+  static Route<T> fadeSlide<T>(
+    Widget page, {
+    RouteSettings? settings,
+    Duration duration = AppAnimationConfig.routeDuration,
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings,
+      transitionDuration: duration,
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        if (AppAnimationConfig.shouldDisableAnimations(context)) {
+          return child;
+        }
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppAnimationConfig.entranceCurve,
+          reverseCurve: AppAnimationConfig.switchOutCurve,
+        );
+        final offsetTween = Tween<Offset>(
+          begin: const Offset(0.0, 0.04),
+          end: Offset.zero,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: offsetTween.animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}

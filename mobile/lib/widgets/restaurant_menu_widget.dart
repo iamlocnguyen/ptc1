@@ -9,6 +9,7 @@ import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import 'app_animations.dart';
 import 'restaurant_reviews_section.dart';
 
 
@@ -412,10 +413,11 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                               style: IconButton.styleFrom(
                                 backgroundColor: isFav ? Colors.red[50] : Colors.grey[100],
                               ),
-                              icon: Icon(
-                                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                color: isFav ? Colors.red : Colors.grey[600],
+                              icon: AnimatedFavoriteHeart(
+                                isFavorite: isFav,
                                 size: 26,
+                                activeColor: Colors.red,
+                                inactiveColor: Colors.grey[600] ?? Colors.grey,
                               ),
                               tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
                               onPressed: () async {
@@ -510,7 +512,10 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
 
                         // Macro Nutrition Donut Chart (tính từ nhóm nguyên liệu thật của món)
                         if (dish.macroEstimate != null)
-                          _buildMacroNutritionCard(dish.macroEstimate!),
+                          StaggeredFadeSlide(
+                            index: 1,
+                            child: _buildMacroNutritionCard(dish.macroEstimate!),
+                          ),
 
                         // Description
                         if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
@@ -1263,181 +1268,188 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 final isFav = _favouriteDishIds.contains(d.id);
                                 final formattedPrice = _formatVnd(d.price);
 
-                                return Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: const Color(0xFFEAEFEA)),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withAlpha(5),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      key: ValueKey('dish-card-${d.id}'),
-                                      borderRadius: BorderRadius.circular(16),
-                                      onTap: () => _showDishDetail(d),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(10),
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                          // Thumbnail ảnh món chuẩn mockup NutriFood
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(14),
-                                            child: SizedBox(
-                                              width: 95,
-                                              height: 95,
-                                              child: Stack(
-                                                children: [
-                                                  Positioned.fill(
-                                                    child: d.imageUrl != null && d.imageUrl!.isNotEmpty
-                                                        ? Image.network(
-                                                            d.imageUrl!,
-                                                            fit: BoxFit.cover,
-                                                            errorBuilder: (_, __, ___) => _buildThumbnailPlaceholder(),
-                                                          )
-                                                        : _buildThumbnailPlaceholder(),
-                                                  ),
-                                                  if (index == 0)
-                                                    Positioned(
-                                                      bottom: 4,
-                                                      left: 4,
-                                                      child: Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFF16A34A),
-                                                          borderRadius: BorderRadius.circular(4),
-                                                        ),
-                                                        child: Text(
-                                                          tr('badge_bestseller'),
-                                                          style: GoogleFonts.nunito(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.white),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-
-                                          // Chi tiết món ăn
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  d.displayName,
-                                                  style: const TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: Color(0xFF1E293B),
-                                                  ),
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(height: 3),
-                                                Text(
-                                                  formattedPrice,
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFEA580C),
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 14.5,
-                                                  ),
-                                                ),
-                                                if (d.displayDescription != null && d.displayDescription!.isNotEmpty) ...[
-                                                  const SizedBox(height: 2),
-                                                  Text(
-                                                    d.displayDescription!,
-                                                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
-                                                    maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
-                                                ],
-                                                const SizedBox(height: 5),
-
-                                                // Hàng badge (Calo, Cay, Chay, Nguyên liệu)
-                                                Wrap(
-                                                  spacing: 5,
-                                                  runSpacing: 4,
-                                                  children: [
-                                                    if (d.calories != null && d.calories! > 0)
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFFFF7ED),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisSize: MainAxisSize.min,
-                                                          children: [
-                                                            const Icon(Icons.local_fire_department_rounded, size: 11, color: Color(0xFFEA580C)),
-                                                            const SizedBox(width: 2),
-                                                            Text(
-                                                              '${d.calories} kcal',
-                                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFC2410C)),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    if (d.spicyLevel > 0)
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFFEF2F2),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                        ),
-                                                        child: Text(
-                                                          '🌶️' * d.spicyLevel.clamp(1, 3),
-                                                          style: const TextStyle(fontSize: 10),
-                                                        ),
-                                                      ),
-                                                    if (d.categoryName != null)
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFEFF6FF),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                        ),
-                                                        child: Text(
-                                                          DisplayFormat.categoryLabel(d.categoryName!),
-                                                          style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
-                                                        ),
-                                                      ),
-                                                    if (d.dietaryTags.isNotEmpty)
-                                                      ...d.dietaryTags.map((dt) => Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFF3E8FF),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                        ),
-                                                        child: Text(
-                                                          DisplayFormat.dietaryTagLabel(dt),
-                                                          style: const TextStyle(fontSize: 10, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
-                                                        ),
-                                                      )),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-
-                                          // Nút Tim yêu thích
-                                          IconButton(
-                                            icon: Icon(
-                                              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                              color: isFav ? Colors.red : const Color(0xFF94A3B8),
-                                              size: 22,
-                                            ),
-                                            tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
-                                            onPressed: () => _toggleFavourite(d),
+                                return StaggeredFadeSlide(
+                                  index: index,
+                                  child: PressableScale(
+                                    scale: 0.98,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: const Color(0xFFEAEFEA)),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withAlpha(5),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
                                           ),
                                         ],
+                                      ),
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          key: ValueKey('dish-card-${d.id}'),
+                                          borderRadius: BorderRadius.circular(16),
+                                          onTap: () => _showDishDetail(d),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                              // Thumbnail ảnh món chuẩn mockup NutriFood
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(14),
+                                                child: SizedBox(
+                                                  width: 95,
+                                                  height: 95,
+                                                  child: Stack(
+                                                    children: [
+                                                      Positioned.fill(
+                                                        child: d.imageUrl != null && d.imageUrl!.isNotEmpty
+                                                            ? Image.network(
+                                                                d.imageUrl!,
+                                                                fit: BoxFit.cover,
+                                                                errorBuilder: (_, __, ___) => _buildThumbnailPlaceholder(),
+                                                              )
+                                                            : _buildThumbnailPlaceholder(),
+                                                      ),
+                                                      if (index == 0)
+                                                        Positioned(
+                                                          bottom: 4,
+                                                          left: 4,
+                                                          child: Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFF16A34A),
+                                                              borderRadius: BorderRadius.circular(4),
+                                                            ),
+                                                            child: Text(
+                                                              tr('badge_bestseller'),
+                                                              style: GoogleFonts.nunito(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.white),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+
+                                              // Chi tiết món ăn
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      d.displayName,
+                                                      style: const TextStyle(
+                                                        fontSize: 15,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xFF1E293B),
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                    const SizedBox(height: 3),
+                                                    Text(
+                                                      formattedPrice,
+                                                      style: const TextStyle(
+                                                        color: Color(0xFFEA580C),
+                                                        fontWeight: FontWeight.w800,
+                                                        fontSize: 14.5,
+                                                      ),
+                                                    ),
+                                                    if (d.displayDescription != null && d.displayDescription!.isNotEmpty) ...[
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        d.displayDescription!,
+                                                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ],
+                                                    const SizedBox(height: 5),
+
+                                                    // Hàng badge (Calo, Cay, Chay, Nguyên liệu)
+                                                    Wrap(
+                                                      spacing: 5,
+                                                      runSpacing: 4,
+                                                      children: [
+                                                        if (d.calories != null && d.calories! > 0)
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFFFFF7ED),
+                                                              borderRadius: BorderRadius.circular(6),
+                                                            ),
+                                                            child: Row(
+                                                              mainAxisSize: MainAxisSize.min,
+                                                              children: [
+                                                                const Icon(Icons.local_fire_department_rounded, size: 11, color: Color(0xFFEA580C)),
+                                                                const SizedBox(width: 2),
+                                                                Text(
+                                                                  '${d.calories} kcal',
+                                                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFC2410C)),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        if (d.spicyLevel > 0)
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFFFEF2F2),
+                                                              borderRadius: BorderRadius.circular(6),
+                                                            ),
+                                                            child: Text(
+                                                              '🌶️' * d.spicyLevel.clamp(1, 3),
+                                                              style: const TextStyle(fontSize: 10),
+                                                            ),
+                                                          ),
+                                                        if (d.categoryName != null)
+                                                          Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFFEFF6FF),
+                                                              borderRadius: BorderRadius.circular(6),
+                                                            ),
+                                                            child: Text(
+                                                              DisplayFormat.categoryLabel(d.categoryName!),
+                                                              style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
+                                                            ),
+                                                          ),
+                                                        if (d.dietaryTags.isNotEmpty)
+                                                          ...d.dietaryTags.map((dt) => Container(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            decoration: BoxDecoration(
+                                                              color: const Color(0xFFF3E8FF),
+                                                              borderRadius: BorderRadius.circular(6),
+                                                            ),
+                                                            child: Text(
+                                                              DisplayFormat.dietaryTagLabel(dt),
+                                                              style: const TextStyle(fontSize: 10, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
+                                                            ),
+                                                          )),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+
+                                              // Nút Tim yêu thích
+                                              IconButton(
+                                                icon: AnimatedFavoriteHeart(
+                                                  isFavorite: isFav,
+                                                  size: 22,
+                                                  activeColor: Colors.red,
+                                                  inactiveColor: const Color(0xFF94A3B8),
+                                                ),
+                                                tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
+                                                onPressed: () => _toggleFavourite(d),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),

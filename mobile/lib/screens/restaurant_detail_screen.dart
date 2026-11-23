@@ -10,6 +10,7 @@ import '../services/favorite_dishes_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/restaurant_reviews_section.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
@@ -451,7 +452,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 (context, index) {
                                   if (index >= _dishes.length) return null;
                                   final dish = _dishes[index];
-                                  return _buildMenuItem(dish);
+                                  return StaggeredFadeSlide(
+                                    index: index,
+                                    child: _buildMenuItem(dish),
+                                  );
                                 },
                                 childCount: _dishes.length,
                               ),
@@ -555,10 +559,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              AnimatedFavoriteHeart(
+                                isFavorite: _isSaved,
                                 size: 18,
-                                color: kPrimaryTeal,
+                                activeColor: kPrimaryTeal,
+                                inactiveColor: kPrimaryTeal,
+                                activeIcon: Icons.bookmark_rounded,
+                                inactiveIcon: Icons.bookmark_border_rounded,
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -821,109 +828,114 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Widget _buildMenuItem(Dish dish) {
-    return InkWell(
-      onTap: () => _onDishTap(dish),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-        ),
-        child: Row(
-          children: [
-            // Ảnh món tròn bo góc
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                width: 68,
-                height: 68,
-                color: const Color(0xFFF1F5F9),
-                child: Image.network(
-                  dish.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_rounded, color: Color(0xFF94A3B8)),
+    final isDishSaved = _favDishIds.contains(dish.id);
+    return PressableScale(
+      scale: 0.98,
+      child: InkWell(
+        onTap: () => _onDishTap(dish),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+          ),
+          child: Row(
+            children: [
+              // Ảnh món tròn bo góc
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  color: const Color(0xFFF1F5F9),
+                  child: Image.network(
+                    dish.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_rounded, color: Color(0xFF94A3B8)),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 14),
-            // Tên món & Calo
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dish.displayName,
-                    style: GoogleFonts.nunito(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0F2423),
+              const SizedBox(width: 14),
+              // Tên món & Calo
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dish.displayName,
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F2423),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFEF4444)),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${dish.calories ?? 320} kcal',
-                        style: GoogleFonts.nunito(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFEF4444)),
+                        const SizedBox(width: 3),
+                        Text(
+                          '${dish.calories ?? 320} kcal',
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            // Giá tiền
-            Text(
-              _formatCurrency(dish.price),
-              style: GoogleFonts.nunito(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: const Color(0xFF0F2423),
+              // Giá tiền
+              Text(
+                _formatCurrency(dish.price),
+                style: GoogleFonts.nunito(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF0F2423),
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            IconButton(
-              icon: Icon(
-                _favDishIds.contains(dish.id) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: _favDishIds.contains(dish.id) ? Colors.red : const Color(0xFF94A3B8),
-                size: 22,
+              const SizedBox(width: 6),
+              IconButton(
+                icon: AnimatedFavoriteHeart(
+                  isFavorite: isDishSaved,
+                  size: 22,
+                  activeColor: Colors.red,
+                  inactiveColor: const Color(0xFF94A3B8),
+                ),
+                onPressed: () async {
+                  if (widget.currentUser == null) {
+                    widget.onRequireLogin?.call();
+                    return;
+                  }
+                  final isAdded = await FavoriteDishesService().toggleFavorite(
+                    widget.currentUser!.id,
+                    dish,
+                    api: widget.api,
+                  );
+                  if (mounted) {
+                    setState(() {
+                      if (isAdded) {
+                        _favDishIds.add(dish.id);
+                      } else {
+                        _favDishIds.remove(dish.id);
+                      }
+                    });
+                    ScaffoldMessenger.of(context)
+                      ..clearSnackBars()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav')),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                  }
+                },
               ),
-              onPressed: () async {
-                if (widget.currentUser == null) {
-                  widget.onRequireLogin?.call();
-                  return;
-                }
-                final isAdded = await FavoriteDishesService().toggleFavorite(
-                  widget.currentUser!.id,
-                  dish,
-                  api: widget.api,
-                );
-                if (mounted) {
-                  setState(() {
-                    if (isAdded) {
-                      _favDishIds.add(dish.id);
-                    } else {
-                      _favDishIds.remove(dish.id);
-                    }
-                  });
-                  ScaffoldMessenger.of(context)
-                    ..clearSnackBars()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav')),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                }
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

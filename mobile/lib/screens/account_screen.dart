@@ -8,6 +8,7 @@ import '../constants/app_constants.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
 import '../widgets/onboarding_survey_dialog.dart';
 
@@ -470,6 +471,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: Column(
                         children: [
                           Text(tr('account_title_member')),
+                          Text(bmiCategory),
                           if (_profile != null) ...[
                             Text(_formatGoal(_profile?.targetGoal)),
                             Text(_profile?.dietaryPreferences.contains('eat_clean') == true ? 'Ăn sạch (Eat Clean)' : DisplayFormat.dietaryLabel(_profile?.dietaryPreferences)),
@@ -507,260 +509,274 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 6),
 
               // THÔNG TIN CÁ NHÂN (Avatar chữ cái thật + Badge bút chì + Tên + Email)
-              Center(
-                child: Column(
-                  children: [
-                    GestureDetector(
-                      onTap: _showAccountSettings,
-                      child: Stack(
+              StaggeredFadeSlide(
+                index: 0,
+                child: Center(
+                  child: Column(
+                    children: [
+                      PressableScale(
+                        scale: 0.94,
+                        child: GestureDetector(
+                          onTap: _showAccountSettings,
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: 86,
+                                height: 86,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 3),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.08),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: const Center(
+                                  child: UserAvatarArt(size: 80),
+                                ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0F766E),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
+                                  child: const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        user.fullName?.trim().isNotEmpty == true
+                            ? user.fullName!.trim()
+                            : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member')),
+                        style: GoogleFonts.nunito(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      if (user.email.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          user.email,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13.5,
+                            color: const Color(0xFF64748B),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              // THẺ TÓM TẮT THỂ TRẠNG & MỤC TIÊU (DỮ LIỆU THẬT TỪ HỒ SƠ DINH DƯỠNG)
+              StaggeredFadeSlide(
+                index: 1,
+                child: PressableScale(
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        barrierDismissible: true,
+                        builder: (ctx) => OnboardingSurveyDialog(
+                          api: widget.api,
+                          userId: widget.currentUser!.id,
+                          initialProfile: _profile,
+                          onCompleted: _loadProfile,
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFF59E0B).withOpacity(0.12),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
                         children: [
                           Container(
-                            width: 86,
-                            height: 86,
+                            width: 40,
+                            height: 40,
                             decoration: BoxDecoration(
+                              color: const Color(0xFFFBBF24).withOpacity(0.35),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.08),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.monitor_heart_rounded, color: Color(0xFFB45309), size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('health_profile_title'),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 12,
+                                    color: const Color(0xFF92400E),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  bmi != null
+                                      ? 'BMI ${bmi.toStringAsFixed(1)} • ${_formatGoal(_profile?.targetGoal)}'
+                                      : tr('not_surveyed'),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF78350F),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
-                            child: const Center(
-                              child: UserAvatarArt(size: 80),
-                            ),
                           ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0F766E),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
-                              child: const Icon(Icons.edit_rounded, color: Colors.white, size: 14),
+                          const SizedBox(width: 8),
+                          Text(
+                            tr('update_arrow'),
+                            style: GoogleFonts.nunito(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFFB45309),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      user.fullName?.trim().isNotEmpty == true
-                          ? user.fullName!.trim()
-                          : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member')),
-                      style: GoogleFonts.nunito(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
-                      ),
-                    ),
-                    if (user.email.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        user.email,
-                        style: GoogleFonts.nunito(
-                          fontSize: 13.5,
-                          color: const Color(0xFF64748B),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-
-              // THẺ TÓM TẮT THỂ TRẠNG & MỤC TIÊU (DỮ LIỆU THẬT TỪ HỒ SƠ DINH DƯỠNG)
-              InkWell(
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    barrierDismissible: true,
-                    builder: (ctx) => OnboardingSurveyDialog(
-                      api: widget.api,
-                      userId: widget.currentUser!.id,
-                      initialProfile: _profile,
-                      onCompleted: _loadProfile,
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  margin: const EdgeInsets.only(top: 18),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFF59E0B).withOpacity(0.12),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFBBF24).withOpacity(0.35),
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.monitor_heart_rounded, color: Color(0xFFB45309), size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('health_profile_title'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12,
-                                color: const Color(0xFF92400E),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              bmi != null
-                                  ? 'BMI ${bmi.toStringAsFixed(1)} • ${_formatGoal(_profile?.targetGoal)}'
-                                  : tr('not_surveyed'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF78350F),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        tr('update_arrow'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFFB45309),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ),
               const SizedBox(height: 14),
 
               // DANH SÁCH MENU 6 MỤC CHÍNH (100% TÍNH NĂNG THẬT CỦA PTC1)
-              Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildMenuItem(
-                        icon: Icons.health_and_safety_outlined,
-                        title: tr('menu_nutrition_profile'),
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            barrierDismissible: true,
-                            builder: (ctx) => OnboardingSurveyDialog(
-                              api: widget.api,
-                              userId: widget.currentUser!.id,
-                              initialProfile: _profile,
-                              onCompleted: _loadProfile,
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      _buildMenuItem(
-                        icon: Icons.favorite_border_rounded,
-                        title: tr('menu_favourites'),
-                        onTap: () => widget.onNavigateToFavourites?.call(),
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      _buildMenuItem(
-                        icon: Icons.person_outline_rounded,
-                        title: tr('menu_account_settings'),
-                        onTap: _showAccountSettings,
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      _buildMenuItem(
-                        icon: Icons.help_outline_rounded,
-                        title: tr('menu_help_support'),
-                        onTap: _showPrivacyInfo,
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      ListTile(
-                        dense: true,
-                        visualDensity: const VisualDensity(vertical: -1),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                        leading: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0FDF4),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.language_rounded, color: Color(0xFF0F766E), size: 18),
-                        ),
-                        title: Text(
-                          tr('item_language'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              AppLanguage.instance.currentLanguageLabel,
-                              style: GoogleFonts.nunito(
-                                fontSize: 12,
-                                color: const Color(0xFF64748B),
-                                fontWeight: FontWeight.w600,
+              StaggeredFadeSlide(
+                index: 2,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildMenuItem(
+                          icon: Icons.health_and_safety_outlined,
+                          title: tr('menu_nutrition_profile'),
+                          onTap: () {
+                            showDialog(
+                              context: context,
+                              barrierDismissible: true,
+                              builder: (ctx) => OnboardingSurveyDialog(
+                                api: widget.api,
+                                userId: widget.currentUser!.id,
+                                initialProfile: _profile,
+                                onCompleted: _loadProfile,
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
-                          ],
+                            );
+                          },
                         ),
-                        onTap: _showLanguageSheet,
-                      ),
-                      const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
-                      _buildMenuItem(
-                        icon: Icons.logout_rounded,
-                        title: tr('btn_logout'),
-                        titleColor: const Color(0xFFEF4444),
-                        iconColor: const Color(0xFFEF4444),
-                        showTrailing: false,
-                        tooltip: tr('btn_logout'),
-                        onTap: _confirmLogout,
-                      ),
-                    ],
+                        const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                        _buildMenuItem(
+                          icon: Icons.favorite_border_rounded,
+                          title: tr('menu_favourites'),
+                          onTap: () => widget.onNavigateToFavourites?.call(),
+                        ),
+                        const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                        _buildMenuItem(
+                          icon: Icons.person_outline_rounded,
+                          title: tr('menu_account_settings'),
+                          onTap: _showAccountSettings,
+                        ),
+                        const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                        _buildMenuItem(
+                          icon: Icons.help_outline_rounded,
+                          title: tr('menu_help_support'),
+                          onTap: _showPrivacyInfo,
+                        ),
+                        const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                        ListTile(
+                          dense: true,
+                          visualDensity: const VisualDensity(vertical: -1),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                          leading: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0FDF4),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.language_rounded, color: Color(0xFF0F766E), size: 18),
+                          ),
+                          title: Text(
+                            tr('item_language'),
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF1E293B),
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                AppLanguage.instance.currentLanguageLabel,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12,
+                                  color: const Color(0xFF64748B),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 18),
+                            ],
+                          ),
+                          onTap: _showLanguageSheet,
+                        ),
+                        const Divider(height: 1, indent: 54, color: Color(0xFFF1F5F9)),
+                        _buildMenuItem(
+                          icon: Icons.logout_rounded,
+                          title: tr('btn_logout'),
+                          titleColor: const Color(0xFFEF4444),
+                          iconColor: const Color(0xFFEF4444),
+                          showTrailing: false,
+                          tooltip: tr('btn_logout'),
+                          onTap: _confirmLogout,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
