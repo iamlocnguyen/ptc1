@@ -394,115 +394,6 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildWeatherSuggestionCard() {
-    if (widget.currentWeather == null) return const SizedBox.shrink();
-
-    final temp = widget.currentWeather?.temperature ?? 26.0;
-    final isCold = temp < 22;
-    final isHot = temp >= 30;
-
-    final String title;
-    final List<String> suggestions;
-    final IconData iconData;
-    final Color iconColor;
-    final Color bgColor;
-
-    if (isCold) {
-      title = trArgs('weather_suggest_cold', {'temp': temp});
-      suggestions = [
-        tr('wx_dish_thai_hotpot'),
-        tr('wx_dish_rare_beef_pho'),
-        tr('wx_dish_spicy_noodles'),
-        tr('wx_dish_grilled_meat'),
-      ];
-      iconData = Icons.soup_kitchen_rounded;
-      iconColor = const Color(0xFFC2410C);
-      bgColor = const Color(0xFFFFF7ED);
-    } else if (isHot) {
-      title = trArgs('weather_suggest_hot', {'temp': temp});
-      suggestions = [
-        tr('tag_tra_sua'),
-        tr('wx_dish_lotus_dessert'),
-        tr('tag_bun_cha'),
-        tr('wx_dish_avocado_smoothie'),
-      ];
-      iconData = Icons.local_cafe_rounded;
-      iconColor = const Color(0xFF0F766E);
-      bgColor = const Color(0xFFF0FDFA);
-    } else {
-      title = trArgs('weather_suggest_mild', {'temp': temp});
-      suggestions = [
-        tr('wx_dish_broken_rice'),
-        tr('wx_dish_crab_noodle'),
-        tr('tag_banh_mi_chao'),
-        tr('wx_dish_egg_coffee'),
-      ];
-      iconData = Icons.restaurant_menu_rounded;
-      iconColor = const Color(0xFF2563EB);
-      bgColor = const Color(0xFFEFF6FF);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: iconColor.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(iconData, size: 20, color: iconColor),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.nunito(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1E293B),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: suggestions.map((dish) {
-              return InkWell(
-                onTap: () => _selectSearchTerm(dish),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: iconColor.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    dish,
-                    style: GoogleFonts.nunito(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: iconColor,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-
   // ============================================================================
   // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
@@ -636,10 +527,7 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Gợi ý theo thời tiết
-          _buildWeatherSuggestionCard(),
-
-          // 2. Lịch sử tìm kiếm gần đây
+          // 1. Lịch sử tìm kiếm gần đây
           if (historyList.isNotEmpty) ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

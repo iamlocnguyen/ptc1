@@ -347,31 +347,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         ),
                         const SizedBox(height: 10),
 
-                        // Badges từ dữ liệu thật
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            if (res.isSponsor)
-                              _buildTagBadge(Icons.star_rounded, tr('badge_sponsor_label'), const Color(0xFFF59E0B), const Color(0xFFFEF3C7)),
-                            for (final license in res.serviceLicenses)
-                              _buildTagBadge(
-                                Icons.verified_rounded,
-                                license,
-                                const Color(0xFF10B981),
-                                const Color(0xFFD1FAE5),
-                              ),
-                            if (res.recommendation?.badges != null)
-                              for (final badge in res.recommendation!.badges)
-                                if (!res.serviceLicenses.contains(badge))
-                                  _buildTagBadge(
-                                    Icons.military_tech_rounded,
-                                    badge,
-                                    const Color(0xFF0EA5E9),
-                                    const Color(0xFFE0F2FE),
-                                  ),
-                          ],
-                        ),
+                        // Badges từ dữ liệu thật chuẩn hóa & gọn gàng
+                        _buildRestaurantBadges(res),
                         const SizedBox(height: 14),
 
                         // Thông tin chi tiết: Giờ mở cửa, Điện thoại, Địa chỉ
@@ -633,28 +610,145 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // ============================================================================
   // NHÓM 7: WIDGETS THÀNH PHẦN CON (SUB-WIDGETS & CARDS)
   // ============================================================================
-  Widget _buildTagBadge(IconData icon, String text, Color iconColor, Color bgColor) {
+  bool _isExcludedRecommendationBadge(String badge) {
+    final lower = badge.trim().toLowerCase();
+    // Bỏ huy hiệu "Hợp Bữa..." (Hợp Bữa tối, Hợp Bữa trưa, ...)
+    if (lower.startsWith('hợp bữa') ||
+        lower.startsWith('hợp ') ||
+        lower.contains('suitable for') ||
+        lower.contains('for lunch') ||
+        lower.contains('for dinner') ||
+        lower.contains('for breakfast')) {
+      return true;
+    }
+    // Bỏ huy hiệu khoảng cách "Cách ... km" hoặc "Cách ... m"
+    if (lower.startsWith('cách ') ||
+        lower.endsWith('km') ||
+        lower.endsWith('km away') ||
+        lower.endsWith('m away') ||
+        (lower.contains('cách') && (lower.contains('km') || lower.contains('m')))) {
+      return true;
+    }
+    // Bỏ calo ở cấp độ quán (calo đã có ở từng món ăn trong menu)
+    if (lower.contains('kcal') || lower.endsWith('cal')) {
+      return true;
+    }
+    // Bỏ lặp lại điểm đánh giá cao (đã có ở dòng rating)
+    if (lower.contains('đánh giá cao') || lower.contains('high rating')) {
+      return true;
+    }
+    return false;
+  }
+
+  Widget _buildSemanticBadge({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color bgColor,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: iconColor),
-          const SizedBox(width: 4),
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4.5),
           Text(
-            text,
+            label,
             style: GoogleFonts.nunito(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E293B),
+              color: color,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRestaurantBadges(Restaurant res) {
+    final badgeWidgets = <Widget>[];
+    final isVi = AppLanguage.instance.isVietnamese;
+
+    // 1. Huy hiệu Bán chạy (Ưu tiên hiển thị đầu tiên)
+    final hasBestSeller = res.recommendation?.featuredDish.bestSeller == true ||
+        (res.recommendation?.badges.any((b) => b.contains('Bán chạy') || b.toLowerCase().contains('best seller')) ?? false);
+    if (hasBestSeller) {
+      badgeWidgets.add(_buildSemanticBadge(
+        icon: Icons.local_fire_department_rounded,
+        label: isVi ? 'Bán chạy' : 'Best Seller',
+        color: const Color(0xFFEA580C),
+        bgColor: const Color(0xFFFFF7ED),
+      ));
+    }
+
+    // 2. Huy hiệu Quán nổi bật / Tài trợ
+    if (res.isSponsor) {
+      badgeWidgets.add(_buildSemanticBadge(
+        icon: Icons.star_rounded,
+        label: tr('badge_sponsor_label'),
+        color: const Color(0xFFD97706),
+        bgColor: const Color(0xFFFEF3C7),
+      ));
+    }
+
+    // 3. Giấy phép & Chứng nhận an toàn thực phẩm (ATTP, HACCP...)
+    final existingLicenses = <String>{};
+    for (final license in res.serviceLicenses) {
+      final clean = license.trim();
+      if (clean.isEmpty) continue;
+      existingLicenses.add(clean.toLowerCase());
+      badgeWidgets.add(_buildSemanticBadge(
+        icon: Icons.verified_rounded,
+        label: clean,
+        color: const Color(0xFF059669),
+        bgColor: const Color(0xFFECFDF5),
+      ));
+    }
+
+    // 4. Các huy hiệu đề xuất khác (đã lọc bỏ trùng lặp và không phù hợp)
+    if (res.recommendation?.badges != null) {
+      for (final rawBadge in res.recommendation!.badges) {
+        final b = rawBadge.trim();
+        final lower = b.toLowerCase();
+
+        if (_isExcludedRecommendationBadge(b)) continue;
+        if (lower.contains('bán chạy') || lower.contains('best seller')) continue;
+        if (lower.contains('attp') && existingLicenses.any((l) => l.contains('attp'))) continue;
+        if (existingLicenses.contains(lower)) continue;
+
+        IconData badgeIcon = Icons.auto_awesome_rounded;
+        Color badgeColor = const Color(0xFF0284C7);
+        Color badgeBg = const Color(0xFFF0F9FF);
+        String label = b;
+
+        if (b.startsWith('✨')) {
+          label = b.replaceAll('✨', '').trim();
+          badgeIcon = Icons.auto_awesome_rounded;
+          badgeColor = const Color(0xFF7C3AED);
+          badgeBg = const Color(0xFFF5F3FF);
+        }
+
+        badgeWidgets.add(_buildSemanticBadge(
+          icon: badgeIcon,
+          label: label,
+          color: badgeColor,
+          bgColor: badgeBg,
+        ));
+      }
+    }
+
+    if (badgeWidgets.isEmpty) return const SizedBox.shrink();
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: badgeWidgets,
     );
   }
 

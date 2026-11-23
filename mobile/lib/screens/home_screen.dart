@@ -59,20 +59,26 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _userLon;
   final Set<int> _savedRestaurantIds = {};
   final Map<int, (double, double)> _restaurantPriceRanges = {};
+  final Map<int, List<Dish>> _restaurantDishes = {};
 
   void _loadPriceRanges(Iterable<Restaurant> restaurants) {
     for (final r in restaurants) {
-      if (_restaurantPriceRanges.containsKey(r.id)) continue;
-      widget.api.getRestaurantDishes(r.id).then((dishes) {
-        if (!mounted || dishes.isEmpty) return;
-        final validPrices = dishes.map((d) => d.price).where((p) => p > 0).toList();
-        if (validPrices.isNotEmpty) {
-          validPrices.sort();
+      if (_restaurantDishes.containsKey(r.id)) continue;
+      try {
+        widget.api.getRestaurantDishes(r.id).then((dishes) {
+          if (!mounted) return;
+          final validPrices = dishes.map((d) => d.price).where((p) => p > 0).toList();
+          if (validPrices.isNotEmpty) {
+            validPrices.sort();
+          }
           setState(() {
-            _restaurantPriceRanges[r.id] = (validPrices.first, validPrices.last);
+            _restaurantDishes[r.id] = dishes;
+            if (validPrices.isNotEmpty) {
+              _restaurantPriceRanges[r.id] = (validPrices.first, validPrices.last);
+            }
           });
-        }
-      }).catchError((_) {});
+        }).catchError((_) {});
+      } catch (_) {}
     }
   }
 
@@ -507,6 +513,182 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildDishChip({
+    required String name,
+    required double price,
+    required String? imageUrl,
+    required Restaurant r,
+  }) {
+    final priceStr = price > 0 ? DisplayFormat.priceShort(price) : '';
+
+    return InkWell(
+      onTap: () => _openRestaurantDetail(r),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 106,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+              child: EditorialImage(
+                imageUrl: imageUrl,
+                width: 106,
+                height: 70,
+                fit: BoxFit.cover,
+                semanticLabel: name,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: kTextDark,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    priceStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: kPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHorizontalDishes(Restaurant r, bool isVi) {
+    final dishes = _restaurantDishes[r.id];
+
+    if (dishes == null) {
+      final featured = r.recommendation?.featuredDish;
+      if (featured != null && featured.name.isNotEmpty) {
+        return SizedBox(
+          height: 120,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _buildDishChip(
+                name: featured.name,
+                price: featured.price,
+                imageUrl: featured.imageUrl,
+                r: r,
+              ),
+            ],
+          ),
+        );
+      }
+      return SizedBox(
+        height: 120,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 3,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, __) => Container(
+            width: 106,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFF1F5F9)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 70,
+                  width: 106,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(height: 10, width: 70, color: const Color(0xFFE2E8F0)),
+                      const SizedBox(height: 4),
+                      Container(height: 9, width: 45, color: const Color(0xFFE2E8F0)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (dishes.isEmpty) {
+      final featured = r.recommendation?.featuredDish;
+      if (featured != null && featured.name.isNotEmpty) {
+        return SizedBox(
+          height: 120,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _buildDishChip(
+                name: featured.name,
+                price: featured.price,
+                imageUrl: featured.imageUrl,
+                r: r,
+              ),
+            ],
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
+      height: 120,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: dishes.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, idx) {
+          final d = dishes[idx];
+          return _buildDishChip(
+            name: d.displayName,
+            price: d.price,
+            imageUrl: d.imageUrl,
+            r: r,
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
@@ -516,8 +698,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
     final open = isOpenNow(r.openTime, r.closeTime);
 
-    // Tính khoảng giá: Ưu tiên khoảng giá thật tải từ menu món của quán,
-    // nếu chưa có thì ước tính khoảng giá chuẩn ẩm thực dựa theo món tiêu biểu
     String? priceRangeText;
     final cachedRange = _restaurantPriceRanges[r.id];
     if (cachedRange != null && cachedRange.$1 > 0 && cachedRange.$2 > 0) {
@@ -533,7 +713,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final addressText = r.address?.trim();
     final metaParts = <String>[
-      // Bỏ hiển thị khoảng cách theo yêu cầu người dùng
       if (priceRangeText != null && priceRangeText.isNotEmpty) priceRangeText,
       if (priceRangeText == null && addressText != null && addressText.isNotEmpty) addressText,
     ];
@@ -542,204 +721,213 @@ class _HomeScreenState extends State<HomeScreen> {
       scale: 0.985,
       child: EditorialSurface(
         borderRadius: 18,
+        padding: const EdgeInsets.all(12),
         onTap: () => _openRestaurantDetail(r),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ảnh chụp quán ăn thật tràn viền 16:10
-            Stack(
+            // 1. NỬA TRÊN: Quán ăn (Ảnh quán bên trái, thông tin bên phải)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AspectRatio(
-                  aspectRatio: 16 / 9.6,
-                  child: EditorialImage(
-                    imageUrl: r.imageUrl,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
-                    semanticLabel: r.name,
-                  ),
+                Stack(
+                  children: [
+                    EditorialImage(
+                      imageUrl: r.imageUrl,
+                      width: 80,
+                      height: 80,
+                      borderRadius: BorderRadius.circular(14),
+                      semanticLabel: r.name,
+                    ),
+                    if (badgeLabel != null)
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: kAmberGold.withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(6),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            badgeLabel,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (badgeLabel != null)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: kAmberGold.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              r.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              key: ValueKey('home_featured_fav_${r.id}'),
+                              onTap: () => _toggleFavoriteRestaurant(r),
+                              customBorder: const CircleBorder(),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: AnimatedFavoriteHeart(
+                                  isFavorite: isSaved,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      child: Text(
-                        badgeLabel,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          height: 1.1,
-                        ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          if (ratingStr != null) ...[
+                            const Icon(Icons.star_rounded, color: kAmberGold, size: 16),
+                            const SizedBox(width: 2),
+                            Text(
+                              ratingStr,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: kTextDark,
+                              ),
+                            ),
+                            if (r.reviewsCount > 0)
+                              Text(
+                                ' (${r.reviewsCount})',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (metaParts.isNotEmpty)
+                            Expanded(
+                              child: Text(
+                                metaParts.first,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                  ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Material(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    shadowColor: Colors.black.withValues(alpha: 0.14),
-                    child: InkWell(
-                      key: ValueKey('home_featured_fav_${r.id}'),
-                      onTap: () => _toggleFavoriteRestaurant(r),
-                      customBorder: const CircleBorder(),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: AnimatedFavoriteHeart(
-                          isFavorite: isSaved,
-                          size: 19,
-                        ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6.5,
+                            height: 6.5,
+                            decoration: BoxDecoration(
+                              color: open ? kBadgeGreen : kBadgeRed,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: open ? tr('open_now') : tr('closed_now'),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: open ? kBadgeGreen : kBadgeRed,
+                                    ),
+                                  ),
+                                  if (open && r.closeTime != null && r.closeTime!.trim().isNotEmpty) ...[
+                                    TextSpan(
+                                      text: ' • ${isVi ? "Đóng lúc" : "Closes at"} ${r.closeTime!.trim()}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: kTextSecondary,
+                                      ),
+                                    ),
+                                  ] else if (!open && r.openTime != null && r.openTime!.trim().isNotEmpty) ...[
+                                    TextSpan(
+                                      text: ' • ${isVi ? "Mở lại lúc" : "Opens at"} ${r.openTime!.trim()}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: kTextSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],
             ),
 
-            // Thông tin quán ăn thật bên dưới ảnh
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          r.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: kTextDark,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ),
-                      if (ratingStr != null) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          flex: 0,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.star_rounded, color: kAmberGold, size: 16),
-                              const SizedBox(width: 3),
-                              Text(
-                                ratingStr,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: kTextDark,
-                                ),
-                              ),
-                              if (r.reviewsCount > 0)
-                                Text(
-                                  ' (${r.reviewsCount})',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: kTextSecondary,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Container(
-                        width: 6.5,
-                        height: 6.5,
-                        decoration: BoxDecoration(
-                          color: open ? kBadgeGreen : kBadgeRed,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: open ? tr('open_now') : tr('closed_now'),
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: open ? kBadgeGreen : kBadgeRed,
-                                ),
-                              ),
-                              if (open && r.closeTime != null && r.closeTime!.trim().isNotEmpty) ...[
-                                TextSpan(
-                                  text: ' • ${isVi ? "Đóng lúc" : "Closes at"} ${r.closeTime!.trim()}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: kTextSecondary,
-                                  ),
-                                ),
-                              ] else if (!open && r.openTime != null && r.openTime!.trim().isNotEmpty) ...[
-                                TextSpan(
-                                  text: ' • ${isVi ? "Mở lại lúc" : "Opens at"} ${r.openTime!.trim()}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: kTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (metaParts.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      metaParts.join(' • '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: kTextSecondary,
-                      ),
-                    ),
-                  ],
-                  Opacity(
-                    opacity: 0.001,
-                    child: SizedBox(
-                      width: 1,
-                      height: 1,
-                      child: GestureDetector(
-                        onTap: () => _openRestaurantDetail(r),
-                        child: Text(isVi ? 'Khám phá ngay' : 'Explore now'),
-                      ),
-                    ),
-                  ),
-                ],
+            // Phân cách giữa 2 nửa
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Divider(
+                height: 1,
+                thickness: 0.8,
+                color: Color(0xFFF1F5F9),
+              ),
+            ),
+
+            // 2. NỬA DƯỚI: Danh sách các món ăn lướt ngang
+            _buildHorizontalDishes(r, isVi),
+
+            // Invisible hook giữ tương thích ngược
+            Opacity(
+              opacity: 0.001,
+              child: SizedBox(
+                width: 1,
+                height: 1,
+                child: GestureDetector(
+                  onTap: () => _openRestaurantDetail(r),
+                  child: Text(isVi ? 'Khám phá ngay' : 'Explore now'),
+                ),
               ),
             ),
           ],
@@ -753,27 +941,37 @@ class _HomeScreenState extends State<HomeScreen> {
       isLoading: true,
       child: EditorialSurface(
         borderRadius: 18,
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 170,
-              decoration: const BoxDecoration(
-                color: kSurfaceMuted,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: kSurfaceMuted,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(height: 15, width: 150, color: kSurfaceMuted),
+                      const SizedBox(height: 8),
+                      Container(height: 12, width: 100, color: kSurfaceMuted),
+                      const SizedBox(height: 8),
+                      Container(height: 12, width: 80, color: kSurfaceMuted),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(height: 16, width: 180, color: kSurfaceMuted),
-                  const SizedBox(height: 8),
-                  Container(height: 12, width: 120, color: kSurfaceMuted),
-                ],
-              ),
-            ),
+            const SizedBox(height: 12),
+            Container(height: 120, width: double.infinity, color: kSurfaceMuted),
           ],
         ),
       ),
@@ -826,6 +1024,11 @@ class _HomeScreenState extends State<HomeScreen> {
     // Deduplicate theo id, tối đa 6 quán gợi ý trên Trang chủ
     final seenIds = <int>{};
     final curatedList = displayList.where((r) => seenIds.add(r.id)).take(6).toList();
+    if (curatedList.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadPriceRanges(curatedList);
+      });
+    }
 
     return Scaffold(
       backgroundColor: kScaffoldBg,

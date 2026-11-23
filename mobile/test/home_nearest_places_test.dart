@@ -38,6 +38,9 @@ class MockNearestApiService extends Fake implements ApiService {
   }
 
   @override
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async => [];
+
+  @override
   Future<RestaurantRouteData> getRestaurantWalkingRoute({
     required int restaurantId,
     required double userLat,

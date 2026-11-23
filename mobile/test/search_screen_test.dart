@@ -64,7 +64,7 @@ void main() {
     LocationService.debugProvider = null;
   });
 
-  testWidgets('SearchScreen khởi tạo hiển thị lịch sử, trending tags và gợi ý thời tiết', (tester) async {
+  testWidgets('SearchScreen khởi tạo hiển thị lịch sử và trending tags, không còn khung gợi ý thời tiết', (tester) async {
     final mockApi = MockSearchApiService();
 
     await tester.pumpWidget(
@@ -98,8 +98,8 @@ void main() {
     expect(find.text('Cơm tấm sườn'), findsOneWidget);
     expect(find.text('Trà sữa'), findsOneWidget);
 
-    // Kiểm tra gợi ý thời tiết se lạnh 20°C
-    expect(find.textContaining('se lạnh'), findsOneWidget);
+    // Xác nhận đã bỏ khung gợi ý thời tiết
+    expect(find.textContaining('se lạnh'), findsNothing);
   });
 
   testWidgets('SearchScreen tìm kiếm tức thì và lọc danh sách quán chính xác', (tester) async {
