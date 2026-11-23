@@ -69,6 +69,9 @@ class _CleanupMockApiService extends ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
     int? seed,
   }) async {
     lastCuratedLat = lat;
@@ -113,6 +116,9 @@ class _CleanupMockApiService extends ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
   }) async => null;
 
   @override

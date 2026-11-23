@@ -249,9 +249,12 @@ class WeatherService:
         if force:
             db.execute(text("TRUNCATE TABLE weather_categories RESTART IDENTITY CASCADE;"))
 
-        # Lấy toàn bộ bản ghi thời tiết cần phân loại
+        # Lấy toàn bộ bản ghi thời tiết cần phân loại (kèm độ ẩm và mã WMO)
         rows = db.execute(
-            text("SELECT id, temperature, precipitation, condition, season, hour FROM weather ORDER BY id;")
+            text(
+                "SELECT id, temperature, precipitation, condition, season, hour, humidity, weather_code "
+                "FROM weather ORDER BY id;"
+            )
         ).fetchall()
         if not rows:
             return 0
@@ -263,10 +266,16 @@ class WeatherService:
         total_inserted = 0
 
         for r in rows:
-            wid, temp, precip, cond, season, hour = r[0], r[1], r[2], r[3], r[4], r[5]
-            ckey = get_weather_category_cache_key(temp, hour, precip, cond, season)
+            wid, temp, precip, cond, season, hour, humidity, w_code = (
+                r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
+            )
+            ckey = get_weather_category_cache_key(
+                temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
+            )
             if ckey not in rule_cache:
-                rule_cache[ckey] = classify_food_categories(temp, hour, precip, cond, season)
+                rule_cache[ckey] = classify_food_categories(
+                    temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
+                )
             cat_ids = rule_cache[ckey]
 
             for cid in cat_ids:
@@ -531,6 +540,8 @@ class WeatherService:
             temp = float(data["main"]["temp"])
             feels_like = float(data["main"].get("feels_like", temp))
             humidity = int(data["main"].get("humidity", 65))
+            rain_obj = data.get("rain") or {}
+            precipitation = float(rain_obj.get("1h", rain_obj.get("3h", 0.0)) or 0.0)
             w0 = data.get("weather", [{}])[0]
             w_id = w0.get("id", 800)
             condition = w0.get("main", "Clear")
@@ -546,6 +557,7 @@ class WeatherService:
             temp = 26.0
             feels_like = 26.5
             humidity = 65
+            precipitation = 0.0
             w_id = 800
             condition = "Clear"
             desc = "Thời tiết mát mẻ"
@@ -554,8 +566,10 @@ class WeatherService:
 
         icon_url = f"https://openweathermap.org/img/wn/{icon_code}@2x.png" if icon_code else None
 
-        # Xác định nhóm mùa và tìm mẫu thời tiết trong 96000 mẫu phù hợp nhất
-        current_month = datetime.now().month
+        # Xác định nhóm mùa và tìm mẫu thời tiết trong 96000 mẫu phù hợp nhất (kết hợp nhiệt độ, độ ẩm, lượng mưa, giờ)
+        now_dt = datetime.now()
+        current_month = now_dt.month
+        current_hour = now_dt.hour
         if current_month in [2, 3, 4]:
             current_season = "spring"
         elif current_month in [5, 6, 7]:
@@ -572,16 +586,23 @@ class WeatherService:
         else:
             target_season = current_season
 
+        weighted_distance = (
+            func.abs(func.coalesce(Weather.temperature, temp) - temp) * 2.0
+            + func.abs(func.coalesce(Weather.humidity, float(humidity)) - float(humidity)) * 0.15
+            + func.abs(func.coalesce(Weather.precipitation, 0.0) - precipitation) * 1.5
+            + func.abs(func.coalesce(Weather.hour, current_hour) - current_hour) * 0.25
+        )
+
         stmt_pattern = (
             select(Weather)
             .where(Weather.season == target_season)
-            .order_by(func.abs(Weather.temperature - temp))
+            .order_by(weighted_distance, Weather.id)
             .limit(1)
         )
         matched_weather = db.scalars(stmt_pattern).first()
         if not matched_weather:
             matched_weather = db.scalars(
-                select(Weather).order_by(func.abs(Weather.temperature - temp)).limit(1)
+                select(Weather).order_by(weighted_distance, Weather.id).limit(1)
             ).first()
 
         if not matched_weather:
@@ -594,14 +615,18 @@ class WeatherService:
                 cats = WeatherCategoryService.get_categories_by_weather(db, matched_weather.id)
                 if not cats:
                     from server.app.models.category import Category
-                    season_cats = {
-                        "winter": ["Lẩu & Nướng", "Phở, Bún & Món nước", "Cơm & Xôi"],
-                        "summer": ["Cà phê & Thức uống giải khát", "Đồ ăn vặt", "Ẩm thực Chay & Thực dưỡng"],
-                        "autumn": ["Cà phê & Thức uống giải khát", "Phở, Bún & Món nước", "Bánh mì"],
-                        "spring": ["Bánh mì", "Phở, Bún & Món nước", "Cơm & Xôi", "Ẩm thực Chay & Thực dưỡng"],
-                    }
-                    kw = season_cats.get(matched_weather.season, ["Phở, Bún & Món nước", "Cơm & Xôi"])
-                    cats = db.scalars(select(Category).where(Category.name.in_(kw))).all()
+                    from server.app.core.weather_food_rules import classify_food_categories
+
+                    cat_ids = classify_food_categories(
+                        temperature=temp,
+                        hour=current_hour,
+                        precipitation=precipitation,
+                        condition=condition,
+                        season=target_season,
+                        humidity=float(humidity),
+                        weather_code=w_id,
+                    )
+                    cats = db.scalars(select(Category).where(Category.id.in_(cat_ids))).all()
                     if not cats:
                         cats = db.scalars(select(Category).limit(5)).all()
                 recommended_categories = [CategoryResponse.model_validate(c) for c in cats]

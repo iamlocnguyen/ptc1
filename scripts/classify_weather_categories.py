@@ -62,10 +62,13 @@ def run_classification(force: bool = False, batch_size: int = 5000) -> None:
             db.execute(text("TRUNCATE TABLE weather_categories RESTART IDENTITY CASCADE;"))
             db.commit()
 
-        # 3. Đọc toàn bộ bản ghi thời tiết
-        print("\n⏳ Đang tải dữ liệu thời tiết và phân loại qua Rule Engine...")
+        # 3. Đọc toàn bộ bản ghi thời tiết (kèm độ ẩm & mã WMO)
+        print("\n⏳ Đang tải dữ liệu thời tiết và phân loại qua Rule Engine đa chiều...")
         rows = db.execute(
-            text("SELECT id, temperature, precipitation, condition, season, hour FROM weather ORDER BY id;")
+            text(
+                "SELECT id, temperature, precipitation, condition, season, hour, humidity, weather_code "
+                "FROM weather ORDER BY id;"
+            )
         ).fetchall()
 
         if not rows:
@@ -77,10 +80,16 @@ def run_classification(force: bool = False, batch_size: int = 5000) -> None:
         total_inserted = 0
 
         for r in rows:
-            wid, temp, precip, cond, season, hour = r[0], r[1], r[2], r[3], r[4], r[5]
-            ckey = get_weather_category_cache_key(temp, hour, precip, cond, season)
+            wid, temp, precip, cond, season, hour, humidity, w_code = (
+                r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
+            )
+            ckey = get_weather_category_cache_key(
+                temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
+            )
             if ckey not in rule_cache:
-                rule_cache[ckey] = classify_food_categories(temp, hour, precip, cond, season)
+                rule_cache[ckey] = classify_food_categories(
+                    temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
+                )
             cat_ids = rule_cache[ckey]
 
             for cid in cat_ids:

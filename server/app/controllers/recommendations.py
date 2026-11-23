@@ -29,6 +29,9 @@ def get_contextual_recommendations(
     user_id: Optional[int] = Query(None, description="ID người dùng để cá nhân hóa (Bỏ trống nếu là Guest)"),
     temp: Optional[float] = Query(None, ge=-10.0, le=50.0, description="Nhiệt độ ngoài trời (°C)"),
     weather_code: Optional[str] = Query(None, description="Mã thời tiết: hot, cold, rainy, mild"),
+    humidity: Optional[float] = Query(None, ge=0.0, le=100.0, description="Độ ẩm tương đối (%)"),
+    precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
+    condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết (Sunny, Rain, Drizzle...)"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên phục vụ kiểm thử đơn vị"),
     db: Session = Depends(get_db),
 ) -> ContextualRecommendationResponse:
@@ -39,6 +42,9 @@ def get_contextual_recommendations(
         user_id=user_id,
         temp=temp,
         weather_code=weather_code,
+        humidity=humidity,
+        precipitation=precipitation,
+        condition=condition,
         seed=seed,
     )
 
@@ -56,6 +62,9 @@ def get_lucky_pick(
     user_id: Optional[int] = Query(None, description="ID người dùng"),
     temp: Optional[float] = Query(None, ge=-10.0, le=50.0, description="Nhiệt độ ngoài trời (°C)"),
     weather_code: Optional[str] = Query(None, description="Mã thời tiết"),
+    humidity: Optional[float] = Query(None, ge=0.0, le=100.0, description="Độ ẩm tương đối (%)"),
+    precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
+    condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên"),
     db: Session = Depends(get_db),
 ) -> LuckyPickResponse:
@@ -66,6 +75,9 @@ def get_lucky_pick(
         user_id=user_id,
         temp=temp,
         weather_code=weather_code,
+        humidity=humidity,
+        precipitation=precipitation,
+        condition=condition,
         seed=seed,
     )
 
@@ -83,6 +95,9 @@ def get_curated_hub(
     user_id: Optional[int] = Query(None, description="ID người dùng"),
     temp: Optional[float] = Query(None, ge=-10.0, le=50.0, description="Nhiệt độ ngoài trời (°C)"),
     weather_code: Optional[str] = Query(None, description="Mã thời tiết"),
+    humidity: Optional[float] = Query(None, ge=0.0, le=100.0, description="Độ ẩm tương đối (%)"),
+    precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
+    condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên"),
     db: Session = Depends(get_db),
 ) -> CuratedHubResponse:
@@ -93,5 +108,8 @@ def get_curated_hub(
         user_id=user_id,
         temp=temp,
         weather_code=weather_code,
+        humidity=humidity,
+        precipitation=precipitation,
+        condition=condition,
         seed=seed,
     )

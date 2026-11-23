@@ -16,6 +16,10 @@ from server.app.models.option_user import OptionUser
 from server.app.models.weather import Weather
 from server.app.models.weather_category import WeatherCategory
 from server.app.services.season_service import SeasonService
+from server.app.core.weather_food_rules import (
+    classify_food_categories,
+    describe_weather_context,
+)
 from server.app.schemas.recommendation import (
     ContextInfo,
     FeaturedDishInfo,
@@ -172,6 +176,9 @@ class RecommendationService:
         user_id: Optional[int] = None,
         temp: Optional[float] = None,
         weather_code: Optional[str] = None,
+        humidity: Optional[float] = None,
+        precipitation: Optional[float] = None,
+        condition: Optional[str] = None,
         seed: Optional[int] = None,
     ) -> ContextualRecommendationResponse:
         # Thời gian địa phương Việt Nam
@@ -228,37 +235,13 @@ class RecommendationService:
         goal_text = f" ({user.activity_level})" if user and user.activity_level else ""
         target_cal_display = f"{target_min_display} - {target_max_display} kcal{goal_text}"
 
-        # 5. Xử lý Thời tiết (Weather)
+        # 5. Xử lý Thời tiết đa chiều (Nhiệt độ, Độ ẩm, Cường độ mưa, Trạng thái, Mùa)
         if temp is not None and not (-10.0 <= temp <= 50.0):
             temp = None
-
-        final_weather_code = "mild"
-        if weather_code and weather_code.casefold() in ("hot", "cold", "rainy", "mild"):
-            final_weather_code = weather_code.casefold()
-        elif temp is not None:
-            if temp >= 30.0:
-                final_weather_code = "hot"
-            elif temp < 19.0:
-                final_weather_code = "cold"
-            else:
-                final_weather_code = "mild"
-
-        weather_desc_map = {
-            "hot": f"Nắng nóng oi bức ({int(temp)}°C)" if temp is not None else "Nắng nóng oi bức",
-            "cold": f"Trời lạnh gió rét ({int(temp)}°C)" if temp is not None else "Trời lạnh gió rét",
-            "rainy": f"Trời mưa ẩm ướt ({int(temp)}°C)" if temp is not None else "Trời mưa ẩm ướt",
-            "mild": f"Mát mẻ dễ chịu ({int(temp)}°C)" if temp is not None else "Mát mẻ dễ chịu (26°C)",
-        }
-        weather_desc = weather_desc_map.get(final_weather_code, "Mát mẻ dễ chịu")
-
-        # Lấy danh sách category_id phù hợp thời tiết
-        weather_category_ids: Set[int] = set()
-        weather_row = db.scalar(select(Weather).where(Weather.code == final_weather_code))
-        if weather_row:
-            cat_rows = db.scalars(
-                select(WeatherCategory.category_id).where(WeatherCategory.weather_id == weather_row.id)
-            ).all()
-            weather_category_ids = set(cat_rows)
+        if humidity is not None and not (0.0 <= humidity <= 100.0):
+            humidity = None
+        if precipitation is not None and not (0.0 <= precipitation <= 500.0):
+            precipitation = None
 
         # Xác định mùa hiện tại (giờ Việt Nam) & danh mục món có độ hợp mùa cao
         current_season = None
@@ -269,6 +252,49 @@ class RecommendationService:
         season_name = current_season.name if current_season else None
         season_code = (current_season.code or "").strip().lower() if current_season else ""
         season_category_ids: Set[int] = RecommendationService.get_season_affinity_categories(season_code)
+
+        # Snapshot tương thích ngược cho mã thời tiết cũ (hot/cold/rainy/mild)
+        legacy_snapshots: Dict[str, Dict[str, Any]] = {
+            "hot": {"temp": 34.0, "humidity": 65.0, "precipitation": 0.0, "condition": "SUNNY"},
+            "cold": {"temp": 15.0, "humidity": 70.0, "precipitation": 0.0, "condition": "CLOUDY"},
+            "rainy": {"temp": 23.0, "humidity": 88.0, "precipitation": 4.0, "condition": "MODERATE_RAIN"},
+            "mild": {"temp": 24.0, "humidity": 65.0, "precipitation": 0.0, "condition": "PARTLY_CLOUDY"},
+        }
+        code_norm = weather_code.strip().casefold() if isinstance(weather_code, str) else ""
+        snap = legacy_snapshots.get(code_norm, {})
+
+        eff_temp = temp if temp is not None else snap.get("temp")
+        eff_humidity = humidity if humidity is not None else snap.get("humidity")
+        eff_precip = precipitation if precipitation is not None else snap.get("precipitation", 0.0)
+        eff_cond = condition if (isinstance(condition, str) and condition.strip()) else snap.get("condition")
+
+        # Xác định danh mục phù hợp thời tiết trực tiếp qua Rule Engine đa chiều
+        weather_category_ids: Set[int] = set(
+            classify_food_categories(
+                temperature=eff_temp if eff_temp is not None else 24.0,
+                hour=now_local.hour,
+                precipitation=eff_precip,
+                condition=eff_cond,
+                season=season_code or None,
+                humidity=eff_humidity,
+            )
+        )
+
+        # Bổ sung tương thích ngược nếu DB có bản ghi Weather khớp mã weather_code truyền vào
+        if code_norm:
+            weather_row = db.scalar(select(Weather).where(Weather.code == code_norm))
+            if weather_row:
+                cat_rows = db.scalars(
+                    select(WeatherCategory.category_id).where(WeatherCategory.weather_id == weather_row.id)
+                ).all()
+                weather_category_ids.update(cat_rows)
+
+        weather_desc = describe_weather_context(
+            temperature=eff_temp,
+            humidity=eff_humidity,
+            precipitation=eff_precip,
+            condition=eff_cond,
+        )
 
         # 6. Tải sở thích cá nhân của User (Favourited, Explicit, Implicit)
         favourite_dish_ids: Set[int] = set()
@@ -801,6 +827,9 @@ class RecommendationService:
         user_id: Optional[int] = None,
         temp: Optional[float] = None,
         weather_code: Optional[str] = None,
+        humidity: Optional[float] = None,
+        precipitation: Optional[float] = None,
+        condition: Optional[str] = None,
         seed: Optional[int] = None,
     ) -> LuckyPickResponse:
         rec = RecommendationService.get_contextual_recommendations(
@@ -810,6 +839,9 @@ class RecommendationService:
             user_id=user_id,
             temp=temp,
             weather_code=weather_code,
+            humidity=humidity,
+            precipitation=precipitation,
+            condition=condition,
             seed=seed,
         )
         pool = []
@@ -849,6 +881,9 @@ class RecommendationService:
         user_id: Optional[int] = None,
         temp: Optional[float] = None,
         weather_code: Optional[str] = None,
+        humidity: Optional[float] = None,
+        precipitation: Optional[float] = None,
+        condition: Optional[str] = None,
         seed: Optional[int] = None,
     ) -> CuratedHubResponse:
         rec = RecommendationService.get_contextual_recommendations(
@@ -858,6 +893,9 @@ class RecommendationService:
             user_id=user_id,
             temp=temp,
             weather_code=weather_code,
+            humidity=humidity,
+            precipitation=precipitation,
+            condition=condition,
             seed=seed,
         )
         all_candidates: List[RecommendedRestaurant] = []

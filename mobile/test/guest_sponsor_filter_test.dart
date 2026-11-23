@@ -71,6 +71,9 @@ class MockSponsorApiService extends ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
   }) async {
     return ContextualRecommendation(
       context: RecommendationContext(

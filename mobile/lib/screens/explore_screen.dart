@@ -124,6 +124,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         lon: lon,
         userId: widget.currentUser?.id,
         temp: _currentWeather?.temperature,
+        humidity: _currentWeather?.humidity,
+        condition: _currentWeather?.condition,
       );
     } catch (_) {}
 
@@ -202,6 +204,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         userLon: _userLon ?? 105.93236514421855,
         userId: widget.currentUser?.id,
         temp: _currentWeather?.temperature,
+        humidity: _currentWeather?.humidity,
+        condition: _currentWeather?.condition,
         onViewMenu: (res) {
           Navigator.of(ctx).pop();
           _openDetail(res);
@@ -1266,6 +1270,8 @@ class _GachaLuckyDialog extends StatefulWidget {
   final double userLon;
   final int? userId;
   final double? temp;
+  final int? humidity;
+  final String? condition;
   final ValueChanged<Restaurant> onViewMenu;
 
   const _GachaLuckyDialog({
@@ -1274,6 +1280,8 @@ class _GachaLuckyDialog extends StatefulWidget {
     required this.userLon,
     this.userId,
     this.temp,
+    this.humidity,
+    this.condition,
     required this.onViewMenu,
   });
 
@@ -1313,6 +1321,8 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         lon: widget.userLon,
         userId: widget.userId,
         temp: widget.temp,
+        humidity: widget.humidity,
+        condition: widget.condition,
       );
     } catch (_) {}
 

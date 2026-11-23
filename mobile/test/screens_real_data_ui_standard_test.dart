@@ -65,6 +65,9 @@ class _StandardTestApi extends ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
     int? seed,
   }) async {
     if (shouldFail) throw Exception('Hub unavailable');

@@ -283,6 +283,8 @@ class _HomeScreenState extends State<HomeScreen> {
             lon: anchor.lon,
             userId: widget.currentUser?.id,
             temp: _currentWeather?.temperature,
+            humidity: _currentWeather?.humidity,
+            condition: _currentWeather?.condition,
           )
           .then((rec) {
         if (mounted && rec != null) {
@@ -319,6 +321,20 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() => _currentWeather = w);
       }
+      widget.api
+          .getContextualRecommendations(
+            lat: anchor.lat,
+            lon: anchor.lon,
+            userId: widget.currentUser?.id,
+            temp: w.temperature,
+            humidity: w.humidity,
+            condition: w.condition,
+          )
+          .then((rec) {
+        if (mounted && rec != null) {
+          setState(() => _contextualRec = rec);
+        }
+      }).catchError((_) {});
     } catch (_) {}
   }
 

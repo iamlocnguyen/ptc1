@@ -135,6 +135,9 @@ class ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
   }) async {
     final queryParams = <String, String>{
       'lat': lat.toString(),
@@ -143,6 +146,13 @@ class ApiService {
     if (userId != null) queryParams['user_id'] = userId.toString();
     if (temp != null) queryParams['temp'] = temp.toString();
     if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (humidity != null) queryParams['humidity'] = humidity.toString();
+    if (precipitation != null) {
+      queryParams['precipitation'] = precipitation.toString();
+    }
+    if (condition != null && condition.trim().isNotEmpty) {
+      queryParams['condition'] = condition.trim();
+    }
 
     final queryString = Uri(queryParameters: queryParams).query;
 
@@ -164,6 +174,9 @@ class ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
     int? seed,
   }) async {
     final queryParams = <String, String>{
@@ -173,6 +186,13 @@ class ApiService {
     if (userId != null) queryParams['user_id'] = userId.toString();
     if (temp != null) queryParams['temp'] = temp.toString();
     if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (humidity != null) queryParams['humidity'] = humidity.toString();
+    if (precipitation != null) {
+      queryParams['precipitation'] = precipitation.toString();
+    }
+    if (condition != null && condition.trim().isNotEmpty) {
+      queryParams['condition'] = condition.trim();
+    }
     if (seed != null) queryParams['seed'] = seed.toString();
 
     final queryString = Uri(queryParameters: queryParams).query;
@@ -194,6 +214,9 @@ class ApiService {
     int? userId,
     double? temp,
     String? weatherCode,
+    int? humidity,
+    double? precipitation,
+    String? condition,
     int? seed,
   }) async {
     final queryParams = <String, String>{
@@ -203,6 +226,13 @@ class ApiService {
     if (userId != null) queryParams['user_id'] = userId.toString();
     if (temp != null) queryParams['temp'] = temp.toString();
     if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (humidity != null) queryParams['humidity'] = humidity.toString();
+    if (precipitation != null) {
+      queryParams['precipitation'] = precipitation.toString();
+    }
+    if (condition != null && condition.trim().isNotEmpty) {
+      queryParams['condition'] = condition.trim();
+    }
     if (seed != null) queryParams['seed'] = seed.toString();
 
     final queryString = Uri(queryParameters: queryParams).query;
