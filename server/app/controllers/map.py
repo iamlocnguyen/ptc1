@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query
 from server.app.schemas.map import MapSearchResponse, MapReverseResponse
 from server.app.services.map_service import MapService, map_service
 

@@ -3,7 +3,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, status
 
 from server.app.core.config import settings
 from server.app.schemas.map import (

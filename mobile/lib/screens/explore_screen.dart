@@ -198,7 +198,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     await showDialog(
       context: context,
       barrierDismissible: true,
-      barrierColor: Colors.black.withOpacity(0.55),
+      barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (ctx) => _GachaLuckyDialog(
         api: widget.api,
         userLat: _userLat ?? 21.00625592917445,
@@ -378,7 +378,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           border: Border.all(color: const Color(0xFFB2EBF2), width: 1.2),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0F766E).withOpacity(0.08),
+                              color: const Color(0xFF0F766E).withValues(alpha: 0.08),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -778,7 +778,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -815,7 +815,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (rank == 1 ? const Color(0xFFD97706) : Colors.black).withOpacity(0.2),
+                          color: (rank == 1 ? const Color(0xFFD97706) : Colors.black).withValues(alpha: 0.2),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
                         ),
@@ -973,10 +973,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.18)),
+          border: Border.all(color: color.withValues(alpha: 0.18)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -1011,7 +1011,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     height: 48,
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.09),
+                      color: color.withValues(alpha: 0.09),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Center(
@@ -1078,7 +1078,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -1105,7 +1105,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.65),
+                          color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1121,7 +1121,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0F766E).withOpacity(0.85),
+                          color: const Color(0xFF0F766E).withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -1369,7 +1369,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.18),
+                color: Colors.black.withValues(alpha: 0.18),
                 blurRadius: 28,
                 offset: const Offset(0, 10),
               ),
@@ -1450,7 +1450,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFFF6B6B).withOpacity(0.35),
+                    color: const Color(0xFFFF6B6B).withValues(alpha: 0.35),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -1534,7 +1534,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
+                            color: Colors.black.withValues(alpha: 0.15),
                             blurRadius: 6,
                           ),
                         ],

@@ -584,7 +584,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 border: Border.all(color: const Color(0xFFFECDD3), width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFEF4444).withOpacity(0.08),
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -630,7 +630,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 backgroundColor: kPrimaryTeal,
                 foregroundColor: Colors.white,
                 elevation: 2,
-                shadowColor: kPrimaryTeal.withOpacity(0.3),
+                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               ),
@@ -664,7 +664,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 border: Border.all(color: const Color(0xFFBAE6FD), width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0284C7).withOpacity(0.08),
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -710,7 +710,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 backgroundColor: kPrimaryTeal,
                 foregroundColor: Colors.white,
                 elevation: 2,
-                shadowColor: kPrimaryTeal.withOpacity(0.3),
+                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               ),
@@ -744,7 +744,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 border: Border.all(color: const Color(0xFFFECDD3), width: 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFEF4444).withOpacity(0.08),
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -790,7 +790,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 backgroundColor: kPrimaryTeal,
                 foregroundColor: Colors.white,
                 elevation: 2,
-                shadowColor: kPrimaryTeal.withOpacity(0.3),
+                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               ),
@@ -925,7 +925,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           border: Border.all(color: const Color(0xFFE2EBE9)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0F2423).withOpacity(0.05),
+              color: const Color(0xFF0F2423).withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -958,11 +958,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.92),
+                            color: Colors.white.withValues(alpha: 0.92),
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
+                                color: Colors.black.withValues(alpha: 0.12),
                                 blurRadius: 4,
                                 offset: const Offset(0, 1),
                               ),
@@ -1058,7 +1058,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           border: Border.all(color: const Color(0xFFE2EBE9)),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0F2423).withOpacity(0.05),
+              color: const Color(0xFF0F2423).withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -1173,9 +1173,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   ),
                   // Nút Trái tim đỏ (❤️) + Bookmark ẩn cho test
                   IconButton(
-                    icon: Stack(
+                    icon: const Stack(
                       alignment: Alignment.center,
-                      children: const [
+                      children: [
                         Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 24),
                         Opacity(opacity: 0, child: SizedBox(width: 1, height: 1, child: Icon(Icons.bookmark_rounded, size: 1))),
                       ],

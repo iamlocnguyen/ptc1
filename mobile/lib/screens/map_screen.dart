@@ -227,8 +227,8 @@ class _MapScreenState extends State<MapScreen> {
   List<Restaurant> _allRestaurants = [];
   List<Restaurant> get _restaurants => _allRestaurants.isNotEmpty ? _allRestaurants : _nearbyRestaurants;
   Restaurant? _selectedRestaurant;
-  String _selectedCategory = 'Tất cả';
-  bool _onlyOpenNow = false;
+  final String _selectedCategory = 'Tất cả';
+  final bool _onlyOpenNow = false;
   final Set<int> _savedRestaurantIds = {};
   int _selectedMapTab = 0; // 0: 'Nhà hàng', 1: 'Món ăn', 2: 'Đánh giá'
 
@@ -251,6 +251,7 @@ class _MapScreenState extends State<MapScreen> {
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
   // ============================================================================
+  @override
   void initState() {
     super.initState();
     _draggableSheetController.addListener(() {
@@ -293,6 +294,7 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
+  @override
   void didUpdateWidget(covariant MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentUser?.id != oldWidget.currentUser?.id) {
@@ -358,6 +360,7 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  @override
   void dispose() {
     FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
     _draggableSheetController.dispose();
@@ -1216,7 +1219,7 @@ class _MapScreenState extends State<MapScreen> {
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF0F766E).withOpacity(0.24),
+                      color: const Color(0xFF0F766E).withValues(alpha: 0.24),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -1254,7 +1257,7 @@ class _MapScreenState extends State<MapScreen> {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.12),
+              color: Colors.black.withValues(alpha: 0.12),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -1555,6 +1558,7 @@ class _MapScreenState extends State<MapScreen> {
   // ============================================================================
   // NHÓM 8: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAF7),
@@ -1664,7 +1668,7 @@ class _MapScreenState extends State<MapScreen> {
                             width: 52,
                             height: 52,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6).withOpacity(0.18),
+                              color: const Color(0xFF3B82F6).withValues(alpha: 0.18),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -1672,7 +1676,7 @@ class _MapScreenState extends State<MapScreen> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6).withOpacity(0.32),
+                              color: const Color(0xFF3B82F6).withValues(alpha: 0.32),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -1852,12 +1856,12 @@ class _MapScreenState extends State<MapScreen> {
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.96),
+                      color: Colors.white.withValues(alpha: 0.96),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.07),
+                          color: Colors.black.withValues(alpha: 0.07),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -1884,7 +1888,7 @@ class _MapScreenState extends State<MapScreen> {
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -2047,7 +2051,7 @@ class _MapScreenState extends State<MapScreen> {
                                           border: Border.all(color: const Color(0xFFE2E8F0)),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.12),
+                                              color: Colors.black.withValues(alpha: 0.12),
                                               blurRadius: 8,
                                               offset: const Offset(0, 3),
                                             ),
@@ -2781,7 +2785,7 @@ class _MapScreenState extends State<MapScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.55),
+                      color: Colors.black.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -2928,7 +2932,7 @@ class _MapScreenState extends State<MapScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: style.color.withOpacity(0.15),
+                        color: style.color.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(style.icon, size: 20, color: style.color),

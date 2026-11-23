@@ -2,15 +2,13 @@ import re
 import random
 import math
 import unicodedata
-from datetime import datetime, time, timezone
+from datetime import datetime, time
 from typing import List, Optional, Tuple, Dict, Any, Set
 from zoneinfo import ZoneInfo
 from sqlalchemy import text, select
 from sqlalchemy.orm import Session
 
 from server.app.models.user import User
-from server.app.models.dish import Dish
-from server.app.models.restaurant import Restaurant
 from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.option_user import OptionUser
 from server.app.models.weather import Weather

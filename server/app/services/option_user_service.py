@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from server.app.models.user import User
 from server.app.models.category import Category
 from server.app.models.option_user import OptionUser
-from server.app.schemas.option_user import OptionUserCreate, OptionUserUpdate
+from server.app.schemas.option_user import OptionUserCreate
 
 
 class OptionUserService:

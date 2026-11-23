@@ -2,7 +2,7 @@ import os
 import uuid
 import time
 import logging
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from fastapi import UploadFile, Request, HTTPException, status
 
 from server.app.core.config import settings

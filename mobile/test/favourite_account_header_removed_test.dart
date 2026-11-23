@@ -6,7 +6,6 @@ import 'package:mobile/screens/favourites_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/favorite_dishes_service.dart';
-import 'package:mobile/widgets/app_header.dart';
 import 'package:mobile/widgets/app_top_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

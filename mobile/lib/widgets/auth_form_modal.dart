@@ -628,7 +628,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         setState(() {});
                       },
                       suffix: _isEmailValid(_emailCtrl.text.trim())
-                          ? Icon(Icons.check_circle_rounded, size: 18, color: kPrimary)
+                          ? const Icon(Icons.check_circle_rounded, size: 18, color: kPrimary)
                           : null,
                     ),
                     if (_emailError != null) ...[
@@ -852,7 +852,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (_confirmPasswordCtrl.text.isNotEmpty && _confirmPasswordCtrl.text == _passwordCtrl.text) ...[
-                              Icon(Icons.check_circle_rounded, size: 18, color: kPrimary),
+                              const Icon(Icons.check_circle_rounded, size: 18, color: kPrimary),
                               const SizedBox(width: 6),
                             ],
                             IconButton(

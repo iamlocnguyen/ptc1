@@ -1,11 +1,11 @@
 from datetime import time
-from typing import List, Optional
+from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
 from server.app.models.meal_type import MealType
-from server.app.schemas.meal_type import MealTypeCreate, MealTypeUpdate
+from server.app.schemas.meal_type import MealTypeCreate
 
 
 DEFAULT_MEAL_TYPES = [

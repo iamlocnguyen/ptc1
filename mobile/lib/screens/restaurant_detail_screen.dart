@@ -284,7 +284,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF1E293B)),
@@ -298,7 +298,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.55),
+                            color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Row(
@@ -532,7 +532,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                 border: const Border(top: BorderSide(color: Color(0xFFE2EBE9))),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 8,
                     offset: const Offset(0, -2),
                   ),
@@ -677,7 +677,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         ),
         if (onTap != null) ...[
           const SizedBox(width: 6),
-          Icon(Icons.copy_rounded, size: 13, color: kPrimaryTeal.withOpacity(0.6)),
+          Icon(Icons.copy_rounded, size: 13, color: kPrimaryTeal.withValues(alpha: 0.6)),
         ],
       ],
     );

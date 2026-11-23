@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any, TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, Float, CheckConstraint, Integer, Text, func, Column, JSON, Index, ForeignKey
-from sqlalchemy.dialects.postgresql import JSONB
+from typing import Optional, List, TYPE_CHECKING
+from sqlalchemy import String, Boolean, DateTime, Float, CheckConstraint, Integer, Text, func, Column, Index, ForeignKey
 from sqlmodel import Field, Relationship
 from server.app.db.base import Base
 

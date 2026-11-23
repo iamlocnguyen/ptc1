@@ -65,7 +65,7 @@ const double kRadiusLarge = 24.0;
 // Modern Soft Shadows (thay thế bóng đen thô)
 final List<BoxShadow> kCardShadow = [
   BoxShadow(
-    color: const Color(0xFF0F2423).withOpacity(0.04),
+    color: const Color(0xFF0F2423).withValues(alpha: 0.04),
     blurRadius: 12,
     offset: const Offset(0, 3),
   ),
@@ -73,7 +73,7 @@ final List<BoxShadow> kCardShadow = [
 
 final List<BoxShadow> kElevatedShadow = [
   BoxShadow(
-    color: const Color(0xFF0F2423).withOpacity(0.07),
+    color: const Color(0xFF0F2423).withValues(alpha: 0.07),
     blurRadius: 16,
     offset: const Offset(0, 6),
   ),

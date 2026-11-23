@@ -1,7 +1,6 @@
 import logging
 from typing import Dict, List, Optional
 import httpx
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from server.app.models.hub_preset import PrecomputedHubRestaurant

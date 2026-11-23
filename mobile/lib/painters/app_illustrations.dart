@@ -560,14 +560,14 @@ class _WeatherSunCloudPainter extends CustomPainter {
       }
 
       // Gradient hình cầu 3D mặt trời
-      final sunShader = RadialGradient(
-        center: const Alignment(-0.35, -0.35),
-        colors: const [
+      final sunShader = const RadialGradient(
+        center: Alignment(-0.35, -0.35),
+        colors: [
           Color(0xFFFFF59D),
           Color(0xFFFFCA28),
           Color(0xFFF57C00),
         ],
-        stops: const [0.0, 0.6, 1.0],
+        stops: [0.0, 0.6, 1.0],
       ).createShader(Rect.fromCircle(center: sunCenter, radius: sunRadius));
 
       final sunPaint = Paint()..shader = sunShader;
@@ -629,7 +629,7 @@ class _WeatherSunCloudPainter extends CustomPainter {
 
     // Điểm nhấn viền sáng trên đỉnh mây (Highlight)
     final highlightPaint = Paint()
-      ..color = Colors.white.withOpacity(0.9)
+      ..color = Colors.white.withValues(alpha: 0.9)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     final highlightPath = Path()
@@ -714,7 +714,7 @@ class _HomeHeaderScenicBackgroundState extends State<HomeHeaderScenicBackground>
           ),
         // Lớp phủ trắng 10% làm sáng nhẹ ảnh và dịu nền
         Container(
-          color: Colors.white.withOpacity(0.10),
+          color: Colors.white.withValues(alpha: 0.10),
         ),
         // Gradient mờ dần hoàn toàn sang #F8FAFC trước khi tới thanh tìm kiếm (~y=290-300)
         Container(
@@ -762,7 +762,7 @@ class _HomeHeaderScenicPainter extends CustomPainter {
 
     // 2. Tòa nhà cao tầng phía xa mờ ảo (Distant Skyline pastel nhẹ)
     final distantSkylinePaint = Paint()
-      ..color = const Color(0xFFC5E8FC).withOpacity(0.55);
+      ..color = const Color(0xFFC5E8FC).withValues(alpha: 0.55);
 
     final distantPath = Path();
     distantPath.moveTo(w * 0.26, h * 0.44);
@@ -785,8 +785,8 @@ class _HomeHeaderScenicPainter extends CustomPainter {
     final skylinePaint = Paint()
       ..shader = LinearGradient(
         colors: [
-          const Color(0xFFA6DCF8).withOpacity(0.70),
-          const Color(0xFFC7EBFD).withOpacity(0.40),
+          const Color(0xFFA6DCF8).withValues(alpha: 0.70),
+          const Color(0xFFC7EBFD).withValues(alpha: 0.40),
         ],
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -811,7 +811,7 @@ class _HomeHeaderScenicPainter extends CustomPainter {
 
     // Kim ăng-ten tháp
     final antennaPaint = Paint()
-      ..color = const Color(0xFF7CC5ED).withOpacity(0.7)
+      ..color = const Color(0xFF7CC5ED).withValues(alpha: 0.7)
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(w * 0.50, h * 0.05), Offset(w * 0.50, h * 0.02), antennaPaint);
@@ -1156,7 +1156,7 @@ class _CornerFoliagePainter extends CustomPainter {
 
     // Cành cây cong nhẹ
     final stemPaint = Paint()
-      ..color = const Color(0xFF6EE7B7).withOpacity(0.4)
+      ..color = const Color(0xFF6EE7B7).withValues(alpha: 0.4)
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -1321,7 +1321,7 @@ class _FoodCategoryPainter extends CustomPainter {
       canvas.drawPath(cupPath, drinkPaint);
 
       // Đá viên mờ
-      final ice = Paint()..color = Colors.white.withOpacity(0.55);
+      final ice = Paint()..color = Colors.white.withValues(alpha: 0.55);
       canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.38, h * 0.40, w * 0.12, h * 0.12), const Radius.circular(3)),
         ice,
@@ -1599,7 +1599,7 @@ class _UserAvatarPainter extends CustomPainter {
     canvas.drawCircle(Offset(w * 0.60, h * 0.47), w * 0.011, Paint()..color = Colors.white);
 
     // Má hồng nhẹ
-    final blush = Paint()..color = const Color(0xFFFCA5A5).withOpacity(0.55);
+    final blush = Paint()..color = const Color(0xFFFCA5A5).withValues(alpha: 0.55);
     canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.35, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
     canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.65, h * 0.54), width: w * 0.09, height: h * 0.05), blush);
 

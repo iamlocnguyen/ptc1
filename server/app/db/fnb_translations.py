@@ -7,7 +7,7 @@ Cung cấp:
 - get_restaurant_description_en(theme, name, address): Sinh mô tả tiếng Anh cho quán ăn.
 """
 
-from typing import Dict, Tuple, Optional
+from typing import Dict, Tuple
 
 # ---------------------------------------------------------------------------
 # 1. BẢNG DỊCH 145 MÓN ĂN CHUẨN F&B (name_en, description_en)

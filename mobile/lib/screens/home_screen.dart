@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
@@ -51,8 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isStickyScrolled = false;
   List<Restaurant> _restaurants = [];
   bool _isLoading = true;
-  bool _isListExpanded = false;
-  static const int _previewLimit = 3;
   static const double _nearbyRadiusKm = 2.0;
   CurrentWeather? _currentWeather;
   ContextualRecommendation? _contextualRec;
@@ -430,7 +427,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: Colors.white, width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: accentColor.withOpacity(0.14),
+                    color: accentColor.withValues(alpha: 0.14),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -469,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
           border: Border.all(color: const Color(0xFFE2EBE9)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -739,7 +736,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     border: Border.all(color: const Color(0xFFE2EBE9)),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.04),
+                                        color: Colors.black.withValues(alpha: 0.04),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
@@ -785,7 +782,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           border: Border.all(color: const Color(0xFFE2EBE9)),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.04),
+                                              color: Colors.black.withValues(alpha: 0.04),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -885,7 +882,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 border: Border.all(color: const Color(0xFFBAE6FD), width: 1.2),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF38BDF8).withOpacity(0.12),
+                                    color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
                                     blurRadius: 12,
                                     offset: const Offset(0, 4),
                                   ),

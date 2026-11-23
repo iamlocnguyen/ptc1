@@ -44,14 +44,14 @@ class AppUserAvatar extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isLoggedIn ? kPrimarySoft : Colors.white.withOpacity(0.9),
+          color: isLoggedIn ? kPrimarySoft : Colors.white.withValues(alpha: 0.9),
           border: Border.all(
-            color: isLoggedIn ? kPrimary.withOpacity(0.4) : const Color(0xFFCBD5E1),
+            color: isLoggedIn ? kPrimary.withValues(alpha: 0.4) : const Color(0xFFCBD5E1),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -106,12 +106,12 @@ class AppNotificationBell extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               shape: BoxShape.circle,
               border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),

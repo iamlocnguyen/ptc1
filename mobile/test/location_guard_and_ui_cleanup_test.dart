@@ -124,7 +124,6 @@ class _CleanupMockApiService extends ApiService {
   @override
   Future<List<FavouriteDish>> getUserFavourites(int userId) async => [];
 
-  @override
   Future<List<Restaurant>> getFavouriteRestaurants(int userId, {int limit = 200}) async => [];
 
   @override

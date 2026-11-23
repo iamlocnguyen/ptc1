@@ -8,7 +8,7 @@
 
 import logging
 from typing import Dict, Any, List
-from sqlalchemy import text, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from server.app.models.dish import Dish

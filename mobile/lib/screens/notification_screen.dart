@@ -92,7 +92,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               return TextButton(
                 onPressed: () async {
                   await _service.markAllAsRead();
-                  if (mounted) {
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(tr('all_notifications_read')),
@@ -212,7 +212,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.02),
+                            color: Colors.black.withValues(alpha: 0.02),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),

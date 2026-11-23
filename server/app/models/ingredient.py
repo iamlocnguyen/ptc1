@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, Integer, Column, func, ForeignKey, UniqueConstraint, Text
+from sqlalchemy import String, Boolean, DateTime, Column, func, ForeignKey, UniqueConstraint, Text
 from sqlmodel import Field, Relationship
 from server.app.db.base import Base
 

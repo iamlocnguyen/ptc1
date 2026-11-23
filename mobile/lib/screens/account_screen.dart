@@ -491,7 +491,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -528,7 +528,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                   border: Border.all(color: Colors.white, width: 3),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.08),
+                                      color: Colors.black.withValues(alpha: 0.08),
                                       blurRadius: 10,
                                       offset: const Offset(0, 3),
                                     ),
@@ -614,7 +614,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFF59E0B).withOpacity(0.12),
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
                           ),
@@ -626,7 +626,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFBBF24).withOpacity(0.35),
+                              color: const Color(0xFFFBBF24).withValues(alpha: 0.35),
                               shape: BoxShape.circle,
                             ),
                             alignment: Alignment.center,
@@ -1094,7 +1094,7 @@ class _AccountScreenState extends State<AccountScreen> {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: (iconColor ?? const Color(0xFF0F766E)).withOpacity(0.08),
+          color: (iconColor ?? const Color(0xFF0F766E)).withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(10),
         ),
         alignment: Alignment.center,

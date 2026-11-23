@@ -499,9 +499,13 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
       final goalCode = _selectedGoal;
 
       String spicyCode = 'medium';
-      if (_spiceLevel <= 1) spicyCode = 'none';
-      else if (_spiceLevel == 2) spicyCode = 'mild';
-      else if (_spiceLevel >= 4) spicyCode = 'hot';
+      if (_spiceLevel <= 1) {
+        spicyCode = 'none';
+      } else if (_spiceLevel == 2) {
+        spicyCode = 'mild';
+      } else if (_spiceLevel >= 4) {
+        spicyCode = 'hot';
+      }
 
       final budgetCode = _budget;
 

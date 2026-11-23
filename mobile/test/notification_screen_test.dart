@@ -100,4 +100,31 @@ void main() {
 
     expect(find.text('Chưa có thông báo nào'), findsOneWidget);
   });
+
+  testWidgets('NotificationScreen không crash khi widget unmount ngay sau khi bấm Đọc tất cả (S6)', (WidgetTester tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final service = NotificationService();
+    service.setMockPrefs(prefs);
+
+    final api = MockNotificationApiService(mockList: [
+      const AppNotification(id: 20, title: 'Thông báo test S6', message: 'Kiểm tra context.mounted', createdAt: '2026-11-23T08:00:00Z'),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationScreen(api: api),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Đọc tất cả'), findsOneWidget);
+    await tester.tap(find.text('Đọc tất cả'));
+    // Unmount ngay trước khi microtask/async hoàn tất
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(service.unreadCount, 0);
+  });
 }

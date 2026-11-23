@@ -1,4 +1,4 @@
-from typing import Optional, List, Tuple, Set
+from typing import Optional, List, Set
 from fastapi import HTTPException, status
 from sqlalchemy import select, func, delete, text
 from sqlalchemy.orm import Session
