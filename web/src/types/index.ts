@@ -5,6 +5,7 @@ export interface User {
   email: string;
   full_name?: string | null;
   phone?: string | null;
+  avatar_url?: string | null;
   created_at?: string;
 }
 
@@ -183,6 +184,7 @@ export interface Dish {
   meal_type?: MealType;
   ingredients?: string[];
   is_available: boolean;
+  best_seller?: boolean;
   created_at?: string;
 }
 
@@ -217,6 +219,7 @@ export interface AdminUser {
   email: string;
   full_name?: string | null;
   phone?: string | null;
+  avatar_url?: string | null;
   created_at: string;
 }
 
@@ -225,6 +228,7 @@ export interface UserProfile {
   user_id: number;
   full_name?: string | null;
   phone?: string | null;
+  avatar_url?: string | null;
   height_cm?: number | null;
   weight_kg?: number | null;
   gender?: 'male' | 'female' | 'other' | null;

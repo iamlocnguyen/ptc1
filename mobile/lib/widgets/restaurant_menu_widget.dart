@@ -1313,11 +1313,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                               )
                                                             : _buildThumbnailPlaceholder(),
                                                       ),
-                                                      if (index == 0)
+                                                      if (d.bestSeller)
                                                         Positioned(
                                                           bottom: 4,
                                                           left: 4,
                                                           child: Container(
+                                                            key: ValueKey('dish-bestseller-badge-${d.id}'),
                                                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                                             decoration: BoxDecoration(
                                                               color: const Color(0xFF16A34A),

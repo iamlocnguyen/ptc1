@@ -1106,6 +1106,22 @@ class AppStrings {
       'en': 'New system updates and messages will appear here.',
     },
     'all_notifications_read': {'vi': 'Đã đánh dấu đọc tất cả', 'en': 'All notifications marked as read'},
+
+    // ----------------------------------------------------
+    // USER AVATAR
+    // ----------------------------------------------------
+    'avatar_edit_title': {'vi': 'Ảnh đại diện', 'en': 'Profile Avatar'},
+    'avatar_url_label': {'vi': 'URL ảnh đại diện (http/https)', 'en': 'Avatar image URL (http/https)'},
+    'avatar_url_hint': {'vi': 'https://example.com/avatar.webp', 'en': 'https://example.com/avatar.webp'},
+    'avatar_url_invalid': {
+      'vi': 'URL ảnh không hợp lệ (chỉ chấp nhận http:// hoặc https://).',
+      'en': 'Invalid image URL (only http:// or https:// is allowed).',
+    },
+    'avatar_save_btn': {'vi': 'Lưu ảnh đại diện', 'en': 'Save Avatar'},
+    'avatar_remove_btn': {'vi': 'Xoá ảnh đại diện', 'en': 'Remove Avatar'},
+    'avatar_updated_ok': {'vi': 'Đã cập nhật ảnh đại diện', 'en': 'Avatar updated successfully'},
+    'avatar_removed_ok': {'vi': 'Đã xoá ảnh đại diện về mặc định', 'en': 'Avatar reset to default'},
+    'avatar_update_err': {'vi': 'Không thể cập nhật ảnh đại diện', 'en': 'Failed to update avatar'},
   };
 
   /// Toàn bộ tập key đang khai báo (phục vụ kiểm thử đối chiếu song ngữ)

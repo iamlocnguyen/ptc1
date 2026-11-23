@@ -14,6 +14,45 @@ import server.app.models  # noqa: F401
 logger = logging.getLogger(__name__)
 
 
+def backfill_dish_best_sellers(conn) -> int:
+    """Backfill idempotent đúng 1 món best_seller = TRUE cho mỗi quán chưa có món best_seller nào."""
+    table_exists = conn.execute(text("SELECT to_regclass('public.dishes')")).scalar()
+    if not table_exists:
+        return 0
+    result = conn.execute(text("""
+        WITH candidate_restaurants AS (
+            SELECT DISTINCT d.restaurant_id
+            FROM dishes d
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM dishes d2
+                WHERE d2.restaurant_id = d.restaurant_id
+                  AND d2.best_seller = TRUE
+            )
+        ),
+        ranked_dishes AS (
+            SELECT
+                d.id,
+                ROW_NUMBER() OVER (
+                    PARTITION BY d.restaurant_id
+                    ORDER BY
+                        CASE WHEN d.is_available THEN 0 ELSE 1 END,
+                        CASE WHEN d.image_url IS NOT NULL AND btrim(d.image_url) <> '' THEN 0 ELSE 1 END,
+                        CASE WHEN d.calories IS NOT NULL AND d.calories > 0 THEN 0 ELSE 1 END,
+                        d.id ASC
+                ) AS rn
+            FROM dishes d
+            INNER JOIN candidate_restaurants cr ON cr.restaurant_id = d.restaurant_id
+        )
+        UPDATE dishes d
+        SET best_seller = TRUE
+        FROM ranked_dishes rd
+        WHERE d.id = rd.id
+          AND rd.rn = 1;
+    """))
+    return int(result.rowcount or 0)
+
+
 def apply_schema_patches(conn) -> None:
     """Thực thi các câu lệnh DDL vá schema cơ sở dữ liệu và tương thích ngược."""
     conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))
@@ -179,6 +218,18 @@ def apply_schema_patches(conn) -> None:
             IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name='users') THEN
                 IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='phone') THEN
                     ALTER TABLE users ADD COLUMN phone VARCHAR(50);
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='avatar_url') THEN
+                    ALTER TABLE users ADD COLUMN avatar_url VARCHAR(1000) DEFAULT NULL;
+                END IF;
+                IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_users_avatar_url_format') THEN
+                    ALTER TABLE users ADD CONSTRAINT ck_users_avatar_url_format
+                    CHECK (
+                        avatar_url IS NULL OR (
+                            char_length(avatar_url) <= 1000
+                            AND avatar_url ~* '^https?://[^\\s]+$'
+                        )
+                    ) NOT VALID;
                 END IF;
             END IF;
         END $$;
@@ -507,6 +558,20 @@ def apply_schema_patches(conn) -> None:
         CREATE INDEX IF NOT EXISTS ix_reviews_restaurant_created ON reviews (restaurant_id, created_at DESC);
     """))
 
+    # --- REQ-045: Bổ sung cột best_seller cho bảng dishes + partial index + backfill idempotent ---
+    conn.execute(text("ALTER TABLE IF EXISTS dishes ADD COLUMN IF NOT EXISTS best_seller BOOLEAN NOT NULL DEFAULT FALSE;"))
+    conn.execute(text("""
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name='dishes') THEN
+                CREATE INDEX IF NOT EXISTS ix_dishes_restaurant_best_seller
+                    ON dishes (restaurant_id)
+                    WHERE best_seller = TRUE;
+            END IF;
+        END $$;
+    """))
+    backfill_dish_best_sellers(conn)
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""
@@ -534,6 +599,8 @@ def init_database() -> None:
             InitialSeedService.sync_restaurant_metadata(db)
             IngredientSeedService.seed_master_ingredients(db)
             RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
+            backfill_dish_best_sellers(db.connection())
+            db.commit()
             # Khử trùng lặp ảnh trên món ăn và quán ăn (Zero-Duplicate Image Policy)
             run_image_deduplication(db)
             sync_all_restaurant_signature_images(db, force_overwrite=False, ensure_unique=True)

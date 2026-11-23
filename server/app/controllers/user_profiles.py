@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Request, UploadFile, status
 from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.schemas.user_profile import UserProfileUpdate, UserProfileResponse
+from server.app.services.image_upload_service import ImageUploadService
 from server.app.services.user_profile_service import UserProfileService
 
 router = APIRouter()
@@ -65,3 +66,34 @@ def update_user_profile(
 ) -> UserProfileResponse:
     # Cập nhật thông tin qua service
     return UserProfileService.update_profile(db=db, user_id=user_id, data=data)
+
+
+@router.post(
+    "/{user_id}/avatar",
+    response_model=UserProfileResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Tải lên và cập nhật ảnh đại diện người dùng",
+    description="Tải ảnh đại diện (JPEG/PNG/WEBP, tối đa 10MB), nén tối ưu sang WebP 512x512 (xoá EXIF), lưu Cloudinary hoặc /uploads/avatars và cập nhật users.avatar_url.",
+)
+async def upload_user_avatar(
+    user_id: int,
+    request: Request,
+    file: UploadFile = File(..., description="Tệp ảnh đại diện (JPG, JPEG, PNG, WEBP, tối đa 10MB)"),
+    db: Session = Depends(get_db),
+) -> UserProfileResponse:
+    # 1. Fail-fast: kiểm tra user tồn tại trước khi đọc/upload file
+    UserProfileService.get_user_profile(db=db, user_id=user_id)
+
+    # 2. Xác thực ảnh + upload (Cloudinary CDN hoặc local fallback)
+    upload_result = await ImageUploadService.upload_avatar(file=file, request=request, user_id=user_id)
+
+    # 3. Lưu avatar_url vào DB; nếu DB lỗi thì dọn dẹp file vừa upload
+    try:
+        return UserProfileService.set_avatar_url(
+            db=db,
+            user_id=user_id,
+            avatar_url=upload_result["url"],
+        )
+    except Exception:
+        ImageUploadService.cleanup_uploaded_avatar(upload_result)
+        raise

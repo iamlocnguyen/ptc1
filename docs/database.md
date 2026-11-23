@@ -30,6 +30,7 @@ erDiagram
         string hashed_password "Mật khẩu băm PBKDF2"
         string full_name "Họ tên người dùng (Nullable)"
         string phone "Số điện thoại liên hệ (Nullable)"
+        string avatar_url "URL ảnh đại diện người dùng (Nullable, http/https, max 1000)"
         float height_cm "Chiều cao (50-260 cm, Nullable)"
         float weight_kg "Cân nặng (10-500 kg, Nullable)"
         string gender "Giới tính: male, female, other"
@@ -68,15 +69,20 @@ erDiagram
         string phone "Hotline quán ăn (Nullable)"
         string description "Mô tả quán ăn (Nullable)"
         string description_en "Mô tả quán ăn tiếng Anh (Nullable)"
+        string image_url "URL ảnh đại diện quán ăn độc bản (Nullable)"
         time open_time "Giờ mở cửa HH:MM (Nullable)"
         time close_time "Giờ đóng cửa HH:MM (Nullable)"
         string service_licenses "Mảng giấy phép dịch vụ ARRAY(Text) GIN index"
         boolean is_sponsor "Nhà tài trợ (Default: false, Index)"
         float rating "Điểm đánh giá chất lượng 0.0-5.0 (Nullable)"
         float admin_rating "Điểm Admin thẩm định 0.0-5.0 (Nullable)"
+        float seed_rating "Điểm khởi tạo seed bất biến (Nullable)"
         string maps_url "Đường dẫn Google Maps (Nullable)"
         string coords_source "Nguồn dữ liệu tọa độ (Nullable)"
         int reviews_count "Số lượng lượt đánh giá (Default: 0, Check >= 0)"
+        int seed_reviews_count "Số lượt đánh giá khởi tạo seed (Default: 0)"
+        int closure_reports_count "Số báo cáo đóng cửa đang chờ xử lý (Default: 0)"
+        boolean is_closure_highlighted "Đánh dấu nổi bật cảnh báo đóng cửa (Default: false)"
         boolean is_open "Trạng thái mở cửa crawler (Nullable)"
         string open_status "Mô tả trạng thái mở cửa (Nullable)"
         string open_status_raw "Chuỗi trạng thái mở cửa gốc (Nullable)"
@@ -162,6 +168,7 @@ erDiagram
         string allergens "Mảng dị ứng ARRAY(Text): peanut, seafood..."
         string ingredients "Mảng nguyên liệu món ăn ARRAY(Text)"
         boolean is_available "Trạng thái còn món (Default: true)"
+        boolean best_seller "Món bán chạy chủ lực của quán (Default: false)"
         timestamp created_at "Thời điểm tạo món (UTC)"
     }
 
@@ -192,10 +199,17 @@ erDiagram
     }
 
     USERS ||--o{ FAVOURITE_DISHES : "favourites (1-N, cascade delete)"
+    USERS ||--o{ FAVOURITE_RESTAURANTS : "favourites (1-N, cascade delete)"
+    RESTAURANTS ||--o{ FAVOURITE_RESTAURANTS : "favourited by (1-N, cascade delete)"
+    USERS ||--o{ REVIEWS : "writes (1-N, cascade delete)"
+    RESTAURANTS ||--o{ REVIEWS : "reviewed by (1-N, cascade delete)"
+    RESTAURANTS ||--o{ RESTAURANT_REPORTS : "reported by (1-N, cascade delete)"
+    USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
+    ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
     USERS ||--o{ OPTION_USERS : "configures (1-N, cascade delete)"
     CATEGORIES ||--o{ OPTION_USERS : "configured by (1-N, cascade delete)"
     WEATHER ||--o{ WEATHER_CATEGORIES : "associated with (1-N, cascade delete)"
-    CATEGORIES ||--o{ WEATHER : "suggests / categorizes (1-N, set null)"
+    CATEGORIES ||--o{ WEATHER_CATEGORIES : "associated with (1-N, cascade delete)"
     WEATHER_CATEGORIES {
         int id PK "Khóa chính tự tăng"
         int weather_id FK "Khóa ngoại trỏ về WEATHER(id) ON DELETE CASCADE (Index)"
@@ -239,6 +253,44 @@ erDiagram
         boolean is_fallback "Đánh dấu tuyến fallback đường thẳng"
         timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
+
+    FAVOURITE_RESTAURANTS {
+        int id PK "Khóa chính tự tăng"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
+        timestamp created_at "Thời điểm yêu thích quán (UTC)"
+    }
+
+    REVIEWS {
+        int id PK "Khóa chính tự tăng"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
+        int rating "Điểm đánh giá 1-5 sao"
+        string comment "Nội dung bình luận (Nullable)"
+        timestamp created_at "Thời điểm tạo đánh giá (UTC)"
+        timestamp updated_at "Thời điểm cập nhật đánh giá (UTC)"
+    }
+
+    RESTAURANT_REPORTS {
+        int id PK "Khóa chính tự tăng"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE SET NULL (Nullable)"
+        string user_name "Tên người gửi báo cáo (Nullable)"
+        string device_id "Định danh thiết bị gửi báo cáo (Nullable)"
+        string client_ip "Địa chỉ IP gửi báo cáo (Nullable)"
+        string report_type "Loại báo cáo: CLOSED..."
+        string note "Ghi chú chi tiết (Nullable)"
+        string status "Trạng thái duyệt: PENDING, APPROVED, REJECTED"
+        timestamp created_at "Thời điểm tạo báo cáo (UTC)"
+        timestamp resolved_at "Thời điểm xử lý (Nullable)"
+        int resolved_by FK "Khóa ngoại trỏ về ADMINS(id) ON DELETE SET NULL (Nullable)"
+    }
+
+    SEED_META {
+        string key PK "Khóa định danh tác vụ seed"
+        int version "Phiên bản dữ liệu seed hiện tại"
+        timestamp applied_at "Thời điểm áp dụng gần nhất (UTC)"
+    }
 ```
 </details>
 
@@ -255,6 +307,8 @@ Model ORM: `server/app/models/user.py` kế thừa `AccountMixin`. Bảng tích 
 | `email` | `VARCHAR(255)` | `NOT NULL`, `UNIQUE`, `INDEX` | Email đăng nhập |
 | `hashed_password` | `VARCHAR(255)` | `NOT NULL` | Mật khẩu băm chuẩn PBKDF2-HMAC-SHA256 |
 | `full_name` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Họ tên khách hàng |
+| `phone` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Số điện thoại liên hệ |
+| `avatar_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL`, `CHECK (ck_users_avatar_url_format)` | URL ảnh đại diện người dùng (`http`/`https`) |
 | `height_cm` | `DOUBLE PRECISION` | `NULLABLE`, `CHECK (height_cm BETWEEN 50 AND 260)` | Chiều cao thực khách (cm) |
 | `weight_kg` | `DOUBLE PRECISION` | `NULLABLE`, `CHECK (weight_kg BETWEEN 10 AND 500)` | Cân nặng thực khách (kg) |
 | `gender` | `VARCHAR(20)` | `NULLABLE`, `male / female / other` | Giới tính |
@@ -359,6 +413,7 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 | `allergens` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng thành phần gây dị ứng thực phẩm (vd: `['peanut', 'seafood', 'dairy']`) |
 | `ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu món ăn (vd: `['Thịt bò', 'Bánh phở', 'Hành lá']`) |
 | `is_available` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái món (còn món / tạm hết món) |
+| `best_seller` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Đánh dấu món bán chạy / chủ lực của quán (partial index `ix_dishes_restaurant_best_seller`) |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo món (UTC) |
 
 ---
@@ -762,6 +817,7 @@ CREATE TABLE IF NOT EXISTS dishes (
     meal_type VARCHAR(20) NOT NULL DEFAULT 'all_day',
     ingredients TEXT[] NOT NULL DEFAULT '{}',
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
+    best_seller BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT ck_dish_price CHECK (price >= 0),
     CONSTRAINT ck_dishes_meal_type CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack', 'all_day'))

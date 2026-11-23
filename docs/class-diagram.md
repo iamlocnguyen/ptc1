@@ -125,6 +125,7 @@ classDiagram
         +str description_en
         +str image_url
         +bool is_available
+        +bool best_seller
         +int spicy_level
         +List~str~ dietary_tags
         +List~str~ meal_types
@@ -218,6 +219,7 @@ classDiagram
         +List~str~ allergens
         +List~str~ ingredients
         +bool is_available
+        +bool best_seller
     }
 
     class DishResponse {
@@ -229,6 +231,7 @@ classDiagram
         +str description
         +str image_url
         +bool is_available
+        +bool best_seller
         +int spicy_level
         +List~str~ dietary_tags
         +List~str~ meal_types
@@ -463,6 +466,7 @@ classDiagram
   - `+allergens: List[str]`: Mảng cảnh báo chất dị ứng (`peanut`, `seafood`, `dairy`, `egg`...).
   - `+ingredients: List[str]`: Mảng nguyên liệu món ăn.
   - `+is_available: bool`: Tình trạng sẵn sàng phục vụ.
+  - `+best_seller: bool`: Đánh dấu món bán chạy / chủ lực của quán (mặc định `False`).
 
 ---
 

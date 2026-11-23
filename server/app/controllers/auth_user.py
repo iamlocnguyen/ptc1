@@ -55,6 +55,7 @@ def register_user(
         email=user.email,
         full_name=user.full_name,
         phone=user.phone,
+        avatar_url=user.avatar_url,
         created_at=user.created_at,
         session_id=session_id,
         role="user",
@@ -104,6 +105,7 @@ def login_user(
         "email": user.email,
         "full_name": user.full_name,
         "phone": user.phone,
+        "avatar_url": user.avatar_url,
         "created_at": user.created_at.isoformat(),
     }
     # 4. Trả về thông tin đăng nhập thành công

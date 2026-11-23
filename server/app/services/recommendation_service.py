@@ -148,6 +148,9 @@ def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float
 
 
 class RecommendationService:
+    # Điểm thưởng có kiểm soát cho món best_seller sau khi lọc cứng & chấm điểm ngữ cảnh CARS
+    BEST_SELLER_BONUS: float = 4.5
+
     # Ánh xạ 4 mùa chuẩn khớp 10 danh mục gốc của CategoryService.seed_default_categories:
     # 1=Phở/Bún, 2=Cơm/Xôi, 3=Bánh mì, 4=Bánh truyền thống & Món cuốn, 5=Lẩu & Nướng,
     # 6=Ốc & Quán lai rai, 7=Đồ ăn vặt, 8=Chè & Tráng miệng, 9=Cà phê & Đồ uống, 10=Chay & Thực dưỡng
@@ -361,7 +364,8 @@ class RecommendationService:
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                d.meal_types as dish_meal_types, d.category_id as dish_category_id,
-               d.image_url as dish_image_url, d.ingredients as dish_ingredients
+               d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+               d.best_seller as dish_best_seller
         FROM nearby_restaurants nr
         JOIN dishes d ON nr.id = d.restaurant_id
         WHERE d.is_available = TRUE
@@ -429,7 +433,8 @@ class RecommendationService:
                    d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                    d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                    d.meal_types as dish_meal_types, d.category_id as dish_category_id,
-                   d.image_url as dish_image_url, d.ingredients as dish_ingredients
+                   d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+                   d.best_seller as dish_best_seller
             FROM nearby_restaurants nr
             JOIN dishes d ON nr.id = d.restaurant_id
             WHERE d.is_available = TRUE
@@ -526,6 +531,7 @@ class RecommendationService:
                 "meal_types": row.dish_meal_types or [],
                 "category_id": row.dish_category_id,
                 "image_url": row.dish_image_url,
+                "best_seller": bool(getattr(row, "dish_best_seller", False)),
             }
             restaurant_dishes_map[r_id]["dishes"].append(dish_item)
 
@@ -641,7 +647,14 @@ class RecommendationService:
                 # Điểm thưởng nhẹ theo chu kỳ 4 mùa (tối đa +3.0 điểm)
                 season_bonus = 3.0 if (d["category_id"] in season_category_ids) else 0.0
 
-                final_dish_score = clamp(raw_dish_score * budget_multiplier + season_bonus, 0.0, 100.0)
+                # Điểm thưởng cho món bán chạy chủ lực của quán (sau Hard Filters & ngữ cảnh CARS)
+                best_seller_bonus = RecommendationService.BEST_SELLER_BONUS if d.get("best_seller") else 0.0
+
+                final_dish_score = clamp(
+                    raw_dish_score * budget_multiplier + season_bonus + best_seller_bonus,
+                    0.0,
+                    100.0,
+                )
                 all_dish_scores.append(final_dish_score)
 
                 if final_dish_score > best_dish_score:
@@ -649,7 +662,10 @@ class RecommendationService:
                     best_dish = d
 
                     # Sinh badges
-                    badges = [f"Hợp {period_info['name']}"]
+                    badges = []
+                    if d.get("best_seller"):
+                        badges.append("🔥 Bán chạy")
+                    badges.append(f"Hợp {period_info['name']}")
                     if d["calories"]:
                         badges.append(f"{d['calories']} kcal")
                     badges.append(f"Cách {r_info['distance_display']}")
@@ -685,10 +701,16 @@ class RecommendationService:
 
             final_restaurant_score = clamp(restaurant_core_score + trust_boost, 0.0, 100.0)
 
-            explanation = (
-                f"{best_dish['name']} phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
-                f"chỉ cách {r_info['distance_display']}."
-            )
+            if best_dish.get("best_seller"):
+                explanation = (
+                    f"{best_dish['name']} là món bán chạy của quán, phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
+                    f"chỉ cách {r_info['distance_display']}."
+                )
+            else:
+                explanation = (
+                    f"{best_dish['name']} phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
+                    f"chỉ cách {r_info['distance_display']}."
+                )
 
             scored_restaurants.append({
                 "restaurant": r_info,
@@ -793,6 +815,7 @@ class RecommendationService:
                         image_url=d["image_url"],
                         category_id=d["category_id"],
                         dietary_tags=d["dietary_tags"],
+                        best_seller=bool(d.get("best_seller", False)),
                     ),
                     badges=item["badges"],
                     explanation=item["explanation"],

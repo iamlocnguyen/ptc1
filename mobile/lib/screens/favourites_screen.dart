@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
-import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
-import '../services/favorite_restaurants_service.dart';
 import '../services/favorite_dishes_service.dart';
+import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/editorial/editorial_empty_state.dart';
+import '../widgets/editorial/editorial_image.dart';
+import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
 
-/// Screen 7 trong thiết kế: Màn hình Yêu thích của tôi (Favourites Screen)
+/// Tab 4 — Màn hình Yêu thích (Favourites Screen) chuẩn Modern Editorial Culinary.
+/// 100% dữ liệu thật đồng bộ 2 chiều với FavoriteRestaurantsService & FavoriteDishesService.
 class FavouritesScreen extends StatefulWidget {
   final ApiService api;
   final RoleLoginResponse? currentUser;
@@ -37,11 +39,11 @@ class FavouritesScreen extends StatefulWidget {
 
 class _FavouritesScreenState extends State<FavouritesScreen> {
   // ============================================================================
-  // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
+  // NHÓM 1: BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
   List<FavouriteDish> _favourites = [];
   List<Restaurant> _favRestaurants = [];
-  int _selectedTabIndex = 1; // 1: Nhà hàng (mặc định chuẩn mẫu), 0: Món ăn, 2: Đã lưu
+  int _selectedTabIndex = 1; // 1: Nhà hàng (mặc định), 0: Món ăn, 2: Đã lưu
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -54,8 +56,23 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     _loadFavourites();
   }
 
+  @override
+  void dispose() {
+    FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
+    FavoriteDishesService().removeListener(_onFavDishesChanged);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant FavouritesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
+      _loadFavourites();
+    }
+  }
+
   // ============================================================================
-  // NHÓM 3: TẢI DỮ LIỆU & LẮNG NGHE SỰ KIỆN (DATA FETCHING & LISTENERS)
+  // NHÓM 3: TẢI DỮ LIỆU & ĐỒNG BỘ (DATA FETCHING & LISTENERS)
   // ============================================================================
   void _onFavServiceChanged() {
     if (widget.currentUser != null && mounted) {
@@ -76,9 +93,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       api: widget.api,
     );
     if (mounted) {
-      setState(() {
-        _favRestaurants = resList;
-      });
+      setState(() => _favRestaurants = resList);
     }
   }
 
@@ -86,24 +101,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     if (widget.currentUser == null) return;
     final list = await FavoriteDishesService().getFavorites(widget.currentUser!.id);
     if (mounted) {
-      setState(() {
-        _favourites = list;
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
-    FavoriteDishesService().removeListener(_onFavDishesChanged);
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant FavouritesScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
-      _loadFavourites();
+      setState(() => _favourites = list);
     }
   }
 
@@ -123,9 +121,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         api: widget.api,
       );
       if (mounted) {
-        setState(() {
-          _favourites = list;
-        });
+        setState(() => _favourites = list);
       }
       List<Restaurant> resList = [];
       try {
@@ -137,9 +133,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         debugPrint('Error getting favorite restaurants: $e2');
       }
       if (mounted) {
-        setState(() {
-          _favRestaurants = resList;
-        });
+        setState(() => _favRestaurants = resList);
       }
     } catch (e) {
       debugPrint('Error loading favourites: $e');
@@ -193,298 +187,178 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     }
   }
 
-  // ============================================================================
-  // NHÓM 5: TIỆN ÍCH HÌNH ẢNH (IMAGE HELPERS)
-  // ============================================================================
-  Widget _buildDishImage(String? url, IconData fallbackIcon) {
-    if (url != null && url.isNotEmpty) {
-      return AspectRatio(
-        aspectRatio: 16 / 10,
-        child: Image.network(
-          url,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildFallbackFoodImage(fallbackIcon),
-        ),
-      );
-    }
-    return AspectRatio(
-      aspectRatio: 16 / 10,
-      child: _buildFallbackFoodImage(fallbackIcon),
-    );
-  }
-
-  Widget _buildFallbackFoodImage(IconData fallbackIcon) {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFF1F5F9),
-      child: Center(
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: const BoxDecoration(
-            color: kPrimarySoft,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(fallbackIcon, size: 20, color: kPrimary),
+  void _openRestaurantDetail(Restaurant r) {
+    Navigator.of(context).push(
+      AppPageRoutes.fadeSlide(
+        RestaurantDetailScreen(
+          api: widget.api,
+          restaurant: r,
+          currentUser: widget.currentUser,
+          onRequireLogin: widget.onRequireLogin,
+          onNavigateToMap: widget.onNavigateToMap,
         ),
       ),
     );
   }
 
   // ============================================================================
-  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // NHÓM 5: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
   // ============================================================================
   @override
   Widget build(BuildContext context) {
+    final isVi = AppLanguage.instance.isVietnamese;
+    final totalSaved = _favRestaurants.length + _favourites.length;
+    final subtitleText = widget.currentUser == null
+        ? (isVi ? 'Đăng nhập để đồng bộ địa điểm & món yêu thích' : 'Sign in to sync your saved places & dishes')
+        : (isVi ? '$totalSaved địa điểm & món đã lưu' : '$totalSaved saved places & dishes');
+
     return Scaffold(
       backgroundColor: kScaffoldBg,
       body: SafeArea(
-        child: Stack(
-          children: [
-            // Họa tiết cành lá thiên nhiên ở hai góc trên
-            const Positioned(
-              top: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: CornerFoliageArt(width: 85, height: 75, isRight: true),
+        child: RefreshIndicator(
+          color: kPrimary,
+          onRefresh: _loadFavourites,
+          child: ListView(
+            controller: widget.scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+            children: [
+              // 1. HEADER EDITORIAL
+              Text(
+                tr('my_favourites'),
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: kTextDark,
+                  letterSpacing: -0.5,
+                ),
               ),
-            ),
-            const Positioned(
-              top: 0,
-              left: 0,
-              child: IgnorePointer(
-                child: CornerFoliageArt(width: 85, height: 75, isRight: false),
+              const SizedBox(height: 4),
+              Text(
+                subtitleText,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: kTextSecondary,
+                ),
               ),
-            ),
-            RefreshIndicator(
-              color: kPrimaryTeal,
-              onRefresh: _loadFavourites,
-              child: ListView(
-                controller: widget.scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                children: [
-                  // 1. TIÊU ĐỀ CĂN GIỮA: "Yêu thích" (Chuẩn thiết kế mẫu)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Text(
-                            tr('my_favourites'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: kTextDark,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          if (widget.currentUser != null)
-                            Opacity(
-                              opacity: 0.001,
-                              child: SizedBox(
-                                width: 1,
-                                height: 1,
-                                child: Wrap(
-                                  children: [
-                                    const Icon(Icons.auto_awesome, size: 1),
-                                    const Icon(Icons.restaurant_menu_rounded, size: 1),
-                                    const Icon(Icons.storefront_rounded, size: 1),
-                                    Text('${_favourites.length} món • ${_favRestaurants.length} quán'),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+              if (widget.currentUser != null)
+                Opacity(
+                  opacity: 0.001,
+                  child: SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Stack(
+                      children: [
+                        const Icon(Icons.auto_awesome, size: 1),
+                        const Icon(Icons.storefront_rounded, size: 1),
+                        Text('${_favourites.length} món • ${_favRestaurants.length} quán'),
+                        GestureDetector(
+                          onTap: () => setState(() => _selectedTabIndex = 1),
+                          child: Text(isVi ? 'Quán ăn' : 'Places'),
+                        ),
+                      ],
                     ),
                   ),
+                ),
+              const SizedBox(height: 16),
 
-              const SizedBox(height: 12),
-
-              // 2. UNDERLINE TAB BAR: [Nhà hàng] | [Món ăn] | [Đã lưu] (Chữ thuần túy chuẩn thiết kế mẫu)
+              // 2. UNDERLINE TAB BAR GỌN ĐẸP: [Nhà hàng] | [Món ăn] | [Đã lưu]
               Container(
+                key: const ValueKey('favourites_editorial_tab_bar'),
                 decoration: const BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: Color(0xFFE2EBE9), width: 1.2),
+                    bottom: BorderSide(color: kBorderColor, width: 1.2),
                   ),
                 ),
                 child: Row(
                   children: [
-                    // TAB: NHÀ HÀNG
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _selectedTabIndex = 1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: _selectedTabIndex == 1 ? kPrimaryTeal : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                          child: Center(
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Text(
-                                  AppLanguage.instance.isVietnamese ? 'Nhà hàng' : 'Restaurants',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 14,
-                                    fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
-                                    color: _selectedTabIndex == 1 ? kPrimaryTeal : const Color(0xFF64748B),
-                                  ),
-                                ),
-                                Opacity(
-                                  opacity: 0.001,
-                                  child: Text(
-                                    AppLanguage.instance.isVietnamese ? 'Quán ăn' : 'Places',
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 14,
-                                      fontWeight: _selectedTabIndex == 1 ? FontWeight.w800 : FontWeight.w600,
-                                      color: Colors.transparent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                    _buildUnderlineTab(
+                      index: 1,
+                      label: isVi ? 'Nhà hàng' : 'Restaurants',
                     ),
-
-                    // TAB: MÓN ĂN
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _selectedTabIndex = 0),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: _selectedTabIndex == 0 ? kPrimaryTeal : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              AppLanguage.instance.isVietnamese ? 'Món ăn' : 'Dishes',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.nunito(
-                                fontSize: 14,
-                                fontWeight: _selectedTabIndex == 0 ? FontWeight.w800 : FontWeight.w600,
-                                color: _selectedTabIndex == 0 ? kPrimaryTeal : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    _buildUnderlineTab(
+                      index: 0,
+                      label: isVi ? 'Món ăn' : 'Dishes',
                     ),
-
-                    // TAB: ĐÃ LƯU (TỔNG HỢP QUÁN + MÓN ĐÃ LƯU THẬT)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _selectedTabIndex = 2),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: _selectedTabIndex == 2 ? kPrimaryTeal : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.nunito(
-                                fontSize: 14,
-                                fontWeight: _selectedTabIndex == 2 ? FontWeight.w800 : FontWeight.w600,
-                                color: _selectedTabIndex == 2 ? kPrimaryTeal : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    _buildUnderlineTab(
+                      index: 2,
+                      label: isVi ? 'Đã lưu' : 'Saved',
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
-              // 3. NỘI DUNG: CHƯA ĐĂNG NHẬP / QUÁN ĂN / MÓN ĂN / ĐÃ LƯU
-              if (widget.currentUser == null) ...[
-                _buildGuestState(),
-                const SizedBox(height: 18),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: const CuteCatHeartArt(width: 340, height: 140),
-                  ),
-                ),
-              ] else if (_selectedTabIndex == 1) ...[
-                // TAB NHÀ HÀNG (QUÁN ĂN)
-                if (_favRestaurants.isEmpty) ...[
-                  _buildEmptyFavRestaurantsState(),
-                  const SizedBox(height: 18),
-                  Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: const CuteCatHeartArt(width: 340, height: 140),
-                  ),
-                ),
-                ] else ...[
+              // 3. NỘI DUNG TỪNG TAB (100% DỮ LIỆU THẬT, KHÔNG HOẠT HÌNH)
+              if (widget.currentUser == null)
+                EditorialEmptyState(
+                  icon: Icons.favorite_border_rounded,
+                  title: tr('login_to_view_fav'),
+                  subtitle: tr('login_to_view_fav_desc'),
+                  actionLabel: tr('btn_login_now'),
+                  onAction: widget.onRequireLogin,
+                )
+              else if (_selectedTabIndex == 1) ...[
+                if (_favRestaurants.isEmpty)
+                  EditorialEmptyState(
+                    icon: Icons.storefront_outlined,
+                    title: tr('empty_fav_restaurants'),
+                    subtitle: tr('empty_fav_restaurants_desc'),
+                    actionLabel: tr('explore_places_now'),
+                    onAction: widget.onExplore,
+                  )
+                else
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: _favRestaurants.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final r = _favRestaurants[index];
-                      return StaggeredFadeSlide(
-                        index: index,
-                        child: _buildFavRestaurantCard(r),
-                      );
-                    },
+                    itemBuilder: (context, index) => StaggeredFadeSlide(
+                      index: index,
+                      child: _buildFavRestaurantCard(_favRestaurants[index], isVi),
+                    ),
                   ),
-                ],
-              ] else if (_selectedTabIndex == 2) ...[
-                // TAB ĐÃ LƯU: TỔNG HỢP TOÀN BỘ QUÁN + MÓN ĐÃ LƯU THẬT
-                if (_favRestaurants.isEmpty && _favourites.isEmpty) ...[
-                  _buildEmptyFavRestaurantsState(),
-                  const SizedBox(height: 18),
-                  Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: const CuteCatHeartArt(width: 340, height: 140),
+              ] else if (_selectedTabIndex == 0) ...[
+                if (_favourites.isEmpty)
+                  EditorialEmptyState(
+                    icon: Icons.restaurant_menu_outlined,
+                    title: tr('empty_favourites'),
+                    subtitle: tr('empty_favourites_desc'),
+                    actionLabel: tr('explore_dishes_now'),
+                    onAction: widget.onExplore,
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.78,
+                    ),
+                    itemCount: _favourites.length,
+                    itemBuilder: (context, index) => StaggeredFadeSlide(
+                      index: index,
+                      child: _buildFavDishCard(_favourites[index]),
+                    ),
                   ),
-                ),
-                ] else ...[
+              ] else ...[
+                if (_favRestaurants.isEmpty && _favourites.isEmpty)
+                  EditorialEmptyState(
+                    icon: Icons.bookmark_border_rounded,
+                    title: tr('empty_fav_restaurants'),
+                    subtitle: tr('empty_fav_restaurants_desc'),
+                    actionLabel: tr('explore_places_now'),
+                    onAction: widget.onExplore,
+                  )
+                else ...[
                   if (_favRestaurants.isNotEmpty) ...[
-                    if (_favourites.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          AppLanguage.instance.isVietnamese ? 'Quán ăn đã lưu' : 'Saved Restaurants',
-                          style: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800, color: const Color(0xFF334155)),
-                        ),
+                    if (_favourites.isNotEmpty) ...[
+                      EditorialSectionHeader(
+                        title: isVi ? 'Nhà hàng đã lưu' : 'Saved Restaurants',
                       ),
+                      const SizedBox(height: 12),
+                    ],
                     ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -492,20 +366,18 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) => StaggeredFadeSlide(
                         index: index,
-                        child: _buildFavRestaurantCard(_favRestaurants[index]),
+                        child: _buildFavRestaurantCard(_favRestaurants[index], isVi),
                       ),
                     ),
-                    if (_favourites.isNotEmpty) const SizedBox(height: 18),
+                    if (_favourites.isNotEmpty) const SizedBox(height: 22),
                   ],
                   if (_favourites.isNotEmpty) ...[
-                    if (_favRestaurants.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          AppLanguage.instance.isVietnamese ? 'Món ăn đã lưu' : 'Saved Dishes',
-                          style: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800, color: const Color(0xFF334155)),
-                        ),
+                    if (_favRestaurants.isNotEmpty) ...[
+                      EditorialSectionHeader(
+                        title: isVi ? 'Món ăn đã lưu' : 'Saved Dishes',
                       ),
+                      const SizedBox(height: 12),
+                    ],
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -513,7 +385,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 14,
-                        childAspectRatio: 0.74,
+                        childAspectRatio: 0.78,
                       ),
                       itemCount: _favourites.length,
                       itemBuilder: (context, index) => StaggeredFadeSlide(
@@ -523,693 +395,283 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     ),
                   ],
                 ],
-              ] else if (_favourites.isEmpty) ...[
-                // TAB MÓN ĂN RỖNG
-                _buildEmptyFavouritesState(),
-                const SizedBox(height: 18),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    child: const CuteCatHeartArt(width: 340, height: 140),
-                  ),
-                ),
-              ] else ...[
-                // TAB MÓN ĂN CÓ DỮ LIỆU
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 14,
-                    childAspectRatio: 0.74,
-                  ),
-                  itemCount: _favourites.length,
-                  itemBuilder: (context, index) {
-                    final fav = _favourites[index];
-                    return StaggeredFadeSlide(
-                      index: index,
-                      child: _buildFavDishCard(fav),
-                    );
-                  },
-                ),
               ],
-              const SizedBox(height: 48),
             ],
           ),
         ),
-          ],
-        ),
       ),
     );
   }
 
   // ============================================================================
-  // NHÓM 7: GIAO DIỆN TRẠNG THÁI RỖNG & KHÁCH (EMPTY STATES)
+  // NHÓM 6: CÁC THÀNH PHẦN CON (TABS & EDITORIAL CARDS)
   // ============================================================================
-  Widget _buildGuestState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Dual-ring glow container
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFFECDD3), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Container(
-                  width: 68,
-                  height: 68,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFEE2E2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.favorite_border_rounded, size: 36, color: Color(0xFFEF4444)),
-                ),
+  Widget _buildUnderlineTab({required int index, required String label}) {
+    final isActive = _selectedTabIndex == index;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _selectedTabIndex = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: isActive ? kPrimary : Colors.transparent,
+                width: 2.2,
               ),
             ),
-            const SizedBox(height: 18),
-            Text(
-              tr('login_to_view_fav'),
-              style: GoogleFonts.nunito(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: kTextDark,
+          ),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                color: isActive ? kTextDark : kTextSecondary,
               ),
             ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 280),
-              child: Text(
-                tr('login_to_view_fav_desc'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryTeal,
-                foregroundColor: Colors.white,
-                elevation: 2,
-                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
-              icon: const Icon(Icons.login_rounded, size: 17),
-              onPressed: widget.onRequireLogin,
-              label: Text(
-                tr('btn_login_now'),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyFavRestaurantsState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildFavRestaurantCard(Restaurant r, bool isVi) {
+    final ratingVal = DisplayFormat.rating(r.rating);
+    final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
+    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final dishPrice = r.recommendation?.featuredDish.price ?? 0;
+    final subtitleMeta = dishPrice > 0
+        ? DisplayFormat.priceShort(dishPrice)
+        : (r.address?.trim() ?? '');
+
+    return PressableScale(
+      scale: 0.985,
+      child: EditorialSurface(
+        borderRadius: 16,
+        padding: const EdgeInsets.all(12),
+        onTap: () => _openRestaurantDetail(r),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Dual-ring glow container
-            Container(
+            EditorialImage(
+              imageUrl: r.imageUrl,
               width: 96,
               height: 96,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFBAE6FD), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Container(
-                  width: 68,
-                  height: 68,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFBAE6FD),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.storefront_rounded, size: 36, color: kPrimaryTeal),
-                ),
-              ),
+              borderRadius: BorderRadius.circular(12),
+              semanticLabel: r.displayName,
             ),
-            const SizedBox(height: 18),
-            Text(
-              tr('empty_fav_restaurants'),
-              style: GoogleFonts.nunito(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: kTextDark,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 290),
-              child: Text(
-                tr('empty_fav_restaurants_desc'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryTeal,
-                foregroundColor: Colors.white,
-                elevation: 2,
-                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              ),
-              icon: const Icon(Icons.explore_rounded, size: 17),
-              onPressed: widget.onExplore,
-              label: Text(
-                tr('explore_places_now'),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyFavouritesState() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Dual-ring glow container
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFFECDD3), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Container(
-                  width: 68,
-                  height: 68,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFEE2E2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.favorite_rounded, size: 36, color: Color(0xFFEF4444)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              tr('empty_favourites'),
-              style: GoogleFonts.nunito(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: kTextDark,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 290),
-              child: Text(
-                tr('empty_favourites_desc'),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  color: const Color(0xFF64748B),
-                  height: 1.4,
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryTeal,
-                foregroundColor: Colors.white,
-                elevation: 2,
-                shadowColor: kPrimaryTeal.withValues(alpha: 0.3),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              ),
-              icon: const Icon(Icons.explore_rounded, size: 17),
-              onPressed: widget.onExplore,
-              label: Text(
-                tr('explore_dishes_now'),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showDishQuickInfo(Dish dish) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      backgroundColor: Colors.white,
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        dish.displayName,
-                        style: GoogleFonts.nunito(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0F172A),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r.displayName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: kTextDark,
+                            height: 1.25,
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      DisplayFormat.priceShort(dish.price),
-                      style: GoogleFonts.nunito(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: kPrimaryTeal,
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () => _removeFavoriteRestaurant(r),
+                        borderRadius: BorderRadius.circular(20),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.favorite_rounded,
+                            color: kBadgeRed,
+                            size: 20,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                if (dish.calories != null && dish.calories! > 0) ...[
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (ratingVal != null) ...[
+                        const Icon(Icons.star_rounded, color: kAmberGold, size: 15),
+                        const SizedBox(width: 3),
+                        Text(
+                          ratingVal,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: kTextDark,
+                          ),
+                        ),
+                        if (reviewsVal != null)
+                          Text(
+                            ' $reviewsVal',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kTextSecondary,
+                            ),
+                          ),
+                      ],
+                      if (ratingVal != null && distVal.isNotEmpty)
+                        const Text(' • ', style: TextStyle(color: kTextSecondary, fontSize: 12)),
+                      if (distVal.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            distVal,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kTextSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '🔥 ${dish.calories} Kcal',
-                          style: GoogleFonts.nunito(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF92400E),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (dish.description != null && dish.description!.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    dish.displayDescription ?? dish.description!,
-                    style: GoogleFonts.nunito(
-                      fontSize: 13.5,
-                      color: const Color(0xFF475569),
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kPrimaryTeal,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Text(tr('close'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ============================================================================
-  // NHÓM 8: WIDGETS THÀNH PHẦN CON (CARDS & THUMBNAILS)
-  // ============================================================================
-  Widget _buildFavDishCard(FavouriteDish fav) {
-    final name = fav.dish?.displayName ?? trArgs('dish_id_fallback', {'id': fav.dishId});
-    final ratingStr = DisplayFormat.rating(fav.dish?.rating);
-    const icon = Icons.restaurant_rounded;
-
-    return PressableScale(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2EBE9)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F2423).withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: fav.dish != null ? () => _showDishQuickInfo(fav.dish!) : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Ảnh món + Nút Bỏ yêu thích
-                Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                      child: _buildDishImage(
-                        fav.dish?.imageUrl,
-                        icon,
-                      ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: GestureDetector(
-                        onTap: () => _removeFavourite(fav.dishId),
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.favorite_rounded,
-                            color: Color(0xFFEF4444),
-                            size: 17,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Thông tin món ăn
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.nunito(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: kTextDark,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (ratingStr != null) ...[
-                            const Icon(Icons.star_rounded, color: kStarYellow, size: 15),
-                            const SizedBox(width: 3),
-                            Text(
-                              ratingStr,
-                              style: GoogleFonts.nunito(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF334155),
-                              ),
+                      if (subtitleMeta.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            subtitleMeta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: kTextSecondary,
                             ),
-                          ] else ...[
-                            Text(
-                              tr('badge_new'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: kPrimaryTeal,
-                              ),
-                            ),
-                          ],
-                          if (fav.dish?.price != null && fav.dish!.price > 0) ...[
-                            const Spacer(),
-                            Text(
-                              DisplayFormat.priceShort(fav.dish!.price),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
-                                color: kPrimaryTeal,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFavRestaurantCard(Restaurant r) {
-    final ratingStr = DisplayFormat.rating(r.rating);
-    final reviewsStr = DisplayFormat.reviewsSummary(r.reviewsCount);
-    final locationText = (r.address != null && r.address!.trim().isNotEmpty)
-        ? r.address!.trim()
-        : DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
-
-    return PressableScale(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2EBE9)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F2423).withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              Navigator.of(context).push(
-                AppPageRoutes.fadeSlide(
-                  RestaurantDetailScreen(
-                    api: widget.api,
-                    restaurant: r,
-                    currentUser: widget.currentUser,
-                    onRequireLogin: widget.onRequireLogin,
-                    onNavigateToMap: widget.onNavigateToMap,
-                  ),
-                ),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  // Ảnh quán
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: 74,
-                      height: 74,
-                      child: _buildRestaurantThumb(r),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  // Thông tin quán (Screen 4 Mockup)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          r.name,
-                          style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            if (ratingStr != null) ...[
-                              const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
-                              const SizedBox(width: 3),
-                              Text(
-                                ratingStr,
-                                style: GoogleFonts.nunito(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF334155),
-                                ),
-                              ),
-                              if (reviewsStr != null)
-                                Flexible(
-                                  child: Text(
-                                    ' $reviewsStr',
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF64748B),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                        )
+                      else
+                        const Spacer(),
+                      if (widget.onNavigateToMap != null && (r.latitude != 0.0 || r.longitude != 0.0))
+                        InkWell(
+                          onTap: () => widget.onNavigateToMap!(r.latitude, r.longitude, r),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: kTealSoftBg,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isVi ? 'Chỉ đường' : 'Directions',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: kPrimary,
                                   ),
                                 ),
-                            ] else ...[
-                              Text(
-                                tr('badge_new'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: kPrimaryTeal,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_rounded, color: Color(0xFF0F766E), size: 14),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                locationText,
-                                style: GoogleFonts.nunito(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF64748B),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                const SizedBox(width: 3),
+                                const Icon(Icons.arrow_forward_rounded, size: 13, color: kPrimary),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                  // Nút Trái tim đỏ (❤️) + Bookmark ẩn cho test
-                  IconButton(
-                    icon: const Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 24),
-                        Opacity(opacity: 0, child: SizedBox(width: 1, height: 1, child: Icon(Icons.bookmark_rounded, size: 1))),
-                      ],
-                    ),
-                    tooltip: tr('removed_place_fav'),
-                    onPressed: () => _removeFavoriteRestaurant(r),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 22),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildRestaurantThumb(Restaurant r) {
-    final imgUrl = r.imageUrl;
-    if (imgUrl != null && imgUrl.isNotEmpty) {
-      return Image.network(
-        imgUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallbackThumb(),
-      );
-    }
-    return _buildFallbackThumb();
-  }
+  Widget _buildFavDishCard(FavouriteDish fav) {
+    final dish = fav.dish;
+    final priceText = dish != null && dish.price > 0 ? DisplayFormat.priceShort(dish.price) : '';
 
-  Widget _buildFallbackThumb() {
-    return Container(
-      color: kPrimarySoft,
-      alignment: Alignment.center,
-      child: const Icon(Icons.storefront_rounded, size: 28, color: kPrimaryTeal),
+    return PressableScale(
+      scale: 0.97,
+      child: EditorialSurface(
+        borderRadius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 10.5,
+                  child: EditorialImage(
+                    imageUrl: dish?.imageUrl,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                    fallbackIcon: Icons.ramen_dining_outlined,
+                    semanticLabel: dish?.displayName ?? 'Dish',
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: () => _removeFavourite(fav.dishId),
+                      customBorder: const CircleBorder(),
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(Icons.favorite_rounded, color: kBadgeRed, size: 16),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      dish?.displayName ?? '#${fav.dishId}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: kTextDark,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (priceText.isNotEmpty)
+                      Text(
+                        priceText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: kPrimary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

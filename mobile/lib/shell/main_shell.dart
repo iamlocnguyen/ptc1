@@ -315,32 +315,40 @@ class _MainShellState extends State<MainShell> {
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
+          color: kSurfaceWhite,
           border: Border(
-            top: BorderSide(color: Color(0xFFE2EBE9), width: 1.0),
+            top: BorderSide(color: kBorderColor, width: 1.0),
           ),
           boxShadow: [
             BoxShadow(
-              color: Color(0x0A000000),
-              blurRadius: 10,
-              offset: Offset(0, -2),
+              color: Color(0x0A18181B),
+              blurRadius: 14,
+              offset: Offset(0, -3),
             ),
           ],
         ),
         child: SafeArea(
           top: false,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: const BoxConstraints(minHeight: 58),
             child: BottomNavigationBar(
               currentIndex: _currentIndex,
               onTap: _onTabTapped,
-              backgroundColor: Colors.white,
+              backgroundColor: kSurfaceWhite,
               type: BottomNavigationBarType.fixed,
               elevation: 0,
-              selectedItemColor: kPrimaryTeal,
-              unselectedItemColor: const Color(0xFF64748B),
-              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 10.5),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 10.5),
+              selectedItemColor: kPrimary,
+              unselectedItemColor: const Color(0xFF8A8A8E),
+              selectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 10.5,
+                letterSpacing: -0.1,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: 10.5,
+                letterSpacing: -0.1,
+              ),
               items: [
                 BottomNavigationBarItem(
                   icon: const AnimatedNavIcon(icon: Icons.home_outlined, isActive: false),

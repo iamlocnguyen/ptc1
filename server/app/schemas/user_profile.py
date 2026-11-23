@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional, List, Literal
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from server.app.core.url_validation import validate_avatar_url
 
 Gender = Literal["male", "female", "other"]
 ActivityLevel = Literal["sedentary", "light", "moderate", "active", "very_active"]
@@ -12,6 +13,7 @@ BudgetRange = Literal["budget", "moderate", "premium"]
 class UserProfileBase(BaseModel):
     full_name: Optional[str] = Field(None, description="Họ và tên")
     phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại liên hệ")
+    avatar_url: Optional[str] = Field(None, max_length=1000, description="URL ảnh đại diện người dùng")
     height_cm: Optional[float] = Field(None, ge=50.0, le=260.0, description="Chiều cao tính bằng cm")
     weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0, description="Cân nặng tính bằng kg")
     gender: Optional[Gender] = Field(None, description="Giới tính (male, female, other)")
@@ -43,6 +45,7 @@ class UserProfileBase(BaseModel):
 class UserProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(None, description="Họ và tên")
     phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại liên hệ")
+    avatar_url: Optional[str] = Field(None, description="URL ảnh đại diện người dùng (gửi null hoặc chuỗi rỗng để xoá)")
     height_cm: Optional[float] = Field(None, ge=50.0, le=260.0, description="Chiều cao (cm)")
     weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0, description="Cân nặng (kg)")
     gender: Optional[Gender] = Field(None, description="Giới tính")
@@ -57,6 +60,11 @@ class UserProfileUpdate(BaseModel):
     complete_onboarding: bool = Field(
         False, description="Đánh dấu hoàn thành khảo sát Onboarding lần đầu"
     )
+
+    @field_validator("avatar_url", mode="before")
+    @classmethod
+    def check_avatar_url(cls, value: Optional[str]) -> Optional[str]:
+        return validate_avatar_url(value)
 
 
 class UserProfileResponse(UserProfileBase):

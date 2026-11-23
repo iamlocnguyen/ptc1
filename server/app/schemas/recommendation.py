@@ -23,6 +23,7 @@ class FeaturedDishInfo(BaseModel):
     image_url: Optional[str] = None
     category_id: Optional[int] = None
     dietary_tags: List[str] = Field(default_factory=list)
+    best_seller: bool = Field(False, description="Đánh dấu món bán chạy của quán")
 
 
 class RecommendationDetail(BaseModel):

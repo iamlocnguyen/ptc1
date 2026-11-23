@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/models/models.dart';
-import 'package:mobile/painters/app_illustrations.dart';
 import 'package:mobile/screens/account_screen.dart';
 import 'package:mobile/screens/explore_screen.dart';
 import 'package:mobile/screens/favourites_screen.dart';
@@ -159,8 +158,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(FoodCategoryArt), findsNWidgets(4));
-      expect(find.byType(HomeHeaderScenicBackground), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_editorial_weather_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_editorial_category_strip')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -201,7 +200,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CalorieMealArt), findsNWidgets(4));
+      expect(find.byKey(const ValueKey('explore_editorial_bento_grid')), findsOneWidget);
       expect(find.text('Weight Loss'), findsOneWidget);
       expect(find.text('Muscle Gain'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -244,14 +243,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('map_top_segmented_bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('map_top_segmented_bar')), findsNothing);
+      expect(find.byKey(const ValueKey('map_search_bar')), findsOneWidget);
+      expect(find.text('Món ăn'), findsNothing);
+      expect(find.text('Đánh giá'), findsNothing);
       expect(find.byKey(const ValueKey('restaurant_details_sheet')), findsOneWidget);
       expect(find.text('Xem chi tiết'), findsOneWidget);
       expect(find.text('Chỉ đường'), findsOneWidget);
-
-      // Chuyển tab segmented không gây lỗi
-      await tester.tap(find.text('Đánh giá'));
-      await tester.pump();
       expect(tester.takeException(), isNull);
     });
 
@@ -321,10 +319,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(UserAvatarArt), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, -900));
-      await tester.pumpAndSettle();
-      expect(find.byType(HanoiScenicCardArt), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_editorial_monogram_avatar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
+      expect(find.text('--'), findsOneWidget);
+      expect(find.text('26.4'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

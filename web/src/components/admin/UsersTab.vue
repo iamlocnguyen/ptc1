@@ -41,6 +41,22 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
+const failedAvatars = ref<Record<number, boolean>>({});
+
+function getSafeAvatarUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 1000) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
 // Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
 function normalizeText(str: string): string {
   if (!str) return '';
@@ -757,10 +773,21 @@ function getInitialLetter(name?: string | null, email?: string): string {
       <!-- Table body rows in default slot -->
       <tbody>
         <tr v-for="u in pagedUsers" :key="u.id">
-          <!-- Cột 1: Người dùng (Avatar chữ cái, full_name đậm, email nhỏ) -->
+          <!-- Cột 1: Người dùng (Avatar ảnh thật hoặc chữ cái fallback, full_name đậm, email nhỏ) -->
           <td>
             <div class="user-cell">
-              <div class="user-avatar">
+              <img
+                v-if="getSafeAvatarUrl(u.avatar_url) && !failedAvatars[u.id]"
+                :src="getSafeAvatarUrl(u.avatar_url)!"
+                :alt="u.full_name || u.email"
+                class="user-avatar"
+                style="object-fit: cover;"
+                referrerpolicy="no-referrer"
+                loading="lazy"
+                decoding="async"
+                @error="failedAvatars[u.id] = true"
+              />
+              <div v-else class="user-avatar">
                 {{ getInitialLetter(u.full_name, u.email) }}
               </div>
               <div class="user-meta">

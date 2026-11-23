@@ -19,6 +19,7 @@ class DishBase(BaseModel):
     allergens: List[str] = Field(default_factory=list, description="Mảng dị ứng thực phẩm (peanut, seafood, dairy...)")
     ingredients: List[str] = Field(default_factory=list, description="Danh sách nguyên liệu món ăn (vd: ['Thịt bò', 'Hành lá'])")
     is_available: bool = Field(True, description="Trạng thái còn món / tạm hết món")
+    best_seller: bool = Field(False, description="Đánh dấu món bán chạy / chủ lực của quán")
 
     @field_validator("name")
     @classmethod
@@ -75,6 +76,14 @@ class DishUpdate(BaseModel):
     allergens: Optional[List[str]] = Field(None, description="Mảng dị ứng thực phẩm")
     ingredients: Optional[List[str]] = Field(None, description="Danh sách nguyên liệu")
     is_available: Optional[bool] = Field(None, description="Trạng thái còn món")
+    best_seller: Optional[bool] = Field(None, description="Đánh dấu món bán chạy / chủ lực của quán")
+
+    @field_validator("best_seller")
+    @classmethod
+    def validate_best_seller_not_null(cls, v: Optional[bool]) -> bool:
+        if v is None:
+            raise ValueError("Trường best_seller không được là null.")
+        return v
 
     @field_validator("name")
     @classmethod

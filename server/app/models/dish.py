@@ -21,6 +21,11 @@ class Dish(Base, table=True):
         CheckConstraint("spicy_level >= 0 AND spicy_level <= 3", name="ck_dishes_spicy_level"),
         CheckConstraint("calories IS NULL OR calories >= 0", name="ck_dishes_calories_non_negative"),
         Index("ix_dishes_restaurant_category", "restaurant_id", "category"),
+        Index(
+            "ix_dishes_restaurant_best_seller",
+            "restaurant_id",
+            postgresql_where=text("best_seller = true"),
+        ),
         Index("ix_dishes_ingredients_gin", "ingredients", postgresql_using="gin"),
         Index("ix_dishes_dietary_tags_gin", "dietary_tags", postgresql_using="gin"),
         Index("ix_dishes_meal_types_gin", "meal_types", postgresql_using="gin"),
@@ -66,6 +71,10 @@ class Dish(Base, table=True):
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
     )
     is_available: bool = Field(default=True, sa_column=Column(Boolean, default=True, nullable=False))
+    best_seller: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, default=False, server_default=text("false"), nullable=False),
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False),

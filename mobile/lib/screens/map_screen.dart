@@ -230,7 +230,6 @@ class _MapScreenState extends State<MapScreen> {
   final String _selectedCategory = 'Tất cả';
   final bool _onlyOpenNow = false;
   final Set<int> _savedRestaurantIds = {};
-  int _selectedMapTab = 0; // 0: 'Nhà hàng', 1: 'Món ăn', 2: 'Đánh giá'
 
   // 1.5 Trạng thái tìm đường đi bộ (Walking Route)
   String? _error;
@@ -946,24 +945,6 @@ class _MapScreenState extends State<MapScreen> {
       rawList = rawList.where((r) => isOpenNow(r.openTime, r.closeTime)).toList();
     }
 
-    // Áp dụng bộ lọc thật theo 3 tab trên cùng (0: Nhà hàng, 1: Món ăn, 2: Đánh giá)
-    if (_selectedMapTab == 1) {
-      final withDishes = rawList.where((r) => r.recommendation?.featuredDish != null).toList();
-      if (withDishes.isNotEmpty) {
-        rawList = withDishes;
-      }
-    } else if (_selectedMapTab == 2) {
-      final highRated = rawList.where((r) => (r.rating ?? 0) >= 4.0).toList();
-      if (highRated.isNotEmpty) {
-        rawList = highRated;
-      }
-      rawList.sort((a, b) {
-        final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
-        if (cmp != 0) return cmp;
-        return b.reviewsCount.compareTo(a.reviewsCount);
-      });
-    }
-
     final inViewSponsors = <Restaurant>[];
     final inViewRegulars = <Restaurant>[];
     Restaurant? inViewSelected;
@@ -1054,187 +1035,154 @@ class _MapScreenState extends State<MapScreen> {
 
   Marker _buildRestaurantMarker(Restaurant r, {required bool isSelected, required bool showLabel}) {
     final style = getCuisineStyle(r.name, r.description);
-    final pinW = isSelected ? 34.0 : (r.isSponsor ? 28.0 : 26.0);
-    final pinH = isSelected ? 42.0 : (r.isSponsor ? 35.0 : 33.0);
-    final totalW = isSelected ? 120.0 : (showLabel ? 96.0 : pinW);
-    // Khi hiện tên + đánh giá, phần nhãn chiếm ~30-34px chiều cao, khoảng cách 3px
-    final totalH = showLabel ? (pinH + 36.0) : pinH;
-    // Căn chuẩn đỉnh nhọn của ghim chạm chính xác tuyệt đối vào tọa độ địa lý
-    final alignY = 1.0 - (2.0 * pinH / totalH);
+    final ratingText = MarkerRating.format(r.rating);
+    final g = MarkerGeometry.compute(
+      isSelected: isSelected,
+      isSponsor: r.isSponsor,
+      showLabel: showLabel,
+      hasRating: ratingText != null,
+    );
 
     return Marker(
       point: LatLng(r.latitude, r.longitude),
-      width: totalW,
-      height: totalH,
-      alignment: Alignment(0.0, alignY),
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedRestaurant = r;
-            _searchCtrl.text = r.name;
-          });
-          _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
-          if (_draggableSheetController.isAttached) {
-            _draggableSheetController.animateTo(
-              0.28,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-            );
-          }
-          _clearRoute();
-          if (_userLocation == null && !_detectingLocation) {
-            _detectUserLocation(moveToUser: false);
-          }
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Stack(
+      width: g.totalW,
+      height: g.totalH,
+      alignment: Alignment(0.0, g.alignY),
+      child: Semantics(
+        label: ratingText == null ? r.name : '${r.name}, $ratingText sao',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            setState(() {
+              _selectedRestaurant = r;
+              _searchCtrl.text = r.name;
+            });
+            _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
+            if (_draggableSheetController.isAttached) {
+              _draggableSheetController.animateTo(
+                0.28,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+              );
+            }
+            _clearRoute();
+            if (_userLocation == null && !_detectingLocation) {
+              _detectUserLocation(moveToUser: false);
+            }
+          },
+          child: SizedBox(
+            width: g.totalW,
+            height: g.totalH,
+            child: Stack(
               clipBehavior: Clip.none,
               children: [
-                AnimatedScale(
-                  scale: isSelected ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutBack,
-                  child: GoogleMapsPinWidget(
-                    pinColor: style.color,
-                    icon: style.icon,
-                    isSelected: isSelected,
-                    isSponsor: r.isSponsor,
-                    width: pinW,
-                    height: pinH,
+                Positioned(
+                  top: 0,
+                  left: (g.totalW - g.pinW) / 2,
+                  width: g.pinW,
+                  height: g.pinH,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedScale(
+                        scale: isSelected ? 1.08 : 1.0,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutBack,
+                        child: GoogleMapsPinWidget(
+                          pinColor: style.color,
+                          icon: style.icon,
+                          isSelected: isSelected,
+                          isSponsor: r.isSponsor,
+                          width: g.pinW,
+                          height: g.pinH,
+                        ),
+                      ),
+                      if (r.isClosureHighlighted || r.closureReportsCount >= 10)
+                        Positioned(
+                          top: -2,
+                          right: -2,
+                          child: Container(
+                            width: 14,
+                            height: 14,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFE11D48),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              '!',
+                              textScaler: TextScaler.noScaling,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                height: 1.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (r.isClosureHighlighted || r.closureReportsCount >= 10)
+                if (g.showStarBadge)
                   Positioned(
-                    top: -2,
-                    right: -2,
+                    key: ValueKey('marker_rating_${r.id}'),
+                    top: g.pinH + MarkerGeometry.kStarBadgeGap,
+                    left: (g.totalW - MarkerGeometry.kStarBadgeW) / 2,
+                    width: MarkerGeometry.kStarBadgeW,
+                    height: MarkerGeometry.kStarBadgeH,
+                    child: _MarkerStarBadge(text: ratingText!),
+                  ),
+                if (showLabel)
+                  Positioned(
+                    top: g.pinH + 3.0,
+                    left: 0,
+                    right: 0,
+                    height: MarkerGeometry.kLabelExtraH - 3.0,
                     child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE11D48),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: const Text(
-                        '!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          height: 1.0,
-                        ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.0),
+                      color: Colors.transparent,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            r.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontSize: isSelected ? 11.5 : 10.0,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? const Color(0xFFD93025)
+                                  : const Color(0xFF202124),
+                              height: 1.15,
+                              shadows: const [
+                                Shadow(offset: Offset(-1, -1), color: Colors.white, blurRadius: 2.0),
+                                Shadow(offset: Offset(1, -1), color: Colors.white, blurRadius: 2.0),
+                                Shadow(offset: Offset(1, 1), color: Colors.white, blurRadius: 2.0),
+                                Shadow(offset: Offset(-1, 1), color: Colors.white, blurRadius: 2.0),
+                                Shadow(offset: Offset(0, 1), color: Colors.white, blurRadius: 3.0),
+                              ],
+                            ),
+                          ),
+                          if (ratingText != null) ...[
+                            const SizedBox(height: 1),
+                            SizedBox(
+                              key: ValueKey('marker_rating_${r.id}'),
+                              height: MarkerGeometry.kStarBadgeH,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _MarkerStarBadge(text: ratingText),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
               ],
-            ),
-            if (showLabel) ...[
-              const SizedBox(height: 3),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                  color: Colors.transparent,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        r.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: isSelected ? 11.5 : 10.0,
-                          fontWeight: FontWeight.w700,
-                          color: isSelected
-                              ? const Color(0xFFD93025)
-                              : const Color(0xFF202124),
-                          height: 1.15,
-                          shadows: const [
-                            Shadow(offset: Offset(-1, -1), color: Colors.white, blurRadius: 2.0),
-                            Shadow(offset: Offset(1, -1), color: Colors.white, blurRadius: 2.0),
-                            Shadow(offset: Offset(1, 1), color: Colors.white, blurRadius: 2.0),
-                            Shadow(offset: Offset(-1, 1), color: Colors.white, blurRadius: 2.0),
-                            Shadow(offset: Offset(0, 1), color: Colors.white, blurRadius: 3.0),
-                          ],
-                        ),
-                      ),
-                      if (r.rating != null && r.rating! > 0) ...[
-                        const SizedBox(height: 1),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              size: 11,
-                              color: Color(0xFFF9AB00),
-                              shadows: [
-                                Shadow(offset: Offset(0, 0.5), color: Colors.white, blurRadius: 2.0),
-                              ],
-                            ),
-                            const SizedBox(width: 1.5),
-                            Text(
-                              r.rating!.toStringAsFixed(1),
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF3C4043),
-                                height: 1.1,
-                                shadows: [
-                                  Shadow(offset: Offset(-1, -1), color: Colors.white, blurRadius: 2.0),
-                                  Shadow(offset: Offset(1, -1), color: Colors.white, blurRadius: 2.0),
-                                  Shadow(offset: Offset(1, 1), color: Colors.white, blurRadius: 2.0),
-                                  Shadow(offset: Offset(-1, 1), color: Colors.white, blurRadius: 2.0),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTopTabPill(String title, int index) {
-    final isActive = _selectedMapTab == index;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _selectedMapTab = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: isActive ? const Color(0xFF0F766E) : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF0F766E).withValues(alpha: 0.24),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.nunito(
-              fontSize: 13,
-              fontWeight: isActive ? FontWeight.w800 : FontWeight.w700,
-              color: isActive ? Colors.white : const Color(0xFF334155),
             ),
           ),
         ),
@@ -1850,49 +1798,15 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
 
-                  // 3 CAPSULE PILLS SEGMENTED BAR (Chuẩn thiết kế mẫu: [ Nhà hàng | Món ăn | Đánh giá ] ngang thanh search)
+                  // Thanh tìm kiếm nổi chuẩn Editorial Apple Maps / Airbnb
                   Container(
-                    key: const ValueKey('map_top_segmented_bar'),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.07),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Nhà hàng' : 'Restaurants', 0),
-                        const SizedBox(width: 4),
-                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Món ăn' : 'Dishes', 1),
-                        const SizedBox(width: 4),
-                        _buildTopTabPill(AppLanguage.instance.isVietnamese ? 'Đánh giá' : 'Ratings', 2),
-                      ],
-                    ),
-                  ),
-
-                  // Thanh tìm kiếm nổi: một khung duy nhất, nền trắng, bo pill,
-                  // placeholder "Tìm kiếm nhà hàng gần bạn...", icon tune bên phải.
-                  Container(
+                    key: const ValueKey('map_search_bar'),
                     height: 48,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: kSurfaceWhite,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      border: Border.all(color: kBorderColor),
+                      boxShadow: kElevatedShadow,
                     ),
                     child: Row(
                       children: [
@@ -2003,19 +1917,11 @@ class _MapScreenState extends State<MapScreen> {
                               if (visiblePool.isEmpty) return const SizedBox.shrink();
 
                               final refPos = _userLocation ?? _currentCenter;
-                              if (_selectedMapTab == 2) {
-                                visiblePool.sort((a, b) {
-                                  final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
-                                  if (cmp != 0) return cmp;
-                                  return b.reviewsCount.compareTo(a.reviewsCount);
-                                });
-                              } else {
-                                visiblePool.sort((a, b) {
-                                  final da = _calculateDistanceKm(refPos.latitude, refPos.longitude, a.latitude, a.longitude);
-                                  final db = _calculateDistanceKm(refPos.latitude, refPos.longitude, b.latitude, b.longitude);
-                                  return da.compareTo(db);
-                                });
-                              }
+                              visiblePool.sort((a, b) {
+                                final da = _calculateDistanceKm(refPos.latitude, refPos.longitude, a.latitude, a.longitude);
+                                final db = _calculateDistanceKm(refPos.latitude, refPos.longitude, b.latitude, b.longitude);
+                                return da.compareTo(db);
+                              });
 
                               final target = _selectedRestaurant ?? visiblePool.first;
                               final targetDistKm = _calculateDistanceKm(
@@ -2156,7 +2062,9 @@ class _MapScreenState extends State<MapScreen> {
             right: 16,
             top: _routePoints.isNotEmpty
                 ? MediaQuery.of(context).padding.top + 96
-                : MediaQuery.of(context).padding.top + 165,
+                : (_selectedRestaurant != null
+                    ? MediaQuery.of(context).padding.top + 165
+                    : MediaQuery.of(context).padding.top + 68),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2259,16 +2167,10 @@ class _MapScreenState extends State<MapScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: kSurfaceWhite,
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFFE2EBE9)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(32),
-                          blurRadius: 18,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(color: kBorderColor),
+                      boxShadow: kElevatedShadow,
                     ),
                     child: SafeArea(
                       top: false,
@@ -3039,6 +2941,129 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
+}
+
+/// Tiện ích thuần chuẩn hóa chuỗi số sao hiển thị trên marker bản đồ.
+/// Trả về null nếu giá trị không hợp lệ (null, <= 0, > 5.0, NaN, Infinity hoặc làm tròn về 0.0).
+@visibleForTesting
+class MarkerRating {
+  static String? format(double? raw) {
+    if (raw == null || !raw.isFinite || raw <= 0 || raw > 5.0) {
+      return null;
+    }
+    final rounded = (raw * 10).round() / 10.0;
+    if (rounded <= 0) {
+      return null;
+    }
+    return rounded.toStringAsFixed(1);
+  }
+}
+
+/// Tiện ích thuần tính toán kích thước & điểm neo `alignY` của marker nhà hàng,
+/// bảo toàn bất biến đỉnh nhọn pin luôn cắm đúng tọa độ `LatLng`:
+/// `totalH / 2 * (1 - alignY) == pinH`.
+@visibleForTesting
+class MarkerGeometry {
+  static const double kStarBadgeH = 16.0;
+  static const double kStarBadgeGap = 2.0;
+  static const double kStarBadgeW = 42.0;
+  static const double kLabelExtraH = 36.0;
+
+  final double pinW;
+  final double pinH;
+  final double totalW;
+  final double totalH;
+  final double alignY;
+  final bool showStarBadge;
+
+  const MarkerGeometry({
+    required this.pinW,
+    required this.pinH,
+    required this.totalW,
+    required this.totalH,
+    required this.alignY,
+    required this.showStarBadge,
+  });
+
+  factory MarkerGeometry.compute({
+    required bool isSelected,
+    required bool isSponsor,
+    required bool showLabel,
+    required bool hasRating,
+  }) {
+    final pinW = isSelected ? 34.0 : (isSponsor ? 28.0 : 26.0);
+    final pinH = isSelected ? 42.0 : (isSponsor ? 35.0 : 33.0);
+    final showStarBadge = hasRating && !showLabel;
+    final totalW = isSelected
+        ? 120.0
+        : (showLabel
+            ? 96.0
+            : (showStarBadge ? math.max(pinW, kStarBadgeW) : pinW));
+    final totalH = showLabel
+        ? (pinH + kLabelExtraH)
+        : (showStarBadge ? (pinH + kStarBadgeGap + kStarBadgeH) : pinH);
+    final alignY = 1.0 - (2.0 * pinH / totalH);
+    return MarkerGeometry(
+      pinW: pinW,
+      pinH: pinH,
+      totalW: totalW,
+      totalH: totalH,
+      alignY: alignY,
+      showStarBadge: showStarBadge,
+    );
+  }
+}
+
+class _MarkerStarBadge extends StatelessWidget {
+  final String text;
+  const _MarkerStarBadge({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF0F766E), width: 0.8),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: '★ ',
+                    style: TextStyle(color: Color(0xFFF59E0B)),
+                  ),
+                  TextSpan(
+                    text: text,
+                    style: const TextStyle(color: Color(0xFF1F2937)),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 typedef GeocodingScreen = MapScreen;

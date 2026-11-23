@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -68,4 +69,24 @@ class UserProfileService:
         user.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(user)
+        return user
+
+    @staticmethod
+    def set_avatar_url(db: Session, user_id: int, avatar_url: Optional[str]) -> User:
+        """Cập nhật avatar_url trong transaction có khóa hàng (SELECT ... FOR UPDATE)."""
+        stmt = select(User).where(User.id == user_id).with_for_update()
+        user = db.scalars(stmt).first()
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy người dùng với ID {user_id}.",
+            )
+        user.avatar_url = avatar_url
+        user.updated_at = datetime.now(timezone.utc)
+        try:
+            db.commit()
+            db.refresh(user)
+        except Exception:
+            db.rollback()
+            raise
         return user

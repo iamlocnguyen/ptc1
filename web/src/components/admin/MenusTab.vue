@@ -196,7 +196,12 @@ const newDishCalories = ref<number | null>(null);
 const newDishSpicyLevel = ref(0);
 const newDishImageUrl = ref('');
 const newDishIsAvailable = ref(true);
+const newDishBestSeller = ref(false);
 const newDishSaving = ref(false);
+
+const bestSellerCount = computed(() =>
+  props.dishes.filter((d) => Boolean(d.best_seller)).length
+);
 
 function openCreateDish() {
   if (!props.selectedRestaurantId) {
@@ -218,6 +223,7 @@ function openCreateDish() {
   newDishSpicyLevel.value = 0;
   newDishImageUrl.value = '';
   newDishIsAvailable.value = true;
+  newDishBestSeller.value = false;
   loadMasterIngredients();
   loadIngredientGroups();
   showCreateDishModal.value = true;
@@ -268,6 +274,7 @@ async function handleCreateDishSubmit() {
       spicy_level: Number(newDishSpicyLevel.value),
       image_url: newDishImageUrl.value.trim() || undefined,
       is_available: newDishIsAvailable.value,
+      best_seller: newDishBestSeller.value,
     });
 
     emit('dishCreated', created);
@@ -295,6 +302,7 @@ const editDishCalories = ref<number | null>(null);
 const editDishSpicyLevel = ref(0);
 const editDishImageUrl = ref('');
 const editDishIsAvailable = ref(true);
+const editDishBestSeller = ref(false);
 const editDishSaving = ref(false);
 
 function openEditDish(d: Dish) {
@@ -309,6 +317,7 @@ function openEditDish(d: Dish) {
   editDishSpicyLevel.value = d.spicy_level ?? 0;
   editDishImageUrl.value = d.image_url || '';
   editDishIsAvailable.value = d.is_available ?? true;
+  editDishBestSeller.value = Boolean(d.best_seller);
   loadMasterIngredients();
   loadIngredientGroups();
   showEditDishModal.value = true;
@@ -354,6 +363,7 @@ async function handleEditDishSubmit() {
       spicy_level: Number(editDishSpicyLevel.value),
       image_url: editDishImageUrl.value.trim() || undefined,
       is_available: editDishIsAvailable.value,
+      best_seller: editDishBestSeller.value,
     });
 
     emit('dishUpdated', updated);
@@ -584,6 +594,11 @@ async function handleDeleteDishSubmit() {
                 />
                 <ImageIcon v-else class="dish-photo-placeholder" />
 
+                <!-- Chip bán chạy -->
+                <span v-if="d.best_seller" class="bestseller-badge">
+                  Bán chạy
+                </span>
+
                 <!-- Chip hết món -->
                 <span v-if="!d.is_available" class="stock-badge">
                   Hết món
@@ -733,6 +748,16 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
+          <label class="best-seller-check">
+            <input v-model="newDishBestSeller" type="checkbox" />
+            <span>Đánh dấu món <strong>Bán chạy (Best Seller)</strong> của quán</span>
+          </label>
+          <p v-if="newDishBestSeller && bestSellerCount >= 1" class="best-seller-hint">
+            Quán hiện đã có {{ bestSellerCount }} món Best Seller (nên giữ khoảng 1 món nổi bật nhất).
+          </p>
+        </div>
+
+        <div class="form-group">
           <ImageUploadInput
             v-model="newDishImageUrl"
             label="Đường dẫn ảnh món (Image URL)"
@@ -869,6 +894,19 @@ async function handleDeleteDishSubmit() {
               <option :value="false">Hết món (Tạm hết)</option>
             </select>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label class="best-seller-check">
+            <input v-model="editDishBestSeller" type="checkbox" />
+            <span>Đánh dấu món <strong>Bán chạy (Best Seller)</strong> của quán</span>
+          </label>
+          <p
+            v-if="editDishBestSeller && bestSellerCount - (editingDish?.best_seller ? 1 : 0) >= 1"
+            class="best-seller-hint"
+          >
+            Quán hiện đã có món Best Seller khác (nên giữ khoảng 1 món nổi bật nhất).
+          </p>
         </div>
 
         <div class="form-group">
@@ -1235,6 +1273,33 @@ async function handleDeleteDishSubmit() {
   width: 36px;
   height: 36px;
   opacity: 0.4;
+}
+
+.bestseller-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 700;
+}
+
+.best-seller-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.best-seller-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #b45309;
 }
 
 .stock-badge {

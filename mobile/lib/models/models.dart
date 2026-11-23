@@ -234,6 +234,20 @@ class Restaurant {
   };
 }
 
+bool isValidAvatarUrl(String? raw) {
+  if (raw == null) return false;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed.length > 1000) return false;
+  if (RegExp(r'[\x00-\x20\x7f-\x9f\\]').hasMatch(trimmed)) return false;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || !uri.hasScheme) return false;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return false;
+  if (uri.host.isEmpty) return false;
+  if (uri.userInfo.isNotEmpty) return false;
+  return true;
+}
+
 class RoleLoginResponse {
   final String role;
   final int id;
@@ -241,6 +255,7 @@ class RoleLoginResponse {
   final String? fullName;
   final String? shopName;
   final String? phone;
+  final String? avatarUrl;
   final String sessionId;
   final String accessToken;
   final DateTime? expiresAt;
@@ -252,6 +267,7 @@ class RoleLoginResponse {
     this.fullName,
     this.shopName,
     this.phone,
+    this.avatarUrl,
     required this.sessionId,
     String? accessToken,
     this.expiresAt,
@@ -282,6 +298,7 @@ class RoleLoginResponse {
       fullName: (data['full_name'] ?? json['full_name']) as String?,
       shopName: (data['shop_name'] ?? json['shop_name']) as String?,
       phone: (data['phone'] ?? json['phone']) as String?,
+      avatarUrl: (data['avatar_url'] ?? json['avatar_url']) as String?,
       sessionId: sid,
       accessToken: sid,
       expiresAt: parsedExpiresAt,
@@ -295,6 +312,8 @@ class RoleLoginResponse {
     String? fullName,
     String? shopName,
     String? phone,
+    String? avatarUrl,
+    bool clearAvatarUrl = false,
     String? sessionId,
     String? accessToken,
     DateTime? expiresAt,
@@ -306,6 +325,7 @@ class RoleLoginResponse {
       fullName: fullName ?? this.fullName,
       shopName: shopName ?? this.shopName,
       phone: phone ?? this.phone,
+      avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
       sessionId: sessionId ?? this.sessionId,
       accessToken: accessToken ?? this.accessToken,
       expiresAt: expiresAt ?? this.expiresAt,
@@ -319,6 +339,7 @@ class RoleLoginResponse {
     'full_name': fullName,
     'shop_name': shopName,
     'phone': phone,
+    'avatar_url': avatarUrl,
     'session_id': sessionId,
     'access_token': accessToken,
     'expires_at': expiresAt?.toIso8601String(),
@@ -443,6 +464,7 @@ class Dish {
   final String mealType;
   final List<String> ingredients;
   final bool isAvailable;
+  final bool bestSeller;
   final double? rating;
   final MacroEstimate? macroEstimate;
   int get spiceLevel => spicyLevel;
@@ -481,6 +503,7 @@ class Dish {
     this.mealType = 'all_day',
     this.ingredients = const [],
     this.isAvailable = true,
+    this.bestSeller = false,
     this.rating,
     this.macroEstimate,
   });
@@ -535,6 +558,7 @@ class Dish {
       mealType: derivedMealType,
       ingredients: ingredientsList,
       isAvailable: json['is_available'] as bool? ?? true,
+      bestSeller: json['best_seller'] == true,
       macroEstimate: json['macro_estimate'] is Map<String, dynamic>
           ? MacroEstimate.fromJson(json['macro_estimate'] as Map<String, dynamic>)
           : null,
@@ -563,6 +587,7 @@ class Dish {
     'meal_type': mealType,
     'ingredients': ingredients,
     'is_available': isAvailable,
+    'best_seller': bestSeller,
     if (rating != null) 'rating': rating,
   };
 }
@@ -638,6 +663,7 @@ class OptionUser {
 class UserProfile {
   final int id;
   final int userId;
+  final String? avatarUrl;
   final double? heightCm;
   final double? weightKg;
   final String? gender;
@@ -657,6 +683,7 @@ class UserProfile {
   UserProfile({
     required this.id,
     required this.userId,
+    this.avatarUrl,
     this.heightCm,
     this.weightKg,
     this.gender,
@@ -693,6 +720,7 @@ class UserProfile {
     return UserProfile(
       id: json['id'] as int? ?? 0,
       userId: json['user_id'] as int? ?? 0,
+      avatarUrl: json['avatar_url'] as String?,
       heightCm: json['height_cm'] != null ? (json['height_cm'] as num).toDouble() : null,
       weightKg: json['weight_kg'] != null ? (json['weight_kg'] as num).toDouble() : null,
       gender: json['gender'] as String?,
@@ -740,6 +768,7 @@ class FeaturedDish {
   final String? imageUrl;
   final int? categoryId;
   final List<String> dietaryTags;
+  final bool bestSeller;
 
   String get displayName => (AppLanguage.instance.isEnglish && nameEn != null && nameEn!.trim().isNotEmpty) ? nameEn! : name;
 
@@ -752,6 +781,7 @@ class FeaturedDish {
     this.imageUrl,
     this.categoryId,
     this.dietaryTags = const [],
+    this.bestSeller = false,
   });
 
   factory FeaturedDish.fromJson(Map<String, dynamic> json) {
@@ -764,6 +794,7 @@ class FeaturedDish {
       imageUrl: json['image_url'] as String?,
       categoryId: (json['category_id'] as num?)?.toInt(),
       dietaryTags: (json['dietary_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      bestSeller: json['best_seller'] == true,
     );
   }
 
@@ -776,6 +807,7 @@ class FeaturedDish {
     'image_url': imageUrl,
     'category_id': categoryId,
     'dietary_tags': dietaryTags,
+    'best_seller': bestSeller,
   };
 }
 

@@ -128,6 +128,7 @@ class DishService:
             description_en=data.description_en.strip() if data.description_en else None,
             image_url=data.image_url.strip() if data.image_url else None,
             is_available=data.is_available,
+            best_seller=data.best_seller,
         )
         db.add(dish)
         db.flush()
@@ -147,6 +148,7 @@ class DishService:
         meal_type: Optional[str] = None,
         allergen: Optional[str] = None,
         ingredient: Optional[str] = None,
+        best_seller_only: Optional[bool] = None,
         available_only: bool = True,
         skip: int = 0,
         limit: int = 100,
@@ -166,6 +168,8 @@ class DishService:
         )
         if available_only:
             stmt = stmt.where(Dish.is_available.is_(True))
+        if best_seller_only is not None:
+            stmt = stmt.where(Dish.best_seller.is_(best_seller_only))
         if category_id is not None:
             stmt = stmt.where(Dish.category_id == category_id)
         if category:
@@ -187,7 +191,11 @@ class DishService:
                 .where(func.lower(Ingredient.name) == ingredient.strip().lower())
             )
 
-        stmt = stmt.order_by(Dish.category.asc().nulls_last(), Dish.id.asc()).offset(skip).limit(limit)
+        stmt = stmt.order_by(
+            Dish.best_seller.desc(),
+            Dish.category.asc().nulls_last(),
+            Dish.id.asc(),
+        ).offset(skip).limit(limit)
         return list(db.scalars(stmt).all())
 
     @staticmethod

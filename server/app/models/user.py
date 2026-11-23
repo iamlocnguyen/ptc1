@@ -36,8 +36,9 @@ class User(AccountMixin, Base, table=True):
         ),
     )
 
-    # Thông tin liên hệ
+    # Thông tin liên hệ & Ảnh đại diện
     phone: Optional[str] = Field(default=None, sa_type=String(50), nullable=True)
+    avatar_url: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
 
     # Chỉ số sức khỏe & thể chất
     height_cm: Optional[float] = Field(default=None, sa_type=Float, nullable=True)
