@@ -370,6 +370,8 @@ export const api = {
     request<{ message: string }>(`/dishes/${dishId}`, {
       method: "DELETE",
     }),
+  getDishTags: () =>
+    request<import("../types").DishTagsResponse>(`/dishes/tags`),
 
   uploadImage: async (file: File) => {
     const formData = new FormData();

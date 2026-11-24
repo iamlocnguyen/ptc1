@@ -5,7 +5,6 @@ import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
-import SwitchToggle from '../common/SwitchToggle.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
 import L from 'leaflet';
 import {
@@ -349,30 +348,6 @@ onBeforeUnmount(() => {
   }
 });
 
-// --- TOGGLE STATUS IN MASTER LIST ---
-async function handleToggleStatus(r: Restaurant, event?: Event) {
-  if (event) event.stopPropagation();
-  const previousStatus = r.is_active;
-  const nextStatus = !previousStatus;
-  try {
-    const updated = await api.updateRestaurantAsAdmin(r.id, {
-      is_active: nextStatus,
-    });
-    emit('restaurantUpdated', updated);
-    if (selectedRestaurantId.value === r.id) {
-      formIsActive.value = nextStatus;
-    }
-    showToast(
-      nextStatus
-        ? `Đã kích hoạt hoạt động quán "${r.name}"`
-        : `Đã tạm dừng hoạt động quán "${r.name}"`
-    );
-  } catch (err: any) {
-    emit('restaurantUpdated', { ...r, is_active: previousStatus });
-    showToast(err.message || 'Không thể đổi trạng thái quán. Đã khôi phục lại.');
-  }
-}
-
 // --- GEOCODE SEARCH ---
 async function handleGeocodeAddress() {
   if (!formAddress.value.trim()) {
@@ -596,7 +571,6 @@ async function handleDeleteSubmit() {
             <div class="item-info">
               <div class="item-title-row">
                 <h4 class="item-name" :title="r.name">{{ r.name }}</h4>
-                <span v-if="r.is_sponsor" class="sponsor-tag">Sponsor</span>
               </div>
               <p class="item-address" :title="r.address || ''">
                 <MapPin :size="12" />
@@ -609,13 +583,6 @@ async function handleDeleteSubmit() {
                 <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
               </div>
             </div>
-
-            <div class="item-quick-toggle" @click.stop>
-              <SwitchToggle
-                :model-value="r.is_active"
-                @update:model-value="handleToggleStatus(r)"
-              />
-            </div>
           </div>
         </div>
       </aside>
@@ -627,7 +594,7 @@ async function handleDeleteSubmit() {
           <div class="map-panel-header">
             <div class="map-title-wrap">
               <MapPin :size="15" class="text-primary" />
-              <span class="map-title">Bản đồ toạ độ (Click chọn vị trí)</span>
+              <span class="map-title">Bản đồ toạ độ</span>
               <span class="coord-badge">
                 {{ formLat.toFixed(5) }}, {{ formLon.toFixed(5) }}
               </span>
@@ -668,7 +635,7 @@ async function handleDeleteSubmit() {
           <!-- Leaflet Map Container -->
           <div ref="mapContainer" class="leaflet-map-box"></div>
           <div class="map-hint">
-            💡 <b>Hướng dẫn:</b> Click trực tiếp lên bất kỳ điểm nào trên bản đồ hoặc kéo thả Ghim đỏ để hệ thống tự điền Kinh độ & Vĩ độ vào Form bên dưới.
+            Click lên bản đồ hoặc kéo ghim để chọn toạ độ.
           </div>
         </div>
 
@@ -677,7 +644,7 @@ async function handleDeleteSubmit() {
           <div class="form-panel-header">
             <div class="header-left">
               <h3 class="form-panel-title">
-                {{ mode === 'create' ? 'Thêm cơ sở quán ăn mới' : `Chỉnh sửa: ${formName || 'Quán ăn'}` }}
+                {{ mode === 'create' ? 'Thêm quán mới' : `Chỉnh sửa: ${formName || 'Quán ăn'}` }}
               </h3>
               <span v-if="mode === 'edit'" class="restaurant-id-pill">
                 ID: #{{ selectedRestaurantId }}
@@ -691,7 +658,7 @@ async function handleDeleteSubmit() {
                 @click="emit('selectRestaurantMenu', selectedRestaurantId!)"
               >
                 <UtensilsCrossed :size="15" />
-                <span>Xem thực đơn quán này</span>
+                <span>Xem thực đơn</span>
               </button>
             </div>
           </div>
@@ -700,7 +667,7 @@ async function handleDeleteSubmit() {
             <!-- Row 1: Tên quán -->
             <div class="form-row">
               <div class="form-group flex-2">
-                <label class="form-label">Tên quán ăn *</label>
+                <label class="form-label">Tên quán *</label>
                 <input
                   v-model="formName"
                   type="text"
@@ -723,13 +690,13 @@ async function handleDeleteSubmit() {
 
             <!-- Row 2: Địa chỉ + Button tra cứu tọa độ -->
             <div class="form-group">
-              <label class="form-label">Địa chỉ cơ sở *</label>
+              <label class="form-label">Địa chỉ *</label>
               <div class="input-with-button">
                 <input
                   v-model="formAddress"
                   type="text"
                   class="form-input"
-                  placeholder="Số nhà, đường, thị trấn Trâu Quỳ, Gia Lâm, Hà Nội..."
+                  placeholder="Số nhà, tên đường, khu vực..."
                   required
                 />
                 <button
@@ -744,13 +711,10 @@ async function handleDeleteSubmit() {
               </div>
             </div>
 
-            <!-- Row 3: Kinh độ - Vĩ độ (Tự động cập nhật theo click Map) -->
+            <!-- Row 3: Kinh độ - Vĩ độ -->
             <div class="form-row">
               <div class="form-group flex-1">
-                <label class="form-label">
-                  Vĩ độ (Latitude) *
-                  <span class="label-badge">Từ bản đồ</span>
-                </label>
+                <label class="form-label">Vĩ độ *</label>
                 <input
                   v-model.number="formLat"
                   type="number"
@@ -761,10 +725,7 @@ async function handleDeleteSubmit() {
               </div>
 
               <div class="form-group flex-1">
-                <label class="form-label">
-                  Kinh độ (Longitude) *
-                  <span class="label-badge">Từ bản đồ</span>
-                </label>
+                <label class="form-label">Kinh độ *</label>
                 <input
                   v-model.number="formLon"
                   type="number"
@@ -775,7 +736,7 @@ async function handleDeleteSubmit() {
               </div>
 
               <div class="form-group flex-1">
-                <label class="form-label">Khung giờ hoạt động</label>
+                <label class="form-label">Giờ mở cửa</label>
                 <div class="time-range-group">
                   <input v-model="formOpenTime" type="time" class="form-input time-input" />
                   <span class="time-sep">–</span>
@@ -788,16 +749,16 @@ async function handleDeleteSubmit() {
             <div class="form-group">
               <ImageUploadInput
                 v-model="formImageUrl"
-                label="Ảnh đại diện quán ăn"
+                label="Ảnh quán ăn"
                 placeholder="https://... hoặc tải ảnh từ máy tính"
                 :disabled="formSaving"
               />
             </div>
 
-            <!-- Row 5: Đánh giá, Giấy phép & Tùy chọn -->
+            <!-- Row 5: Đánh giá & Giấy phép -->
             <div class="form-row">
               <div class="form-group flex-1">
-                <label class="form-label">Đánh giá thực khách (0 - 5★)</label>
+                <label class="form-label">Đánh giá khách</label>
                 <input
                   v-model.number="formRating"
                   type="number"
@@ -810,7 +771,7 @@ async function handleDeleteSubmit() {
               </div>
 
               <div class="form-group flex-1">
-                <label class="form-label">Admin thẩm định (0 - 5★)</label>
+                <label class="form-label">Admin đánh giá</label>
                 <input
                   v-model.number="formAdminRating"
                   type="number"
@@ -823,12 +784,12 @@ async function handleDeleteSubmit() {
               </div>
 
               <div class="form-group flex-2">
-                <label class="form-label">Giấy phép dịch vụ (phân cách dấu phẩy)</label>
+                <label class="form-label">Giấy phép kinh doanh</label>
                 <input
                   v-model="formLicenses"
                   type="text"
                   class="form-input"
-                  placeholder="ATTP, PCCC, Giấy phép kinh doanh..."
+                  placeholder="ATTP, PCCC, GPKD..."
                 />
               </div>
             </div>
@@ -837,23 +798,23 @@ async function handleDeleteSubmit() {
             <div class="form-options-row">
               <label class="checkbox-label">
                 <input v-model="formIsSponsor" type="checkbox" />
-                <span>Quán ăn được tài trợ (Sponsor - Ghim nổi bật)</span>
+                <span>Ghim nổi bật (Tài trợ)</span>
               </label>
 
               <label v-if="mode === 'edit'" class="checkbox-label">
                 <input v-model="formIsActive" type="checkbox" />
-                <span>Đang mở cửa kinh doanh (Active)</span>
+                <span>Đang hoạt động</span>
               </label>
             </div>
 
             <!-- Row 7: Mô tả -->
             <div class="form-group">
-              <label class="form-label">Mô tả giới thiệu quán</label>
+              <label class="form-label">Mô tả quán</label>
               <textarea
                 v-model="formDesc"
                 rows="2"
                 class="form-input"
-                placeholder="Món đặc sắc, không gian quán, thông tin giữ xe..."
+                placeholder="Món đặc sắc, không gian, ghi chú..."
               ></textarea>
             </div>
 
@@ -868,7 +829,7 @@ async function handleDeleteSubmit() {
                   @click="confirmDeleteCurrent"
                 >
                   <Trash2 :size="15" />
-                  <span>Xóa quán này</span>
+                  <span>Xóa quán</span>
                 </button>
               </div>
 
@@ -880,7 +841,7 @@ async function handleDeleteSubmit() {
                   @click="cancelForm"
                 >
                   <RotateCcw :size="15" />
-                  <span>Hủy thay đổi</span>
+                  <span>Hủy</span>
                 </button>
 
                 <button
@@ -889,7 +850,7 @@ async function handleDeleteSubmit() {
                   :disabled="formSaving"
                 >
                   <Save :size="15" />
-                  <span>{{ formSaving ? 'Đang lưu...' : (mode === 'create' ? 'Tạo cơ sở quán' : 'Lưu thay đổi') }}</span>
+                  <span>{{ formSaving ? 'Đang lưu...' : (mode === 'create' ? 'Tạo quán' : 'Lưu thay đổi') }}</span>
                 </button>
               </div>
             </div>

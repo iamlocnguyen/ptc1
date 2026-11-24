@@ -2,11 +2,9 @@
 import { ref, computed } from 'vue';
 import type { Ingredient, IngredientGroup } from '../../types';
 import {
-  Sparkles,
   Plus,
   X,
   Check,
-  Layers,
   ChevronDown,
   ChevronUp,
 } from 'lucide-vue-next';
@@ -320,22 +318,19 @@ function handleInputBlur() {
       </div>
     </div>
 
-    <!-- 2. Gợi ý thông minh (Smart Suggestions) theo tên món ăn -->
+    <!-- 2. Gợi ý theo tên món ăn -->
     <div
       v-if="smartSuggestions.length > 0"
       class="smart-suggestion-card"
     >
       <div class="smart-header">
-        <div class="smart-title">
-          <Sparkles class="w-4 h-4 text-amber-500" />
-          <span>Gợi ý chuẩn cho món <strong>"{{ dishName }}"</strong>:</span>
-        </div>
+        <span class="smart-title">Gợi ý nguyên liệu theo món:</span>
         <button
+          v-if="smartSuggestions.length > 1"
           type="button"
           class="btn-apply-all"
           @click="addAllSmartSuggestions"
         >
-          <Plus class="w-3.5 h-3.5" />
           <span>Thêm tất cả</span>
         </button>
       </div>
@@ -347,7 +342,7 @@ function handleInputBlur() {
           class="smart-chip"
           @click="addIngredient(s)"
         >
-          <Plus class="w-3 h-3 text-emerald-600" />
+          <Plus class="w-3 h-3 text-slate-400" />
           <span>{{ s }}</span>
         </button>
       </div>
@@ -360,13 +355,12 @@ function handleInputBlur() {
         class="toggle-browser-btn"
         @click="isGroupBrowserOpen = !isGroupBrowserOpen"
       >
-        <div class="toggle-btn-left">
-          <Layers class="w-4 h-4 text-emerald-600" />
-          <span>Duyệt nhanh theo Nhóm nguyên liệu ({{ availableGroups.length }} nhóm, {{ availableIngredients.length }} nguyên liệu)</span>
-        </div>
+        <span class="toggle-btn-left">
+          Duyệt theo danh mục nguyên liệu ({{ availableGroups.length }} nhóm, {{ availableIngredients.length }} nguyên liệu)
+        </span>
         <component
           :is="isGroupBrowserOpen ? ChevronUp : ChevronDown"
-          class="w-4 h-4 text-slate-400"
+          class="w-3.5 h-3.5 text-slate-400"
         />
       </button>
 
@@ -566,13 +560,13 @@ function handleInputBlur() {
 
 /* 2. Smart Suggestion Card */
 .smart-suggestion-card {
-  background: #fffbeb;
-  border: 1px dashed #fcd34d;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .smart-header {
@@ -582,31 +576,27 @@ function handleInputBlur() {
 }
 
 .smart-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
 }
 
 .btn-apply-all {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #b45309;
-  background: #fef3c7;
-  border: 1px solid #fde68a;
-  border-radius: 6px;
-  padding: 3px 8px;
+  color: #059669;
+  background: none;
+  border: none;
+  padding: 2px 4px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .btn-apply-all:hover {
-  background: #fde68a;
-  color: #78350f;
+  text-decoration: underline;
 }
 
 .smart-chips-grid {
@@ -622,8 +612,8 @@ function handleInputBlur() {
   font-size: 12px;
   font-weight: 500;
   background: #ffffff;
-  border: 1px solid #fde68a;
-  color: #78350f;
+  border: 1px solid #cbd5e1;
+  color: #334155;
   padding: 3px 8px;
   border-radius: 6px;
   cursor: pointer;
@@ -631,8 +621,8 @@ function handleInputBlur() {
 }
 
 .smart-chip:hover {
-  background: #fef3c7;
-  border-color: #f59e0b;
+  border-color: #10b981;
+  color: #065f46;
 }
 
 /* 3. Group Browser Section */
@@ -650,7 +640,7 @@ function handleInputBlur() {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 12px;
+  padding: 8px 10px;
   background: #f8fafc;
   border: none;
   cursor: pointer;

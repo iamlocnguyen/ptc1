@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select, distinct
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import func, delete
+from sqlalchemy import func, delete, text
 
 from server.app.models.user import User
 from server.app.models.restaurant import Restaurant
@@ -303,6 +303,42 @@ class DishService:
             .order_by(Dish.category.asc())
         )
         return [c for c in db.scalars(stmt).all() if c]
+
+    @staticmethod
+    def get_all_available_tags(db: Session) -> dict:
+        """Lấy danh sách các thẻ đặc tính (tags), bao gồm:
+        - context_tags: các tag chuẩn từ ma trận luật context_rules (ưu tiên cho gợi ý CARS)
+        - custom_tags: các tag khác đã được dùng trên các món ăn hiện có
+        - all_tags: tập hợp kết hợp đầy đủ
+        """
+        from server.app.models.context_rule import ContextRule
+
+        # 1. Lấy context_tags từ bảng context_rules
+        rules = db.execute(select(ContextRule).where(ContextRule.is_active == True)).scalars().all()
+        context_tag_set = set()
+        for r in rules:
+            if r.suggested_tags:
+                for t in r.suggested_tags:
+                    t_clean = t.strip()
+                    if t_clean:
+                        context_tag_set.add(t_clean)
+
+        # 2. Lấy existing_tags từ bảng dishes
+        try:
+            existing_tags_raw = db.execute(
+                text("SELECT DISTINCT unnest(tags) FROM dishes WHERE tags IS NOT NULL")
+            ).scalars().all()
+        except Exception:
+            existing_tags_raw = []
+
+        all_dish_tags = set(t.strip() for t in existing_tags_raw if t and t.strip())
+        custom_tag_set = all_dish_tags - context_tag_set
+
+        return {
+            "context_tags": sorted(list(context_tag_set)),
+            "custom_tags": sorted(list(custom_tag_set)),
+            "all_tags": sorted(list(context_tag_set | all_dish_tags)),
+        }
 
     # --- FAVOURITE DISHES (Dành cho User) ---
     @staticmethod

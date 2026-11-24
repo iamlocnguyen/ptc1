@@ -333,3 +333,17 @@ def test_cascade_delete_restaurant_deletes_dishes_and_favourites(
         select(FavouriteDish).where(FavouriteDish.user_id == test_user.id, FavouriteDish.dish_id == dish.id)
     )
     assert fav_check is None
+
+
+def test_get_all_dish_tags(client):
+    """Kiểm tra endpoint /dishes/tags trả về cấu trúc context_tags, custom_tags, all_tags."""
+    resp = client.get("/api/v1/dishes/tags")
+    assert resp.status_code == status.HTTP_200_OK
+    data = resp.json()
+    assert "context_tags" in data
+    assert "custom_tags" in data
+    assert "all_tags" in data
+    assert isinstance(data["context_tags"], list)
+    assert isinstance(data["custom_tags"], list)
+    assert isinstance(data["all_tags"], list)
+

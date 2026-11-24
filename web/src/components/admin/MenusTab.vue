@@ -8,6 +8,7 @@ import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import IngredientInput from '../common/IngredientInput.vue';
+import TagInput from '../common/TagInput.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
 import {
   Plus,
@@ -48,6 +49,8 @@ const { showToast } = useToast();
 
 const masterIngredients = ref<Ingredient[]>([]);
 const ingredientGroups = ref<IngredientGroup[]>([]);
+const contextTags = ref<string[]>([]);
+const customTags = ref<string[]>([]);
 
 async function loadMasterIngredients() {
   try {
@@ -66,9 +69,20 @@ async function loadIngredientGroups() {
   }
 }
 
+async function loadDishTags() {
+  try {
+    const res = await api.getDishTags();
+    contextTags.value = res.context_tags || [];
+    customTags.value = res.custom_tags || [];
+  } catch {
+    // ignore
+  }
+}
+
 onMounted(() => {
   loadMasterIngredients();
   loadIngredientGroups();
+  loadDishTags();
 });
 
 // Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
@@ -286,6 +300,7 @@ async function handleCreateDishSubmit() {
     });
 
     emit('dishCreated', created);
+    loadDishTags();
     showToast(`Đã thêm món "${created.name}" thành công!`);
     showCreateDishModal.value = false;
   } catch (err: any) {
@@ -383,6 +398,7 @@ async function handleEditDishSubmit() {
     });
 
     emit('dishUpdated', updated);
+    loadDishTags();
     showToast(`Đã lưu thay đổi cho món "${updated.name}"!`);
     showEditDishModal.value = false;
   } catch (err: any) {
@@ -786,7 +802,7 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Nguyên liệu &amp; Gia vị (Gợi ý thông minh)</label>
+          <label class="form-label">Nguyên liệu &amp; Gia vị</label>
           <IngredientInput
             v-model="newDishIngredients"
             :dish-name="newDishName"
@@ -797,12 +813,12 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Thẻ đặc tính (Tags - phân cách bằng dấu phẩy)</label>
-          <input
+          <label class="form-label">Thẻ đặc tính (Tags)</label>
+          <TagInput
             v-model="newDishTags"
-            type="text"
-            class="form-input"
-            placeholder="Ví dụ: giòn rụm, chua cay, đặc sản, ăn sáng, giảm cân..."
+            :context-tags="contextTags"
+            :custom-tags="customTags"
+            placeholder="Thêm thẻ đặc tính..."
           />
         </div>
 
@@ -949,7 +965,7 @@ async function handleDeleteDishSubmit() {
 
         <!-- Tag nguyên liệu hiển thị đầy đủ trong modal sửa -->
         <div class="form-group">
-          <label class="form-label">Nguyên liệu &amp; Gia vị (Gợi ý thông minh)</label>
+          <label class="form-label">Nguyên liệu &amp; Gia vị</label>
           <IngredientInput
             v-model="editDishIngredients"
             :dish-name="editDishName"
@@ -960,12 +976,12 @@ async function handleDeleteDishSubmit() {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Thẻ đặc tính (Tags - phân cách bằng dấu phẩy)</label>
-          <input
+          <label class="form-label">Thẻ đặc tính (Tags)</label>
+          <TagInput
             v-model="editDishTags"
-            type="text"
-            class="form-input"
-            placeholder="Ví dụ: giòn rụm, chua cay, đặc sản, ăn sáng, giảm cân..."
+            :context-tags="contextTags"
+            :custom-tags="customTags"
+            placeholder="Thêm thẻ đặc tính..."
           />
         </div>
 

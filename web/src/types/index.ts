@@ -197,6 +197,12 @@ export interface FavouriteDish {
   dish?: Dish;
 }
 
+export interface DishTagsResponse {
+  context_tags: string[];
+  custom_tags: string[];
+  all_tags: string[];
+}
+
 export interface OptionUser {
   id: number;
   user_id: number;

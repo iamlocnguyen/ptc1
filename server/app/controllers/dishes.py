@@ -141,6 +141,21 @@ def get_dish_categories(
 
 
 # [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/dishes/tags
+# Headers: (Không yêu cầu)
+# Status Code gợi ý:
+#   - 200 OK: Lấy danh sách thẻ đặc tính (tags) gợi ý gồm context_tags và custom_tags
+@router.get(
+    "/dishes/tags",
+    summary="Lấy danh sách thẻ đặc tính (tags) gợi ý gồm Context Tags (CARS) và Custom Tags",
+)
+def get_all_dish_tags(
+    db: Session = Depends(get_db),
+):
+    return DishService.get_all_available_tags(db=db)
+
+
+# [POSTMAN GUIDE]
 # GET http://localhost:8001/api/v1/dishes/1
 # Headers: (Không yêu cầu)
 # Đầu vào (Path Param):
