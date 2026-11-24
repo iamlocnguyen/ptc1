@@ -9,6 +9,7 @@ class EditorialSurface extends StatelessWidget {
   final double borderRadius;
   final Color color;
   final Color? borderColor;
+  final Gradient? gradient;
   final bool elevated;
   final VoidCallback? onTap;
 
@@ -20,6 +21,7 @@ class EditorialSurface extends StatelessWidget {
     this.borderRadius = kRadiusMedium,
     this.color = kSurfaceWhite,
     this.borderColor,
+    this.gradient,
     this.elevated = false,
     this.onTap,
   });
@@ -28,7 +30,8 @@ class EditorialSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
     final decoration = BoxDecoration(
-      color: color,
+      color: gradient == null ? color : null,
+      gradient: gradient,
       borderRadius: radius,
       border: Border.all(color: borderColor ?? kBorderColor, width: 1),
       boxShadow: elevated ? kElevatedShadow : kCardShadow,

@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -47,6 +47,10 @@ class SystemStatsResponse(BaseModel):
     total_dishes: int = Field(..., description="Tổng số món ăn")
     total_categories: int = Field(..., description="Tổng số nhóm danh mục")
     total_users: int = Field(..., description="Tổng số tài khoản thực khách")
+    pending_reports_count: int = Field(0, description="Số lượng báo cáo quán đóng cửa/sai phạm đang chờ duyệt")
+    flagged_restaurants_count: int = Field(0, description="Số lượng quán ăn bị gắn cờ cảnh báo (>= 10 báo cáo)")
+    total_ingredients: int = Field(0, description="Tổng số nguyên liệu trong hệ thống")
+    total_notifications: int = Field(0, description="Tổng số thông báo hệ thống")
 
 
 class AdminUserItem(BaseModel):
@@ -56,9 +60,28 @@ class AdminUserItem(BaseModel):
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
     created_at: datetime
+    # Thông tin thể chất và hồ sơ dinh dưỡng của người dùng phục vụ hiển thị trực tiếp cho Admin
+    is_onboarded: bool = False
+    target_goal: Optional[str] = None
+    dietary_preferences: List[str] = Field(default_factory=list)
+    allergies: List[str] = Field(default_factory=list)
+    gender: Optional[str] = None
+    height_cm: Optional[float] = None
+    weight_kg: Optional[float] = None
+    birth_year: Optional[int] = None
+    activity_level: Optional[str] = None
+    budget_range: Optional[str] = None
+    spicy_tolerance: Optional[str] = None
+    favorite_category_ids: List[int] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class RestaurantStatusUpdate(BaseModel):
     is_active: bool = Field(..., description="Trạng thái hoạt động mới")
+
+
+class AdminActionResponse(BaseModel):
+    message: str = Field(..., description="Thông báo kết quả thao tác")
+    user_id: Optional[int] = Field(None, description="ID người dùng đã thao tác")
+    restaurant_id: Optional[int] = Field(None, description="ID quán ăn đã thao tác")

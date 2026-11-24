@@ -31,6 +31,7 @@ export interface Restaurant {
   open_status?: string | null;
   open_status_raw?: string | null;
   is_active: boolean;
+  dish_count?: number;
   closure_reports_count?: number;
   is_closure_highlighted?: boolean;
   distance_meters?: number | null;
@@ -219,6 +220,10 @@ export interface SystemStats {
   total_dishes: number;
   total_categories: number;
   total_users: number;
+  pending_reports_count?: number;
+  flagged_restaurants_count?: number;
+  total_ingredients?: number;
+  total_notifications?: number;
 }
 
 export interface AdminUser {
@@ -228,6 +233,18 @@ export interface AdminUser {
   phone?: string | null;
   avatar_url?: string | null;
   created_at: string;
+  is_onboarded?: boolean;
+  target_goal?: 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy' | string | null;
+  dietary_preferences?: string[];
+  allergies?: string[];
+  gender?: 'male' | 'female' | 'other' | string | null;
+  height_cm?: number | null;
+  weight_kg?: number | null;
+  birth_year?: number | null;
+  activity_level?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | string | null;
+  budget_range?: 'budget' | 'moderate' | 'premium' | string | null;
+  spicy_tolerance?: 'none' | 'mild' | 'medium' | 'hot' | string | null;
+  favorite_category_ids?: number[];
 }
 
 export interface UserProfile {

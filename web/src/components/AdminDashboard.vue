@@ -316,7 +316,22 @@ function handleGlobalCategoryCreated(cat: Category) {
 async function loadStats() {
   statsLoading.value = true;
   try {
-    stats.value = await api.getAdminStats();
+    const s = await api.getAdminStats();
+    stats.value = s;
+    if (s) {
+      if (s.total_ingredients !== undefined) {
+        ingredientCount.value = s.total_ingredients;
+      }
+      if (s.pending_reports_count !== undefined) {
+        reportCount.value = s.pending_reports_count;
+      }
+      if (s.flagged_restaurants_count !== undefined) {
+        flaggedReportCount.value = s.flagged_restaurants_count;
+      }
+      if (s.total_notifications !== undefined) {
+        notificationCount.value = s.total_notifications;
+      }
+    }
   } catch (err: any) {
     showError(err.message || 'Không thể nạp chỉ số thống kê hệ thống');
   } finally {
@@ -391,11 +406,12 @@ async function loadAccounts() {
 
 
 onMounted(() => {
-  // Chỉ nạp các dữ liệu cần thiết cho Tab Dashboard ban đầu, các tab khác (Accounts, Menus, Weather) sẽ lazy-load khi click
+  // Nạp các dữ liệu cần thiết cho Tab Dashboard ban đầu và các chỉ số thống kê
   loadStats();
   loadRestaurants();
   loadMasterCategories();
   loadReportStats();
+  loadAccounts();
 });
 </script>
 

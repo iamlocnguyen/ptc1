@@ -114,3 +114,16 @@ class Restaurant(Base, table=True):
         back_populates="restaurant",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
+
+    @property
+    def dish_count(self) -> int:
+        """Tổng số món ăn của quán."""
+        if hasattr(self, "_dish_count_val") and self._dish_count_val is not None:
+            return self._dish_count_val
+        if "dishes" in self.__dict__ and self.dishes is not None:
+            return len(self.dishes)
+        return 0
+
+    @dish_count.setter
+    def dish_count(self, value: int) -> None:
+        self._dish_count_val = value

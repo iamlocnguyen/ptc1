@@ -8,6 +8,9 @@ from server.app.models.user import User
 from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
 from server.app.models.dish import Dish
+from server.app.models.restaurant_report import RestaurantReport
+from server.app.models.ingredient import Ingredient
+from server.app.models.notification import Notification
 
 
 # Lớp dịch vụ quản trị hệ thống, thống kê và kiểm soát quyền admin
@@ -66,7 +69,20 @@ class AdminService:
         total_categories = db.scalar(select(func.count(Category.id))) or 0
         total_users = db.scalar(select(func.count(User.id))) or 0
 
-        # 4. Trả về đối tượng dictionary thống kê
+        # 4. Đếm số báo cáo chờ duyệt, quán bị cắm cờ, nguyên liệu và thông báo
+        pending_reports = db.scalar(
+            select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")
+        ) or 0
+        flagged_restaurants = db.scalar(
+            select(func.count(Restaurant.id)).where(
+                Restaurant.is_closure_highlighted.is_(True),
+                Restaurant.is_active.is_(True),
+            )
+        ) or 0
+        total_ingredients = db.scalar(select(func.count(Ingredient.id))) or 0
+        total_notifications = db.scalar(select(func.count(Notification.id))) or 0
+
+        # 5. Trả về đối tượng dictionary thống kê
         return {
             "total_restaurants": total_restaurants,
             "active_restaurants": active_restaurants,
@@ -74,6 +90,10 @@ class AdminService:
             "total_dishes": total_dishes,
             "total_categories": total_categories,
             "total_users": total_users,
+            "pending_reports_count": pending_reports,
+            "flagged_restaurants_count": flagged_restaurants,
+            "total_ingredients": total_ingredients,
+            "total_notifications": total_notifications,
         }
 
     # Lấy danh sách người dùng đã đăng ký trong hệ thống theo phân trang

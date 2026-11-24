@@ -486,29 +486,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return PressableScale(
       scale: 0.985,
       child: EditorialSurface(
-        borderRadius: 18,
-        color: kTealSoftBg,
-        borderColor: kTealAccentBorder,
+        borderRadius: 20,
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFFFF), Color(0xFFF6FAF8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderColor: const Color(0xFFE2EBE6),
         onTap: _openEatWhateverGacha,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
             Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: kSurfaceWhite,
+                color: const Color(0xFFEFF7F4),
                 borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: kPrimary.withValues(alpha: 0.08),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                border: Border.all(
+                  color: const Color(0xFFDCECE6),
+                  width: 0.8,
+                ),
               ),
               child: const Center(
-                child: Dice3DArt(size: 30),
+                child: Dice3DArt(size: 28),
               ),
             ),
             const SizedBox(width: 12),
@@ -534,18 +535,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
                         decoration: BoxDecoration(
-                          color: kPrimary,
-                          borderRadius: BorderRadius.circular(5),
+                          color: const Color(0xFFE2F0EC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFC4E2D8),
+                            width: 0.8,
+                          ),
                         ),
                         child: const Text(
                           'AI',
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
+                            color: kPrimary,
+                            letterSpacing: 0.4,
                           ),
                         ),
                       ),
@@ -568,15 +573,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             const SizedBox(width: 10),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: kPrimary,
-                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  width: 0.8,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: kPrimary.withValues(alpha: 0.22),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -584,13 +597,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.auto_awesome_rounded, size: 13, color: Colors.white),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 5),
                   Text(
                     isVi ? 'Lắc ngay' : 'Spin now',
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
                       color: Colors.white,
+                      letterSpacing: -0.1,
                     ),
                   ),
                 ],
@@ -1008,66 +1022,107 @@ class _ExploreScreenState extends State<ExploreScreen> {
     required String desc,
     required VoidCallback onTap,
   }) {
-    return EditorialSurface(
-      borderRadius: 16,
-      color: kTealSoftBg,
-      borderColor: kTealAccentBorder,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              color: kSurfaceWhite,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.lock_outline_rounded, color: kPrimary, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: kTextDark,
-                  ),
+    return PressableScale(
+      scale: 0.985,
+      child: EditorialSurface(
+        borderRadius: 20,
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFFFF), Color(0xFFF6FAF8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderColor: const Color(0xFFE2EBE6),
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF7F4),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFDCECE6),
+                  width: 0.8,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  desc,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: kTextSecondary,
+              ),
+              child: const Icon(Icons.lock_outline_rounded, color: kPrimary, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: kTextDark,
+                      letterSpacing: -0.2,
+                    ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    desc,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: kTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ],
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  width: 0.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimary.withValues(alpha: 0.22),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    tr('btn_login'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 13,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: onTap,
-            style: FilledButton.styleFrom(
-              backgroundColor: kPrimary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              shape: const StadiumBorder(),
-              minimumSize: Size.zero,
-            ),
-            child: Text(
-              tr('btn_login'),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

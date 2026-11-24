@@ -580,6 +580,9 @@ async function handleDeleteSubmit() {
                 <span class="status-indicator" :class="r.is_active ? 'active' : 'inactive'">
                   {{ r.is_active ? 'Hoạt động' : 'Tạm dừng' }}
                 </span>
+                <span v-if="r.dish_count !== undefined" class="item-dishes" style="font-size: 11px; color: var(--mut); margin-left: 6px;">
+                  · {{ r.dish_count }} món
+                </span>
                 <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
               </div>
             </div>

@@ -1,7 +1,7 @@
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select, func, literal, Float
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from geoalchemy2 import Geography
 
 from server.app.models.restaurant import Restaurant
@@ -115,8 +115,13 @@ class RestaurantService:
         active_only: bool = True,
     ) -> List[Restaurant]:
         """Lấy danh sách các quán ăn công khai cho khách hàng và bản đồ (không giới hạn nếu limit là None hoặc <= 0)."""
-        # 1. Khởi tạo truy vấn danh sách quán ăn theo phân trang
-        stmt = select(Restaurant).order_by(Restaurant.id.desc()).offset(skip)
+        # 1. Khởi tạo truy vấn danh sách quán ăn theo phân trang kèm eager load dishes để lấy dish_count không bị N+1
+        stmt = (
+            select(Restaurant)
+            .options(selectinload(Restaurant.dishes))
+            .order_by(Restaurant.id.desc())
+            .offset(skip)
+        )
         # 2. Áp dụng bộ lọc trạng thái hoạt động nếu yêu cầu
         if active_only:
             stmt = stmt.where(Restaurant.is_active.is_(True))

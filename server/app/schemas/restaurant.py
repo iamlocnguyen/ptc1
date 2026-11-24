@@ -161,6 +161,7 @@ class RestaurantResponse(RestaurantBase):
     is_active: bool
     closure_reports_count: int = Field(0, description="Số lượt báo cáo quán đã đóng cửa")
     is_closure_highlighted: bool = Field(False, description="Đánh dấu quán có 10+ lượt báo cáo đóng cửa (Cần kiểm duyệt ngay)")
+    dish_count: int = Field(0, description="Số lượng món ăn của quán")
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

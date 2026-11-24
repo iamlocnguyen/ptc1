@@ -237,7 +237,36 @@ async function fetchSingleProfile(userId: number): Promise<UserProfile | null> {
 }
 
 // Preload all users' profiles in background if total users <= 100
+function initProfileCacheFromUsers() {
+  for (const u of props.users) {
+    if (!profileCache.has(u.id)) {
+      profileCache.set(u.id, {
+        id: u.id,
+        user_id: u.id,
+        full_name: u.full_name,
+        phone: u.phone,
+        avatar_url: u.avatar_url,
+        height_cm: u.height_cm,
+        weight_kg: u.weight_kg,
+        gender: u.gender as any,
+        birth_year: u.birth_year,
+        activity_level: u.activity_level as any,
+        target_goal: u.target_goal as any,
+        favorite_category_ids: u.favorite_category_ids || [],
+        dietary_preferences: u.dietary_preferences || [],
+        spicy_tolerance: u.spicy_tolerance as any,
+        allergies: u.allergies || [],
+        budget_range: u.budget_range as any,
+        is_onboarded: u.is_onboarded ?? false,
+        created_at: u.created_at,
+        updated_at: u.created_at,
+      });
+    }
+  }
+}
+
 async function preloadProfilesIfNeeded() {
+  initProfileCacheFromUsers();
   if (props.users.length > 100 || props.users.length === 0) return;
   const missing = props.users.filter((u) => !profileCache.has(u.id));
   if (missing.length === 0) return;

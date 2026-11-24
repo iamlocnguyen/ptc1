@@ -8,6 +8,7 @@ from server.app.schemas.admin import (
     SystemStatsResponse,
     AdminUserItem,
     RestaurantStatusUpdate,
+    AdminActionResponse,
 )
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
 from server.app.services.admin_service import AdminService
@@ -126,20 +127,21 @@ def get_all_users(
 #   - 422 Unprocessable Content: ID không phải số nguyên
 @router.delete(
     "/users/{user_id}",
+    response_model=AdminActionResponse,
     status_code=status.HTTP_200_OK,
     summary="Xóa Người dùng theo quyền Admin",
 )
 def delete_user_as_admin(
     user_id: int = Path(..., description="ID người dùng"),
     db: Session = Depends(get_db),
-) -> dict:
+) -> AdminActionResponse:
     success = AdminService.delete_user_as_admin(db=db, user_id=user_id)
     if not success:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Không tìm thấy người dùng với ID {user_id}.",
         )
-    return {"message": "Đã xóa người dùng thành công.", "user_id": user_id}
+    return AdminActionResponse(message="Đã xóa người dùng thành công.", user_id=user_id)
 
 
 # [POSTMAN GUIDE]
@@ -240,13 +242,14 @@ def update_restaurant_as_admin(
 #   - 422 Unprocessable Content: ID không phải số nguyên
 @router.delete(
     "/restaurants/{restaurant_id}",
+    response_model=AdminActionResponse,
     status_code=status.HTTP_200_OK,
     summary="Xoá Quán ăn theo quyền Admin",
 )
 def delete_restaurant_as_admin(
     restaurant_id: int = Path(..., description="ID quán ăn"),
     db: Session = Depends(get_db),
-) -> dict:
+) -> AdminActionResponse:
     # 1. Gọi service xoá cơ sở quán ăn
     success = AdminService.delete_restaurant_as_admin(db=db, restaurant_id=restaurant_id)
     # 2. Kiểm tra nếu không tìm thấy quán để xoá
@@ -256,7 +259,7 @@ def delete_restaurant_as_admin(
             detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
         )
     # 3. Trả về thông báo thành công
-    return {"message": "Đã xoá quán ăn thành công.", "restaurant_id": restaurant_id}
+    return AdminActionResponse(message="Đã xoá quán ăn thành công.", restaurant_id=restaurant_id)
 
 
 # [POSTMAN GUIDE]

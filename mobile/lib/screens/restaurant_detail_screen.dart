@@ -503,100 +503,154 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             ),
           ),
 
-          // 5. BOTTOM ACTION BAR: [Đã lưu] (Outline pill) & [Chỉ đường] (Dark Teal pill)
+          // 5. BOTTOM ACTION BAR: [Yêu thích] & [Chỉ đường] (Harmonious & Balanced Pair)
           SafeArea(
             top: false,
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: const Border(top: BorderSide(color: Color(0xFFE2EBE9))),
+                border: const Border(top: BorderSide(color: Color(0xFFE8EFEA))),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, -2),
+                    blurRadius: 10,
+                    offset: const Offset(0, -3),
                   ),
                 ],
               ),
               child: Row(
                 children: [
-                  // Nút Đã Lưu
+                  // Nút Yêu thích (Đồng bộ icon Trái tim & phong cách hiện đại)
                   Expanded(
-                    flex: 2,
                     child: SizedBox(
                       height: 48,
-                      child: OutlinedButton(
-                        key: const ValueKey('btn_detail_save'),
-                        onPressed: _toggleSave,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: kPrimaryTeal,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AnimatedFavoriteHeart(
-                                isFavorite: _isSaved,
-                                size: 18,
-                                activeColor: kPrimaryTeal,
-                                inactiveColor: kPrimaryTeal,
-                                activeIcon: Icons.bookmark_rounded,
-                                inactiveIcon: Icons.bookmark_border_rounded,
+                      child: PressableScale(
+                        scale: 0.96,
+                        child: Material(
+                          color: _isSaved ? const Color(0xFFFEF2F2) : const Color(0xFFF6FAF8),
+                          borderRadius: BorderRadius.circular(24),
+                          child: InkWell(
+                            key: const ValueKey('btn_detail_save'),
+                            onTap: _toggleSave,
+                            borderRadius: BorderRadius.circular(24),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: _isSaved ? const Color(0xFFFECACA) : const Color(0xFFD4E3DE),
+                                  width: 1.2,
+                                ),
+                                boxShadow: _isSaved
+                                    ? [
+                                        BoxShadow(
+                                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _isSaved ? tr('saved_place') : tr('save_place'),
-                                style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    AnimatedFavoriteHeart(
+                                      isFavorite: _isSaved,
+                                      size: 19,
+                                      activeColor: const Color(0xFFEF4444),
+                                      inactiveColor: const Color(0xFF475569),
+                                      activeIcon: Icons.favorite_rounded,
+                                      inactiveIcon: Icons.favorite_border_rounded,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _isSaved ? tr('saved_place') : tr('save_place'),
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _isSaved ? const Color(0xFFDC2626) : const Color(0xFF1E293B),
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // Nút Chỉ đường
+                  // Nút Chỉ đường (Gradient xanh ngọc mềm mại đồng điệu)
                   Expanded(
-                    flex: 3,
                     child: SizedBox(
                       height: 48,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          if (widget.onNavigateToMap != null) {
-                            widget.onNavigateToMap!(_res.lat, _res.lon, _res);
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(trArgs('directions_to_place', {'name': _res.name})),
-                                backgroundColor: kPrimaryTeal,
+                      child: PressableScale(
+                        scale: 0.96,
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(24),
+                          child: InkWell(
+                            onTap: () {
+                              if (widget.onNavigateToMap != null) {
+                                widget.onNavigateToMap!(_res.lat, _res.lon, _res);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(trArgs('directions_to_place', {'name': _res.name})),
+                                    backgroundColor: kPrimaryTeal,
+                                  ),
+                                );
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(24),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  width: 0.8,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: kPrimary.withValues(alpha: 0.24),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
-                            );
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: kPrimaryTeal,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.directions_rounded, size: 18, color: Colors.white),
-                              const SizedBox(width: 6),
-                              Text(
-                                tr('directions_to'),
-                                style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.directions_rounded, size: 19, color: Colors.white),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      tr('directions_to'),
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

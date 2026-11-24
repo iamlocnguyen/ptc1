@@ -868,28 +868,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               ),
                       ),
                     ),
-                    if (widget.showSkip) ...[
-                      const SizedBox(height: 12),
-                      Center(
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(80, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            foregroundColor: const Color(0xFF475569),
-                          ),
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(
-                            tr('maybe_later'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF475569),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+
                   ],
                 ),
               ),

@@ -113,5 +113,8 @@ def login_user(
         message="User login successful",
         role="user",
         session_id=uuid.uuid4().hex,
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
         data=user_dict,
     )

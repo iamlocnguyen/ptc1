@@ -58,5 +58,8 @@ def login_admin(
         message="Admin login successful",
         role="admin",
         session_id=uuid.uuid4().hex,
+        id=admin.id,
+        email=admin.email,
+        full_name=admin.full_name,
         data=admin_dict,
     )
