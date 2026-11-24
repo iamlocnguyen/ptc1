@@ -201,8 +201,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('explore_editorial_bento_grid')), findsOneWidget);
-      expect(find.text('Weight Loss'), findsOneWidget);
-      expect(find.text('Muscle Gain'), findsOneWidget);
+      expect(find.text('Giảm cân / Healthy'), findsOneWidget);
+      expect(find.text('Tăng cơ săn chắc'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

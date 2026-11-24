@@ -250,21 +250,8 @@ void main() {
       await tester.tap(find.text('Đã lưu'));
       await tester.pumpAndSettle();
 
-      AppLanguage.instance.setLocale(const Locale('en'));
-      await tester.pumpWidget(
-        MaterialApp(
-          home: FavouritesScreen(
-            api: api,
-            currentUser: user,
-            onRequireLogin: () {},
-            onExplore: () {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Restaurants'), findsOneWidget);
-      expect(find.text('Dishes'), findsOneWidget);
+      expect(find.text('Quán ăn'), findsOneWidget);
+      expect(find.text('Món ăn'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

@@ -71,8 +71,8 @@ class Ptc1App extends StatelessWidget {
               foregroundColor: kTextDark,
               titleTextStyle: TextStyle(
                 color: kTextDark,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontSize: 19.5,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -0.3,
               ),
               iconTheme: IconThemeData(color: kTextDark),
@@ -82,7 +82,7 @@ class Ptc1App extends StatelessWidget {
                 backgroundColor: kPrimaryGreen,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
             outlinedButtonTheme: OutlinedButtonThemeData(
@@ -90,7 +90,7 @@ class Ptc1App extends StatelessWidget {
                 foregroundColor: kPrimaryGreen,
                 side: const BorderSide(color: kPrimaryGreen),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
             inputDecorationTheme: InputDecorationTheme(

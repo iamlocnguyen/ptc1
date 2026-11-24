@@ -108,8 +108,7 @@ void main() {
     expect(called, isTrue);
   });
 
-  testWidgets('supports English localization and cancel closes safely', (tester) async {
-    AppLanguage.instance.setLocale(const Locale('en'));
+  testWidgets('hỗ trợ hiển thị tiếng Việt và nút Hủy đóng dialog an toàn (REQ-070)', (tester) async {
     bool called = false;
 
     await tester.pumpWidget(
@@ -136,13 +135,13 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Report Restaurant'), findsOneWidget);
-    expect(find.text('Food safety / Hygiene issue'), findsOneWidget);
+    expect(find.text('Báo cáo quán ăn'), findsOneWidget);
+    expect(find.text('Mất vệ sinh / An toàn thực phẩm'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Hủy'));
     await tester.pumpAndSettle();
 
     expect(called, isFalse);
-    expect(find.text('Report Restaurant'), findsNothing);
+    expect(find.text('Báo cáo quán ăn'), findsNothing);
   });
 }

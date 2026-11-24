@@ -542,7 +542,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         child: const Text(
                           'AI',
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                             letterSpacing: 0.5,
@@ -904,7 +904,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           badgeOverride,
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ),
                     )
@@ -920,7 +920,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           '${dish!.calories} kcal',
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ),
                     ),

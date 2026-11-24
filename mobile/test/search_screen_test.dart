@@ -276,23 +276,5 @@ void main() {
       ),
       findsNothing,
     );
-
-    // 3. Tiếng Anh trên SearchScreen
-    AppLanguage.instance.setLocale(const Locale('en'));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: mockApi,
-          onRequireLogin: () {},
-          initialRestaurants: const [],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final textFieldEn = tester.widget<TextField>(find.byType(TextField));
-    final hintEn = textFieldEn.decoration?.hintText ?? '';
-    expect(hintEn, 'Search restaurants...');
-    expect(hintEn.toLowerCase(), isNot(contains('dish')));
   });
 }

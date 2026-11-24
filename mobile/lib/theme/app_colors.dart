@@ -27,12 +27,12 @@ const Color kBorderColor = Color(0xFFEFECE6);
 const Color kBorderSubtle = Color(0xFFF2EFEA);
 const Color kBorderStrong = Color(0xFFDDD8CE);
 
-// Typography colors — Chuẩn WCAG AA contrast >= 4.5:1
+// Typography colors — Chuẩn WCAG AAA contrast >= 7:1 trên nền ngà #FAFAF8
 const Color kTextDark = Color(0xFF18181B);
 const Color kTextTitle = Color(0xFF18181B);
 const Color kTextBody = Color(0xFF27272A);
-const Color kTextSecondary = Color(0xFF6B7280);
-const Color kTextMuted = kTextSecondary;
+const Color kTextSecondary = Color(0xFF374151); // Nâng độ đậm từ #6B7280 lên #374151 (Slate-700) sắc nét, chống mờ nhạt
+const Color kTextMuted = Color(0xFF4B5563); // Nâng từ #6B7280 lên #4B5563 (Slate-600)
 const Color kTextSub = kTextSecondary;
 
 // Semantic Badges & Editorial Accents

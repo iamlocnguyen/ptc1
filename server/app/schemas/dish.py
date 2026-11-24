@@ -5,11 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class DishBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Tên món ăn")
-    name_en: Optional[str] = Field(None, max_length=255, description="Tên món ăn tiếng Anh")
     price: float = Field(..., ge=0.0, le=100000000.0, description="Đơn giá món ăn (>= 0)")
     calories: Optional[int] = Field(None, ge=0, le=20000, description="Lượng calo của món ăn (kcal, >= 0)")
     description: Optional[str] = Field(None, max_length=1000, description="Mô tả món ăn")
-    description_en: Optional[str] = Field(None, max_length=1000, description="Mô tả món ăn tiếng Anh")
     image_url: Optional[str] = Field(None, max_length=1000, description="Đường dẫn ảnh minh hoạ")
     category_id: Optional[int] = Field(None, description="ID nhóm danh mục (Foreign Key)")
     category: Optional[str] = Field(None, max_length=100, description="Nhóm món (vd: Món chính, Khai vị, Đồ uống)")
@@ -37,14 +35,6 @@ class DishBase(BaseModel):
             return v if v else None
         return None
 
-    @field_validator("name_en", "description_en")
-    @classmethod
-    def normalize_en_fields(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            return v if v else None
-        return None
-
     @field_validator("ingredients", "dietary_tags", "meal_types", "allergens")
     @classmethod
     def normalize_string_list(cls, v: List[str]) -> List[str]:
@@ -62,11 +52,9 @@ class DishCreate(DishBase):
 
 class DishUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255, description="Tên món ăn")
-    name_en: Optional[str] = Field(None, max_length=255, description="Tên món ăn tiếng Anh")
     price: Optional[float] = Field(None, ge=0.0, le=100000000.0, description="Đơn giá món ăn")
     calories: Optional[int] = Field(None, ge=0, le=20000, description="Lượng calo của món ăn (kcal)")
     description: Optional[str] = Field(None, max_length=1000, description="Mô tả món ăn")
-    description_en: Optional[str] = Field(None, max_length=1000, description="Mô tả món ăn tiếng Anh")
     image_url: Optional[str] = Field(None, max_length=1000, description="Ảnh minh hoạ")
     category_id: Optional[int] = Field(None, description="ID nhóm danh mục")
     category: Optional[str] = Field(None, max_length=100, description="Nhóm món")
@@ -98,14 +86,6 @@ class DishUpdate(BaseModel):
     @field_validator("category")
     @classmethod
     def normalize_category_field(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            return v if v else None
-        return None
-
-    @field_validator("name_en", "description_en")
-    @classmethod
-    def normalize_en_fields(cls, v: Optional[str]) -> Optional[str]:
         if v is not None:
             v = v.strip()
             return v if v else None

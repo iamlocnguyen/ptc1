@@ -140,6 +140,11 @@ api_router.include_router(
     tags=["Restaurant Reviews"],
 )
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/allergens
+# Headers: (Không bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK: Lấy danh sách các dị ứng thực phẩm có trong hệ thống thành công
 @api_router.get(
     "/allergens",
     response_model=List[str],

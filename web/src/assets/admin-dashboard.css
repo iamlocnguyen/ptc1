@@ -12,8 +12,8 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.55;
 }
 
 /* TOPBAR */
@@ -51,20 +51,21 @@
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: -0.5px;
 }
 
 .brand-title {
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 800;
+  font-size: 15px;
   color: #0f172a;
   line-height: 1.2;
 }
 
 .brand-subtitle {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
+  font-weight: 500;
 }
 
 /* NAVIGATION TABS */
@@ -80,10 +81,10 @@
 .nav-tab {
   background: transparent;
   border: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: #64748b;
-  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  padding: 7px 16px;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -99,14 +100,14 @@
 .nav-tab.active {
   background-color: #ffffff;
   color: #0f172a;
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .tab-badge {
   background-color: #e2e8f0;
   color: #475569;
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 1px 6px;
   border-radius: 999px;
   font-weight: 600;
@@ -145,7 +146,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
@@ -159,7 +160,7 @@
 .btn-logout {
   background: transparent;
   border: 1px solid #e2e8f0;
-  color: #64748b;
+  color: #475569;
   font-size: 12px;
   padding: 5px 10px;
   border-radius: 6px;
@@ -228,7 +229,7 @@
 
 .view-desc {
   font-size: 13px;
-  color: #64748b;
+  color: #475569;
   margin: 0;
 }
 
@@ -314,7 +315,7 @@
 .kpi-label {
   font-size: 12px;
   font-weight: 500;
-  color: #64748b;
+  color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -328,7 +329,7 @@
 
 .kpi-footnote {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -394,7 +395,7 @@
   background-color: #f8fafc;
   font-size: 12px;
   font-weight: 600;
-  color: #64748b;
+  color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 12px 18px;
@@ -444,7 +445,7 @@
 
 .text-sub {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
 }
 
 .time-pill {
@@ -480,7 +481,7 @@
 
 .status-dot-badge.inactive {
   background-color: #f1f5f9;
-  color: #64748b;
+  color: #475569;
 }
 
 .actions-group {
@@ -580,7 +581,7 @@
 
 .filter-label {
   font-size: 13px;
-  color: #64748b;
+  color: #475569;
 }
 
 .toolbar-select {
@@ -679,8 +680,8 @@
 }
 
 .master-item-sub {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -720,7 +721,7 @@
 
 .detail-rest-sub {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
 }
 
 .detail-stats-pill {
@@ -796,7 +797,7 @@ button.cat-pill.active {
   background: transparent;
   border: none;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 12.5px;
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 50%;
@@ -810,7 +811,7 @@ button.cat-pill.active {
   background: transparent;
   border: none;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 12.5px;
   cursor: pointer;
   padding: 2px 4px;
   border-radius: 4px;
@@ -875,7 +876,7 @@ button.cat-pill.active {
   border: 1px solid transparent;
   border-radius: 4px;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 12.5px;
   cursor: pointer;
   padding: 2px 5px;
   line-height: 1;
@@ -896,7 +897,7 @@ button.cat-pill.active {
 
 .add-cat-pill {
   border-style: dashed;
-  color: #64748b;
+  color: #475569;
 }
 
 .add-cat-pill:hover {
@@ -966,7 +967,7 @@ button.cat-pill.active {
 
 .dish-card-desc {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
   margin: 0 0 10px 0;
   line-height: 1.4;
 }
@@ -979,7 +980,7 @@ button.cat-pill.active {
 }
 
 .meal-tag {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   color: #334155;
   background-color: #f1f5f9;
@@ -988,7 +989,7 @@ button.cat-pill.active {
 }
 
 .category-tag {
-  font-size: 11px;
+  font-size: 12.5px;
   color: #2563eb;
   background-color: #eff6ff;
   padding: 2px 6px;
@@ -1004,7 +1005,7 @@ button.cat-pill.active {
 
 .ing-tag {
   font-size: 10px;
-  color: #64748b;
+  color: #475569;
   background-color: #f8fafc;
   border: 1px solid #f1f5f9;
   padding: 1px 5px;
@@ -1020,7 +1021,7 @@ button.cat-pill.active {
 }
 
 .avail-badge {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -1054,7 +1055,7 @@ button.cat-pill.active {
 .compact-empty {
   padding: 32px 16px;
   text-align: center;
-  color: #64748b;
+  color: #475569;
   font-size: 13px;
 }
 
@@ -1188,7 +1189,7 @@ button.cat-pill.active {
   background: transparent;
   border: none;
   color: #2563eb;
-  font-size: 11px;
+  font-size: 12.5px;
   cursor: pointer;
   padding: 0;
 }
@@ -1249,8 +1250,8 @@ button.cat-pill.active {
   background-color: #f8fafc !important;
 }
 .cell-sub-code {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
   font-family: monospace;
 }
 .actions-cell {
@@ -1324,7 +1325,7 @@ button.cat-pill.active {
 }
 .modal-subtitle {
   font-size: 13px;
-  color: #64748b;
+  color: #475569;
   margin-top: 2px;
 }
 .user-detail-body {
@@ -1374,8 +1375,8 @@ button.cat-pill.active {
   gap: 2px;
 }
 .info-label {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   font-weight: 600;
@@ -1392,7 +1393,7 @@ button.cat-pill.active {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   background-color: #dcfce7;
   color: #166534;
@@ -1401,7 +1402,7 @@ button.cat-pill.active {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   background-color: #fef3c7;
   color: #92400e;
@@ -1429,8 +1430,8 @@ button.cat-pill.active {
   border-color: #86efac;
 }
 .stat-label {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
   margin-bottom: 2px;
 }
 .stat-number {
@@ -1443,7 +1444,7 @@ button.cat-pill.active {
   margin-top: 4px;
   padding: 2px 8px;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .bmi-normal {
@@ -1490,7 +1491,7 @@ button.cat-pill.active {
 .tag-item {
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 .diet-tag {
@@ -1511,7 +1512,7 @@ button.cat-pill.active {
 
 /* FAVOURITE DISHES */
 .tag-count-pill {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   background-color: #e2e8f0;
   color: #334155;
@@ -1548,7 +1549,7 @@ button.cat-pill.active {
   justify-content: space-between;
   align-items: center;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .fav-price {
   color: #059669;
@@ -1632,7 +1633,7 @@ button.cat-pill.active {
   cursor: not-allowed;
 }
 .edit-hint {
-  font-size: 11px;
+  font-size: 12.5px;
   color: #94a3b8;
 }
 .field-select {
@@ -1666,7 +1667,7 @@ button.cat-pill.active {
   border-radius: 6px;
   border: 1px solid #e2e8f0;
   background-color: #ffffff;
-  color: #64748b;
+  color: #475569;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1712,7 +1713,7 @@ button.cat-pill.active {
   margin-top: 2px;
 }
 .weather-code-pill {
-  font-size: 11px;
+  font-size: 12.5px;
   font-family: monospace;
   font-weight: 600;
   padding: 1px 6px;
@@ -1721,8 +1722,8 @@ button.cat-pill.active {
   color: #475569;
 }
 .weather-temp-range {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: #475569;
   font-weight: 500;
 }
 
@@ -1755,7 +1756,7 @@ button.cat-pill.active {
   flex-wrap: wrap;
   gap: 16px;
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
   padding-top: 10px;
   border-top: 1px solid #f1f5f9;
 }
@@ -1783,7 +1784,7 @@ button.cat-pill.active {
 }
 .rule-section-desc {
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
 }
 
 .weather-category-grid {
@@ -1828,7 +1829,7 @@ button.cat-pill.active {
   color: #0f172a;
 }
 .weather-cat-status {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;
@@ -1839,12 +1840,12 @@ button.cat-pill.active {
 }
 .status-unlinked {
   background-color: #f1f5f9;
-  color: #64748b;
+  color: #475569;
 }
 .weather-cat-desc {
   margin: 0;
   font-size: 12px;
-  color: #64748b;
+  color: #475569;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1893,7 +1894,7 @@ button.cat-pill.active {
 
 
 .weather-season-pill {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;

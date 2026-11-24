@@ -13,6 +13,23 @@ from server.app.services.recommendation_service import RecommendationService
 router = APIRouter()
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/recommendations/contextual?lat=21.0062&lon=105.9341&temp=28.5&weather_code=hot&humidity=65.0
+# Headers: (Không bắt buộc)
+#   - Authorization: Bearer <token> (tuỳ chọn, bỏ qua để test chế độ Khách Guest)
+# Đầu vào (Query Params):
+#   - lat          : 21.0062 (float -90..90, bắt buộc - Toạ độ GPS người dùng)
+#   - lon          : 105.9341 (float -180..180, bắt buộc - Kinh độ GPS)
+#   - user_id      : 1 (int, tuỳ chọn - Bỏ trống để test chế độ Khách chỉ hiển thị quán tài trợ)
+#   - temp         : 28.5 (float -10..50, tuỳ chọn - Nhiệt độ °C)
+#   - weather_code : "hot" (string, tuỳ chọn: hot, cold, rainy, mild)
+#   - humidity     : 65.0 (float 0..100, tuỳ chọn - Độ ẩm %)
+#   - precipitation: 0.0 (float 0..500, tuỳ chọn - Lượng mưa mm)
+#   - condition    : "Sunny" (string, tuỳ chọn - Trạng thái thời tiết)
+#   - seed         : 42 (int, tuỳ chọn - Seed ngẫu nhiên kiểm thử)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy danh sách gợi ý quán ăn CARS thành công
+#   - 422 Unprocessable Content: Thiếu lat/lon hoặc toạ độ nằm ngoài phạm vi
 @router.get(
     "/contextual",
     response_model=ContextualRecommendationResponse,
@@ -49,6 +66,23 @@ def get_contextual_recommendations(
     )
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/recommendations/lucky-pick?lat=21.0062&lon=105.9341
+# Headers: (Không bắt buộc)
+# Đầu vào (Query Params):
+#   - lat          : 21.0062 (float -90..90, bắt buộc)
+#   - lon          : 105.9341 (float -180..180, bắt buộc)
+#   - user_id      : 1 (int, tuỳ chọn)
+#   - temp         : 25.0 (float -10..50, tuỳ chọn)
+#   - weather_code : "mild" (string, tuỳ chọn)
+#   - humidity     : 70.0 (float 0..100, tuỳ chọn)
+#   - precipitation: 0.0 (float 0..500, tuỳ chọn)
+#   - condition    : "Clear" (string, tuỳ chọn)
+#   - seed         : 123 (int, tuỳ chọn)
+# Status Code gợi ý:
+#   - 200 OK                   : Bốc thăm được 1 quán ăn phù hợp thành công
+#   - 404 Not Found            : Không tìm thấy quán ăn nào an toàn trong bán kính
+#   - 422 Unprocessable Content: Sai toạ độ hoặc thiếu tham số bắt buộc
 @router.get(
     "/lucky-pick",
     response_model=LuckyPickResponse,
@@ -82,6 +116,22 @@ def get_lucky_pick(
     )
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/recommendations/curated-hub?lat=21.0062&lon=105.9341
+# Headers: (Không bắt buộc)
+# Đầu vào (Query Params):
+#   - lat          : 21.0062 (float -90..90, bắt buộc)
+#   - lon          : 105.9341 (float -180..180, bắt buộc)
+#   - user_id      : 1 (int, tuỳ chọn)
+#   - temp         : 30.0 (float -10..50, tuỳ chọn)
+#   - weather_code : "hot" (string, tuỳ chọn)
+#   - humidity     : 60.0 (float 0..100, tuỳ chọn)
+#   - precipitation: 0.0 (float 0..500, tuỳ chọn)
+#   - condition    : "Sunny" (string, tuỳ chọn)
+#   - seed         : 99 (int, tuỳ chọn)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy danh sách 4 cụm đề xuất Smart Decision Hub thành công
+#   - 422 Unprocessable Content: Sai toạ độ hoặc thiếu tham số bắt buộc
 @router.get(
     "/curated-hub",
     response_model=CuratedHubResponse,

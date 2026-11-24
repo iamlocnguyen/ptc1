@@ -1507,7 +1507,7 @@ class _MapScreenState extends State<MapScreen> {
                           child: Text(
                             '$km km',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: isSelected ? Colors.white : const Color(0xFF475569),
                             ),
@@ -2072,7 +2072,7 @@ class _MapScreenState extends State<MapScreen> {
                                                     target.name,
                                                     style: GoogleFonts.nunito(
                                                       fontWeight: FontWeight.w800,
-                                                      fontSize: 12.5,
+                                                      fontSize: 14,
                                                       color: const Color(0xFF1E293B),
                                                     ),
                                                     maxLines: 1,
@@ -2089,7 +2089,7 @@ class _MapScreenState extends State<MapScreen> {
                                                           '$targetRating ($targetDistStr)',
                                                           style: GoogleFonts.nunito(
                                                             fontWeight: FontWeight.w700,
-                                                            fontSize: 11,
+                                                            fontSize: 12.5,
                                                             color: const Color(0xFF64748B),
                                                           ),
                                                         ),
@@ -2098,7 +2098,7 @@ class _MapScreenState extends State<MapScreen> {
                                                           targetDistStr,
                                                           style: GoogleFonts.nunito(
                                                             fontWeight: FontWeight.w700,
-                                                            fontSize: 11,
+                                                            fontSize: 12.5,
                                                             color: const Color(0xFF64748B),
                                                           ),
                                                         ),
@@ -2660,7 +2660,7 @@ class _MapScreenState extends State<MapScreen> {
                           ? (isVi ? 'Đang mở cửa' : 'Open now')
                           : (isVi ? 'Đã đóng cửa' : 'Closed'),
                       style: GoogleFonts.nunito(
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: isCurrentlyOpen ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
                       ),
@@ -2675,7 +2675,7 @@ class _MapScreenState extends State<MapScreen> {
                 Text(
                   r.rating!.toStringAsFixed(1),
                   style: GoogleFonts.nunito(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF1E293B),
                   ),
@@ -2838,7 +2838,7 @@ class _MapScreenState extends State<MapScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.nunito(
                     fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
+                    fontSize: 14,
                     color: isSelected ? Colors.white : const Color(0xFF1E293B),
                   ),
                 ),

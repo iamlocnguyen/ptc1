@@ -12,6 +12,18 @@ from server.app.services.review_service import ReviewService
 router = APIRouter()
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/restaurants/1/reviews?skip=0&limit=20
+# Headers: (Không bắt buộc)
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int >= 1, bắt buộc)
+# Đầu vào (Query Params):
+#   - skip         : 0 (int >= 0, mặc định: 0)
+#   - limit        : 20 (int 1..100, mặc định: 20)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy danh sách đánh giá cộng đồng thành công
+#   - 404 Not Found            : Quán ăn không tồn tại
+#   - 422 Unprocessable Content: restaurant_id sai định dạng
 @router.get(
     "/restaurants/{restaurant_id}/reviews",
     response_model=RestaurantReviewsResponse,
@@ -28,6 +40,23 @@ def get_restaurant_reviews(
     )
 
 
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/restaurants/1/reviews
+# Headers:
+#   Content-Type: application/json
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int >= 1, bắt buộc)
+# Đầu vào (Body raw JSON):
+# {
+#   "user_id": 1,                      // int >= 1 (bắt buộc)
+#   "rating": 5,                       // int 1-5 (bắt buộc - số sao đánh giá)
+#   "comment": "Đồ ăn rất ngon và sạch sẽ, phục vụ nhanh!" // string tối đa 1000 ký tự (tuỳ chọn)
+# }
+# Status Code gợi ý:
+#   - 201 Created              : Gửi hoặc cập nhật đánh giá thành công
+#   - 400 Bad Request          : Người dùng không tồn tại
+#   - 404 Not Found            : Quán ăn không tồn tại
+#   - 422 Unprocessable Content: rating ngoài khoảng 1-5 hoặc thiếu user_id
 @router.post(
     "/restaurants/{restaurant_id}/reviews",
     response_model=ReviewMutationResponse,
@@ -51,6 +80,16 @@ def upsert_restaurant_review(
     )
 
 
+# [POSTMAN GUIDE]
+# DELETE http://localhost:8001/api/v1/restaurants/1/reviews/user/1
+# Headers: (Không bắt buộc)
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int >= 1, bắt buộc)
+#   - user_id      : 1 (int >= 1, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Xoá đánh giá thành công
+#   - 404 Not Found            : Không tìm thấy đánh giá của user tại quán này
+#   - 422 Unprocessable Content: ID không hợp lệ
 @router.delete(
     "/restaurants/{restaurant_id}/reviews/user/{user_id}",
     response_model=ReviewMutationResponse,
@@ -73,6 +112,16 @@ def delete_user_restaurant_review(
     )
 
 
+# [POSTMAN GUIDE]
+# DELETE http://localhost:8001/api/v1/admin/reviews/1
+# Headers:
+#   Authorization: Bearer <admin_token> (tuỳ chọn theo cấu hình bảo mật)
+# Đầu vào (Path Param):
+#   - review_id: 1 (int >= 1, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Admin xoá đánh giá vi phạm thành công
+#   - 404 Not Found            : Không tìm thấy đánh giá với ID này
+#   - 422 Unprocessable Content: review_id sai định dạng
 @router.delete(
     "/admin/reviews/{review_id}",
     response_model=ReviewMutationResponse,

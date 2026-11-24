@@ -13,6 +13,16 @@ from server.app.services.notification_service import NotificationService
 router = APIRouter()
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/notifications?skip=0&limit=50&is_active_only=true
+# Headers: (Không bắt buộc)
+# Đầu vào (Query Params):
+#   - skip          : 0 (int >= 0, default: 0)
+#   - limit         : 50 (int 1..100, default: 50)
+#   - is_active_only: true (bool, default: true)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy danh sách thông báo hệ thống thành công
+#   - 422 Unprocessable Content: Sai định dạng query params
 @router.get(
     "",
     response_model=List[NotificationResponse],
@@ -30,6 +40,15 @@ def get_notifications(
     )
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/notifications/1
+# Headers: (Không bắt buộc)
+# Đầu vào (Path Param):
+#   - notification_id: 1 (int >= 1, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy chi tiết thông báo thành công
+#   - 404 Not Found            : Không tìm thấy thông báo
+#   - 422 Unprocessable Content: notification_id sai định dạng
 @router.get(
     "/{notification_id}",
     response_model=NotificationResponse,
@@ -45,6 +64,19 @@ def get_notification(
     )
 
 
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/notifications
+# Headers:
+#   Content-Type: application/json
+# Đầu vào (Body raw JSON):
+# {
+#   "title": "Cập nhật tính năng gợi ý CARS mới",   // string (bắt buộc, 1-200 ký tự)
+#   "message": "Hệ thống vừa bổ sung ma trận gợi ý ẩm thực theo thời tiết thực tế tại Gia Lâm.", // string (bắt buộc)
+#   "is_active": true                              // bool (tuỳ chọn, default: true)
+# }
+# Status Code gợi ý:
+#   - 201 Created              : Đăng thông báo mới thành công
+#   - 422 Unprocessable Content: Tiêu đề hoặc nội dung để trống hoặc sai kiểu
 @router.post(
     "",
     response_model=NotificationResponse,
@@ -59,6 +91,22 @@ def create_notification(
     return NotificationService.create_notification(db=db, data=data)
 
 
+# [POSTMAN GUIDE]
+# PUT http://localhost:8001/api/v1/notifications/1
+# Headers:
+#   Content-Type: application/json
+# Đầu vào (Path Param):
+#   - notification_id: 1 (int >= 1, bắt buộc)
+# Đầu vào (Body raw JSON):
+# {
+#   "title": "Tiêu đề thông báo đã chỉnh sửa",     // string (tuỳ chọn)
+#   "message": "Nội dung cập nhật mới",           // string (tuỳ chọn)
+#   "is_active": false                            // bool (tuỳ chọn)
+# }
+# Status Code gợi ý:
+#   - 200 OK                   : Cập nhật thông báo thành công
+#   - 404 Not Found            : Không tìm thấy thông báo
+#   - 422 Unprocessable Content: Sai định dạng body hoặc ID
 @router.put(
     "/{notification_id}",
     response_model=NotificationResponse,
@@ -75,6 +123,15 @@ def update_notification(
     )
 
 
+# [POSTMAN GUIDE]
+# DELETE http://localhost:8001/api/v1/notifications/1
+# Headers: (Không bắt buộc)
+# Đầu vào (Path Param):
+#   - notification_id: 1 (int >= 1, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Xoá thông báo thành công
+#   - 404 Not Found            : Không tìm thấy thông báo
+#   - 422 Unprocessable Content: notification_id sai định dạng
 @router.delete(
     "/{notification_id}",
     summary="Xóa thông báo",

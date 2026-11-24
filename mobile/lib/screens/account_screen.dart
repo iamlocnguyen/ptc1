@@ -286,68 +286,6 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  void _showLanguageSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  tr('lang_choose'),
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 17, color: const Color(0xFF1E293B)),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: const Text('🇻🇳', style: TextStyle(fontSize: 24)),
-                  title: const Text('Tiếng Việt'),
-                  trailing: AppLanguage.instance.isVietnamese
-                      ? const Icon(Icons.check, color: Color(0xFF16A34A))
-                      : null,
-                  onTap: () {
-                    AppLanguage.instance.setLocale(const Locale('vi'));
-                    Navigator.pop(ctx);
-                    setState(() {});
-                  },
-                ),
-                ListTile(
-                  leading: const Text('🇬🇧', style: TextStyle(fontSize: 24)),
-                  title: const Text('English'),
-                  trailing: !AppLanguage.instance.isVietnamese
-                      ? const Icon(Icons.check, color: Color(0xFF16A34A))
-                      : null,
-                  onTap: () {
-                    AppLanguage.instance.setLocale(const Locale('en'));
-                    Navigator.pop(ctx);
-                    setState(() {});
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   void _confirmLogout() {
     showDialog(
       context: context,
@@ -615,13 +553,6 @@ class _AccountScreenState extends State<AccountScreen> {
                             icon: Icons.favorite_border_rounded,
                             title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
                             onTap: _openFavourites,
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            icon: Icons.language_rounded,
-                            title: tr('item_language'),
-                            trailingText: AppLanguage.instance.currentLanguageLabel,
-                            onTap: _showLanguageSheet,
                           ),
                           const Divider(height: 1, indent: 52, color: kBorderSubtle),
                           _buildEditorialSettingsTile(

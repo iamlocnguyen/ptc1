@@ -19,6 +19,25 @@ router = APIRouter()
 # ==============================================================================
 # NHÓM 1: DÀNH CHO KHÁCH HÀNG & ỨNG DỤNG MOBILE
 # ==============================================================================
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/restaurants/1/reports
+# Headers:
+#   Content-Type: application/json
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int, bắt buộc)
+# Đầu vào (Body raw JSON):
+# {
+#   "report_type": "CLOSED",                   // string: CLOSED, WRONG_INFO, FOOD_SAFETY, PRICE_SCAM, INAPPROPRIATE, OTHER (default: CLOSED)
+#   "note": "Quán đã sang nhượng hoặc đóng cửa vĩnh viễn", // string (tuỳ chọn, tối đa 1000 ký tự)
+#   "device_id": "device_uuid_12345",          // string (tuỳ chọn)
+#   "user_id": 1,                              // int (tuỳ chọn - nếu đã đăng nhập)
+#   "user_name": "Nguyễn Văn A"                // string (tuỳ chọn)
+# }
+# Status Code gợi ý:
+#   - 201 Created              : Gửi báo cáo sai phạm quán ăn thành công
+#   - 400 Bad Request          : Đã báo cáo quán này trong vòng 24h (chống spam)
+#   - 404 Not Found            : Quán ăn không tồn tại
+#   - 422 Unprocessable Content: Sai định dạng body hoặc ID quán
 @router.post(
     "/restaurants/{restaurant_id}/reports",
     status_code=status.HTTP_201_CREATED,
@@ -57,6 +76,18 @@ def submit_closure_report(
 # ==============================================================================
 # NHÓM 2: DÀNH CHO QUẢN TRỊ VIÊN (WEB ADMIN)
 # ==============================================================================
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/admin/restaurant-reports?status=PENDING&highlighted_only=false&skip=0&limit=50
+# Headers:
+#   Authorization: Bearer <admin_token> (tuỳ chọn theo cấu hình)
+# Đầu vào (Query Params):
+#   - status          : "PENDING" (string: PENDING, APPROVED, REJECTED, ALL - default: PENDING)
+#   - highlighted_only: false (bool, default: false - chỉ lấy quán có >= 10 báo cáo)
+#   - skip            : 0 (int >= 0, default: 0)
+#   - limit           : 50 (int 1..200, default: 50)
+# Status Code gợi ý:
+#   - 200 OK                   : Lấy danh sách báo cáo cho Web Admin thành công
+#   - 422 Unprocessable Content: Sai định dạng query params
 @router.get(
     "/admin/restaurant-reports",
     response_model=RestaurantReportAdminListResponse,
@@ -85,6 +116,12 @@ def list_reports_for_admin(
     )
 
 
+# [POSTMAN GUIDE]
+# GET http://localhost:8001/api/v1/admin/restaurant-reports/stats
+# Headers:
+#   Authorization: Bearer <admin_token>
+# Status Code gợi ý:
+#   - 200 OK: Lấy thống kê số lượng báo cáo chờ xử lý và quán bị gắn cờ thành công
 @router.get(
     "/admin/restaurant-reports/stats",
     summary="Lấy số lượng báo cáo chờ xử lý phục vụ hiển thị badge trên menu sidebar",
@@ -106,6 +143,21 @@ def get_reports_stats(db: Session = Depends(get_db)):
     }
 
 
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/admin/restaurant-reports/1/resolve
+# Headers:
+#   Content-Type: application/json
+#   Authorization: Bearer <admin_token>
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int, bắt buộc)
+# Đầu vào (Body raw JSON):
+# {
+#   "action": "APPROVE"                 // string: "APPROVE" (ẩn quán), "RESOLVE_KEEP" (giữ quán & đóng báo cáo), "REJECT" (bác bỏ)
+# }
+# Status Code gợi ý:
+#   - 200 OK                   : Xử lý duyệt báo cáo thành công
+#   - 404 Not Found            : Quán ăn không tồn tại
+#   - 422 Unprocessable Content: Sai action hoặc thiếu body
 @router.post(
     "/admin/restaurant-reports/{restaurant_id}/resolve",
     summary="Admin xử lý duyệt báo cáo (APPROVE ẩn quán, RESOLVE_KEEP xử lý & giữ quán, REJECT bác bỏ)",
@@ -125,6 +177,15 @@ def resolve_restaurant_reports(
     )
 
 
+# [POSTMAN GUIDE]
+# DELETE http://localhost:8001/api/v1/admin/restaurant-reports/1/history
+# Headers:
+#   Authorization: Bearer <admin_token>
+# Đầu vào (Path Param):
+#   - restaurant_id: 1 (int, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Xoá toàn bộ lịch sử báo cáo đã xử lý của quán thành công
+#   - 422 Unprocessable Content: restaurant_id sai định dạng
 @router.delete(
     "/admin/restaurant-reports/{restaurant_id}/history",
     summary="Admin xóa toàn bộ lịch sử báo cáo đã xử lý của một quán ăn",
@@ -140,6 +201,12 @@ def delete_restaurant_report_history(
     )
 
 
+# [POSTMAN GUIDE]
+# DELETE http://localhost:8001/api/v1/admin/restaurant-reports/history
+# Headers:
+#   Authorization: Bearer <admin_token>
+# Status Code gợi ý:
+#   - 200 OK: Xoá toàn bộ lịch sử tất cả các báo cáo đã xử lý trong hệ thống thành công
 @router.delete(
     "/admin/restaurant-reports/history",
     summary="Admin xóa toàn bộ lịch sử tất cả các báo cáo đã xử lý trong hệ thống",

@@ -1017,7 +1017,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         child: Text(
                           '${tr('menu_of')}${widget.restaurant.name}',
                           style: GoogleFonts.nunito(
-                            fontSize: 16.5,
+                            fontSize: 18,
                             fontWeight: FontWeight.w900,
                             color: kTextDark,
                           ),
@@ -1035,20 +1035,20 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                         const SizedBox(width: 2),
                         Text(
                           DisplayFormat.rating(widget.restaurant.rating)!,
-                          style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w800, color: kTextDark),
+                          style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w800, color: kTextDark),
                         ),
                         const SizedBox(width: 4),
                       ] else ...[
                         Text(
                           tr('badge_new'),
-                          style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF0F766E)),
+                          style: GoogleFonts.nunito(fontSize: 13.5, fontWeight: FontWeight.w800, color: const Color(0xFF0F766E)),
                         ),
                         const SizedBox(width: 4),
                       ],
                       if (widget.restaurant.distanceKm != null || widget.restaurant.distanceMeters != null)
                         Text(
                           '• ${DisplayFormat.distanceDisplay(widget.restaurant.distanceKm, distanceMeters: widget.restaurant.distanceMeters)}',
-                          style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                          style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF334155), fontWeight: FontWeight.w700),
                         ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -1066,7 +1066,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                     color: const Color(0xFFFEF3C7),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                                  child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
                                 ),
                                 const SizedBox(width: 4),
                               ],
@@ -1077,7 +1077,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                     color: const Color(0xFFE6F4F1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Text('🛡️ $license', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: kPrimaryTeal)),
+                                  child: Text('🛡️ $license', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: kPrimaryTeal)),
                                 ),
                                 const SizedBox(width: 4),
                               ],
@@ -1326,7 +1326,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             ),
                                                             child: Text(
                                                               tr('badge_bestseller'),
-                                                              style: GoogleFonts.nunito(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.white),
+                                                              style: GoogleFonts.nunito(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
                                                             ),
                                                           ),
                                                         ),
@@ -1344,8 +1344,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     Text(
                                                       d.displayName,
                                                       style: const TextStyle(
-                                                        fontSize: 15,
-                                                        fontWeight: FontWeight.w700,
+                                                        fontSize: 16.5,
+                                                        fontWeight: FontWeight.w800,
                                                         color: Color(0xFF1E293B),
                                                       ),
                                                       maxLines: 2,
@@ -1357,14 +1357,14 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                       style: const TextStyle(
                                                         color: Color(0xFFEA580C),
                                                         fontWeight: FontWeight.w800,
-                                                        fontSize: 14.5,
+                                                        fontSize: 15.5,
                                                       ),
                                                     ),
                                                     if (d.displayDescription != null && d.displayDescription!.isNotEmpty) ...[
                                                       const SizedBox(height: 2),
                                                       Text(
                                                         d.displayDescription!,
-                                                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+                                                        style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w500),
                                                         maxLines: 2,
                                                         overflow: TextOverflow.ellipsis,
                                                       ),
@@ -1386,11 +1386,11 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             child: Row(
                                                               mainAxisSize: MainAxisSize.min,
                                                               children: [
-                                                                const Icon(Icons.local_fire_department_rounded, size: 11, color: Color(0xFFEA580C)),
+                                                                const Icon(Icons.local_fire_department_rounded, size: 12, color: Color(0xFFEA580C)),
                                                                 const SizedBox(width: 2),
                                                                 Text(
                                                                   '${d.calories} kcal',
-                                                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFC2410C)),
+                                                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFC2410C)),
                                                                 ),
                                                               ],
                                                             ),
@@ -1404,7 +1404,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             ),
                                                             child: Text(
                                                               '🌶️' * d.spicyLevel.clamp(1, 3),
-                                                              style: const TextStyle(fontSize: 10),
+                                                              style: const TextStyle(fontSize: 11.5),
                                                             ),
                                                           ),
                                                         if (d.categoryName != null)
@@ -1416,7 +1416,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             ),
                                                             child: Text(
                                                               DisplayFormat.categoryLabel(d.categoryName!),
-                                                              style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
+                                                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w700),
                                                             ),
                                                           ),
                                                         if (d.dietaryTags.isNotEmpty)
@@ -1428,7 +1428,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             ),
                                                             child: Text(
                                                               DisplayFormat.dietaryTagLabel(dt),
-                                                              style: const TextStyle(fontSize: 10, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
+                                                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B21A8), fontWeight: FontWeight.w700),
                                                             ),
                                                           )),
                                                       ],

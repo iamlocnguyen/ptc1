@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/l10n/app_strings.dart';
 import 'package:mobile/utils/display_format.dart';
 
@@ -92,45 +90,10 @@ void main() {
       }
     });
 
-    test('DisplayFormat dịch dữ liệu bán-động sang tiếng Anh và fallback an toàn', () {
-      addTearDown(() => AppLanguage.instance.setLocale(const Locale('vi')));
-      AppLanguage.instance.setLocale(const Locale('en'));
-
-      expect(DisplayFormat.categoryLabel('Phở, Bún & Món nước'), 'Noodles & Soups');
-      expect(DisplayFormat.categoryLabel('Lẩu & Nướng'), 'Hotpot & BBQ');
-      expect(DisplayFormat.categoryLabel('Món đặc biệt mới'), 'Món đặc biệt mới');
-
-      expect(DisplayFormat.allergyLabel(['Hải sản', 'Đậu phộng', 'Sữa bò', 'seafood']),
-          'Seafood, Peanuts, Cow Milk, Seafood');
-      expect(DisplayFormat.allergyItemLabel('Chất lạ XYZ'), 'Chất lạ XYZ');
-
-      expect(DisplayFormat.weatherDescription('Mây thưa'), 'Few clouds');
-      expect(DisplayFormat.weatherDescription('Mưa nhẹ'), 'Light rain');
-      expect(DisplayFormat.weatherDescription('Custom Weather'), 'Custom Weather');
-
-      expect(DisplayFormat.mealTypeLabel('Sáng, Trưa'), 'Breakfast, Lunch');
-      expect(DisplayFormat.spicyLabel('mild'), 'Mild');
-      expect(DisplayFormat.spicyLabel('Rất cay'), 'Very spicy');
-
-      expect(DisplayFormat.durationLabel(0), '< 1 min');
-      expect(DisplayFormat.durationLabel(12), '12 min');
-      expect(DisplayFormat.durationLabel(75), '1 hr 15 min');
-
-      expect(DisplayFormat.priceShort(45000), '45,000 VND');
-      expect(DisplayFormat.searchTagLabel('Lẩu'), 'Hotpot');
-      expect(DisplayFormat.searchTagLabel('Cà phê'), 'Coffee');
-      expect(DisplayFormat.searchTagLabel('Custom Query'), 'Custom Query');
-      expect(trArgs('search_found_other', {'n': 5}), 'Found 5 matching results');
-    });
-
-    test('priceRange định dạng khoảng giá min - max chuẩn Việt và Anh', () {
+    test('priceRange định dạng khoảng giá min - max chuẩn Việt', () {
       expect(DisplayFormat.priceRange(35000, 70000), '35.000đ - 70.000đ');
       expect(DisplayFormat.priceRange(45000, 45000), '45.000đ');
       expect(DisplayFormat.priceRange(0, 50000), '50.000đ');
-
-      addTearDown(() => AppLanguage.instance.setLocale(const Locale('vi')));
-      AppLanguage.instance.setLocale(const Locale('en'));
-      expect(DisplayFormat.priceRange(35000, 70000), '35,000 - 70,000 VND');
     });
   });
 }

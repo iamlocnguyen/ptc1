@@ -8,35 +8,27 @@ class AppLanguage extends ChangeNotifier {
   /// Singleton toàn cục duy nhất
   static final AppLanguage instance = AppLanguage._();
 
-  Locale _locale = const Locale('vi');
+  static const Locale _fixedLocale = Locale('vi');
 
-  /// Mã locale hiện tại (mặc định 'vi')
-  Locale get locale => _locale;
+  /// Mã locale hiện tại (cố định duy nhất 'vi' theo REQ-070)
+  Locale get locale => _fixedLocale;
 
-  /// Kiểm tra có phải đang chọn Tiếng Việt
-  bool get isVietnamese => _locale.languageCode == 'vi';
+  /// Luôn là Tiếng Việt
+  bool get isVietnamese => true;
 
-  /// Kiểm tra có phải đang chọn English
-  bool get isEnglish => _locale.languageCode == 'en';
+  /// Đã loại bỏ hỗ trợ English
+  bool get isEnglish => false;
 
   /// Nhãn hiển thị ngôn ngữ hiện tại
-  String get currentLanguageLabel => isVietnamese ? 'Tiếng Việt' : 'English';
+  String get currentLanguageLabel => 'Tiếng Việt';
 
-  /// Thay đổi ngôn ngữ và thông báo rebuild toàn bộ widget đang lắng nghe
+  /// Cố định Tiếng Việt, không cho phép đổi sang ngôn ngữ khác
   void setLocale(Locale newLocale) {
-    if (_locale.languageCode == newLocale.languageCode) return;
-    _locale = newLocale;
-    notifyListeners();
+    // REQ-070: Loại bỏ chuyển đổi ngôn ngữ, app luôn chạy Tiếng Việt
   }
 
-  /// Chuyển đổi qua lại nhanh giữa Tiếng Việt và English
-  void toggleLanguage() {
-    if (isVietnamese) {
-      setLocale(const Locale('en'));
-    } else {
-      setLocale(const Locale('vi'));
-    }
-  }
+  /// Không thao tác
+  void toggleLanguage() {}
 }
 
 /// Hàm tiện ích toàn cục tra cứu văn bản đa ngôn ngữ siêu ngắn gọn

@@ -68,6 +68,19 @@ def update_user_profile(
     return UserProfileService.update_profile(db=db, user_id=user_id, data=data)
 
 
+# [POSTMAN GUIDE]
+# POST http://localhost:8001/api/v1/users/1/avatar
+# Headers:
+#   (LƯU Ý: Không gõ tay Content-Type trong Headers, chọn Body -> form-data để Postman tự sinh multipart boundary)
+# Đầu vào (Path Param):
+#   - user_id: 1 (int, bắt buộc)
+# Đầu vào (Body form-data):
+#   - file   : [File] Chọn file ảnh (JPG, JPEG, PNG, WEBP, tối đa 10MB, bắt buộc)
+# Status Code gợi ý:
+#   - 200 OK                   : Tải lên và cập nhật ảnh đại diện thành công
+#   - 400 Bad Request          : File không phải ảnh hợp lệ hoặc vượt quá 10MB
+#   - 404 Not Found            : Người dùng không tồn tại
+#   - 422 Unprocessable Content: Thiếu file tải lên trong request
 @router.post(
     "/{user_id}/avatar",
     response_model=UserProfileResponse,

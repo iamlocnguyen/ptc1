@@ -363,8 +363,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
                     color: kTextDark,
                     letterSpacing: -0.2,
                   ),
@@ -414,8 +414,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                     color: kTextSecondary,
                     letterSpacing: -0.2,
                   ),
@@ -581,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             tempText,
                             style: const TextStyle(
-                              fontSize: 21,
+                              fontSize: 22,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                               letterSpacing: -0.4,
@@ -593,9 +593,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.92),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.95),
                             ),
                           ),
                         ],
@@ -615,8 +615,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Text(
                           tr('weather_preview_tag'),
                           style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
@@ -664,7 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
+              padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -674,21 +674,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
                       color: kTextDark,
                       letterSpacing: -0.2,
+                      height: 1.15,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     priceStr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: kPrimary,
+                      height: 1.15,
                     ),
                   ),
                 ],
@@ -877,8 +879,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Text(
                             badgeLabel,
                             style: const TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
                               color: Colors.white,
                               height: 1.1,
                             ),
@@ -901,7 +903,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 16.5,
                                 fontWeight: FontWeight.w800,
                                 color: kTextDark,
                                 letterSpacing: -0.2,
@@ -935,8 +937,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               ratingStr,
                               style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
                                 color: kTextDark,
                               ),
                             ),
@@ -944,8 +946,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(
                                 ' (${r.reviewsCount})',
                                 style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   color: kTextSecondary,
                                 ),
                               ),
@@ -958,8 +960,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
                                   color: kTextSecondary,
                                 ),
                               ),
@@ -985,8 +987,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   TextSpan(
                                     text: open ? tr('open_now') : tr('closed_now'),
                                     style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
                                       color: open ? kBadgeGreen : kBadgeRed,
                                     ),
                                   ),
@@ -994,8 +996,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     TextSpan(
                                       text: ' • ${isVi ? "Đóng lúc" : "Closes at"} ${r.closeTime!.trim()}',
                                       style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                         color: kTextSecondary,
                                       ),
                                     ),
@@ -1003,8 +1005,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     TextSpan(
                                       text: ' • ${isVi ? "Mở lại lúc" : "Opens at"} ${r.openTime!.trim()}',
                                       style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                         color: kTextSecondary,
                                       ),
                                     ),

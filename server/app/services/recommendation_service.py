@@ -362,7 +362,7 @@ class RecommendationService:
 
         sql_query = text("""
         WITH nearby_restaurants AS (
-            SELECT r.id, r.name, r.name_en, r.address, r.phone, r.latitude, r.longitude,
+            SELECT r.id, r.name, r.address, r.phone, r.latitude, r.longitude,
                    r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.rating, r.admin_rating, r.image_url,
                    ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
             FROM restaurants r
@@ -399,9 +399,9 @@ class RecommendationService:
             ORDER BY distance_km ASC
             LIMIT 80
         )
-        SELECT nr.id, nr.name, nr.name_en, nr.address, nr.phone, nr.latitude, nr.longitude,
+        SELECT nr.id, nr.name, nr.address, nr.phone, nr.latitude, nr.longitude,
                nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
-               d.id as dish_id, d.name as dish_name, d.name_en as dish_name_en, d.price as dish_price,
+               d.id as dish_id, d.name as dish_name, d.price as dish_price,
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                d.meal_types as dish_meal_types, d.category_id as dish_category_id,
@@ -442,7 +442,7 @@ class RecommendationService:
         # Fallback nếu quán đóng cửa đêm muộn / ngoài giờ phục vụ
         sql_fallback = text("""
         WITH nearby_restaurants AS (
-            SELECT r.id, r.name, r.name_en, r.address, r.phone, r.latitude, r.longitude,
+            SELECT r.id, r.name, r.address, r.phone, r.latitude, r.longitude,
                    r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.rating, r.admin_rating, r.image_url,
                    ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
             FROM restaurants r
@@ -469,9 +469,9 @@ class RecommendationService:
             ORDER BY distance_km ASC
             LIMIT 80
         )
-        SELECT nr.id, nr.name, nr.name_en, nr.address, nr.phone, nr.latitude, nr.longitude,
+        SELECT nr.id, nr.name, nr.address, nr.phone, nr.latitude, nr.longitude,
                nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
-               d.id as dish_id, d.name as dish_name, d.name_en as dish_name_en, d.price as dish_price,
+               d.id as dish_id, d.name as dish_name, d.price as dish_price,
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
                d.meal_types as dish_meal_types, d.category_id as dish_category_id,
@@ -555,7 +555,6 @@ class RecommendationService:
                     "info": {
                         "id": row.id,
                         "name": row.name,
-                        "name_en": getattr(row, "name_en", None),
                         "address": row.address,
                         "phone": row.phone,
                         "latitude": row.latitude,
@@ -577,7 +576,6 @@ class RecommendationService:
             dish_item = {
                 "id": row.dish_id,
                 "name": row.dish_name,
-                "name_en": getattr(row, "dish_name_en", None),
                 "price": float(row.dish_price),
                 "calories": row.dish_calories,
                 "spicy_level": row.dish_spicy_level,
@@ -861,7 +859,6 @@ class RecommendationService:
             return RecommendedRestaurant(
                 id=r["id"],
                 name=r["name"],
-                name_en=r.get("name_en"),
                 address=r["address"],
                 latitude=r["latitude"],
                 longitude=r["longitude"],
@@ -881,7 +878,6 @@ class RecommendationService:
                     featured_dish=FeaturedDishInfo(
                         id=d["id"],
                         name=d["name"],
-                        name_en=d.get("name_en"),
                         price=d["price"],
                         calories=d["calories"],
                         image_url=d["image_url"],

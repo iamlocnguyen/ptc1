@@ -20,13 +20,11 @@ class RestaurantService:
         # 1. Khởi tạo thực thể quán ăn từ dữ liệu đầu vào
         restaurant = Restaurant(
             name=data.name.strip(),
-            name_en=data.name_en.strip() if data.name_en else None,
             address=data.address.strip(),
             latitude=data.latitude,
             longitude=data.longitude,
             phone=data.phone.strip() if data.phone else None,
             description=data.description.strip() if data.description else None,
-            description_en=data.description_en.strip() if data.description_en else None,
             image_url=data.image_url.strip() if data.image_url else None,
             open_time=data.open_time,
             close_time=data.close_time,

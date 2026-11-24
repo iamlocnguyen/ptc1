@@ -240,13 +240,11 @@ class HubPrecomputeService:
             results.append({
                 "id": rest.id,
                 "name": rest.name,
-                "name_en": rest.name_en,
                 "address": rest.address,
                 "latitude": rest.latitude,
                 "longitude": rest.longitude,
                 "phone": rest.phone,
                 "description": rest.description,
-                "description_en": rest.description_en,
                 "image_url": rest.image_url,
                 "open_time": rest.open_time.strftime("%H:%M") if rest.open_time else None,
                 "close_time": rest.close_time.strftime("%H:%M") if rest.close_time else None,

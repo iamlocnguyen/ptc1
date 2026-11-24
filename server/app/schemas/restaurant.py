@@ -23,13 +23,11 @@ HHMMTime = Annotated[
 
 class RestaurantBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Tên quán ăn")
-    name_en: Optional[str] = Field(None, max_length=255, description="Tên quán ăn tiếng Anh")
     address: str = Field(..., min_length=1, max_length=500, description="Địa chỉ cụ thể của quán ăn")
     latitude: float = Field(..., ge=-90.0, le=90.0, description="Vĩ độ (-90 đến 90)")
     longitude: float = Field(..., ge=-180.0, le=180.0, description="Kinh độ (-180 đến 180)")
     phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại quán")
     description: Optional[str] = Field(None, max_length=1000, description="Mô tả quán ăn")
-    description_en: Optional[str] = Field(None, description="Mô tả quán ăn tiếng Anh")
     image_url: Optional[str] = Field(None, max_length=1000, description="Đường dẫn ảnh đại diện quán")
     open_time: Optional[HHMMTime] = Field(None, description="Thời gian mở cửa (HH:MM)")
     close_time: Optional[HHMMTime] = Field(None, description="Thời gian đóng cửa (HH:MM)")
@@ -74,14 +72,6 @@ class RestaurantBase(BaseModel):
             raise ValueError("Số điện thoại quán ăn không hợp lệ (phải từ 10-11 chữ số).")
         return cleaned_phone
 
-    @field_validator("name_en", "description_en")
-    @classmethod
-    def normalize_en_fields(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            return v if v else None
-        return None
-
     @field_validator("service_licenses")
     @classmethod
     def normalize_licenses(cls, v: List[str]) -> List[str]:
@@ -99,13 +89,11 @@ class RestaurantCreate(RestaurantBase):
 
 class RestaurantUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255, description="Tên quán ăn")
-    name_en: Optional[str] = Field(None, max_length=255, description="Tên quán ăn tiếng Anh")
     address: Optional[str] = Field(None, min_length=1, max_length=500, description="Địa chỉ quán ăn")
     latitude: Optional[float] = Field(None, ge=-90.0, le=90.0, description="Vĩ độ (-90 đến 90)")
     longitude: Optional[float] = Field(None, ge=-180.0, le=180.0, description="Kinh độ (-180 đến 180)")
     phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại quán")
     description: Optional[str] = Field(None, max_length=1000, description="Mô tả quán ăn")
-    description_en: Optional[str] = Field(None, description="Mô tả quán ăn tiếng Anh")
     image_url: Optional[str] = Field(None, max_length=1000, description="Đường dẫn ảnh đại diện quán")
     open_time: Optional[HHMMTime] = Field(None, description="Thời gian mở cửa (HH:MM)")
     close_time: Optional[HHMMTime] = Field(None, description="Thời gian đóng cửa (HH:MM)")
@@ -154,14 +142,6 @@ class RestaurantUpdate(BaseModel):
         if not re.match(phone_regex, cleaned_phone):
             raise ValueError("Số điện thoại quán ăn không hợp lệ (phải từ 10-11 chữ số).")
         return cleaned_phone
-
-    @field_validator("name_en", "description_en")
-    @classmethod
-    def normalize_en_fields(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            return v if v else None
-        return None
 
     @field_validator("service_licenses")
     @classmethod

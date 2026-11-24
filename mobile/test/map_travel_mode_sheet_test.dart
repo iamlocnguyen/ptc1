@@ -156,8 +156,7 @@ void main() {
     expect(find.byKey(const ValueKey('restaurant_details_sheet')), findsNothing);
   });
 
-  testWidgets('Đa ngôn ngữ (EN): hiển thị Distance km và Walk/Motorbike/Car', (tester) async {
-    AppLanguage.instance.setLocale(const Locale('en'));
+  testWidgets('Ngôn ngữ Tiếng Việt: hiển thị Khoảng cách km và Đi bộ/Xe máy/Ô tô (REQ-070)', (tester) async {
     final target = _makeRestaurant(
       id: 2,
       name: 'Bun Cha Ha Noi',
@@ -182,11 +181,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final distTextWidget = tester.widget<Text>(find.byKey(const ValueKey('restaurant_distance_km_text')));
-    expect(distTextWidget.data, matches(RegExp(r'^Distance: \d+\.\d km$')));
-    expect(find.text('Travel by:'), findsOneWidget);
-    expect(find.text('Walk'), findsOneWidget);
-    expect(find.text('Motorbike'), findsOneWidget);
-    expect(find.text('Car'), findsOneWidget);
+    expect(distTextWidget.data, matches(RegExp(r'^Khoảng cách: \d+\.\d km$')));
+    expect(find.text('Di chuyển bằng:'), findsOneWidget);
+    expect(find.text('Đi bộ'), findsOneWidget);
+    expect(find.text('Xe máy'), findsOneWidget);
+    expect(find.text('Ô tô'), findsOneWidget);
   });
 
   testWidgets('S1/S2 biên: tọa độ trùng vị trí người dùng hiển thị 0.0 km và tap lặp không lỗi/không gọi API route', (tester) async {

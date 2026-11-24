@@ -62,13 +62,11 @@ erDiagram
     RESTAURANTS {
         int id PK "Khóa chính tự tăng"
         string name "Tên quán ăn"
-        string name_en "Tên quán ăn tiếng Anh (Nullable, Index)"
         string address "Địa chỉ quán ăn"
         float latitude "Vĩ độ (-90 đến 90)"
         float longitude "Kinh độ (-180 đến 180)"
         string phone "Hotline quán ăn (Nullable)"
         string description "Mô tả quán ăn (Nullable)"
-        string description_en "Mô tả quán ăn tiếng Anh (Nullable)"
         string image_url "URL ảnh đại diện quán ăn độc bản (Nullable)"
         time open_time "Giờ mở cửa HH:MM (Nullable)"
         time close_time "Giờ đóng cửa HH:MM (Nullable)"
@@ -155,11 +153,9 @@ erDiagram
         int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
         int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE SET NULL"
         string name "Tên món ăn"
-        string name_en "Tên món ăn tiếng Anh (Nullable, Index)"
         numeric price "Giá bán (>= 0)"
         int calories "Lượng calo món ăn kcal (Nullable, Check >= 0)"
         string description "Mô tả món ăn (Nullable)"
-        string description_en "Mô tả món ăn tiếng Anh (Nullable)"
         string image_url "Đường dẫn ảnh món (Nullable)"
         string category "Tên nhóm món dự phòng (Nullable)"
         int spicy_level "Độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay"
@@ -352,13 +348,11 @@ Model ORM: `server/app/models/restaurant.py`.
 | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Định danh quán ăn |
 | `name` | `VARCHAR(255)` | `NOT NULL` | Tên quán ăn |
-| `name_en` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL`, `INDEX` | Tên quán ăn tiếng Anh (phục vụ du khách, hiển thị song ngữ) |
 | `address` | `VARCHAR(500)` | `NOT NULL` | Địa chỉ cụ thể |
 | `latitude` | `DOUBLE PRECISION` | `NOT NULL`, `CHECK (latitude BETWEEN -90.0 AND 90.0)` | Vĩ độ địa lý WGS84 |
 | `longitude` | `DOUBLE PRECISION` | `NOT NULL`, `CHECK (longitude BETWEEN -180.0 AND 180.0)` | Kinh độ địa lý WGS84 |
 | `phone` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Số điện thoại quán ăn |
 | `description` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Giới thiệu quán ăn |
-| `description_en` | `TEXT` | `NULLABLE`, Default: `NULL` | Giới thiệu quán ăn tiếng Anh (phục vụ du khách) |
 | `service_licenses` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Danh sách giấy phép dịch vụ (ATTP, PCCC, GPKD...) |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái mở/đóng cửa |
 | `is_sponsor` | `BOOLEAN` | `NOT NULL`, Default: `FALSE`, `INDEX` | Đánh dấu quán là nhà tài trợ (ưu tiên hiển thị) |
@@ -400,11 +394,9 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 | `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn sở hữu món này |
 | `category_id` | `INTEGER` | `NULLABLE`, `FK(categories.id ON DELETE SET NULL)`, `INDEX` | **Khóa ngoại trỏ về `categories.id`**: Nhóm danh mục của món. Khi xóa danh mục, món ăn không bị xóa mà chuyển thành NULL (chưa phân loại). |
 | `name` | `VARCHAR(255)` | `NOT NULL` | Tên món ăn (vd: "Cơm tấm sườn nướng") |
-| `name_en` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL`, `INDEX` | Tên món ăn tiếng Anh (vd: "Broken Rice with Grilled Pork") |
 | `price` | `DOUBLE PRECISION` / `NUMERIC` | `NOT NULL`, `CHECK (price >= 0)` | Đơn giá món ăn |
 | `calories` | `INTEGER` | `NULLABLE`, Default: `NULL`, `CHECK (calories IS NULL OR calories >= 0)` | Lượng năng lượng calo của món ăn (Kcal) |
 | `description` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Giới thiệu, nguyên liệu, hương vị món ăn |
-| `description_en` | `TEXT` | `NULLABLE`, Default: `NULL` | Giới thiệu món ăn tiếng Anh |
 | `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Đường dẫn ảnh minh họa món ăn |
 | `category` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL`, `INDEX` | Tên nhóm món dạng chuỗi (dự phòng tương thích ngược) |
 | `spicy_level` | `SMALLINT` / `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (spicy_level BETWEEN 0 AND 3)` | Mức độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay |
