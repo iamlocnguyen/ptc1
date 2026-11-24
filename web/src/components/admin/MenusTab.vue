@@ -1268,7 +1268,7 @@ async function handleDeleteDishSubmit() {
   position: absolute;
   top: 8px;
   left: 8px;
-  background: #16a34a;
+  background: #c88a2e;
   color: #fff;
   font-size: 11px;
   padding: 2px 8px;

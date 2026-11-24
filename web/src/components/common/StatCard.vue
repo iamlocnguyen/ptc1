@@ -1,28 +1,52 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue';
+import { useCountUp } from '../../composables/useMotion';
+
+const props = defineProps<{
   title: string;
   value: string | number;
   sub?: string;
   delta?: string;
   deltaType?: 'ok' | 'neutral' | 'bad';
+  loading?: boolean;
 }>();
+
+const numericTarget = computed(() => {
+  if (typeof props.value === 'number') return props.value;
+  const parsed = Number(props.value);
+  return isNaN(parsed) ? null : parsed;
+});
+
+const animatedNumber = useCountUp(computed(() => numericTarget.value ?? 0));
+
+const displayValue = computed(() => {
+  if (numericTarget.value !== null) return animatedNumber.value;
+  return props.value;
+});
 </script>
 
 <template>
-  <div class="card stat">
-    <small class="stat-title">{{ title }}</small>
-    <b class="stat-value">{{ value }}</b>
-    <span
-      v-if="delta"
-      class="delta"
-      :class="{
-        n: deltaType === 'neutral',
-        b: deltaType === 'bad',
-      }"
-    >
-      {{ delta }}
-    </span>
-    <div v-if="sub" class="stat-sub">{{ sub }}</div>
+  <div class="card stat editorial-card-lift">
+    <div v-if="loading" class="stat-skeleton">
+      <div class="skeleton-box skeleton-title" />
+      <div class="skeleton-box skeleton-val" />
+      <div v-if="sub || delta" class="skeleton-box skeleton-sub" />
+    </div>
+    <template v-else>
+      <small class="stat-title">{{ title }}</small>
+      <b class="stat-value tabular-numbers">{{ displayValue }}</b>
+      <span
+        v-if="delta"
+        class="delta"
+        :class="{
+          n: deltaType === 'neutral',
+          b: deltaType === 'bad',
+        }"
+      >
+        {{ delta }}
+      </span>
+      <div v-if="sub" class="stat-sub">{{ sub }}</div>
+    </template>
   </div>
 </template>
 
@@ -31,6 +55,29 @@ defineProps<{
   padding: 16px;
   display: flex;
   flex-direction: column;
+  min-height: 104px;
+  justify-content: center;
+}
+
+.stat-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-title {
+  width: 50%;
+  height: 14px;
+}
+
+.skeleton-val {
+  width: 65%;
+  height: 28px;
+}
+
+.skeleton-sub {
+  width: 40%;
+  height: 12px;
 }
 
 .stat-title {

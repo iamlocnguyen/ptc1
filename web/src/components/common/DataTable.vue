@@ -76,17 +76,29 @@ function setPage(page: number) {
       <p class="error-msg">{{ error }}</p>
       <button
         type="button"
-        class="btn btn-secondary btn-sm retry-btn"
+        class="btn btn-secondary btn-sm retry-btn interactive-press"
         @click="emit('retry')"
       >
         Thử lại
       </button>
     </div>
 
-    <!-- Loading State -->
-    <div v-else-if="loading" class="loading-state">
-      <div class="spinner-small"></div>
-      <span>Đang tải dữ liệu...</span>
+    <!-- Loading State: Skeleton Shimmer Table -->
+    <div v-else-if="loading" class="skeleton-table-wrap">
+      <div class="skeleton-table">
+        <div class="skeleton-row skeleton-header">
+          <div class="skeleton-box" style="width: 25%; height: 16px;"></div>
+          <div class="skeleton-box" style="width: 35%; height: 16px;"></div>
+          <div class="skeleton-box" style="width: 20%; height: 16px;"></div>
+          <div class="skeleton-box" style="width: 15%; height: 16px;"></div>
+        </div>
+        <div v-for="i in Math.min(pageSize, 6)" :key="i" class="skeleton-row">
+          <div class="skeleton-box" :style="{ width: `${20 + (i % 3) * 10}%`, height: '14px' }"></div>
+          <div class="skeleton-box" :style="{ width: `${30 + (i % 4) * 8}%`, height: '14px' }"></div>
+          <div class="skeleton-box" :style="{ width: `${15 + (i % 2) * 12}%`, height: '14px' }"></div>
+          <div class="skeleton-box" style="width: 12%; height: '14px';"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Empty State -->
@@ -95,7 +107,7 @@ function setPage(page: number) {
       <button
         v-if="emptyAction"
         type="button"
-        class="btn btn-secondary btn-sm empty-btn"
+        class="btn btn-secondary btn-sm empty-btn interactive-press"
         @click="emit('emptyActionClick')"
       >
         {{ emptyAction }}
@@ -117,6 +129,7 @@ function setPage(page: number) {
       <div v-if="totalPages > 1" class="pg-controls">
         <button
           type="button"
+          class="interactive-press"
           :disabled="currentPage <= 1"
           aria-label="Trang trước"
           @click="setPage(currentPage - 1)"
@@ -128,6 +141,7 @@ function setPage(page: number) {
           <button
             v-else
             type="button"
+            class="interactive-press"
             :class="{ on: p === currentPage }"
             :aria-label="`Trang ${p}`"
             :aria-current="p === currentPage ? 'page' : undefined"
@@ -138,6 +152,7 @@ function setPage(page: number) {
         </template>
         <button
           type="button"
+          class="interactive-press"
           :disabled="currentPage >= totalPages"
           aria-label="Trang tiếp theo"
           @click="setPage(currentPage + 1)"
@@ -152,6 +167,33 @@ function setPage(page: number) {
 <style scoped>
 .data-table-container {
   overflow: hidden;
+}
+
+.skeleton-table-wrap {
+  padding: 14px 18px;
+}
+
+.skeleton-table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 48px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 10px;
+}
+
+.skeleton-header {
+  height: 42px;
+  background-color: #faf9f6;
+  border-radius: 6px;
+  border-bottom: none;
 }
 
 .empty-state,

@@ -1,0 +1,176 @@
+/* ==========================================================================
+   PTC1 Web Admin — Central Animation & Micro-interaction System
+   Architecture: GPU-accelerated (transform & opacity), 60 FPS, Zero Reflow.
+   ========================================================================== */
+
+/* 1. TAB SWITCH TRANSITIONS (mode="out-in" in AdminDashboard) */
+.tab-fade-slide-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.tab-fade-slide-leave-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.tab-fade-slide-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+.tab-fade-slide-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+}
+
+/* 2. MODAL & BACKDROP TRANSITIONS (BaseModal & ConfirmDialog) */
+.modal-backdrop-enter-active,
+.modal-backdrop-leave-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.modal-backdrop-enter-from,
+.modal-backdrop-leave-to {
+  opacity: 0;
+}
+
+.modal-scale-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+              transform var(--duration-normal, 220ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+}
+.modal-scale-leave-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.modal-scale-enter-from {
+  opacity: 0;
+  transform: scale3d(0.95, 0.95, 1) translate3d(0, 8px, 0);
+}
+.modal-scale-leave-to {
+  opacity: 0;
+  transform: scale3d(0.97, 0.97, 1) translate3d(0, 4px, 0);
+}
+
+/* 3. LIST & TABLE ROW STAGGER (TransitionGroup in DataTable / TagInput) */
+.list-stagger-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+  transition-delay: calc(var(--stagger-index, 0) * 30ms);
+}
+.list-stagger-leave-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.list-stagger-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+.list-stagger-leave-to {
+  opacity: 0;
+  transform: translate3d(-8px, 0, 0);
+}
+.list-stagger-move {
+  transition: transform var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+
+/* 4. TOAST NOTIFICATION TRANSITION */
+.toast-slide-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+              transform var(--duration-normal, 220ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+}
+.toast-slide-leave-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.toast-slide-enter-from {
+  opacity: 0;
+  transform: translate3d(24px, 0, 0) scale(0.96);
+}
+.toast-slide-leave-to {
+  opacity: 0;
+  transform: translate3d(24px, 0, 0) scale(0.96);
+}
+
+/* 5. GENERIC FADE TRANSITION */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* 6. SKELETON SHIMMER (Warm Ivory & Obsidian Ink Tone) */
+@keyframes editorial-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.skeleton-box {
+  position: relative;
+  overflow: hidden;
+  background-color: #f1efe9;
+  border-radius: 6px;
+  display: inline-block;
+}
+
+.skeleton-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: editorial-shimmer 1.5s var(--ease-in-out, cubic-bezier(0.65, 0, 0.35, 1)) infinite;
+}
+
+/* 7. MICRO-INTERACTIONS (Buttons, Cards, Badges) */
+.interactive-press {
+  transition: transform var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              background-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              border-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              box-shadow var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+  user-select: none;
+}
+.interactive-press:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+}
+.interactive-press:active:not(:disabled) {
+  transform: scale3d(0.97, 0.97, 1);
+}
+
+.editorial-card-lift {
+  transition: transform var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              box-shadow var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              border-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+.editorial-card-lift:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 8px 20px -4px rgba(17, 17, 17, 0.08);
+}
+
+/* Tabular numbers for clean animated counter values without jitter */
+.tabular-numbers {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 8. ACCESSIBILITY GUARD (Tắt toàn bộ animation khi hệ thống yêu cầu) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton-box::after {
+    animation: none !important;
+  }
+}

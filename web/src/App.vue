@@ -55,15 +55,17 @@ onMounted(() => {
   <div class="app-layout">
     <!-- Main Workspace: Admin Dashboard (Khi đã đăng nhập) hoặc Admin Login (Khi chưa đăng nhập) -->
     <main class="main-body">
-      <AdminDashboard
-        v-if="currentUser?.role === 'admin'"
-        :admin="currentUser"
-        @logout="handleLogout"
-      />
-      <AdminLogin
-        v-else
-        @login-success="handleLoginSuccess"
-      />
+      <Transition mode="out-in" name="fade">
+        <AdminDashboard
+          v-if="currentUser?.role === 'admin'"
+          :admin="currentUser"
+          @logout="handleLogout"
+        />
+        <AdminLogin
+          v-else
+          @login-success="handleLoginSuccess"
+        />
+      </Transition>
     </main>
 
     <!-- Formal Admin Footer -->

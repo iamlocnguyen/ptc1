@@ -128,7 +128,7 @@ defineExpose({ close });
     <button
       ref="buttonRef"
       type="button"
-      class="kb-btn"
+      class="kb-btn interactive-press"
       :class="{ active: isOpen }"
       :aria-label="ariaLabel || 'Thêm thao tác'"
       :aria-expanded="isOpen"
@@ -249,9 +249,14 @@ defineExpose({ close });
 }
 
 /* Transitions */
-.menu-pop-enter-active,
+.menu-pop-enter-active {
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-fast, 150ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+}
+
 .menu-pop-leave-active {
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              transform var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
 }
 
 .menu-pop-enter-from,

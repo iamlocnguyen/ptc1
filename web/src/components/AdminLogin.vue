@@ -56,16 +56,18 @@ function fillDefaultAdmin() {
 
 <template>
   <div class="login-wrapper">
-    <div class="login-card">
+    <div class="login-card editorial-card-lift">
       <div class="login-header">
         <div class="brand-badge">ADMIN CONSOLE</div>
         <h2>{{ BRAND_NAME }} Spatial Food</h2>
         <p class="subtitle">Cổng Quản Trị & Điều Hành Hệ Thống Dữ Liệu Ẩm Thực</p>
       </div>
 
-      <div v-if="error" class="alert alert-error">
-        {{ error }}
-      </div>
+      <Transition name="fade">
+        <div v-if="error" class="alert alert-error">
+          {{ error }}
+        </div>
+      </Transition>
 
       <form class="login-form" @submit.prevent="handleLogin">
         <div class="form-group">

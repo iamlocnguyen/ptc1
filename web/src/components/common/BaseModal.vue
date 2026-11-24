@@ -86,7 +86,7 @@ onUnmounted(() => {
             </div>
             <button
               type="button"
-              class="modal-close-btn"
+              class="modal-close-btn interactive-press"
               :disabled="preventClose"
               aria-label="Đóng cửa sổ"
               @click="close"
@@ -211,14 +211,18 @@ onUnmounted(() => {
 }
 
 /* Transitions */
-.modal-fade-enter-active,
+.modal-fade-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
 .modal-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
 }
 
-.modal-fade-enter-active .modal-sheet,
+.modal-fade-enter-active .modal-sheet {
+  transition: transform var(--duration-normal, 220ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
+}
 .modal-fade-leave-active .modal-sheet {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
 }
 
 .modal-fade-enter-from,
@@ -226,8 +230,10 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-.modal-fade-enter-from .modal-sheet,
+.modal-fade-enter-from .modal-sheet {
+  transform: scale(0.95) translateY(10px);
+}
 .modal-fade-leave-to .modal-sheet {
-  transform: scale(0.97) translateY(8px);
+  transform: scale(0.97) translateY(4px);
 }
 </style>

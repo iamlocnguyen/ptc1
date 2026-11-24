@@ -5,25 +5,25 @@
   --ink: #0f172a;
   --mut: #475569;
   --line: #e2e8f0;
-  --color-primary: #0e6a69;
-  --color-primary-soft: #e8f6f4;
-  --color-primary-dark: #09504f;
+  --color-primary: #111816;
+  --color-primary-soft: #f3f0ea;
+  --color-primary-dark: #090e0c;
   --color-text-secondary: #334155;
-  --pri: #0e6a69;
-  --pri-s: #e8f6f4;
-  --ok: #0f7a4a;
-  --ok-s: #e0f3e8;
+  --pri: #111816;
+  --pri-s: #f3f0ea;
+  --ok: #15803d;
+  --ok-s: #f0fdf4;
   --off: #6b7775;
   --off-s: #eceff0;
   --bad: #b42318;
   --bad-s: #fdeceb;
-  --warn: #9a5b00;
-  --warn-s: #fdf1dc;
+  --warn: #c88a2e;
+  --warn-s: #fef8ee;
   --sh: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
 
   /* Compatibility aliases */
   --c-primary: var(--pri);
-  --c-primary-hover: #059669;
+  --c-primary-hover: #1c2723;
   --c-primary-light: var(--pri-s);
   --c-accent: var(--ink);
   --c-bg: var(--bg);
@@ -44,6 +44,17 @@
   --radius-lg: 12px;
   --radius-pill: 9999px;
   --transition: all 0.15s ease;
+
+  /* Motion Tokens — Modern Editorial SaaS (Snappy & Subtle, 60fps) */
+  --duration-instant: 100ms;
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 320ms;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
@@ -130,11 +141,21 @@ button {
   color: var(--ink);
   text-decoration: none;
   font-size: 13.5px;
-  transition: var(--transition);
+  transition: transform var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              background-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              border-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              box-shadow var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              opacity var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+  user-select: none;
 }
 
 .btn:hover:not(:disabled) {
   border-color: var(--pri);
+  transform: translate3d(0, -1px, 0);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale3d(0.97, 0.97, 1);
 }
 
 .btn:disabled {

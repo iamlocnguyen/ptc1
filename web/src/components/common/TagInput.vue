@@ -186,21 +186,24 @@ const canCreateNew = computed(() => {
       @click="inputEl?.focus()"
     >
       <!-- Các chip đã chọn -->
-      <span
-        v-for="(tag, idx) in selectedTags"
-        :key="idx"
-        class="selected-chip"
-      >
-        <span>{{ tag }}</span>
-        <button
-          type="button"
-          class="chip-remove"
-          title="Xóa thẻ"
-          @click.stop="removeTag(idx)"
+      <TransitionGroup name="list-stagger">
+        <span
+          v-for="(tag, idx) in selectedTags"
+          :key="tag"
+          class="selected-chip"
+          :style="{ '--stagger-index': idx }"
         >
-          <X class="w-3.5 h-3.5" />
-        </button>
-      </span>
+          <span>{{ tag }}</span>
+          <button
+            type="button"
+            class="chip-remove interactive-press"
+            title="Xóa thẻ"
+            @click.stop="removeTag(idx)"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </span>
+      </TransitionGroup>
 
       <!-- Ô gõ inline -->
       <input

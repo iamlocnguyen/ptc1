@@ -5,9 +5,11 @@ const { toastMessage, toastVisible } = useToast();
 </script>
 
 <template>
-  <div id="toast" :class="{ on: toastVisible }" role="status" aria-live="polite">
-    {{ toastMessage }}
-  </div>
+  <Transition name="toast-slide">
+    <div v-if="toastVisible" id="toast" role="status" aria-live="polite">
+      {{ toastMessage }}
+    </div>
+  </Transition>
 </template>
 
 <style scoped>
@@ -17,20 +19,12 @@ const { toastMessage, toastVisible } = useToast();
   right: 24px;
   background: var(--ink);
   color: var(--card);
-  padding: 10px 18px;
+  padding: 11px 20px;
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: none;
   z-index: 9999;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-}
-
-#toast.on {
-  opacity: 1;
-  transform: translateY(0);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 </style>

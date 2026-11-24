@@ -5,11 +5,20 @@ import 'package:flutter/material.dart';
 // Tham chiếu: Airbnb, Michelin Guide, Beli, Apple Maps, Apple Health
 // =============================================================================
 
-// Primary Accent — Deep Forest Teal (tiết chế, sang trọng)
-const Color kPrimary = Color(0xFF0F5C56);
-const Color kPrimaryDark = Color(0xFF0A3F3B);
-const Color kPrimaryLight = Color(0xFF17766E);
-const Color kPrimarySoft = Color(0xFFEAF3F1);
+// Primary Accent — Obsidian Deep Pine (mực than ánh lục thẫm, tiết chế, sang trọng Michelin)
+const Color kPrimary = Color(0xFF111816);
+const Color kPrimaryDark = Color(0xFF090E0C);
+const Color kPrimaryLight = Color(0xFF1C2723);
+const Color kPrimarySoft = Color(0xFFF3F0EA);
+
+// Button Semantic Tokens (Chuẩn WCAG AAA 17.4:1)
+const Color kBtnPrimaryBg = Color(0xFF111816);
+const Color kBtnPrimaryFg = Color(0xFFFFFFFF);
+const Color kBtnSecondaryBg = Color(0xFFF3F0EA);
+const Color kBtnSecondaryBorder = Color(0xFFDFDBD2);
+const Color kBtnSecondaryFg = Color(0xFF18181B);
+const Color kBtnDisabledBg = Color(0xFFEFECE6);
+const Color kBtnDisabledFg = Color(0xFF8E8B84);
 
 // Tương thích ngược với các biến cũ trên toàn bộ app
 const Color kPrimaryTeal = kPrimary;
@@ -125,18 +134,20 @@ const Color kWeatherScrimMid = Color(0x220B1726);
 const Color kWeatherScrimBottom = Color(0x240B1726);
 const Color kWeatherScrimClear = Color(0x000B1726);
 
-// Auth CTA (Login / Register) — Bright Fresh Teal Gradient
-const Color kAuthCtaTealLight = Color(0xFF14B8A6);
-const Color kAuthCtaTeal = Color(0xFF0D9488);
+// Auth CTA (Login / Register) — Obsidian Deep Pine
+const Color kAuthCtaLight = Color(0xFF1C2723);
+const Color kAuthCtaDark = Color(0xFF111816);
+const Color kAuthCtaTealLight = kAuthCtaLight;
+const Color kAuthCtaTeal = kAuthCtaDark;
 const LinearGradient kAuthCtaGradient = LinearGradient(
-  colors: [kAuthCtaTealLight, kAuthCtaTeal],
+  colors: [kAuthCtaLight, kAuthCtaDark],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
 final List<BoxShadow> kAuthCtaShadow = [
   BoxShadow(
-    color: kAuthCtaTeal.withValues(alpha: 0.28),
+    color: Color(0xFF111816).withValues(alpha: 0.16),
     blurRadius: 14,
-    offset: const Offset(0, 6),
+    offset: const Offset(0, 4),
   ),
 ];

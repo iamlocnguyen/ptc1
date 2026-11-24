@@ -430,117 +430,113 @@ onMounted(() => {
     @update:current-tab="handleTabChange($event as TabKey)"
     @logout="emit('logout')"
   >
-    <!-- ============================================== -->
-    <!-- TAB 1: TỔNG QUAN (DASHBOARD)                   -->
-    <!-- ============================================== -->
-    <DashboardOverviewTab
-      v-if="currentTab === 'dashboard'"
-      :stats="stats"
-      :restaurants="restaurants"
-      :categories="availableDishCategories"
-      :users="users"
-      :loading="statsLoading || restaurantsLoading"
-      @refresh="handleRefreshDashboard"
-      @select-restaurant-menu="selectRestaurantForMenu"
-      @switch-tab="handleTabChange($event as TabKey)"
-    />
-
-    <!-- ============================================== -->
-    <!-- TAB 2: QUẢN LÝ QUÁN ĂN (RESTAURANTS)           -->
-    <!-- ============================================== -->
-    <RestaurantsTab
-      v-else-if="currentTab === 'restaurants'"
-      :restaurants="restaurants"
-      :loading="restaurantsLoading"
-      @select-restaurant-menu="selectRestaurantForMenu"
-      @restaurant-created="handleRestaurantCreated"
-      @restaurant-updated="handleRestaurantUpdated"
-      @restaurant-deleted="handleRestaurantDeleted"
-      @refresh="loadRestaurants"
-    />
-
-    <!-- ============================================== -->
-    <!-- TAB 3: QUẢN LÝ THỰC ĐƠN (MENUS)                -->
-    <!-- ============================================== -->
-    <!-- ============================================== -->
-    <!-- TAB 3: QUẢN LÝ THỰC ĐƠN (MENUS)                -->
-    <!-- ============================================== -->
-    <MenusTab
-      v-else-if="currentTab === 'menus'"
-      :restaurants="restaurants"
-      :selected-restaurant-id="selectedMenuRestaurantId"
-      :categories="menuCategories"
-      :master-categories="masterCategories"
-      :dishes="menuDishes"
-      :loading="menuLoading"
-      @select-restaurant="selectRestaurantForMenu"
-      @dish-created="handleDishCreated"
-      @dish-updated="handleDishUpdated"
-      @dish-deleted="handleDishDeleted"
-      @retry="loadMenuData"
-    />
+    <Transition mode="out-in" name="tab-fade-slide">
       <!-- ============================================== -->
-    <!-- ============================================== -->
-    <!-- TAB: QUẢN LÝ NGUYÊN LIỆU (INGREDIENTS)         -->
-    <!-- ============================================== -->
-    <IngredientsTab
-      v-else-if="currentTab === 'ingredients'"
-      @ingredient-count-changed="handleIngredientCountChanged"
-    />
-
-    <!-- ============================================== -->
-    <!-- TAB 4: QUẢN LÝ NGƯỜI DÙNG (USERS)              -->
-    <!-- ============================================== -->
-    <UsersTab
-      v-else-if="currentTab === 'accounts'"
-      :users="users"
-      :categories="masterCategories"
-      :loading="accountsLoading"
-      @refresh="loadAccounts"
-      @retry="loadAccounts"
-    />
+      <!-- TAB 1: TỔNG QUAN (DASHBOARD)                   -->
+      <!-- ============================================== -->
+      <DashboardOverviewTab
+        v-if="currentTab === 'dashboard'"
+        :stats="stats"
+        :restaurants="restaurants"
+        :categories="availableDishCategories"
+        :users="users"
+        :loading="statsLoading || restaurantsLoading"
+        @refresh="handleRefreshDashboard"
+        @select-restaurant-menu="selectRestaurantForMenu"
+        @switch-tab="handleTabChange($event as TabKey)"
+      />
 
       <!-- ============================================== -->
-      <!-- TAB 5: LUẬT THỜI TIẾT & DANH MỤC MÓN ĂN        -->
+      <!-- TAB 2: QUẢN LÝ QUÁN ĂN (RESTAURANTS)           -->
       <!-- ============================================== -->
+      <RestaurantsTab
+        v-else-if="currentTab === 'restaurants'"
+        :restaurants="restaurants"
+        :loading="restaurantsLoading"
+        @select-restaurant-menu="selectRestaurantForMenu"
+        @restaurant-created="handleRestaurantCreated"
+        @restaurant-updated="handleRestaurantUpdated"
+        @restaurant-deleted="handleRestaurantDeleted"
+        @refresh="loadRestaurants"
+      />
+
       <!-- ============================================== -->
-    <!-- TAB 5: QUẢN LÝ LUẬT THỜI TIẾT                  -->
-    <!-- ============================================== -->
-    <WeatherRulesTab
-      v-else-if="currentTab === 'weather_rules'"
-      :weathers="weathers"
-      :global-categories="globalCategories"
-      :selected-weather="selectedWeather"
-      :weather-category-ids="weatherCategoryIds"
-      :weather-linking-map="weatherLinkingMap"
-      :loading="weatherRulesLoading"
-      @select-weather="selectWeather"
-      @toggle-category="handleToggleWeatherCategory"
-      @weather-created="handleWeatherCreated"
-      @weather-updated="handleWeatherUpdated"
-      @weather-deleted="handleWeatherDeleted"
-      @category-created="handleGlobalCategoryCreated"
-      @category-updated="handleCategoryUpdated"
-      @category-deleted="handleCategoryDeleted"
-      @refresh="loadWeatherRulesData"
-      @retry="loadWeatherRulesData"
-    />
+      <!-- TAB 3: QUẢN LÝ THỰC ĐƠN (MENUS)                -->
+      <!-- ============================================== -->
+      <MenusTab
+        v-else-if="currentTab === 'menus'"
+        :restaurants="restaurants"
+        :selected-restaurant-id="selectedMenuRestaurantId"
+        :categories="menuCategories"
+        :master-categories="masterCategories"
+        :dishes="menuDishes"
+        :loading="menuLoading"
+        @select-restaurant="selectRestaurantForMenu"
+        @dish-created="handleDishCreated"
+        @dish-updated="handleDishUpdated"
+        @dish-deleted="handleDishDeleted"
+        @retry="loadMenuData"
+      />
 
-    <!-- ============================================== -->
-    <!-- TAB 6: KIỂM DUYỆT BÁO CÁO QUÁN ĐÓNG CỬA        -->
-    <!-- ============================================== -->
-    <RestaurantReportsTab
-      v-else-if="currentTab === 'reports'"
-      @stats-updated="() => { loadReportStats(); loadRestaurants(); }"
-    />
+      <!-- ============================================== -->
+      <!-- TAB: QUẢN LÝ NGUYÊN LIỆU (INGREDIENTS)         -->
+      <!-- ============================================== -->
+      <IngredientsTab
+        v-else-if="currentTab === 'ingredients'"
+        @ingredient-count-changed="handleIngredientCountChanged"
+      />
 
-    <!-- ============================================== -->
-    <!-- TAB 7: QUẢN LÝ THÔNG BÁO TOÀN HỆ THỐNG         -->
-    <!-- ============================================== -->
-    <NotificationsTab
-      v-else-if="currentTab === 'notifications'"
-      @count-changed="(c: number) => notificationCount = c"
-    />
+      <!-- ============================================== -->
+      <!-- TAB 4: QUẢN LÝ NGƯỜI DÙNG (USERS)              -->
+      <!-- ============================================== -->
+      <UsersTab
+        v-else-if="currentTab === 'accounts'"
+        :users="users"
+        :categories="masterCategories"
+        :loading="accountsLoading"
+        @refresh="loadAccounts"
+        @retry="loadAccounts"
+      />
+
+      <!-- ============================================== -->
+      <!-- TAB 5: QUẢN LÝ LUẬT THỜI TIẾT                  -->
+      <!-- ============================================== -->
+      <WeatherRulesTab
+        v-else-if="currentTab === 'weather_rules'"
+        :weathers="weathers"
+        :global-categories="globalCategories"
+        :selected-weather="selectedWeather"
+        :weather-category-ids="weatherCategoryIds"
+        :weather-linking-map="weatherLinkingMap"
+        :loading="weatherRulesLoading"
+        @select-weather="selectWeather"
+        @toggle-category="handleToggleWeatherCategory"
+        @weather-created="handleWeatherCreated"
+        @weather-updated="handleWeatherUpdated"
+        @weather-deleted="handleWeatherDeleted"
+        @category-created="handleGlobalCategoryCreated"
+        @category-updated="handleCategoryUpdated"
+        @category-deleted="handleCategoryDeleted"
+        @refresh="loadWeatherRulesData"
+        @retry="loadWeatherRulesData"
+      />
+
+      <!-- ============================================== -->
+      <!-- TAB 6: KIỂM DUYỆT BÁO CÁO QUÁN ĐÓNG CỬA        -->
+      <!-- ============================================== -->
+      <RestaurantReportsTab
+        v-else-if="currentTab === 'reports'"
+        @stats-updated="() => { loadReportStats(); loadRestaurants(); }"
+      />
+
+      <!-- ============================================== -->
+      <!-- TAB 7: QUẢN LÝ THÔNG BÁO TOÀN HỆ THỐNG         -->
+      <!-- ============================================== -->
+      <NotificationsTab
+        v-else-if="currentTab === 'notifications'"
+        @count-changed="(c: number) => notificationCount = c"
+      />
+    </Transition>
 
   </AppLayout>
 </template>

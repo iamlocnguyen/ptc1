@@ -361,10 +361,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       const SizedBox(height: 18),
                       if (widget.currentUser == null)
                         _buildGuestLockedBanner(
-                          title: isVi ? 'Gợi ý cá nhân hóa theo thể trạng' : 'Personalized Nutrition Picks',
+                          title: isVi ? 'Gợi ý theo cá nhân' : 'Personalized Nutrition Picks',
                           desc: isVi
-                              ? 'Đăng nhập để lọc dị ứng và tính khẩu phần Calo phù hợp'
-                              : 'Sign in to filter allergies and match your calorie goals',
+                              ? 'Đăng nhập để lọc dị ứng và tính Calo'
+                              : 'Sign in to filter allergies and match calorie goals',
                           onTap: widget.onRequireLogin,
                         )
                       else if (hub != null && hub.nutritionPicks.isNotEmpty) ...[
@@ -575,19 +575,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: kBtnPrimaryBg,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.14),
                   width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: kPrimary.withValues(alpha: 0.22),
+                    color: kBtnPrimaryBg.withValues(alpha: 0.22),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -1082,19 +1078,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: kBtnPrimaryBg,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.14),
                   width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: kPrimary.withValues(alpha: 0.22),
+                    color: kBtnPrimaryBg.withValues(alpha: 0.22),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -1237,7 +1229,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                   Expanded(
                     child: Row(
                       children: [
-                        const Icon(Icons.casino_rounded, color: Color(0xFFFF6B6B), size: 24),
+                        const Icon(Icons.casino_rounded, color: kAmberGold, size: 24),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1300,15 +1292,15 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                 shape: BoxShape.circle,
                 gradient: const SweepGradient(
                   colors: [
-                    Color(0xFFFF6B6B),
-                    Color(0xFFFF8E53),
-                    Color(0xFFFBBF24),
-                    Color(0xFFFF6B6B),
+                    kAmberGold,
+                    Color(0xFFD99B26),
+                    Color(0xFFE5B558),
+                    kAmberGold,
                   ],
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFFF6B6B).withValues(alpha: 0.35),
+                    color: kAmberGold.withValues(alpha: 0.28),
                     blurRadius: 20,
                     offset: const Offset(0, 6),
                   ),
@@ -1322,7 +1314,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                     color: Colors.white,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.restaurant_rounded, color: Color(0xFFFF6B6B), size: 36),
+                  child: const Icon(Icons.restaurant_rounded, color: kAmberGold, size: 36),
                 ),
               ),
             ),
@@ -1388,7 +1380,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFF6B6B),
+                        color: kAmberGold,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: [
                           BoxShadow(
@@ -1547,8 +1539,8 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
               ),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFFF6B6B),
-              side: const BorderSide(color: Color(0xFFFF6B6B)),
+              foregroundColor: kBtnPrimaryBg,
+              side: const BorderSide(color: kBorderStrong),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),

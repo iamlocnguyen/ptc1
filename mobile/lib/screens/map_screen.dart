@@ -1444,7 +1444,7 @@ class _MapScreenState extends State<MapScreen> {
                           }
                         : null,
                     icon: const Icon(Icons.remove_circle_outline_rounded),
-                    color: Colors.deepOrange,
+                    color: kBtnPrimaryBg,
                     disabledColor: Colors.grey[300],
                     iconSize: 30,
                     tooltip: 'Giảm 1 km',
@@ -1455,7 +1455,8 @@ class _MapScreenState extends State<MapScreen> {
                       min: 1.0,
                       max: 20.0,
                       divisions: 19,
-                      activeColor: Colors.deepOrange,
+                      activeColor: kBtnPrimaryBg,
+                      inactiveColor: const Color(0xFFE2E8F0),
                       label: '${_radiusKm.toStringAsFixed(0)} km',
                       onChanged: (val) {
                         setSheetState(() => _radiusKm = val);
@@ -1472,7 +1473,7 @@ class _MapScreenState extends State<MapScreen> {
                           }
                         : null,
                     icon: const Icon(Icons.add_circle_outline_rounded),
-                    color: Colors.deepOrange,
+                    color: kBtnPrimaryBg,
                     disabledColor: Colors.grey[300],
                     iconSize: 30,
                     tooltip: 'Tăng 1 km',
@@ -1498,10 +1499,10 @@ class _MapScreenState extends State<MapScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isSelected ? Colors.deepOrange : const Color(0xFFF1F5F9),
+                            color: isSelected ? kBtnPrimaryBg : const Color(0xFFFFFFFF),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: isSelected ? Colors.deepOrange : const Color(0xFFE2E8F0),
+                              color: isSelected ? kBtnPrimaryBg : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Text(
@@ -1509,7 +1510,7 @@ class _MapScreenState extends State<MapScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: isSelected ? Colors.white : const Color(0xFF475569),
+                              color: isSelected ? Colors.white : const Color(0xFF334155),
                             ),
                           ),
                         ),
@@ -1648,7 +1649,7 @@ class _MapScreenState extends State<MapScreen> {
                     points: [...haNoiBoundaryPolygon, haNoiBoundaryPolygon.first],
                     color: _isSatelliteMode
                         ? const Color(0xCCFDE047)
-                        : const Color(0xFF0F766E),
+                        : kBtnPrimaryBg,
                     strokeWidth: 2.5,
                     borderColor: const Color(0x99FFFFFF),
                     borderStrokeWidth: 1.0,
@@ -2426,25 +2427,25 @@ class _MapScreenState extends State<MapScreen> {
           const SizedBox(height: 4),
           Text(
             tr('straight_estimate_warn'),
-            style: const TextStyle(fontSize: 12, color: Colors.orange, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 12, color: kAmberGold, fontWeight: FontWeight.w600),
           ),
         ] else if ((_routeDistanceMeters ?? 0) > 15000) ...[
           const SizedBox(height: 4),
           Text(
             tr('far_distance_warn'),
-            style: const TextStyle(fontSize: 12, color: Colors.deepOrange, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 12, color: kAmberGold, fontWeight: FontWeight.w600),
           ),
         ],
         const SizedBox(height: 16),
 
-        // Dãy nút hành động: [Bắt đầu] (Teal) | [Thực đơn] | [Chi tiết quán]
+        // Dãy nút hành động: [Bắt đầu] (Obsidian) | [Thực đơn] | [Chi tiết quán]
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F766E),
+                  backgroundColor: kBtnPrimaryBg,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -2459,7 +2460,7 @@ class _MapScreenState extends State<MapScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('${tr('start_walking')} ${_selectedRestaurant!.name}'),
-                      backgroundColor: const Color(0xFF0F766E),
+                      backgroundColor: kBtnPrimaryBg,
                       duration: const Duration(seconds: 2),
                     ),
                   );
@@ -2581,7 +2582,7 @@ class _MapScreenState extends State<MapScreen> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF0F766E)),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: kBtnPrimaryBg),
                     ],
                   ),
                 ),
@@ -2621,7 +2622,7 @@ class _MapScreenState extends State<MapScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 15, color: Color(0xFF0F766E)),
+              const Icon(Icons.place_outlined, size: 15, color: kBtnPrimaryBg),
               const SizedBox(width: 4),
               Text(
                 isVi ? 'Khoảng cách: $distKmText' : 'Distance: $distKmText',
@@ -2750,7 +2751,7 @@ class _MapScreenState extends State<MapScreen> {
                 child: FilledButton.icon(
                   onPressed: () => _openRestaurantDetail(r),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F766E),
+                    backgroundColor: kBtnPrimaryBg,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(
@@ -2773,8 +2774,8 @@ class _MapScreenState extends State<MapScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => _fetchWalkingRoute(r),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0F766E),
-                    side: const BorderSide(color: Color(0xFF0F766E)),
+                    foregroundColor: kBtnPrimaryBg,
+                    side: const BorderSide(color: kBtnPrimaryBg),
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -2816,10 +2817,10 @@ class _MapScreenState extends State<MapScreen> {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF0F766E) : const Color(0xFFF1F5F9),
+            color: isSelected ? kBtnPrimaryBg : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isSelected ? const Color(0xFF0F766E) : const Color(0xFFE2E8F0),
+              color: isSelected ? kBtnPrimaryBg : const Color(0xFFE2E8F0),
             ),
           ),
           child: Row(
@@ -2878,7 +2879,7 @@ class _MapScreenState extends State<MapScreen> {
         const SizedBox(height: 14),
         Row(
           children: [
-            const Icon(Icons.near_me_outlined, size: 18, color: Color(0xFF0F766E)),
+            const Icon(Icons.near_me_outlined, size: 18, color: kBtnPrimaryBg),
             const SizedBox(width: 6),
             Text(
               tr('nearby_places_label'),
@@ -3141,7 +3142,7 @@ class _MarkerStarBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF0F766E), width: 0.8),
+        border: Border.all(color: kBtnPrimaryBg, width: 0.8),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33000000),

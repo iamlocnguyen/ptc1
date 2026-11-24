@@ -611,19 +611,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             borderRadius: BorderRadius.circular(24),
                             child: Container(
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF167B71), Color(0xFF0E5650)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
+                                color: kBtnPrimaryBg,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.18),
+                                  color: Colors.white.withValues(alpha: 0.14),
                                   width: 0.8,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: kPrimary.withValues(alpha: 0.24),
+                                    color: kBtnPrimaryBg.withValues(alpha: 0.22),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
                                   ),
@@ -740,8 +736,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.local_fire_department_rounded,
         label: isVi ? 'Bán chạy' : 'Best Seller',
-        color: const Color(0xFFEA580C),
-        bgColor: const Color(0xFFFFF7ED),
+        color: kTerracotta,
+        bgColor: const Color(0xFFFDF4F2),
       ));
     }
 
@@ -764,8 +760,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.verified_rounded,
         label: clean,
-        color: const Color(0xFF059669),
-        bgColor: const Color(0xFFECFDF5),
+        color: kBadgeGreen,
+        bgColor: const Color(0xFFF0FDF4),
       ));
     }
 

@@ -136,28 +136,32 @@ function formatCreatedAt(dateStr?: string | null): string {
         title="Cơ sở quán ăn"
         :value="stats?.total_restaurants ?? 0"
         :sub="`${stats?.active_restaurants ?? 0} đang mở · ${stats?.inactive_restaurants ?? 0} tạm tắt`"
+        :loading="loading"
       />
       <StatCard
         title="Món ăn"
         :value="stats?.total_dishes ?? 0"
         :sub="`${stats?.total_categories ?? categories.length} nhóm danh mục`"
+        :loading="loading"
       />
       <StatCard
         title="Người dùng app"
         :value="stats?.total_users ?? 0"
         sub="Đăng ký từ Mobile App"
+        :loading="loading"
       />
       <StatCard
         title="Tổng danh mục"
         :value="stats?.total_categories ?? categories.length"
         sub="Hệ thống danh mục món"
+        :loading="loading"
       />
     </div>
 
     <!-- 2 Column Chart & Category Breakdown Grid -->
     <div class="grid2">
       <!-- Handcrafted SVG Bar Chart -->
-      <div class="card pad">
+      <div class="card pad editorial-card-lift">
         <h3>Người dùng mới</h3>
         <p>Phân bổ hoạt động 7 ngày gần nhất</p>
         <div class="chart-wrapper">
@@ -203,7 +207,7 @@ function formatCreatedAt(dateStr?: string | null): string {
       </div>
 
       <!-- Categories Distribution Bar Rows -->
-      <div class="card pad">
+      <div class="card pad editorial-card-lift">
         <h3>Món theo danh mục</h3>
         <p>Tổng cộng {{ stats?.total_dishes ?? 0 }} món ăn trên hệ thống</p>
         <div v-if="topCategories.length > 0" class="category-bars">
@@ -226,7 +230,7 @@ function formatCreatedAt(dateStr?: string | null): string {
     </div>
 
     <!-- Quán mới thêm (5 quán mới nhất theo created_at) -->
-    <div class="card recent-card">
+    <div class="card recent-card editorial-card-lift">
       <div class="pad recent-header">
         <h3>Quán mới thêm</h3>
         <p>5 cơ sở ẩm thực được khởi tạo gần nhất trong cơ sở dữ liệu</p>
@@ -347,6 +351,19 @@ function formatCreatedAt(dateStr?: string | null): string {
   height: 8px;
   overflow: hidden;
   display: block;
+}
+
+.bar-track i {
+  display: block;
+  height: 100%;
+  background: var(--pri);
+  border-radius: 4px;
+  transition: width 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
+}
+
+.chart-bar-rect {
+  transition: height 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              y 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
 }
 
 .empty-cats {

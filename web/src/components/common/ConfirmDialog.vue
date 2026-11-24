@@ -57,7 +57,7 @@ function onConfirm() {
     <template #footer>
       <button
         type="button"
-        class="btn btn-secondary"
+        class="btn btn-secondary interactive-press"
         :disabled="loading"
         @click="onCancel"
       >
@@ -65,7 +65,7 @@ function onConfirm() {
       </button>
       <button
         type="button"
-        class="btn"
+        class="btn interactive-press"
         :class="danger ? 'btn-danger' : 'btn-primary'"
         :disabled="loading"
         @click="onConfirm"

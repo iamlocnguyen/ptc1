@@ -270,18 +270,26 @@ nav {
   width: 100%;
   text-align: left;
   font-size: 13.5px;
-  transition: all 0.15s ease;
+  transition: transform var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              background-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
+              color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
 }
 
 .nav-btn:hover {
   background: var(--bg);
   color: var(--ink);
+  transform: translate3d(2px, 0, 0);
+}
+
+.nav-btn:active {
+  transform: scale3d(0.98, 0.98, 1);
 }
 
 .nav-btn.on {
   background: var(--pri-s);
   color: var(--pri);
   font-weight: 600;
+  transform: none;
 }
 
 .nav-btn em {

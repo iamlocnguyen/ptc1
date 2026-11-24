@@ -70,7 +70,7 @@ function toggle() {
   height: 16px;
   border-radius: 50%;
   background: #ffffff;
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform var(--duration-fast, 150ms) var(--ease-spring, cubic-bezier(0.34, 1.4, 0.64, 1));
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 

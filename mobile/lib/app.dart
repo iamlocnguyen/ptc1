@@ -79,16 +79,16 @@ class Ptc1App extends StatelessWidget {
             ),
             filledButtonTheme: FilledButtonThemeData(
               style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryGreen,
-                foregroundColor: Colors.white,
+                backgroundColor: kBtnPrimaryBg,
+                foregroundColor: kBtnPrimaryFg,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ),
             outlinedButtonTheme: OutlinedButtonThemeData(
               style: OutlinedButton.styleFrom(
-                foregroundColor: kPrimaryGreen,
-                side: const BorderSide(color: kPrimaryGreen),
+                foregroundColor: kBtnPrimaryBg,
+                side: const BorderSide(color: kBtnPrimaryBg),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
