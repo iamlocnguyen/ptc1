@@ -356,6 +356,10 @@ class RecommendationService:
                         implicit_category_ids.add(opt.category_id)
 
         # 7. TẦNG 1: TRUY VẤN SQL POSTGIS LỌC QUÁN & MÓN AN TOÀN
+        is_guest = (user is None)
+        # Bán kính tìm kiếm: Khách mặc định 5.0 km (5000m theo yêu cầu), User đã đăng nhập 15.0 km (15000m)
+        search_radius_m = 5000.0 if is_guest else 15000.0
+
         sql_query = text("""
         WITH nearby_restaurants AS (
             SELECT r.id, r.name, r.name_en, r.address, r.phone, r.latitude, r.longitude,
@@ -363,7 +367,8 @@ class RecommendationService:
                    ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
             FROM restaurants r
             WHERE r.is_active = TRUE
-              AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, 15000)
+              AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :search_radius)
+              AND (:is_guest = FALSE OR r.is_sponsor = TRUE)
               AND (
                   (r.open_time IS NULL AND r.close_time IS NULL) OR (r.open_time = r.close_time)
                   OR (
@@ -428,69 +433,81 @@ class RecommendationService:
             "spicy_max": spicy_max,
             "is_vegetarian": is_vegetarian,
             "is_vegan": is_vegan,
+            "is_guest": is_guest,
+            "search_radius": search_radius_m,
             "expanded_allergies_count": len(expanded_allergies),
             "expanded_allergies": expanded_allergies,
         }
 
-        rows = db.execute(sql_query, params).fetchall()
+        # Fallback nếu quán đóng cửa đêm muộn / ngoài giờ phục vụ
+        sql_fallback = text("""
+        WITH nearby_restaurants AS (
+            SELECT r.id, r.name, r.name_en, r.address, r.phone, r.latitude, r.longitude,
+                   r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.rating, r.admin_rating, r.image_url,
+                   ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
+            FROM restaurants r
+            WHERE r.is_active = TRUE
+              AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :search_radius)
+              AND (:is_guest = FALSE OR r.is_sponsor = TRUE)
+              AND EXISTS (
+                  SELECT 1 FROM dishes d2
+                  WHERE d2.restaurant_id = r.id AND d2.is_available = TRUE
+                    AND (CAST(:spicy_max AS int) IS NULL OR d2.spicy_level <= CAST(:spicy_max AS int))
+                    AND (
+                        :is_vegetarian = FALSE 
+                        OR ('Món chay' = ANY(d2.dietary_tags))
+                    )
+                    AND (
+                        :is_vegan = FALSE 
+                        OR (NOT (d2.allergens && ARRAY['Sữa', 'Bơ (sữa)', 'Phô mai', 'Trứng']))
+                    )
+                    AND (
+                        :expanded_allergies_count = 0
+                        OR (d2.allergens IS NOT NULL AND NOT (d2.allergens && CAST(:expanded_allergies AS text[])))
+                    )
+              )
+            ORDER BY distance_km ASC
+            LIMIT 80
+        )
+        SELECT nr.id, nr.name, nr.name_en, nr.address, nr.phone, nr.latitude, nr.longitude,
+               nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
+               d.id as dish_id, d.name as dish_name, d.name_en as dish_name_en, d.price as dish_price,
+               d.calories as dish_calories, d.spicy_level as dish_spicy_level,
+               d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
+               d.meal_types as dish_meal_types, d.category_id as dish_category_id,
+               d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+               d.tags as dish_tags,
+               d.best_seller as dish_best_seller
+        FROM nearby_restaurants nr
+        JOIN dishes d ON nr.id = d.restaurant_id
+        WHERE d.is_available = TRUE
+          AND (CAST(:spicy_max AS int) IS NULL OR d.spicy_level <= CAST(:spicy_max AS int))
+          AND (
+              :is_vegetarian = FALSE 
+              OR ('Món chay' = ANY(d.dietary_tags))
+          )
+          AND (
+              :is_vegan = FALSE 
+              OR (NOT (d.allergens && ARRAY['Sữa', 'Bơ (sữa)', 'Phô mai', 'Trứng']))
+          )
+          AND (
+              :expanded_allergies_count = 0
+              OR (d.allergens IS NOT NULL AND NOT (d.allergens && CAST(:expanded_allergies AS text[])))
+          );
+        """)
 
-        if not rows:
-            # Fallback nếu quán đóng cửa đêm muộn / ngoài giờ phục vụ
-            sql_fallback = text("""
-            WITH nearby_restaurants AS (
-                SELECT r.id, r.name, r.name_en, r.address, r.phone, r.latitude, r.longitude,
-                       r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.rating, r.admin_rating, r.image_url,
-                       ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
-                FROM restaurants r
-                WHERE r.is_active = TRUE
-                  AND ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, 15000)
-                  AND EXISTS (
-                      SELECT 1 FROM dishes d2
-                      WHERE d2.restaurant_id = r.id AND d2.is_available = TRUE
-                        AND (CAST(:spicy_max AS int) IS NULL OR d2.spicy_level <= CAST(:spicy_max AS int))
-                        AND (
-                            :is_vegetarian = FALSE 
-                            OR ('Món chay' = ANY(d2.dietary_tags))
-                        )
-                        AND (
-                            :is_vegan = FALSE 
-                            OR (NOT (d2.allergens && ARRAY['Sữa', 'Bơ (sữa)', 'Phô mai', 'Trứng']))
-                        )
-                        AND (
-                            :expanded_allergies_count = 0
-                            OR (d2.allergens IS NOT NULL AND NOT (d2.allergens && CAST(:expanded_allergies AS text[])))
-                        )
-                  )
-                ORDER BY distance_km ASC
-                LIMIT 80
-            )
-            SELECT nr.id, nr.name, nr.name_en, nr.address, nr.phone, nr.latitude, nr.longitude,
-                   nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
-                   d.id as dish_id, d.name as dish_name, d.name_en as dish_name_en, d.price as dish_price,
-                   d.calories as dish_calories, d.spicy_level as dish_spicy_level,
-                   d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
-                   d.meal_types as dish_meal_types, d.category_id as dish_category_id,
-                   d.image_url as dish_image_url, d.ingredients as dish_ingredients,
-                   d.tags as dish_tags,
-                   d.best_seller as dish_best_seller
-            FROM nearby_restaurants nr
-            JOIN dishes d ON nr.id = d.restaurant_id
-            WHERE d.is_available = TRUE
-              AND (CAST(:spicy_max AS int) IS NULL OR d.spicy_level <= CAST(:spicy_max AS int))
-              AND (
-                  :is_vegetarian = FALSE 
-                  OR ('Món chay' = ANY(d.dietary_tags))
-              )
-              AND (
-                  :is_vegan = FALSE 
-                  OR (NOT (d.allergens && ARRAY['Sữa', 'Bơ (sữa)', 'Phô mai', 'Trứng']))
-              )
-              AND (
-                  :expanded_allergies_count = 0
-                  OR (d.allergens IS NOT NULL AND NOT (d.allergens && CAST(:expanded_allergies AS text[])))
-              );
-            """)
-            rows = db.execute(sql_fallback, params).fetchall()
+        def execute_query(radius: float):
+            p = dict(params)
+            p["search_radius"] = radius
+            res = db.execute(sql_query, p).fetchall()
+            if not res:
+                res = db.execute(sql_fallback, p).fetchall()
+            return res
+
+        rows = execute_query(search_radius_m)
+        # Nếu là khách và trong 5km ít hơn 4 quán sponsor, tự động nới bán kính lên 15km để luôn đủ quán phong phú
+        if is_guest and len({r.id for r in rows}) < 4:
+            rows = execute_query(15000.0)
 
         # 8. TẦNG 2: CHẤM ĐIỂM & ĐÁNH GIÁ MÔN PHÁI (Python RAM Processing)
         # Chuẩn bị Regex lọc Heuristic tên món dị ứng

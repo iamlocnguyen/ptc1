@@ -286,7 +286,7 @@ class _MapScreenState extends State<MapScreen> {
   static const LatLng _defaultLocationNguyenDang = LatLng(21.00625592917445, 105.93236514421855);
   LatLng _currentCenter = _defaultLocationNguyenDang;
   LatLng? _pinnedLocation;
-  double _radiusKm = 2.0; // Bán kính mặc định 2km
+  double _radiusKm = 5.0; // Bán kính mặc định 5km (cho khách và tìm kiếm)
 
   double _currentZoom = 14.0;
 
@@ -1528,6 +1528,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                   onPressed: () {
                     Navigator.pop(ctx);
+                    StudentPreferencesSheet.saveRadius(_radiusKm).ignore();
                     final target = _userLocation ?? _defaultLocationNguyenDang;
                     final zoom = _getZoomForRadius(_radiusKm);
                     setState(() {

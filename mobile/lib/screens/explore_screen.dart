@@ -132,7 +132,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     if (isHubEmpty) {
       try {
-        final list = await widget.api.getRestaurants(limit: 50);
+        final list = await widget.api.getRestaurants(limit: 100);
         final filteredList = widget.currentUser == null
             ? list.where((r) => r.isSponsor).toList()
             : list;

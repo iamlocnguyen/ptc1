@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================================
   List<Restaurant> _restaurants = [];
   bool _isLoading = true;
-  static const double _nearbyRadiusKm = 2.0;
+  static const double _nearbyRadiusKm = 5.0;
   CurrentWeather? _currentWeather;
   ContextualRecommendation? _contextualRec;
   int _weatherPreviewIndex = 0;
@@ -162,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadData() async {
     try {
       NotificationService().fetchNotifications(widget.api).ignore();
-      final list = await widget.api.getRestaurants(limit: 50);
+      final list = await widget.api.getRestaurants(limit: 100);
 
       if (mounted) {
         setState(() {
@@ -1123,25 +1123,39 @@ class _HomeScreenState extends State<HomeScreen> {
         ? contextualPicks.where((r) => r.isSponsor).toList()
         : contextualPicks;
 
-    final List<Restaurant> displayList = filteredContextual.isNotEmpty
-        ? filteredContextual
-        : _restaurants
-            .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
-            .toList();
+    final List<Restaurant> displayList = [];
+    if (widget.currentUser == null) {
+      final seenGuestIds = <int>{};
+      for (final r in filteredContextual) {
+        if (seenGuestIds.add(r.id)) displayList.add(r);
+      }
+      for (final r in _restaurants.where((r) => r.isSponsor)) {
+        if (seenGuestIds.add(r.id)) displayList.add(r);
+      }
+    } else {
+      displayList.addAll(filteredContextual.isNotEmpty
+          ? filteredContextual
+          : _restaurants
+              .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
+              .toList());
 
-    if (displayList.isEmpty && _restaurants.isNotEmpty) {
-      final nearbyFallback = _restaurants.where((r) {
-        final d = _getRestaurantDistance(r);
-        return d != null && d <= _nearbyRadiusKm;
-      }).toList();
-      displayList.addAll(
-        (nearbyFallback.isNotEmpty ? nearbyFallback : _restaurants).take(6),
-      );
+      if (displayList.isEmpty && _restaurants.isNotEmpty) {
+        final nearbyFallback = _restaurants.where((r) {
+          final d = _getRestaurantDistance(r);
+          return d != null && d <= _nearbyRadiusKm;
+        }).toList();
+        displayList.addAll(
+          (nearbyFallback.isNotEmpty ? nearbyFallback : _restaurants).take(6),
+        );
+      }
     }
 
-    // Deduplicate theo id, tối đa 6 quán gợi ý trên Trang chủ
+    // Deduplicate theo id: khách vãng lai hiển thị phong phú tối đa 12 quán tài trợ, user thường lấy 6 quán
     final seenIds = <int>{};
-    final curatedList = displayList.where((r) => seenIds.add(r.id)).take(6).toList();
+    final curatedList = displayList
+        .where((r) => seenIds.add(r.id))
+        .take(widget.currentUser == null ? 12 : 6)
+        .toList();
     if (curatedList.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadPriceRanges(curatedList);

@@ -45,10 +45,17 @@ class StudentPreferencesSheet extends StatefulWidget {
   static Future<double> getSavedRadius() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getDouble(keySearchRadius) ?? 2.0;
+      return prefs.getDouble(keySearchRadius) ?? 5.0;
     } catch (_) {
-      return 2.0;
+      return 5.0;
     }
+  }
+
+  static Future<void> saveRadius(double radiusKm) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(keySearchRadius, radiusKm);
+    } catch (_) {}
   }
 
   static Future<double?> getSavedMaxBudget() async {

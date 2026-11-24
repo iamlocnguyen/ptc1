@@ -16,8 +16,8 @@ def client():
 
 
 def test_contextual_recommendations_guest(client):
-    """Kiểm tra gợi ý chế độ khách vãng lai (không có user_id)."""
-    res = client.get("/api/v1/recommendations/contextual?lat=21.0062&lon=105.9325&temp=25.0&weather_code=mild")
+    """Kiểm tra gợi ý chế độ khách vãng lai (không có user_id): 100% quán tài trợ, bán kính mặc định 5km."""
+    res = client.get("/api/v1/recommendations/contextual?lat=21.0185&lon=105.9450&temp=25.0&weather_code=mild")
     assert res.status_code == 200
     data = res.json()
     assert "context" in data
@@ -25,10 +25,39 @@ def test_contextual_recommendations_guest(client):
     assert data["context"]["guest_notice"] is not None
     assert "recommended_restaurants" in data
     assert isinstance(data["recommended_restaurants"], list)
+    assert len(data["recommended_restaurants"]) >= 5
+    # Xác minh 100% quán gợi ý đều là quán tài trợ is_sponsor = True
+    assert all(r["is_sponsor"] is True for r in data["recommended_restaurants"])
     if data["hero_restaurant"]:
+        assert data["hero_restaurant"]["is_sponsor"] is True
         assert "recommendation" in data["hero_restaurant"]
         assert "featured_dish" in data["hero_restaurant"]["recommendation"]
         assert data["hero_restaurant"]["recommendation"]["score"] <= 100.0
+
+
+def test_contextual_recommendations_guest_fallback_and_edge_cases(client):
+    """Kiểm tra edge case khách vãng lai (S1, S2, S3): null params, tọa độ ngoài 5km auto-expand."""
+    # S1: Không truyền temp, weather_code
+    res1 = client.get("/api/v1/recommendations/contextual?lat=21.0185&lon=105.9450")
+    assert res1.status_code == 200
+    d1 = res1.json()
+    assert len(d1["recommended_restaurants"]) >= 5
+    assert all(r["is_sponsor"] is True for r in d1["recommended_restaurants"])
+
+    # S2: Tọa độ ở góc xa Gia Lâm (Bát Tràng / Văn Giang biên giới) -> auto-expand lên 15km
+    res2 = client.get("/api/v1/recommendations/contextual?lat=20.9700&lon=105.9100")
+    assert res2.status_code == 200
+    d2 = res2.json()
+    assert len(d2["recommended_restaurants"]) >= 1
+    assert all(r["is_sponsor"] is True for r in d2["recommended_restaurants"])
+
+    # S3: Curated Hub cho khách cũng đảm bảo 100% quán tài trợ
+    res3 = client.get("/api/v1/recommendations/curated-hub?lat=21.0185&lon=105.9450")
+    assert res3.status_code == 200
+    d3 = res3.json()
+    for cat in ["top3_quick_picks", "nutrition_picks", "critic_picks", "budget_picks"]:
+        assert len(d3[cat]) > 0
+        assert all(r["is_sponsor"] is True for r in d3[cat])
 
 
 def test_contextual_recommendations_with_user_and_allergies(client):

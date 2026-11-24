@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/explore_screen.dart';
 import 'package:mobile/screens/map_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/location_service.dart';
+import 'package:mobile/widgets/student_preferences_sheet.dart';
 
 class MockSponsorApiService extends ApiService {
   final List<Restaurant> mockRestaurants = [
@@ -261,5 +263,15 @@ void main() {
 
     // Quán sponsor được chọn hiển thị trên BottomSheet
     expect(find.text('Quán Sponsor Đặng Xá'), findsWidgets);
+  });
+
+  test('StudentPreferencesSheet getSavedRadius mặc định là 5.0 km và saveRadius lưu thành công', () async {
+    SharedPreferences.setMockInitialValues({});
+    final defaultRadius = await StudentPreferencesSheet.getSavedRadius();
+    expect(defaultRadius, 5.0);
+
+    await StudentPreferencesSheet.saveRadius(7.0);
+    final updatedRadius = await StudentPreferencesSheet.getSavedRadius();
+    expect(updatedRadius, 7.0);
   });
 }
