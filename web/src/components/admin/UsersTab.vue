@@ -866,7 +866,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
     <BaseModal
       v-model="showDetailModal"
       :title="isEditingUser ? 'Chỉnh sửa hồ sơ người dùng' : 'Chi tiết hồ sơ người dùng'"
-      :subtitle="selectedUser ? `ID: #${selectedUser.id} · ${selectedUser.email}` : ''"
+      :subtitle="selectedUser ? selectedUser.email : ''"
       max-width="640px"
       :close-on-backdrop="!isEditingUser"
       :close-on-esc="!isEditingUser"

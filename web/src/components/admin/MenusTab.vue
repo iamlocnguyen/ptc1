@@ -172,8 +172,10 @@ const filteredDishes = computed(() => {
     if (!q) return true;
 
     const ingText = (d.ingredients || []).join(' ');
+    const tagText = (d.tags || []).join(' ');
+    const catName = d.category_name || d.category || '';
     const dishTarget = normalizeText(
-      `${d.name} ${d.description || ''} ${ingText}`
+      `${d.name} ${d.description || ''} ${catName} ${ingText} ${tagText}`
     );
     return dishTarget.includes(q);
   });
@@ -523,42 +525,14 @@ async function handleDeleteDishSubmit() {
             </div>
           </div>
 
-          <!-- Thanh Tabs Nhóm món & Tìm món -->
+          <!-- Thanh Tìm món -->
           <div class="menu-filter-bar">
-            <!-- Tabs nhóm món -->
-            <div class="category-tabs-scroll" role="tablist" aria-label="Nhóm món">
-              <button
-                type="button"
-                class="cat-tab-btn"
-                :class="{ on: selectedCategoryId === 'all' }"
-                role="tab"
-                :aria-selected="selectedCategoryId === 'all'"
-                @click="selectedCategoryId = 'all'"
-              >
-                Tất cả
-              </button>
-
-              <button
-                v-for="cat in availableCategories"
-                :key="cat.id"
-                type="button"
-                class="cat-tab-btn"
-                :class="{ on: selectedCategoryId === cat.id }"
-                role="tab"
-                :aria-selected="selectedCategoryId === cat.id"
-                @click="selectedCategoryId = cat.id"
-              >
-                {{ cat.name }}
-              </button>
-            </div>
-
-            <!-- Ô tìm kiếm món ăn -->
             <label class="srch dish-srch" aria-label="Tìm món ăn">
               <Search class="srch-icon" />
               <input
                 v-model="dishSearchQuery"
                 type="text"
-                placeholder="Lọc món theo tên, nguyên liệu..."
+                placeholder="Tìm món theo tên, nguyên liệu, thể loại..."
               />
             </label>
           </div>
@@ -1216,55 +1190,15 @@ async function handleDeleteDishSubmit() {
 /* Filter bar */
 .menu-filter-bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 60%, transparent);
 }
 
-.category-tabs-scroll {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  overflow-x: auto;
-  padding: 2px 0;
-}
-
-.cat-tab-item {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.cat-tab-btn {
-  border: 1px solid var(--line);
-  background: var(--card);
-  padding: 5px 12px;
-  border-radius: 99px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--mut);
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.cat-tab-btn:hover {
-  border-color: var(--pri);
-  color: var(--ink);
-}
-
-.cat-tab-btn.on {
-  background: var(--pri);
-  border-color: var(--pri);
-  color: #fff;
-  font-weight: 600;
-}
-
 .dish-srch {
-  max-width: 280px;
+  width: 100%;
+  max-width: 380px;
 }
 
 /* Error state */

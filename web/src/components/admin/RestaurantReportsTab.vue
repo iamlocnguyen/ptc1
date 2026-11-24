@@ -422,7 +422,7 @@ onMounted(() => {
               <div class="timeline-dot"></div>
               <div class="timeline-content">
                 <div class="timeline-meta">
-                  <b>Lượt báo cáo #{{ idx + 1 }}</b>
+                  <b>Lượt báo cáo {{ idx + 1 }}</b>
                   <span
                     class="report-type-badge"
                     :class="getReportTypeMeta(rp.report_type).badgeClass"

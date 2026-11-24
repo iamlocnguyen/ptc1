@@ -553,7 +553,6 @@ onMounted(() => {
       <!-- Table headers -->
       <thead>
         <tr>
-          <th style="width: 60px;">ID</th>
           <th>Tên nguyên liệu</th>
           <th style="width: 170px;">Nhóm nguyên liệu</th>
           <th>Mô tả / Ghi chú</th>
@@ -566,9 +565,6 @@ onMounted(() => {
       <!-- Table body -->
       <tbody>
         <tr v-for="ing in paginatedIngredients" :key="ing.id">
-          <!-- ID -->
-          <td class="text-mut font-mono">#{{ ing.id }}</td>
-
           <!-- Tên nguyên liệu -->
           <td>
             <div class="ing-name-cell">
@@ -909,7 +905,6 @@ onMounted(() => {
           >
             <div class="dish-item-info">
               <span class="dish-name">{{ dish.name }}</span>
-              <span class="dish-sub">Mã món: #{{ dish.id }} • Quán ăn ID: {{ dish.restaurant_id }}</span>
             </div>
             <StatusPill :status="dish.is_available ? 'active' : 'inactive'">
               {{ dish.is_available ? 'Đang phục vụ' : 'Hết món' }}

@@ -646,9 +646,6 @@ async function handleDeleteSubmit() {
               <h3 class="form-panel-title">
                 {{ mode === 'create' ? 'Thêm quán mới' : `Chỉnh sửa: ${formName || 'Quán ăn'}` }}
               </h3>
-              <span v-if="mode === 'edit'" class="restaurant-id-pill">
-                ID: #{{ selectedRestaurantId }}
-              </span>
             </div>
 
             <div v-if="mode === 'edit'" class="header-right">
@@ -1323,16 +1320,6 @@ async function handleDeleteSubmit() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.restaurant-id-pill {
-  font-size: 11.5px;
-  font-weight: 600;
-  background: #e0f2fe;
-  color: #0369a1;
-  padding: 1px 7px;
-  border-radius: 6px;
-  white-space: nowrap;
 }
 
 .restaurant-form {

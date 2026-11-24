@@ -169,8 +169,7 @@ onMounted(loadNotifications);
       <table v-else class="notif-table">
         <thead>
           <tr>
-            <th style="width: 60px">ID</th>
-            <th style="width: 26%">Tiêu đề</th>
+            <th style="width: 28%">Tiêu đề</th>
             <th>Nội dung</th>
             <th style="width: 140px">Trạng thái</th>
             <th style="width: 165px">Ngày tạo</th>
@@ -179,7 +178,6 @@ onMounted(loadNotifications);
         </thead>
         <tbody>
           <tr v-for="item in notifications" :key="item.id">
-            <td>#{{ item.id }}</td>
             <td class="font-semibold">{{ item.title }}</td>
             <td class="msg-cell">{{ item.message }}</td>
             <td>
