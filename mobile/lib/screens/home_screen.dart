@@ -56,7 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
   static const double _nearbyRadiusKm = 5.0;
   CurrentWeather? _currentWeather;
   ContextualRecommendation? _contextualRec;
-  int _weatherPreviewIndex = 0;
   double? _userLat;
   double? _userLon;
   final Set<int> _savedRestaurantIds = {};
@@ -432,54 +431,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final w = _currentWeather;
     final tempText = '${(w?.temperature ?? 24).round()}°C';
 
-    const previewCycle = <WeatherCardType>[
-      WeatherCardType.rain,
-      WeatherCardType.sunny,
-      WeatherCardType.cloudy,
-      WeatherCardType.storm,
-    ];
-    final bool isPreview = _weatherPreviewIndex > 0 && _weatherPreviewIndex <= previewCycle.length;
-    final WeatherCardType effectiveType = isPreview
-        ? previewCycle[_weatherPreviewIndex - 1]
-        : resolveWeatherCardType(w?.condition, description: w?.description);
-
-    final String descText;
-    final IconData bannerIcon;
-    if (isPreview) {
-      switch (effectiveType) {
-        case WeatherCardType.rain:
-          descText = tr('weather_preview_rain');
-          bannerIcon = Icons.water_drop_rounded;
-          break;
-        case WeatherCardType.sunny:
-          descText = tr('weather_preview_sunny');
-          bannerIcon = Icons.wb_sunny_rounded;
-          break;
-        case WeatherCardType.cloudy:
-          descText = tr('weather_preview_cloudy');
-          bannerIcon = Icons.cloud_rounded;
-          break;
-        case WeatherCardType.storm:
-          descText = tr('weather_preview_storm');
-          bannerIcon = Icons.thunderstorm_rounded;
-          break;
-      }
-    } else {
-      descText = w != null && w.description.isNotEmpty
-          ? DisplayFormat.weatherDescription(w.description)
-          : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
-      bannerIcon = _weatherIcon(w?.condition);
-    }
+    final WeatherCardType effectiveType = resolveWeatherCardType(
+      w?.condition,
+      description: w?.description,
+    );
+    final String descText = w != null && w.description.isNotEmpty
+        ? DisplayFormat.weatherDescription(w.description)
+        : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
+    final IconData bannerIcon = _weatherIcon(w?.condition);
 
     final gradientColors = weatherCardGradientColors(effectiveType);
 
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _weatherPreviewIndex = (_weatherPreviewIndex + 1) % (previewCycle.length + 1);
-        });
-      },
-      child: AnimatedContainer(
+    return AnimatedContainer(
         key: const ValueKey('home_editorial_weather_card'),
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
@@ -589,34 +552,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    if (isPreview)
-                      Container(
-                        key: const ValueKey('home_weather_preview_tag'),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Text(
-                          tr('weather_preview_tag'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildDishChip({

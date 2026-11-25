@@ -453,6 +453,10 @@ class AppStrings {
     'clear_all': {'vi': 'Xoá tất cả', 'en': 'Clear all'},
     'clear_history': {'vi': 'Xoá lịch sử', 'en': 'Clear history'},
     'search_trending_title': {'vi': 'Xu hướng tìm kiếm hôm nay', 'en': "Today's Trending Searches"},
+    'search_top_sponsors_title': {'vi': 'Top 5 quán tài trợ', 'en': 'Top 5 Sponsored Restaurants'},
+    'search_no_sponsors': {'vi': 'Hiện chưa có quán tài trợ nổi bật', 'en': 'No sponsored restaurants available yet'},
+    'search_load_error': {'vi': 'Không thể tải danh sách quán gợi ý', 'en': 'Could not load suggested restaurants'},
+    'search_retry': {'vi': 'Thử lại', 'en': 'Retry'},
     'search_no_results': {'vi': 'Không tìm thấy kết quả phù hợp', 'en': 'No matching results found'},
     'search_try_another': {
       'vi': 'Hãy thử tìm kiếm với từ khóa khác (ví dụ: Phở, Bún, Cơm, Trà sữa...)',

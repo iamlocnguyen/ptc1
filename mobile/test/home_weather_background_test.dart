@@ -117,24 +117,20 @@ void main() {
       expect(cardFinder, findsOneWidget);
       expect(find.byKey(const ValueKey('home_weather_preview_tag')), findsNothing);
 
-      // Bước 1..4: Mưa -> Nắng -> Mây -> Dông
-      for (int i = 0; i < 4; i++) {
+      final bgBefore = tester.widget<AnimatedWeatherBackground>(
+        find.byKey(const ValueKey('home_weather_animated_bg')),
+      );
+
+      // Tap nhiều lần vào thẻ thời tiết vẫn giữ cố định 100% theo thời tiết thật, không bật preview
+      for (int i = 0; i < 5; i++) {
         await tester.tap(cardFinder);
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('home_weather_preview_tag')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home_weather_preview_tag')), findsNothing);
+        final bgAfter = tester.widget<AnimatedWeatherBackground>(
+          find.byKey(const ValueKey('home_weather_animated_bg')),
+        );
+        expect(bgAfter.type, bgBefore.type);
       }
-
-      // Bước 5: quay lại Thực tế
-      await tester.tap(cardFinder);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('home_weather_preview_tag')), findsNothing);
-
-      // Tap nhanh 10 lần liên tiếp không lỗi trùng key AnimatedSwitcher
-      for (int i = 0; i < 10; i++) {
-        await tester.tap(cardFinder);
-        await tester.pump(const Duration(milliseconds: 30));
-      }
-      await tester.pumpAndSettle();
     });
 
     test('Các CustomPainter vẽ an toàn ở các mốc biên t=0, giữa chớp sét, t=0.999999 và Size.zero (S1/S2)', () {

@@ -349,7 +349,7 @@ void main() {
       expect(syncedUser?.avatarUrl, 'https://cdn.example.com/avatars/user_7.webp');
     });
 
-    testWidgets('S4: Guest (chưa đăng nhập) không thấy nút sửa hồ sơ', (tester) async {
+    testWidgets('S4: Guest (chưa đăng nhập) bấm sửa hồ sơ -> hiện yêu cầu đăng nhập, không mở form sửa', (tester) async {
       final api = _FakeApiService(profile: _sampleProfile());
       await tester.pumpWidget(
         MaterialApp(
@@ -363,8 +363,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('account_edit_profile_link')), findsNothing);
-      expect(find.byKey(const ValueKey('account_edit_profile_tile')), findsNothing);
+      final editLink = find.byKey(const ValueKey('account_edit_profile_link'));
+      expect(editLink, findsOneWidget);
+      await tester.ensureVisible(editLink);
+      await tester.pumpAndSettle();
+      await tester.tap(editLink);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đăng nhập để sử dụng tính năng này'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
   });
 }

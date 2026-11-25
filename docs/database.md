@@ -33,17 +33,17 @@ erDiagram
         string avatar_url "URL ảnh đại diện người dùng (Nullable, http/https, max 1000)"
         float height_cm "Chiều cao (50-260 cm, Nullable)"
         float weight_kg "Cân nặng (10-500 kg, Nullable)"
-        string gender "Giới tính: male, female, other"
-        int birth_year "Năm sinh (1920-2026)"
-        string activity_level "Mức vận động: sedentary, light..."
-        string target_goal "Mục tiêu: maintain, lose_weight..."
-        string favorite_category_ids "Mảng ID danh mục yêu thích ARRAY(Int)"
+        string gender "Giới tính: male, female, other (Nullable)"
+        int birth_year "Năm sinh (1920-2026, Nullable)"
+        string activity_level "Mức vận động: sedentary, light, moderate, active (Nullable)"
+        string target_goal "Mục tiêu: maintain, lose_weight, gain_muscle, eat_healthy (Nullable)"
+        string favorite_category_ids "Mảng ID danh mục yêu thích ARRAY(Integer)"
         string dietary_preferences "Mảng chế độ ăn ARRAY(Text)"
-        string spicy_tolerance "Khẩu vị cay: none, mild, medium, hot"
+        string spicy_tolerance "Khẩu vị cay: none, mild, medium, hot (Nullable)"
         string allergies "Mảng dị ứng thực phẩm ARRAY(Text)"
-        string budget_range "Khung ngân sách: budget, moderate..."
+        string budget_range "Khung ngân sách: budget, moderate, premium (Nullable)"
         boolean is_onboarded "Đã hoàn thành khảo sát (Default: false)"
-        timestamp onboarded_at "Thời điểm hoàn thành khảo sát (UTC)"
+        timestamp onboarded_at "Thời điểm hoàn thành khảo sát (UTC, Nullable)"
         timestamp created_at "Thời điểm tạo tài khoản (UTC)"
         timestamp updated_at "Thời điểm cập nhật hồ sơ (UTC)"
     }
@@ -55,10 +55,8 @@ erDiagram
         string full_name "Họ tên admin (Nullable)"
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo tài khoản (UTC)"
-        int role_level "Cấp độ quyền (Default: 1)"
     }
 
-    RESTAURANTS ||--o{ DISHES : "offers (1-N, cascade delete)"
     RESTAURANTS {
         int id PK "Khóa chính tự tăng"
         string name "Tên quán ăn"
@@ -86,10 +84,9 @@ erDiagram
         string open_status_raw "Chuỗi trạng thái mở cửa gốc (Nullable)"
         boolean is_active "Trạng thái hoạt động (Default: true)"
         timestamp created_at "Thời điểm tạo quán (UTC)"
-        geography location "PostGIS POINT(SRID 4326) - Cột tính toán tự động"
+        geography location "PostGIS POINT(SRID 4326) - Cột tính toán tự động (Nullable)"
     }
 
-    CATEGORIES ||--o{ DISHES : "categorizes (1-N, set null)"
     CATEGORIES {
         int id PK "Khóa chính tự tăng"
         string name UK "Tên nhóm danh mục (Unique toàn hệ thống, lower index)"
@@ -112,56 +109,51 @@ erDiagram
         timestamp created_at "Thời điểm tạo (UTC)"
     }
 
-    SEASONS ||--o{ WEATHER : "categorizes (1-N, set null)"
     SEASONS {
-        int id PK "Khóa chính 4 mùa cố định (1..4)"
-        string code UK "Mã mùa duy nhất (spring, summer, autumn, winter)"
-        string name "Tên mùa hiển thị (Xuân, Hạ, Thu, Đông)"
+        int id PK "Khóa chính cố định (1..5)"
+        string code UK "Mã mùa duy nhất (spring, summer, autumn, winter, all_year)"
+        string name "Tên mùa hiển thị (Xuân, Hạ, Thu, Đông, Quanh năm)"
         string description "Mô tả đặc trưng mùa (Nullable)"
         string start_date "Ngày bắt đầu chu kỳ MM-DD (Nullable)"
         string end_date "Ngày kết thúc chu kỳ MM-DD (Nullable)"
-        int sort_order "Thứ tự sắp xếp (1..4)"
+        int sort_order "Thứ tự sắp xếp (1..5)"
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
     }
 
     WEATHER {
         int id PK "Khóa chính tự tăng (1..96000)"
-        int season_id FK "Khóa ngoại trỏ về SEASONS(id) (1:Xuân, 2:Hạ, 3:Thu, 4:Đông) (Nullable, Index)"
+        int season_id FK "Khóa ngoại trỏ về SEASONS(id) ON DELETE SET NULL (Nullable, Index)"
         string code UK "Mã thời tiết (Unique, Index: SPRING_PATTERN_0001_H00...)"
         string pattern_code "Mã nhóm mẫu gốc (Index: SPRING_PATTERN_0001...)"
-        int hour "Khung giờ quan trắc trong ngày (0..23, Index)"
+        int hour "Khung giờ quan trắc trong ngày (0..23, Index, Nullable)"
         string name "Tên trạng thái thời tiết"
         string description "Mô tả thời tiết (Nullable)"
         float temperature "Nhiệt độ quan trắc (°C) (Nullable)"
         float humidity "Độ ẩm quan trắc (%) (Nullable)"
-        float precipitation "Lượng mưa tại thời điểm (mm)"
-        int weather_code "Mã phân loại thời tiết số WMO"
+        float precipitation "Lượng mưa tại thời điểm (mm, Nullable)"
+        int weather_code "Mã phân loại thời tiết số WMO (Nullable)"
         string condition "Điều kiện khí hậu (Nullable)"
         string icon "Tên icon thời tiết (Nullable)"
-        string season "Mùa trong năm (spring, summer, autumn, winter) (Index)"
+        string season "Mùa trong năm (spring, summer, autumn, winter) (Index, Nullable)"
         int label "Mã nhãn ngữ cảnh thời tiết tổng hợp (0..14) (Nullable, Index)"
         int sort_order "Thứ tự sắp xếp (Default: 0)"
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
     }
 
-    DISHES ||--o{ FAVOURITE_DISHES : "referenced by (1-N, cascade delete)"
-    DISHES ||--o{ DISH_INGREDIENTS : "contains (1-N, cascade delete)"
-    INGREDIENTS ||--o{ DISH_INGREDIENTS : "used in (1-N, cascade delete)"
-    INGREDIENT_GROUPS |o--o{ INGREDIENTS : "categorizes (1-N, set null)"
-    SEASONS |o--o{ INGREDIENTS : "seasonal suitability (1-N, set null)"
     DISHES {
         int id PK "Khóa chính tự tăng"
         int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
-        int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE SET NULL"
+        int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE SET NULL (Nullable)"
         string name "Tên món ăn"
-        numeric price "Giá bán (>= 0)"
+        float price "Giá bán (>= 0)"
         int calories "Lượng calo món ăn kcal (Nullable, Check >= 0)"
         string description "Mô tả món ăn (Nullable)"
         string image_url "Đường dẫn ảnh món (Nullable)"
         string category "Tên nhóm món dự phòng (Nullable)"
         int spicy_level "Độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay"
+        string tags "Mảng nhãn đặc tính món ăn ARRAY(Text) (CARS)"
         string dietary_tags "Mảng chế độ ăn ARRAY(Text): vegetarian, vegan..."
         string meal_types "Mảng loại bữa ăn ARRAY(Text): breakfast, lunch..."
         string allergens "Mảng dị ứng ARRAY(Text): peanut, seafood..."
@@ -185,7 +177,7 @@ erDiagram
     INGREDIENTS {
         int id PK "Khóa chính tự tăng"
         int group_id FK "Khóa ngoại trỏ về INGREDIENT_GROUPS(id) ON DELETE SET NULL (Nullable, Index)"
-        int weather_season_id FK "Khóa ngoại trỏ về SEASONS(id) ON DELETE SET NULL (1..4 mùa, 5=Quanh năm)"
+        int weather_season_id FK "Khóa ngoại trỏ về SEASONS(id) ON DELETE SET NULL (1..4 mùa, 5=Quanh năm, Nullable, Index)"
         string name UK "Tên nguyên liệu duy nhất (Unique, Index)"
         string description "Mô tả nguyên liệu (Nullable)"
         string allergen_group "Nhóm dị ứng thực phẩm (Nullable, Index)"
@@ -201,40 +193,55 @@ erDiagram
         timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
 
-    USERS ||--o{ FAVOURITE_DISHES : "favourites (1-N, cascade delete)"
-    USERS ||--o{ FAVOURITE_RESTAURANTS : "favourites (1-N, cascade delete)"
-    RESTAURANTS ||--o{ FAVOURITE_RESTAURANTS : "favourited by (1-N, cascade delete)"
-    USERS ||--o{ REVIEWS : "writes (1-N, cascade delete)"
-    RESTAURANTS ||--o{ REVIEWS : "reviewed by (1-N, cascade delete)"
-    RESTAURANTS ||--o{ RESTAURANT_REPORTS : "reported by (1-N, cascade delete)"
-    USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
-    ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
-    USERS ||--o{ OPINION : "opinions & scores (1-N, cascade delete)"
-    CATEGORIES ||--o{ OPINION : "rated by (1-N, cascade delete)"
     OPINION {
         int id PK "Khóa chính tự tăng"
         int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
         int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE CASCADE (Index)"
         boolean hide "Trạng thái ẩn danh mục (true: ẩn, false: hiển thị)"
-        int score "Điểm quan tâm tích lũy (0..100, +1 khi ấn món)"
+        int score "Điểm quan tâm tích lũy (>= 0, onboarding=100, +1 khi ấn món)"
         timestamp created_at "Thời điểm tạo (UTC)"
         timestamp updated_at "Thời điểm cập nhật (UTC)"
     }
+
     FAVOURITE_DISHES {
         int id PK "Khóa chính tự tăng"
-        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE"
-        int dish_id FK "Khóa ngoại trỏ về DISHES(id) ON DELETE CASCADE"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
+        int dish_id FK "Khóa ngoại trỏ về DISHES(id) ON DELETE CASCADE (Index)"
         timestamp created_at "Thời điểm yêu thích món (UTC)"
     }
-    NOTIFICATIONS {
+
+    FAVOURITE_RESTAURANTS {
         int id PK "Khóa chính tự tăng"
-        string title "Tiêu đề thông báo"
-        string message "Nội dung thông báo"
-        boolean is_active "Trạng thái kích hoạt (Default: true)"
-        timestamp created_at "Thời điểm tạo thông báo (UTC, Index)"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
+        timestamp created_at "Thời điểm yêu thích quán (UTC)"
     }
 
-    RESTAURANTS ||--o{ PRECOMPUTED_HUB_RESTAURANTS : "located near hub (1-N, cascade delete)"
+    REVIEWS {
+        int id PK "Khóa chính tự tăng"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
+        int rating "Điểm đánh giá 1-5 sao"
+        string comment "Nội dung bình luận (Nullable)"
+        timestamp created_at "Thời điểm tạo đánh giá (UTC)"
+        timestamp updated_at "Thời điểm cập nhật đánh giá (UTC)"
+    }
+
+    RESTAURANT_REPORTS {
+        int id PK "Khóa chính tự tăng"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE SET NULL (Nullable, Index)"
+        string user_name "Tên người gửi báo cáo (Nullable)"
+        string device_id "Định danh thiết bị gửi báo cáo (Nullable)"
+        string client_ip "Địa chỉ IP gửi báo cáo (Nullable)"
+        string report_type "Loại báo cáo: CLOSED (Default: CLOSED)"
+        string note "Ghi chú chi tiết (Nullable)"
+        string status "Trạng thái duyệt: PENDING, APPROVED, REJECTED"
+        timestamp created_at "Thời điểm tạo báo cáo (UTC)"
+        timestamp resolved_at "Thời điểm xử lý (Nullable)"
+        int resolved_by FK "Khóa ngoại trỏ về ADMINS(id) ON DELETE SET NULL (Nullable, Index)"
+    }
+
     PRECOMPUTED_HUB_RESTAURANTS {
         int id PK "Khóa chính tự tăng"
         string hub_code "Mã trung tâm: HVNN, OCEAN_PARK_1 (Index)"
@@ -250,36 +257,12 @@ erDiagram
         timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
 
-    FAVOURITE_RESTAURANTS {
+    NOTIFICATIONS {
         int id PK "Khóa chính tự tăng"
-        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE"
-        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
-        timestamp created_at "Thời điểm yêu thích quán (UTC)"
-    }
-
-    REVIEWS {
-        int id PK "Khóa chính tự tăng"
-        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE"
-        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
-        int rating "Điểm đánh giá 1-5 sao"
-        string comment "Nội dung bình luận (Nullable)"
-        timestamp created_at "Thời điểm tạo đánh giá (UTC)"
-        timestamp updated_at "Thời điểm cập nhật đánh giá (UTC)"
-    }
-
-    RESTAURANT_REPORTS {
-        int id PK "Khóa chính tự tăng"
-        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
-        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE SET NULL (Nullable)"
-        string user_name "Tên người gửi báo cáo (Nullable)"
-        string device_id "Định danh thiết bị gửi báo cáo (Nullable)"
-        string client_ip "Địa chỉ IP gửi báo cáo (Nullable)"
-        string report_type "Loại báo cáo: CLOSED..."
-        string note "Ghi chú chi tiết (Nullable)"
-        string status "Trạng thái duyệt: PENDING, APPROVED, REJECTED"
-        timestamp created_at "Thời điểm tạo báo cáo (UTC)"
-        timestamp resolved_at "Thời điểm xử lý (Nullable)"
-        int resolved_by FK "Khóa ngoại trỏ về ADMINS(id) ON DELETE SET NULL (Nullable)"
+        string title "Tiêu đề thông báo"
+        string message "Nội dung thông báo"
+        boolean is_active "Trạng thái kích hoạt (Default: true)"
+        timestamp created_at "Thời điểm tạo thông báo (UTC, Index)"
     }
 
     CONTEXT_RULES {
@@ -302,6 +285,26 @@ erDiagram
         int version "Phiên bản dữ liệu seed hiện tại"
         timestamp applied_at "Thời điểm áp dụng gần nhất (UTC)"
     }
+
+    RESTAURANTS ||--o{ DISHES : "offers (1-N, cascade delete)"
+    CATEGORIES |o--o{ DISHES : "categorizes (1-N, set null)"
+    DISHES ||--o{ DISH_INGREDIENTS : "contains (1-N, cascade delete)"
+    INGREDIENTS ||--o{ DISH_INGREDIENTS : "used in (1-N, cascade delete)"
+    INGREDIENT_GROUPS |o--o{ INGREDIENTS : "categorizes (1-N, set null)"
+    SEASONS |o--o{ INGREDIENTS : "seasonal suitability (1-N, set null)"
+    SEASONS |o--o{ WEATHER : "categorizes (1-N, set null)"
+    USERS ||--o{ OPINION : "opinions & scores (1-N, cascade delete)"
+    CATEGORIES ||--o{ OPINION : "rated by (1-N, cascade delete)"
+    USERS ||--o{ FAVOURITE_DISHES : "favourites (1-N, cascade delete)"
+    DISHES ||--o{ FAVOURITE_DISHES : "referenced by (1-N, cascade delete)"
+    USERS ||--o{ FAVOURITE_RESTAURANTS : "favourites (1-N, cascade delete)"
+    RESTAURANTS ||--o{ FAVOURITE_RESTAURANTS : "favourited by (1-N, cascade delete)"
+    USERS ||--o{ REVIEWS : "writes (1-N, cascade delete)"
+    RESTAURANTS ||--o{ REVIEWS : "reviewed by (1-N, cascade delete)"
+    RESTAURANTS ||--o{ RESTAURANT_REPORTS : "reported by (1-N, cascade delete)"
+    USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
+    ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
+    RESTAURANTS ||--o{ PRECOMPUTED_HUB_RESTAURANTS : "located near hub (1-N, cascade delete)"
 ```
 </details>
 
@@ -352,7 +355,6 @@ Model ORM: `server/app/models/admin.py`.
 | `full_name` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Họ tên admin |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái tài khoản |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo tài khoản |
-| `role_level` | `INTEGER` | `NOT NULL`, Default: `1` | Cấp độ quyền hạn (1: SuperAdmin) |
 
 ---
 
@@ -368,17 +370,24 @@ Model ORM: `server/app/models/restaurant.py`.
 | `longitude` | `DOUBLE PRECISION` | `NOT NULL`, `CHECK (longitude BETWEEN -180.0 AND 180.0)` | Kinh độ địa lý WGS84 |
 | `phone` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Số điện thoại quán ăn |
 | `description` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Giới thiệu quán ăn |
+| `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | URL ảnh đại diện quán ăn độc bản |
+| `open_time` | `TIME` | `NULLABLE`, Default: `NULL` | Giờ mở cửa (HH:MM) |
+| `close_time` | `TIME` | `NULLABLE`, Default: `NULL` | Giờ đóng cửa (HH:MM) |
 | `service_licenses` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Danh sách giấy phép dịch vụ (ATTP, PCCC, GPKD...) |
-| `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái mở/đóng cửa |
 | `is_sponsor` | `BOOLEAN` | `NOT NULL`, Default: `FALSE`, `INDEX` | Đánh dấu quán là nhà tài trợ (ưu tiên hiển thị) |
-| `rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (rating IS NULL OR (rating >= 0.0 AND rating <= 5.0))` | Điểm đánh giá chất lượng quán ăn (0.0 - 5.0, NULL nếu chưa có) |
-| `admin_rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0))` | Điểm đánh giá thẩm định của Quản trị viên (0.0 - 5.0, NULL nếu chưa có) |
+| `rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (0.0..5.0)` | Điểm đánh giá chất lượng quán ăn |
+| `admin_rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL`, `CHECK (0.0..5.0)` | Điểm đánh giá thẩm định của Quản trị viên |
+| `seed_rating` | `DOUBLE PRECISION` | `NULLABLE`, Default: `NULL` | Điểm khởi tạo seed bất biến |
 | `maps_url` | `TEXT` | `NULLABLE`, Default: `NULL` | Đường dẫn Google Maps của quán ăn |
 | `coords_source` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Nguồn dữ liệu tọa độ (place, etc.) |
-| `reviews_count` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (reviews_count >= 0)` | Số lượng lượt đánh giá trên Google Maps |
+| `reviews_count` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (reviews_count >= 0)` | Số lượng lượt đánh giá |
+| `seed_reviews_count` | `INTEGER` | `NOT NULL`, Default: `0` | Số lượt đánh giá khởi tạo seed |
+| `closure_reports_count` | `INTEGER` | `NOT NULL`, Default: `0` | Số báo cáo đóng cửa đang chờ xử lý |
+| `is_closure_highlighted` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Đánh dấu nổi bật cảnh báo đóng cửa |
 | `is_open` | `BOOLEAN` | `NULLABLE`, Default: `NULL` | Trạng thái mở cửa hiện thời từ crawler |
 | `open_status` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Mô tả trạng thái mở cửa (open / closed) |
-| `open_status_raw` | `TEXT` | `NULLABLE`, Default: `NULL` | Chuỗi trạng thái mở cửa gốc (vd: "Đang mở cửa · Đóng cửa vào 23:00") |
+| `open_status_raw` | `TEXT` | `NULLABLE`, Default: `NULL` | Chuỗi trạng thái mở cửa gốc |
+| `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái hoạt động |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Ngày tạo quán |
 | `location` | `GEOGRAPHY(POINT, 4326)` | `GENERATED ALWAYS AS (...) STORED`, `SPATIAL INDEX` | Tọa độ PostGIS phục vụ tìm quán lân cận |
 
@@ -394,6 +403,7 @@ Quan hệ: Danh mục toàn cục dùng chung hệ thống (Master Catalog). Mó
 | `name` | `VARCHAR(100)` | `NOT NULL`, `UNIQUE(lower(name))` | Tên nhóm danh mục toàn hệ thống (vd: "Cơm đĩa", "Khai vị", "Đồ uống") |
 | `description` | `VARCHAR(500)` | `NULLABLE`, Default: `NULL` | Mô tả nhóm món |
 | `display_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự hiển thị menu |
+| `weather_labels` | `INTEGER[]` | `NOT NULL`, Default: `'{}'::integer[]`, `GIN INDEX` | Mảng mã nhãn thời tiết số nguyên `0..14` |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái hiển thị danh mục |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo danh mục (UTC) |
 
@@ -415,10 +425,13 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 | `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Đường dẫn ảnh minh họa món ăn |
 | `category` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL`, `INDEX` | Tên nhóm món dạng chuỗi (dự phòng tương thích ngược) |
 | `spicy_level` | `SMALLINT` / `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (spicy_level BETWEEN 0 AND 3)` | Mức độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay |
+| `tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'` | Mảng nhãn đặc tính món ăn (CARS context_rules) |
 | `dietary_tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng chế độ ăn (vd: `['vegetarian', 'vegan', 'halal', 'keto']`) |
 | `meal_types` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng loại bữa ăn (vd: `['breakfast', 'lunch', 'dinner', 'snack', 'all_day']`) |
 | `allergens` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng thành phần gây dị ứng thực phẩm (vd: `['peanut', 'seafood', 'dairy']`) |
 | `ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu món ăn (vd: `['Thịt bò', 'Bánh phở', 'Hành lá']`) |
+| `main_ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu chính của món |
+| `sub_ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu phụ của món |
 | `is_available` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái món (còn món / tạm hết món) |
 | `best_seller` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Đánh dấu món bán chạy / chủ lực của quán (partial index `ix_dishes_restaurant_best_seller`) |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo món (UTC) |
@@ -479,6 +492,7 @@ Bảng độc lập lưu trữ 96,000 bản ghi điều kiện thời tiết ph�
 | `condition` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Tình trạng khí hậu (SUNNY, CLOUDY, RAIN...) |
 | `icon` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Tên biểu tượng thời tiết (sunny.svg...) |
 | `season` | `VARCHAR(50)` | `NULLABLE`, `INDEX` | Mùa trong năm (`spring`, `summer`, `autumn`, `winter`) |
+| `label` | `INTEGER` | `NULLABLE`, `INDEX` | Mã nhãn ngữ cảnh thời tiết tổng hợp (`0..14`) |
 | `sort_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự sắp xếp hiển thị |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo (UTC) |
@@ -500,35 +514,19 @@ Quan hệ:
 
 ---
 
-### 3.9. Bảng `weather_categories` (Liên kết Thời tiết - Nhóm danh mục món ăn N-N)
-Model ORM: `server/app/models/weather_category.py`.
-Quan hệ: Trên sơ đồ ERD, quan hệ được thể hiện trực quan gồm `weather ||--o{ weather_categories` (1-N) và `weather ||--o{ categories` (1-N gợi ý danh mục món ăn). Ở tầng CSDL vật lý, bảng trung gian `weather_categories` lưu trữ các cặp khóa ngoại `weather_id` và `category_id` kèm `ON DELETE CASCADE`.
-
-| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
-| :--- | :--- | :--- | :--- |
-| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính bản ghi liên kết |
-| `weather_id` | `INTEGER` | `NOT NULL`, `FK(weather.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về `weather.id`. Khi trạng thái thời tiết bị xóa, liên kết tự động bị xóa theo. |
-| `category_id` | `INTEGER` | `NOT NULL`, `FK(categories.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về `categories.id`. Khi danh mục bị xóa, liên kết tự động bị xóa theo. |
-| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm thiết lập liên kết (UTC) |
-
-- **Ràng buộc duy nhất:** `UNIQUE (weather_id, category_id)` ngăn ngừa trùng lặp liên kết.
-
-
----
-
-### 3.10. Bảng `seasons` (4 Mùa chuẩn hóa Xuân - Hạ - Thu - Đông)
+### 3.9. Bảng `seasons` (5 Mùa chuẩn hóa: Xuân - Hạ - Thu - Đông - Quanh năm)
 Model ORM: `server/app/models/season.py`.
-Bảng chuẩn hóa 4 mùa cố định (1..4) làm nguồn sự thật (Single Source of Truth) phân loại thời tiết cho 96,000 bản ghi:
+Bảng chuẩn hóa 5 mùa cố định (`1..5`) làm nguồn sự thật (Single Source of Truth) phân loại thời tiết (`weather`) và mùa nguyên liệu (`ingredients`):
 
 | Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
 | :--- | :--- | :--- | :--- |
-| `id` | `INTEGER` | `PRIMARY KEY`, CHECK `[1..4]` | Khóa chính cố định 4 mùa (1: Xuân, 2: Hạ, 3: Thu, 4: Đông) |
-| `code` | `VARCHAR(20)` | `NOT NULL`, `UNIQUE`, `INDEX` | Mã định danh duy nhất (`spring`, `summer`, `autumn`, `winter`) |
-| `name` | `VARCHAR(50)` | `NOT NULL` | Tên hiển thị tiếng Việt (`Xuân`, `Hạ`, `Thu`, `Đông`) |
+| `id` | `INTEGER` | `PRIMARY KEY`, CHECK `[1..5]` | Khóa chính cố định 5 mùa (1: Xuân, 2: Hạ, 3: Thu, 4: Đông, 5: Quanh năm) |
+| `code` | `VARCHAR(20)` | `NOT NULL`, `UNIQUE`, `INDEX` | Mã định danh duy nhất (`spring`, `summer`, `autumn`, `winter`, `all_year`) |
+| `name` | `VARCHAR(50)` | `NOT NULL` | Tên hiển thị tiếng Việt (`Xuân`, `Hạ`, `Thu`, `Đông`, `Quanh năm`) |
 | `description` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Mô tả đặc trưng khí hậu của mùa |
-| `start_date` | `VARCHAR(5)` | `NULLABLE`, CHECK `MM-DD` | Ngày bắt đầu chu kỳ mùa lặp hàng năm (02-01, 05-01, 09-01, 12-01) |
-| `end_date` | `VARCHAR(5)` | `NULLABLE`, CHECK `MM-DD` | Ngày kết thúc chu kỳ mùa lặp hàng năm (04-30, 08-31, 11-30, 01-31) |
-| `sort_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự sắp xếp hiển thị (1..4) |
+| `start_date` | `VARCHAR(5)` | `NULLABLE`, CHECK `MM-DD` | Ngày bắt đầu chu kỳ mùa lặp hàng năm (`NULL` với `all_year`) |
+| `end_date` | `VARCHAR(5)` | `NULLABLE`, CHECK `MM-DD` | Ngày kết thúc chu kỳ mùa lặp hàng năm (`NULL` với `all_year`) |
+| `sort_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự sắp xếp hiển thị (`1..5`) |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo bản ghi (UTC) |
 
@@ -564,6 +562,7 @@ Bảng danh mục nguyên liệu thực phẩm toàn cục (hơn 190 nguyên li�
 | `name` | `VARCHAR(100)` | `NOT NULL`, `UNIQUE`, `INDEX` | Tên nguyên liệu thực phẩm duy nhất |
 | `description` | `TEXT` | `NULLABLE`, Default: `NULL` | Mô tả, ghi chú dinh dưỡng hoặc nguồn gốc |
 | `group_id` | `INTEGER` | `NULLABLE`, `FK(ingredient_groups.id ON DELETE SET NULL)`, `INDEX` | Khóa ngoại trỏ về `ingredient_groups.id`. Khi nhóm bị xóa, nguyên liệu chuyển về NULL. |
+| `weather_season_id` | `INTEGER` | `NULLABLE`, `FK(seasons.id ON DELETE SET NULL)`, `CHECK (1..5)`, `INDEX` | Khóa ngoại trỏ về `seasons.id` (`1..4` mùa, `5=Quanh năm`) |
 | `allergen_group` | `VARCHAR(100)` | `NULLABLE`, `INDEX` | Nhóm dị ứng thực phẩm (Hải sản, Sữa bò, Đậu phộng, Trứng, Gluten...) |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo bản ghi (UTC) |
@@ -583,6 +582,7 @@ Bảng trung gian (Junction Table) giải quyết quan hệ Nhiều-Nhiều (M:N
 | `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính bản ghi liên kết |
 | `dish_id` | `INTEGER` | `NOT NULL`, `FK(dishes.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về `dishes.id`. Khi xóa món ăn, liên kết tự động bị xóa theo. |
 | `ingredient_id` | `INTEGER` | `NOT NULL`, `FK(ingredients.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về `ingredients.id`. Khi xóa nguyên liệu, liên kết tự động bị xóa theo. |
+| `is_main` | `BOOLEAN` | `NOT NULL`, Default: `FALSE`, `INDEX` | Đánh dấu nguyên liệu chính (`true`) hay phụ (`false`) của món |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo liên kết (UTC) |
 
 - **Ràng buộc duy nhất:** `uq_dish_ingredient`: `UNIQUE (dish_id, ingredient_id)` đảm bảo mỗi món ăn chỉ chứa 1 nguyên liệu cụ thể một lần duy nhất.
@@ -612,31 +612,137 @@ Bảng lưu trữ danh sách các quán ăn có cự ly đi bộ thực tế $\l
 
 ---
 
+### 3.15. Bảng `favourite_restaurants` (Quán ăn yêu thích của User)
+Model ORM: `server/app/models/favourite_restaurant.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Người dùng yêu thích quán |
+| `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn được yêu thích |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm yêu thích (UTC) |
+
+- **Ràng buộc duy nhất:** `uq_user_favourite_restaurant`: `UNIQUE (user_id, restaurant_id)`.
+
+---
+
+### 3.16. Bảng `reviews` (Đánh giá & Bình luận Quán ăn)
+Model ORM: `server/app/models/review.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Người dùng viết đánh giá |
+| `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn được đánh giá |
+| `rating` | `INTEGER` | `NOT NULL`, `CHECK (rating BETWEEN 1 AND 5)` | Điểm đánh giá `1..5` sao |
+| `comment` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Nội dung bình luận |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo đánh giá (UTC) |
+| `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm cập nhật (UTC) |
+
+- **Ràng buộc duy nhất:** `uq_review_user_restaurant`: `UNIQUE (user_id, restaurant_id)`.
+
+---
+
+### 3.17. Bảng `restaurant_reports` (Báo cáo Quán ăn đóng cửa / sai thông tin)
+Model ORM: `server/app/models/restaurant_report.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn bị báo cáo |
+| `user_id` | `INTEGER` | `NULLABLE`, `FK(users.id ON DELETE SET NULL)`, `INDEX` | Người dùng gửi báo cáo (nếu đăng nhập) |
+| `user_name` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Tên người gửi báo cáo |
+| `device_id` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Định danh thiết bị |
+| `client_ip` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Địa chỉ IP gửi báo cáo |
+| `report_type` | `VARCHAR(50)` | `NOT NULL`, Default: `'CLOSED'` | Loại báo cáo |
+| `note` | `TEXT` | `NULLABLE`, Default: `NULL` | Ghi chú chi tiết |
+| `status` | `VARCHAR(20)` | `NOT NULL`, Default: `'PENDING'` | Trạng thái duyệt (`PENDING`, `APPROVED`, `REJECTED`) |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo báo cáo (UTC) |
+| `resolved_at` | `TIMESTAMP WITH TIME ZONE` | `NULLABLE`, Default: `NULL` | Thời điểm xử lý |
+| `resolved_by` | `INTEGER` | `NULLABLE`, `FK(admins.id ON DELETE SET NULL)`, `INDEX` | Admin xử lý báo cáo |
+
+---
+
+### 3.18. Bảng `notifications` (Thông báo Hệ thống)
+Model ORM: `server/app/models/notification.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `title` | `VARCHAR(200)` | `NOT NULL` | Tiêu đề thông báo |
+| `message` | `TEXT` | `NOT NULL` | Nội dung thông báo |
+| `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()`, `INDEX` | Thời điểm tạo thông báo (UTC) |
+
+---
+
+### 3.19. Bảng `context_rules` (Ma trận Luật Ngữ cảnh CARS)
+Model ORM: `server/app/models/context_rule.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `rule_code` | `VARCHAR(100)` | `NOT NULL`, `UNIQUE`, `INDEX` | Mã định danh luật ngữ cảnh |
+| `rule_name` | `VARCHAR(255)` | `NOT NULL` | Tên luật ngữ cảnh |
+| `weather_condition` | `VARCHAR(100)` | `NOT NULL` | Điều kiện thời tiết áp dụng |
+| `min_temp` | `DOUBLE PRECISION` | `NOT NULL` | Nhiệt độ tối thiểu (°C) |
+| `max_temp` | `DOUBLE PRECISION` | `NOT NULL` | Nhiệt độ tối đa (°C) |
+| `meal_period` | `VARCHAR(100)` | `NOT NULL` | Khung giờ / Buổi ăn |
+| `suggested_tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'::text[]`, `GIN INDEX` | Mảng từ khóa `tags` gợi ý |
+| `suggested_categories` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Nhóm danh mục gợi ý kèm theo |
+| `user_intent` | `TEXT` | `NULLABLE`, Default: `NULL` | Ý đồ & tâm lý người dùng |
+| `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Cờ kích hoạt luật |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo (UTC) |
+
+---
+
+### 3.20. Bảng `seed_meta` (Theo dõi Phiên bản Seed Dữ liệu)
+Model ORM: `server/app/models/seed_meta.py`.
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `key` | `VARCHAR(100)` | `PRIMARY KEY` | Khóa định danh tác vụ seed |
+| `version` | `INTEGER` | `NOT NULL` | Phiên bản dữ liệu seed hiện tại |
+| `applied_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm áp dụng gần nhất (UTC) |
+
+---
+
 ## 4. Các Ràng buộc & Chỉ mục (Indexes & Constraints)
 
 1. **Ràng buộc kiểm tra hợp lệ tọa độ (Check Constraints):**
    - `ck_restaurant_latitude`: `latitude >= -90.0 AND latitude <= 90.0`
    - `ck_restaurant_longitude`: `longitude >= -180.0 AND longitude <= 180.0`
-2. **Ràng buộc kiểm tra giá món ăn & bữa ăn:**
+2. **Ràng buộc kiểm tra giá món ăn, độ cay & calo:**
    - `ck_dish_price`: `price >= 0` (đơn giá món ăn không được phép âm).
-   - `ck_dishes_meal_type`: `meal_type IN ('breakfast', 'lunch', 'dinner', 'snack', 'all_day')`.
-3. **Khóa ngoại và hành vi Cascade (Foreign Key):**
-   - `categories.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+   - `ck_dishes_spicy_level`: `spicy_level >= 0 AND spicy_level <= 3`.
+   - `ck_dishes_calories_non_negative`: `calories IS NULL OR calories >= 0`.
+3. **Khóa ngoại và hành vi Cascade (19 Foreign Keys):**
    - `dishes.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
    - `dishes.category_id` trỏ đến `categories.id` với `ON DELETE SET NULL`.
-   - `favourite_dishes.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
-   - `favourite_dishes.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
-   - `opinion.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
-   - `opinion.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
-   - `weather_categories.weather_id` trỏ đến `weather.id` với `ON DELETE CASCADE`.
-   - `weather_categories.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
-   - `ingredients.group_id` trỏ đến `ingredient_groups.id` với `ON DELETE SET NULL`.
    - `dish_ingredients.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
    - `dish_ingredients.ingredient_id` trỏ đến `ingredients.id` với `ON DELETE CASCADE`.
-4. **Ràng buộc duy nhất (Unique Constraint):**
-   - `uq_restaurant_category_name`: `UNIQUE (restaurant_id, name)` đảm bảo mỗi quán không bị trùng tên danh mục.
+   - `ingredients.group_id` trỏ đến `ingredient_groups.id` với `ON DELETE SET NULL`.
+   - `ingredients.weather_season_id` trỏ đến `seasons.id` với `ON DELETE SET NULL`.
+   - `weather.season_id` trỏ đến `seasons.id` với `ON DELETE SET NULL`.
+   - `opinion.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `opinion.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
+   - `favourite_dishes.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `favourite_dishes.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
+   - `favourite_restaurants.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `favourite_restaurants.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+   - `reviews.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `reviews.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+   - `restaurant_reports.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+   - `restaurant_reports.user_id` trỏ đến `users.id` với `ON DELETE SET NULL`.
+   - `restaurant_reports.resolved_by` trỏ đến `admins.id` với `ON DELETE SET NULL`.
+   - `precomputed_hub_restaurants.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+4. **Ràng buộc duy nhất (Unique Constraints):**
+   - `uq_opinion_user_cat`: `UNIQUE (user_id, category_id)`.
    - `uq_user_favourite_dish`: `UNIQUE (user_id, dish_id)` đảm bảo mỗi người dùng chỉ yêu thích một món ăn 1 lần (Idempotent).
-   - `uq_weather_category`: `UNIQUE (weather_id, category_id)` đảm bảo liên kết giữa thời tiết và danh mục là duy nhất (Idempotent).
+   - `uq_user_favourite_restaurant`: `UNIQUE (user_id, restaurant_id)`.
+   - `uq_review_user_restaurant`: `UNIQUE (user_id, restaurant_id)`.
+   - `uq_dish_ingredient`: `UNIQUE (dish_id, ingredient_id)`.
+   - `uq_precomputed_hub_restaurant`: `UNIQUE (hub_code, restaurant_id)`.
 
 5. **Chỉ mục tổng hợp & không gian:**
    - `ix_restaurants_lat_lon` trên `(latitude, longitude)`.
