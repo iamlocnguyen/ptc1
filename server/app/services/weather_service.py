@@ -303,16 +303,6 @@ class WeatherService:
         return total_inserted
 
     @staticmethod
-    def seed_4000_weather_patterns(db: Session, force: bool = False) -> int:
-        """Chuyển tiếp tới seed_weather_patterns để tương thích ngược 100%."""
-        return WeatherService.seed_weather_patterns(db, force=force)
-
-    @staticmethod
-    def seed_400_weather_patterns(db: Session, force: bool = False) -> int:
-        """(Deprecated) Chuyển tiếp tới seed_weather_patterns để tương thích ngược."""
-        return WeatherService.seed_weather_patterns(db, force=force)
-
-    @staticmethod
     def get_all_weathers(
         db: Session,
         active_only: bool = True,
@@ -344,20 +334,6 @@ class WeatherService:
                 detail=f"Không tìm thấy trạng thái thời tiết với ID {weather_id}.",
             )
         return w
-
-    @staticmethod
-    def get_weather_by_code(db: Session, code: str) -> Optional[Weather]:
-        """Lấy trạng thái thời tiết theo mã định danh (SPRING_PATTERN_0001_H00...)."""
-        clean_code = code.strip().upper()
-        stmt = select(Weather).where(Weather.code == clean_code)
-        res = db.scalar(stmt)
-        if not res:
-            stmt = select(Weather).where(Weather.code == code.strip().lower())
-            res = db.scalar(stmt)
-        if not res:
-            stmt = select(Weather).where(Weather.pattern_code == clean_code).limit(1)
-            res = db.scalar(stmt)
-        return res
 
     @staticmethod
     def create_weather(db: Session, data: WeatherCreate) -> Weather:

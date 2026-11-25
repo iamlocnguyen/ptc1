@@ -37,10 +37,6 @@ class MapService:
         self.foot_router_url = (foot_router_url or "https://routing.openstreetmap.de/routed-foot/route/v1/driving").rstrip("/")
         self.route_cache = FIFOTtlCache(maxsize=1000, ttl_seconds=300.0)
 
-    def set_client(self, client: Optional[httpx.AsyncClient]) -> None:
-        """Cập nhật httpx client dùng chung (từ FastAPI lifespan hoặc fixture test)."""
-        self._client = client
-
     def set_route_client(self, client: Optional[httpx.AsyncClient]) -> None:
         """Cập nhật httpx client dùng riêng cho dịch vụ tìm đường đi bộ."""
         self._route_client = client

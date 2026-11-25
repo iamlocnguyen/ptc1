@@ -282,6 +282,21 @@ erDiagram
         int resolved_by FK "Khóa ngoại trỏ về ADMINS(id) ON DELETE SET NULL (Nullable)"
     }
 
+    CONTEXT_RULES {
+        int id PK "Khóa chính tự tăng"
+        string rule_code UK "Mã luật ngữ cảnh duy nhất (Unique, Index)"
+        string rule_name "Tên mô tả luật ngữ cảnh"
+        string weather_condition "Điều kiện thời tiết áp dụng"
+        float min_temp "Nhiệt độ tối thiểu (độ C)"
+        float max_temp "Nhiệt độ tối đa (độ C)"
+        string meal_period "Buổi ăn trong ngày"
+        string suggested_tags "Mảng từ khóa tags gợi ý ARRAY(Text)"
+        string suggested_categories "Danh mục món gợi ý (Nullable)"
+        string user_intent "Ý định người dùng tương ứng (Nullable)"
+        boolean is_active "Trạng thái kích hoạt (Default: true)"
+        timestamp created_at "Thời điểm tạo luật (UTC)"
+    }
+
     SEED_META {
         string key PK "Khóa định danh tác vụ seed"
         int version "Phiên bản dữ liệu seed hiện tại"

@@ -146,7 +146,7 @@ const LinearGradient kAuthCtaGradient = LinearGradient(
 );
 final List<BoxShadow> kAuthCtaShadow = [
   BoxShadow(
-    color: Color(0xFF111816).withValues(alpha: 0.16),
+    color: const Color(0xFF111816).withValues(alpha: 0.16),
     blurRadius: 14,
     offset: const Offset(0, 4),
   ),

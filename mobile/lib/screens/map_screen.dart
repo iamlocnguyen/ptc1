@@ -14,7 +14,6 @@ import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/report_restaurant_dialog.dart';
 import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
@@ -635,79 +634,6 @@ class _MapScreenState extends State<MapScreen> {
         });
       }
     }
-  }
-
-
-  // Tạm giữ lại để khôi phục khi mở rộng lại sheet chi tiết quán.
-  // ignore: unused_element
-  Future<void> _toggleSaveRestaurant(Restaurant restaurant) async {
-    if (widget.currentUser == null) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              const Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr('login_required'),
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            tr('login_required_desc'),
-            style: GoogleFonts.nunito(fontSize: 14, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('maybe_later'), style: GoogleFonts.nunito(color: Colors.grey)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: kPrimaryGreen,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                widget.onRequireLogin();
-              },
-              child: Text(tr('btn_login_now'), style: GoogleFonts.nunito(fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
-      widget.currentUser!.id,
-      restaurant,
-      api: widget.api,
-    );
-    if (!mounted) return;
-    setState(() {
-      if (isAdded) {
-        _savedRestaurantIds.add(restaurant.id);
-      } else {
-        _savedRestaurantIds.remove(restaurant.id);
-      }
-    });
-
-    final msg = isAdded ? tr('saved_restaurant_fav') : tr('removed_place_fav');
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          duration: const Duration(seconds: 1),
-        ),
-      );
   }
 
 
@@ -1555,19 +1481,6 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
-
-
-  // Tạm giữ lại để khôi phục khi mở rộng lại sheet chi tiết quán.
-  // ignore: unused_element
-  void _showReportClosureDialog(Restaurant r) {
-    showReportRestaurantDialog(
-      context: context,
-      restaurant: r,
-      api: widget.api,
-      currentUser: widget.currentUser,
-    );
-  }
-
 
 
   // ============================================================================
@@ -2851,163 +2764,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-
-  // Tạm giữ lại để khôi phục khi mở rộng lại sheet chi tiết quán.
-  // ignore: unused_element
-  Widget _buildNearbyRestaurantsSection() {
-    final center = _userLocation ?? _currentCenter;
-    final all = _nearbyRestaurants.where((r) {
-      final d = _calculateDistanceKm(center.latitude, center.longitude, r.latitude, r.longitude);
-      return d <= _radiusKm + 0.05;
-    }).toList();
-    final others = all.where((r) => r.id != _selectedRestaurant?.id).toList();
-
-    if (_selectedRestaurant != null) {
-      others.sort((a, b) {
-        final da = _calculateDistanceKm(_selectedRestaurant!.latitude, _selectedRestaurant!.longitude, a.latitude, a.longitude);
-        final db = _calculateDistanceKm(_selectedRestaurant!.latitude, _selectedRestaurant!.longitude, b.latitude, b.longitude);
-        return da.compareTo(db);
-      });
-    }
-
-    final topNearby = others.take(8).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(color: Color(0xFFE2E8F0), height: 1),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            const Icon(Icons.near_me_outlined, size: 18, color: kBtnPrimaryBg),
-            const SizedBox(width: 6),
-            Text(
-              tr('nearby_places_label'),
-              style: GoogleFonts.nunito(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF1E293B),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${topNearby.length}',
-                style: GoogleFonts.nunito(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0369A1),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: topNearby.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final r = topNearby[index];
-            final distKm = _calculateDistanceKm(
-              _selectedRestaurant!.latitude,
-              _selectedRestaurant!.longitude,
-              r.latitude,
-              r.longitude,
-            );
-            final distStr = distKm < 1 ? '${(distKm * 1000).round()}m' : '${distKm.toStringAsFixed(1)}km';
-            final style = getCuisineStyle(r.name, r.description);
-
-            return InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedRestaurant = r;
-                });
-                _mapController.move(LatLng(r.latitude, r.longitude), 16.0);
-                if (_draggableSheetController.isAttached) {
-                  _draggableSheetController.animateTo(
-                    0.28,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOut,
-                  );
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: style.color.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(style.icon, size: 20, color: style.color),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.name,
-                            style: GoogleFonts.nunito(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF1E293B),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              const Icon(Icons.star, size: 13, color: Color(0xFFF59E0B)),
-                              const SizedBox(width: 3),
-                              Text(
-                                r.rating != null && r.rating! > 0 ? r.rating!.toStringAsFixed(1) : '4.5',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF475569),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                trArgs('distance_away_prefix', {'dist': distStr}),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 11.5,
-                                  color: const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, size: 18, color: Color(0xFF94A3B8)),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
 
   Widget _buildSafeImage({
     required double width,
