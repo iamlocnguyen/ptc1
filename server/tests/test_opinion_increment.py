@@ -74,13 +74,13 @@ def test_increment_opinion_happy_path_and_upsert(
     assert rows[0].score == 2
 
 
-def test_increment_opinion_preserves_hide_and_caps_at_100(
+def test_increment_opinion_crosses_100_threshold_and_grows_beyond_100(
     client: TestClient,
     opinion_user: User,
     opinion_category: Category,
     db_session: Session,
 ):
-    """Edge: giữ nguyên hide=True nếu đã tồn tại và chặn trần score tại 100."""
+    """Edge: vượt mốc 99 -> 100 tự động bật hiển thị (hide=False) và cho phép tăng tiếp > 100."""
     existing = Opinion(
         user_id=opinion_user.id,
         category_id=opinion_category.id,
@@ -90,21 +90,71 @@ def test_increment_opinion_preserves_hide_and_caps_at_100(
     db_session.add(existing)
     db_session.commit()
 
+    # 99 -> 100: tự động mở hide=False
     res1 = client.post(
         f"/api/v1/users/{opinion_user.id}/opinions/increment",
         json={"category_id": opinion_category.id, "delta": 1},
     )
     assert res1.status_code == status.HTTP_200_OK
     assert res1.json()["score"] == 100
-    assert res1.json()["hide"] is True
+    assert res1.json()["hide"] is False
 
-    # Vượt trần 100 -> vẫn giữ 100
+    # Tiếp tục cộng +5 -> 105 (không bị kẹt ở 100)
     res2 = client.post(
         f"/api/v1/users/{opinion_user.id}/opinions/increment",
         json={"category_id": opinion_category.id, "delta": 5},
     )
     assert res2.status_code == status.HTTP_200_OK
-    assert res2.json()["score"] == 100
+    assert res2.json()["score"] == 105
+    assert res2.json()["hide"] is False
+
+
+def test_onboarding_favorites_sync_to_opinion_100_and_unselect(
+    opinion_user: User,
+    opinion_category: Category,
+    db_session: Session,
+):
+    """Happy path & Edge: chọn thể loại lúc mới vào -> 100đ, bỏ chọn reset 0đ nếu <=100, giữ >100 nếu đã click."""
+    from server.app.schemas.user_profile import UserProfileUpdate
+    from server.app.services.user_profile_service import UserProfileService
+
+    cat2 = Category(name="Cơm & Xôi Test Opinion", description="Test")
+    db_session.add(cat2)
+    db_session.commit()
+    db_session.refresh(cat2)
+
+    # 1. Chọn 2 thể loại khi onboarding -> cả 2 được 100đ, hide=False
+    UserProfileService.update_profile(
+        db_session,
+        opinion_user.id,
+        UserProfileUpdate(
+            favorite_category_ids=[opinion_category.id, cat2.id],
+            complete_onboarding=True,
+        ),
+    )
+    op1 = db_session.scalar(
+        select(Opinion).where(Opinion.user_id == opinion_user.id, Opinion.category_id == opinion_category.id)
+    )
+    op2 = db_session.scalar(
+        select(Opinion).where(Opinion.user_id == opinion_user.id, Opinion.category_id == cat2.id)
+    )
+    assert op1 is not None and op1.score == 100 and op1.hide is False
+    assert op2 is not None and op2.score == 100 and op2.hide is False
+
+    # 2. Ấn thêm món ở opinion_category -> 101đ
+    op1.score = 101
+    db_session.commit()
+
+    # 3. Bỏ chọn cả 2: cat2 (100đ) reset về 0đ, opinion_category (101đ > 100) giữ nguyên 101đ
+    UserProfileService.update_profile(
+        db_session,
+        opinion_user.id,
+        UserProfileUpdate(favorite_category_ids=[]),
+    )
+    db_session.refresh(op1)
+    db_session.refresh(op2)
+    assert op2.score == 0
+    assert op1.score == 101
 
 
 @pytest.mark.parametrize(

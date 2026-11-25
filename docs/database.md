@@ -435,7 +435,7 @@ Quan hệ: N-N giữa `users` và `categories` (`users ||--o{ opinion`, `categor
 | `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về người dùng sở hữu |
 | `category_id` | `INTEGER` | `NOT NULL`, `FK(categories.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về danh mục món ăn |
 | `hide` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Trạng thái ẩn (true: ẩn, false: hiển thị) |
-| `score` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (0..100)` | Điểm quan tâm tích lũy (+1 mỗi lần người dùng ấn vào món thuộc thể loại này) |
+| `score` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (score >= 0)` | Điểm quan tâm tích lũy (chọn onboarding = `100`, `+1` mỗi lần ấn món; `>= 100` kích hoạt hiển thị ưu tiên) |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo (UTC) |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian cập nhật gần nhất (UTC) |
 
@@ -855,7 +855,7 @@ CREATE TABLE IF NOT EXISTS opinion (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
     hide BOOLEAN NOT NULL DEFAULT FALSE,
-    score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0 AND score <= 100),
+    score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_opinion_user_cat UNIQUE (user_id, category_id)

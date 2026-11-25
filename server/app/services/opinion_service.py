@@ -10,7 +10,9 @@ from server.app.models.category import Category
 from server.app.models.opinion import Opinion
 from server.app.schemas.opinion import OpinionCreate
 
-MAX_OPINION_SCORE = 100
+ONBOARDING_OPINION_SCORE = 100
+SCORE_CEILING = 100_000
+MAX_OPINION_SCORE = SCORE_CEILING
 
 
 class OpinionService:
@@ -108,10 +110,21 @@ class OpinionService:
                 text(
                     """
                     INSERT INTO opinion (user_id, category_id, hide, score, created_at, updated_at)
-                    VALUES (:user_id, :category_id, :hide, LEAST(:max_score, :delta), NOW(), NOW())
+                    VALUES (
+                        :user_id,
+                        :category_id,
+                        CASE WHEN :delta >= :threshold THEN FALSE ELSE :hide END,
+                        LEAST(:max_score, :delta),
+                        NOW(),
+                        NOW()
+                    )
                     ON CONFLICT (user_id, category_id) DO UPDATE
                     SET
                         score = LEAST(:max_score, opinion.score + :delta),
+                        hide = CASE
+                            WHEN opinion.score < :threshold AND (opinion.score + :delta) >= :threshold THEN FALSE
+                            ELSE opinion.hide
+                        END,
                         updated_at = NOW()
                     RETURNING id
                     """
@@ -121,7 +134,8 @@ class OpinionService:
                     "category_id": category_id,
                     "hide": hide,
                     "delta": delta,
-                    "max_score": MAX_OPINION_SCORE,
+                    "threshold": ONBOARDING_OPINION_SCORE,
+                    "max_score": SCORE_CEILING,
                 },
             ).one()
             db.commit()

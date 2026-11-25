@@ -687,22 +687,43 @@ def migrate_option_users_to_opinion(conn) -> None:
                 EXECUTE format('ALTER TABLE public.opinion RENAME CONSTRAINT %I TO uq_opinion_user_cat', existing_uq);
             END IF;
 
+            ALTER TABLE public.opinion
+            DROP CONSTRAINT IF EXISTS ck_opinion_score_range;
+
             IF NOT EXISTS (
                 SELECT 1 FROM pg_constraint con
                 JOIN pg_class rel ON rel.oid = con.conrelid
                 JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
                 WHERE nsp.nspname = 'public'
                   AND rel.relname = 'opinion'
-                  AND con.conname = 'ck_opinion_score_range'
+                  AND con.conname = 'ck_opinion_score_nonneg'
             ) THEN
                 ALTER TABLE public.opinion
-                ADD CONSTRAINT ck_opinion_score_range CHECK (score >= 0 AND score <= 100);
+                ADD CONSTRAINT ck_opinion_score_nonneg CHECK (score >= 0);
             END IF;
         END $$;
     """))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_user_id ON public.opinion (user_id);"))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_category_id ON public.opinion (category_id);"))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_user_hide ON public.opinion (user_id, hide);"))
+
+    # Đồng bộ các favorite_category_ids đã chọn của user trước đây sang bảng opinion (>= 100đ, hide=false)
+    if (
+        conn.execute(text("SELECT to_regclass('public.users') IS NOT NULL")).scalar()
+        and conn.execute(text("SELECT to_regclass('public.categories') IS NOT NULL")).scalar()
+    ):
+        conn.execute(text("""
+            INSERT INTO public.opinion (user_id, category_id, hide, score, created_at, updated_at)
+            SELECT u.id, cid, FALSE, 100, NOW(), NOW()
+            FROM public.users u
+            CROSS JOIN LATERAL unnest(COALESCE(u.favorite_category_ids, '{}'::integer[])) AS cid
+            JOIN public.categories c ON c.id = cid
+            ON CONFLICT (user_id, category_id) DO UPDATE
+            SET
+                score = GREATEST(public.opinion.score, 100),
+                hide = FALSE,
+                updated_at = NOW();
+        """))
 
 
 def migrate_ingredient_season_and_dish_roles(conn) -> None:

@@ -407,6 +407,7 @@ class RecommendationService:
         favourite_dish_ids: Set[int] = set()
         explicit_category_ids: Set[int] = set()
         implicit_category_ids: Set[int] = set()
+        opinion_scores: Dict[int, int] = {}
 
         if user:
             # Thả tim
@@ -416,10 +417,11 @@ class RecommendationService:
             # Explicit Categories từ user.favorite_category_ids
             explicit_category_ids.update(user.favorite_category_ids or [])
 
-            # Categories từ opinion
+            # Categories & điểm quan tâm từ opinion
             opts = db.scalars(select(Opinion).where(Opinion.user_id == user.id)).all()
             for opt in opts:
-                if not opt.hide:
+                opinion_scores[opt.category_id] = max(opinion_scores.get(opt.category_id, 0), opt.score or 0)
+                if not opt.hide or (opt.score or 0) >= 100:
                     explicit_category_ids.add(opt.category_id)
                 else:
                     if opt.category_id not in explicit_category_ids:
@@ -804,8 +806,13 @@ class RecommendationService:
                 # Điểm thưởng cho món bán chạy chủ lực của quán (sau Hard Filters & ngữ cảnh CARS)
                 best_seller_bonus = RecommendationService.BEST_SELLER_BONUS if d.get("best_seller") else 0.0
 
+                # Điểm thưởng opinion khi thể loại đạt mốc hiển thị (>= 100đ)
+                cat_opinion_score = opinion_scores.get(d["category_id"], 0) if d["category_id"] is not None else 0
+                opinion_bonus = RecommendationService.compute_opinion_bonus(cat_opinion_score)
+                d["is_opinion_match"] = cat_opinion_score >= 100
+
                 final_dish_score = clamp(
-                    raw_dish_score * budget_multiplier + season_bonus + best_seller_bonus,
+                    raw_dish_score * budget_multiplier + season_bonus + best_seller_bonus + opinion_bonus,
                     0.0,
                     100.0,
                 )
@@ -824,6 +831,8 @@ class RecommendationService:
                         badges.append(d["context_badge"])
                     if d.get("is_exact_season") and season_name:
                         badges.append(f"Hợp mùa {season_name}")
+                    if d.get("is_opinion_match"):
+                        badges.append("Hợp gu")
                     if d["calories"]:
                         badges.append(f"{d['calories']} kcal")
                     badges.append(f"Cách {r_info['distance_display']}")
@@ -1175,5 +1184,12 @@ class RecommendationService:
         if not main_seasons and category_id is not None and category_id in season_category_ids:
             return 2.0, False
         return 0.0, False
+
+    @staticmethod
+    def compute_opinion_bonus(score: int) -> float:
+        """Tính điểm thưởng ưu tiên hiển thị từ opinion.score: <100 -> 0.0, >=100 -> 3.0..6.0."""
+        if score < 100:
+            return 0.0
+        return 3.0 + 3.0 * (1.0 - math.exp(-(score - 100) / 20.0))
 
 

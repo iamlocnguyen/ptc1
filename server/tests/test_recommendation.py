@@ -258,6 +258,22 @@ def test_seasonal_main_ingredient_bonus_and_edge_cases():
     assert exact_none is False
 
 
+def test_opinion_score_threshold_100_bonus():
+    """Kiểm tra compute_opinion_bonus: < 100đ không thưởng (0.0), >= 100đ kích hoạt (3.0..6.0)."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    assert RecommendationService.compute_opinion_bonus(0) == 0.0
+    assert RecommendationService.compute_opinion_bonus(50) == 0.0
+    assert RecommendationService.compute_opinion_bonus(99) == 0.0
+
+    b100 = RecommendationService.compute_opinion_bonus(100)
+    b105 = RecommendationService.compute_opinion_bonus(105)
+    b120 = RecommendationService.compute_opinion_bonus(120)
+    assert b100 == 3.0
+    assert b100 < b105 < b120 < 6.0
+
+
+
 def test_context_rules_weather_matching_and_seed(db_session):
     """Kiểm tra seed_default_context_rules và get_active_context_tags khớp weather_condition."""
     from server.app.db.init_db import seed_default_context_rules

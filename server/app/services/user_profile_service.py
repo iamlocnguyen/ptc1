@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional, Set
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from server.app.models.user import User
 from server.app.models.category import Category
+from server.app.models.opinion import Opinion
 from server.app.schemas.user_profile import UserProfileUpdate
+from server.app.services.opinion_service import ONBOARDING_OPINION_SCORE
 
 
 # Lớp dịch vụ quản lý hồ sơ thể chất, mục tiêu và sở thích ẩm thực của người dùng
@@ -39,14 +41,20 @@ class UserProfileService:
         # 2. Bóc tách dữ liệu cập nhật, loại bỏ cờ complete_onboarding để xử lý riêng
         update_data = data.model_dump(exclude_unset=True, exclude={"complete_onboarding"})
 
+        old_fav_ids: Set[int] = set(user.favorite_category_ids or [])
+        has_fav_update = (
+            "favorite_category_ids" in update_data
+            and update_data["favorite_category_ids"] is not None
+        )
+
         # 3. Validate và lọc danh sách category IDs nếu được truyền lên
-        if "favorite_category_ids" in update_data and update_data["favorite_category_ids"] is not None:
+        if has_fav_update:
             cat_ids = update_data["favorite_category_ids"]
             if cat_ids:
                 stmt = select(Category.id).where(Category.id.in_(cat_ids))
                 valid_ids = set(db.scalars(stmt).all())
                 # Giữ nguyên thứ tự và loại bỏ trùng lặp / id không hợp lệ
-                filtered_ids = []
+                filtered_ids: List[int] = []
                 seen = set()
                 for cid in cat_ids:
                     if cid in valid_ids and cid not in seen:
@@ -65,11 +73,61 @@ class UserProfileService:
             user.is_onboarded = True
             user.onboarded_at = datetime.now(timezone.utc)
 
-        # 6. Ghi nhận thời gian cập nhật và lưu thay đổi vào cơ sở dữ liệu
+        # 6. Đồng bộ lựa chọn thể loại yêu thích sang bảng opinion (chọn = 100đ, bỏ chọn = 0đ nếu <= 100)
+        if has_fav_update:
+            new_fav_ids = set(update_data["favorite_category_ids"])
+            UserProfileService._sync_favorites_to_opinion(
+                db=db,
+                user_id=user.id,
+                old_ids=old_fav_ids,
+                new_ids=new_fav_ids,
+            )
+
+        # 7. Ghi nhận thời gian cập nhật và lưu thay đổi vào cơ sở dữ liệu
         user.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(user)
         return user
+
+    @staticmethod
+    def _sync_favorites_to_opinion(
+        db: Session,
+        user_id: int,
+        old_ids: Set[int],
+        new_ids: Set[int],
+    ) -> None:
+        """Đồng bộ danh sách thể loại yêu thích sang bảng opinion trong cùng transaction."""
+        for cid in sorted(new_ids):
+            db.execute(
+                text(
+                    """
+                    INSERT INTO opinion (user_id, category_id, hide, score, created_at, updated_at)
+                    VALUES (:user_id, :category_id, FALSE, :base_score, NOW(), NOW())
+                    ON CONFLICT (user_id, category_id) DO UPDATE
+                    SET
+                        score = GREATEST(opinion.score, :base_score),
+                        hide = FALSE,
+                        updated_at = NOW()
+                    """
+                ),
+                {
+                    "user_id": user_id,
+                    "category_id": cid,
+                    "base_score": ONBOARDING_OPINION_SCORE,
+                },
+            )
+
+        removed = sorted(old_ids - new_ids)
+        if removed:
+            db.execute(
+                update(Opinion)
+                .where(
+                    Opinion.user_id == user_id,
+                    Opinion.category_id.in_(removed),
+                    Opinion.score <= ONBOARDING_OPINION_SCORE,
+                )
+                .values(score=0, updated_at=datetime.now(timezone.utc))
+            )
 
     @staticmethod
     def set_avatar_url(db: Session, user_id: int, avatar_url: Optional[str]) -> User:

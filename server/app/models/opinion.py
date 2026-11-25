@@ -26,7 +26,7 @@ class Opinion(Base, table=True):
     __tablename__ = "opinion"
     __table_args__ = (
         UniqueConstraint("user_id", "category_id", name="uq_opinion_user_cat"),
-        CheckConstraint("score >= 0 AND score <= 100", name="ck_opinion_score_range"),
+        CheckConstraint("score >= 0", name="ck_opinion_score_nonneg"),
         Index("ix_opinion_user_hide", "user_id", "hide"),
     )
 
