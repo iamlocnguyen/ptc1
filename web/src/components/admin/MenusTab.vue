@@ -96,13 +96,16 @@ function normalizeText(str: string): string {
     .trim();
 }
 
-// Master list search state (left pane)
+// Master list search & status filter state (left pane)
 const restSearchQuery = ref('');
+const restStatusFilter = ref<'all' | 'on' | 'off'>('all');
 
 const filteredRestaurants = computed(() => {
   const q = normalizeText(restSearchQuery.value);
-  if (!q) return props.restaurants;
   return props.restaurants.filter((r) => {
+    if (restStatusFilter.value === 'on' && !r.is_active) return false;
+    if (restStatusFilter.value === 'off' && r.is_active) return false;
+    if (!q) return true;
     const textTarget = normalizeText(`${r.name} ${r.address || ''}`);
     return textTarget.includes(q);
   });
@@ -479,6 +482,16 @@ async function handleDeleteDishSubmit() {
           />
         </label>
 
+        <select
+          v-model="restStatusFilter"
+          class="master-status-filter"
+          aria-label="Lọc trạng thái quán"
+        >
+          <option value="all">Tất cả trạng thái ({{ props.restaurants.length }})</option>
+          <option value="on">Đang hoạt động</option>
+          <option value="off">Tạm dừng</option>
+        </select>
+
         <div ref="masterListScrollEl" class="master-list-scroll">
           <button
             v-for="r in filteredRestaurants"
@@ -502,6 +515,15 @@ async function handleDeleteDishSubmit() {
             <div class="master-li-info">
               <b>{{ r.name }}</b>
               <small>{{ r.address || 'Chưa cập nhật địa chỉ' }}</small>
+              <div class="item-footer">
+                <span class="status-indicator" :class="r.is_active ? 'active' : 'inactive'">
+                  {{ r.is_active ? 'Hoạt động' : 'Tạm dừng' }}
+                </span>
+                <span v-if="r.dish_count !== undefined" class="item-dishes">
+                  · {{ r.dish_count }} món
+                </span>
+                <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
+              </div>
             </div>
           </button>
 
@@ -524,11 +546,11 @@ async function handleDeleteDishSubmit() {
           <div class="pad detail-header">
             <div class="detail-titles">
               <h3>{{ currentRestaurant.name }}</h3>
+              <p class="meta-item" style="margin: 6px 0 4px;">
+                <MapPin class="inline-icon" />
+                {{ currentRestaurant.address || 'Chưa cập nhật địa chỉ' }}
+              </p>
               <div class="meta-row">
-                <span class="meta-item">
-                  <MapPin class="inline-icon" />
-                  {{ currentRestaurant.address || 'Chưa cập nhật địa chỉ' }}
-                </span>
                 <span v-if="currentRestaurant.open_time && currentRestaurant.close_time" class="meta-item">
                   <Clock class="inline-icon" />
                   <b>{{ currentRestaurant.open_time }} – {{ currentRestaurant.close_time }}</b>
@@ -633,7 +655,7 @@ async function handleDeleteDishSubmit() {
                   {{ d.description || 'Đặc sản chuẩn vị được chế biến tươi mỗi ngày tại cơ sở.' }}
                 </p>
 
-                <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay, tags -->
+                <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay -->
                 <div class="dish-chips-row">
                   <Chip>
                     {{ getMealTypeLabel(d.meal_types?.[0] || d.meal_type) }}
@@ -643,9 +665,6 @@ async function handleDeleteDishSubmit() {
                   </Chip>
                   <Chip :variant="d.spicy_level && d.spicy_level > 0 ? 'warn' : 'default'">
                     {{ getSpicyLabel(d.spicy_level) }}
-                  </Chip>
-                  <Chip v-for="tag in (d.tags || []).slice(0, 2)" :key="tag" variant="default">
-                    #{{ tag }}
                   </Chip>
                 </div>
 
@@ -1539,5 +1558,53 @@ async function handleDeleteDishSubmit() {
   .dish-srch {
     max-width: 100%;
   }
+}
+.master-status-filter {
+  width: 100%;
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface, #fff);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  margin-bottom: 8px;
+}
+
+.item-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.status-indicator {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.status-indicator.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-indicator.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.item-dishes {
+  font-size: 11px;
+  color: var(--mut, #64748b);
+}
+
+.item-rating {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f59e0b;
 }
 </style>

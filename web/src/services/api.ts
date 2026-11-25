@@ -424,6 +424,35 @@ export const api = {
 
   getAllWeathers: (activeOnly: boolean = false) =>
     request<import("../types").Weather[]>(`/weather?active_only=${activeOnly}`),
+  getWeatherLabels: () =>
+    request<import("../types").WeatherLabelSummary[]>("/weather/labels"),
+  linkLabelCategory: (label: number, categoryId: number) =>
+    request<number[]>(`/weather/labels/${label}/categories/${categoryId}`, {
+      method: "POST",
+    }),
+  unlinkLabelCategory: (label: number, categoryId: number) =>
+    request<number[]>(`/weather/labels/${label}/categories/${categoryId}`, {
+      method: "DELETE",
+    }),
+  getWeathersPaged: (params?: {
+    active_only?: boolean;
+    season?: string;
+    label?: number;
+    hour?: number;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.active_only !== undefined) query.append("active_only", String(params.active_only));
+    if (params?.season) query.append("season", params.season);
+    if (params?.label !== undefined) query.append("label", String(params.label));
+    if (params?.hour !== undefined) query.append("hour", String(params.hour));
+    if (params?.search) query.append("search", params.search);
+    if (params?.limit !== undefined) query.append("limit", String(params.limit));
+    if (params?.offset !== undefined) query.append("offset", String(params.offset));
+    return request<import("../types").WeatherPagedResponse>(`/weather/paged?${query.toString()}`);
+  },
   createWeather: (data: Partial<import("../types").Weather>) =>
     request<import("../types").Weather>("/weather", {
       method: "POST",

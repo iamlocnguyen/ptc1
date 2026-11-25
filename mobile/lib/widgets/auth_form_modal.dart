@@ -522,7 +522,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     _AuthInputField(
                       controller: _emailCtrl,
                       focusNode: _emailFocusNode,
-                      hintText: 'hoangminh.ptc1@gmail.com',
+                      hintText: tr('hint_email'),
                       prefixIcon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.emailAddress,
                       hasError: _emailError != null,
@@ -559,7 +559,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       _AuthInputField(
                         controller: _phoneCtrl,
                         focusNode: _phoneFocusNode,
-                        hintText: '0984 215 678',
+                        hintText: tr('hint_phone'),
                         prefixIcon: Icons.phone_android_rounded,
                         keyboardType: TextInputType.phone,
                         hasError: _phoneError != null,
@@ -606,7 +606,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     const SizedBox(height: 6),
                     _AuthInputField(
                       controller: _passwordCtrl,
-                      hintText: '•••••••••••••••••',
+                      hintText: _isRegister ? tr('hint_password_register') : tr('hint_password'),
                       prefixIcon: Icons.lock_outline_rounded,
                       obscureText: _obscurePassword,
                       hasError: _passwordError != null,
@@ -746,7 +746,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 6),
                       _AuthInputField(
                         controller: _confirmPasswordCtrl,
-                        hintText: '•••••••••••••••••',
+                        hintText: tr('hint_confirm_password'),
                         prefixIcon: Icons.shield_outlined,
                         obscureText: _obscureConfirmPassword,
                         hasError: _confirmPasswordError != null,
@@ -977,8 +977,9 @@ class _AuthInputFieldState extends State<_AuthInputField> {
                   fontSize: 13.5,
                 ),
                 isDense: true,
-                filled: true,
-                fillColor: Colors.transparent,
+                filled: false,
+                hoverColor: Colors.transparent,
+                focusColor: Colors.transparent,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

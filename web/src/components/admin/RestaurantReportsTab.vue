@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import {
   AlertTriangle,
   CheckCircle,
@@ -7,17 +7,17 @@ import {
   RefreshCw,
   Store,
   Clock,
-  Eye,
-  ShieldAlert,
-  Info,
+  Search,
   User as UserIcon,
   Trash2,
+  MapPin,
 } from 'lucide-vue-next';
 import type { RestaurantReportGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
+import Chip from '../common/Chip.vue';
 
 const emit = defineEmits<{
   (e: 'stats-updated'): void;
@@ -26,17 +26,25 @@ const emit = defineEmits<{
 const { showToast } = useToast();
 
 const loading = ref(false);
-const filterStatus = ref<'PENDING' | 'RESOLVED'>('PENDING');
-const filterHighlightedOnly = ref(false);
+const filterMode = ref<'PENDING' | 'URGENT' | 'RESOLVED'>('PENDING');
+const searchQuery = ref('');
 
 const reportGroups = ref<RestaurantReportGroup[]>([]);
 const totalReports = ref(0);
 const totalFlagged = ref(0);
 
-// Modal xem chi tiết các lượt báo cáo
-const selectedGroupForDetail = ref<RestaurantReportGroup | null>(null);
+const selectedRestaurantId = ref<number | null>(null);
 const resolvingId = ref<number | null>(null);
 const deletingId = ref<number | null>(null);
+
+// Phân trang danh sách lượt báo cáo ở cột phải (tránh sổ ra 1 tràng khi có nhiều lượt)
+const detailPage = ref(1);
+const detailPageSize = 5;
+
+function selectRestaurantGroup(restaurantId: number) {
+  selectedRestaurantId.value = restaurantId;
+  detailPage.value = 1;
+}
 
 // ConfirmDialog state
 const showConfirmDialog = ref(false);
@@ -73,18 +81,61 @@ async function executeConfirmedAction() {
   }
 }
 
+const filteredGroups = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return reportGroups.value;
+  return reportGroups.value.filter((g) => {
+    const noteText = g.reports.map((r) => r.note || '').join(' ');
+    return `${g.restaurant_name} ${g.restaurant_address || ''} ${noteText}`
+      .toLowerCase()
+      .includes(q);
+  });
+});
+
+const selectedGroup = computed<RestaurantReportGroup | null>(() => {
+  if (filteredGroups.value.length === 0) return null;
+  return (
+    filteredGroups.value.find((g) => g.restaurant_id === selectedRestaurantId.value) ||
+    filteredGroups.value[0]
+  );
+});
+
+const detailTotalPages = computed(() => {
+  const total = selectedGroup.value?.reports.length || 0;
+  return Math.max(1, Math.ceil(total / detailPageSize));
+});
+
+const pagedDetailReports = computed(() => {
+  const reports = selectedGroup.value?.reports || [];
+  const safePage = Math.min(detailPage.value, detailTotalPages.value);
+  const start = (safePage - 1) * detailPageSize;
+  return reports.slice(start, start + detailPageSize);
+});
+
+const reportTypeBreakdown = computed(() => {
+  const reports = selectedGroup.value?.reports || [];
+  const counts: Record<string, number> = {};
+  for (const r of reports) {
+    const label = getReportTypeMeta(r.report_type).label;
+    counts[label] = (counts[label] || 0) + 1;
+  }
+  return Object.entries(counts).map(([label, count]) => ({ label, count }));
+});
+
 async function loadReports() {
   loading.value = true;
   try {
-    const res = await api.getRestaurantReports(
-      filterStatus.value,
-      filterHighlightedOnly.value,
-      0,
-      100
-    );
+    const statusParam = filterMode.value === 'RESOLVED' ? 'RESOLVED' : 'PENDING';
+    const highlightedOnly = filterMode.value === 'URGENT';
+    const res = await api.getRestaurantReports(statusParam, highlightedOnly, 0, 100);
     reportGroups.value = res.restaurants;
     totalReports.value = res.total_reports;
     totalFlagged.value = res.total_flagged_restaurants;
+    if (res.restaurants.length > 0 && !res.restaurants.some((g) => g.restaurant_id === selectedRestaurantId.value)) {
+      selectedRestaurantId.value = res.restaurants[0].restaurant_id;
+    } else if (res.restaurants.length === 0) {
+      selectedRestaurantId.value = null;
+    }
     emit('stats-updated');
   } catch (err: any) {
     showToast(err?.message || 'Không thể tải danh sách báo cáo');
@@ -95,19 +146,19 @@ async function loadReports() {
 
 function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'REJECT') {
   let title = 'Bác bỏ báo cáo?';
-  let confirmMsg = 'Bạn có chắc chắn muốn bác bỏ toàn bộ báo cáo của quán này? Quán vẫn sẽ hoạt động bình thường.';
+  let confirmMsg = 'Bác bỏ toàn bộ báo cáo của quán này? Quán vẫn hoạt động bình thường.';
   let btnText = 'Bác bỏ';
   let danger = false;
 
   if (action === 'APPROVE') {
     title = 'Xác nhận & Ẩn quán?';
-    confirmMsg = 'Bạn có chắc chắn muốn xác nhận báo cáo và ẩn quán này? Quán sẽ bị ẩn khỏi toàn bộ ứng dụng người dùng.';
+    confirmMsg = 'Xác nhận báo cáo và ẩn quán này khỏi toàn bộ ứng dụng người dùng?';
     btnText = 'Ẩn quán';
     danger = true;
   } else if (action === 'RESOLVE_KEEP') {
     title = 'Đánh dấu đã xử lý?';
-    confirmMsg = 'Bạn xác nhận đã tiếp nhận/xử lý xong các báo cáo và vẫn giữ quán này hiển thị trên ứng dụng?';
-    btnText = 'Xác nhận';
+    confirmMsg = 'Đánh dấu đã xử lý xong các báo cáo và vẫn giữ quán hiển thị?';
+    btnText = 'Giữ quán';
     danger = false;
   }
 
@@ -122,9 +173,6 @@ function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'RE
         const res = await api.resolveRestaurantReports(groupId, action);
         showToast(res.message);
         await loadReports();
-        if (selectedGroupForDetail.value?.restaurant_id === groupId) {
-          selectedGroupForDetail.value = null;
-        }
       } catch (err: any) {
         showToast(err?.message || 'Lỗi khi xử lý báo cáo');
       } finally {
@@ -136,8 +184,8 @@ function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'RE
 
 function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
   const confirmMsg = restaurantId
-    ? `Bạn có chắc chắn muốn xóa toàn bộ lịch sử báo cáo của quán "${restaurantName || restaurantId}" không?`
-    : 'Bạn có chắc chắn muốn xóa toàn bộ tất cả lịch sử báo cáo đã xử lý trong hệ thống không?';
+    ? `Xóa toàn bộ lịch sử báo cáo của quán "${restaurantName || restaurantId}"?`
+    : 'Xóa toàn bộ lịch sử báo cáo đã xử lý trong hệ thống?';
 
   openConfirm({
     title: 'Xóa lịch sử báo cáo',
@@ -149,9 +197,6 @@ function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
       try {
         const res = await api.deleteRestaurantReportHistory(restaurantId);
         showToast(res.message);
-        if (selectedGroupForDetail.value?.restaurant_id === restaurantId || !restaurantId) {
-          selectedGroupForDetail.value = null;
-        }
         await loadReports();
       } catch (err: any) {
         showToast(err?.message || 'Lỗi khi xóa lịch sử báo cáo');
@@ -164,8 +209,7 @@ function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
 
 function formatDate(isoStr: string) {
   if (!isoStr) return '';
-  const d = new Date(isoStr);
-  return d.toLocaleString('vi-VN', {
+  return new Date(isoStr).toLocaleString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
     day: '2-digit',
@@ -186,18 +230,18 @@ function formatRelativeTime(isoStr: string) {
   return `${days} ngày trước`;
 }
 
-const REPORT_TYPE_META: Record<string, { label: string; badgeClass: string }> = {
-  CLOSED: { label: 'Đóng cửa', badgeClass: 'type-closed' },
-  WRONG_INFO: { label: 'Sai thông tin', badgeClass: 'type-info' },
-  FOOD_SAFETY: { label: 'Mất vệ sinh / ATTP', badgeClass: 'type-danger' },
-  PRICE_SCAM: { label: 'Chặt chém / Sai giá', badgeClass: 'type-warn' },
-  INAPPROPRIATE: { label: 'Không phù hợp / Quán ảo', badgeClass: 'type-danger' },
-  OTHER: { label: 'Sai phạm khác', badgeClass: 'type-other' },
+const REPORT_TYPE_META: Record<string, { label: string; variant: 'ok' | 'warn' | 'bad' | 'default' }> = {
+  CLOSED: { label: 'Đóng cửa', variant: 'default' },
+  WRONG_INFO: { label: 'Sai thông tin', variant: 'warn' },
+  FOOD_SAFETY: { label: 'Mất vệ sinh / ATTP', variant: 'bad' },
+  PRICE_SCAM: { label: 'Chặt chém / Sai giá', variant: 'warn' },
+  INAPPROPRIATE: { label: 'Không phù hợp / Quán ảo', variant: 'bad' },
+  OTHER: { label: 'Sai phạm khác', variant: 'default' },
 };
 
 function getReportTypeMeta(reportType?: string) {
   const key = (reportType || 'CLOSED').toUpperCase();
-  return REPORT_TYPE_META[key] || { label: key, badgeClass: 'type-other' };
+  return REPORT_TYPE_META[key] || { label: key, variant: 'default' as const };
 }
 
 onMounted(() => {
@@ -209,13 +253,13 @@ onMounted(() => {
   <div class="reports-tab">
     <PageHeader
       title="Kiểm duyệt báo cáo"
-      subtitle="Tiếp nhận phản ánh từ cộng đồng người dùng. Quán có từ 10 lượt báo cáo sẽ được đánh dấu nổi bật để ưu tiên xác minh."
+      subtitle="Tiếp nhận và xử lý phản ánh quán ăn từ cộng đồng người dùng"
     >
       <template #actions>
         <button
-          v-if="filterStatus === 'RESOLVED' && reportGroups.length > 0"
+          v-if="filterMode === 'RESOLVED' && reportGroups.length > 0"
           type="button"
-          class="btn btn-outline-danger"
+          class="btn btn-secondary danger-btn"
           :disabled="deletingId !== null"
           @click="handleDeleteHistory()"
         >
@@ -228,342 +272,223 @@ onMounted(() => {
           :disabled="loading"
           @click="loadReports"
         >
-          <RefreshCw class="btn-icon" :class="{ spinning: loading }" />
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
           <span>Làm mới</span>
         </button>
       </template>
     </PageHeader>
 
-    <!-- Stats Summary Cards -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon-wrapper blue">
-          <Info class="icon" />
-        </div>
-        <div class="stat-content">
-          <span class="stat-label">Tổng báo cáo chờ duyệt</span>
-          <b class="stat-value">{{ totalReports }}</b>
-        </div>
-      </div>
+    <!-- Master-Detail 2 Column Split Layout (đồng bộ với các tab khác) -->
+    <div class="split">
+      <!-- Cột Trái: Danh sách quán bị báo cáo -->
+      <aside class="card master-pane" aria-label="Danh sách quán bị báo cáo">
+        <label class="srch master-srch" aria-label="Tìm quán bị báo cáo">
+          <Search class="srch-icon" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Tìm tên quán, địa chỉ, ghi chú..."
+          />
+        </label>
 
-      <div class="stat-card danger" :class="{ active: totalFlagged > 0 }">
-        <div class="stat-icon-wrapper red">
-          <ShieldAlert class="icon" />
-        </div>
-        <div class="stat-content">
-          <span class="stat-label">Quán cần xử lý gấp (>= 10 báo cáo)</span>
-          <b class="stat-value red">{{ totalFlagged }}</b>
-        </div>
-      </div>
-    </div>
-
-    <!-- Filter Bar -->
-    <div class="filter-bar">
-      <div class="tab-pills">
-        <button
-          type="button"
-          class="pill"
-          :class="{ active: !filterHighlightedOnly && filterStatus === 'PENDING' }"
-          @click="filterHighlightedOnly = false; filterStatus = 'PENDING'; loadReports()"
+        <select
+          v-model="filterMode"
+          class="filter-select"
+          aria-label="Lọc trạng thái báo cáo"
+          @change="loadReports"
         >
-          Chờ kiểm duyệt ({{ totalReports }})
-        </button>
+          <option value="PENDING">Chờ kiểm duyệt ({{ totalReports }})</option>
+          <option value="URGENT">Cần xử lý gấp ≥ 10 lượt ({{ totalFlagged }})</option>
+          <option value="RESOLVED">Lịch sử đã xử lý</option>
+        </select>
 
-        <button
-          type="button"
-          class="pill danger-pill"
-          :class="{ active: filterHighlightedOnly }"
-          @click="filterHighlightedOnly = true; loadReports()"
-        >
-          <AlertTriangle class="pill-icon" />
-          Cần xử lý gấp (>= 10 báo cáo: {{ totalFlagged }})
-        </button>
+        <div class="master-list-scroll">
+          <div v-if="loading" class="master-empty">
+            Đang tải báo cáo...
+          </div>
 
-        <button
-          type="button"
-          class="pill"
-          :class="{ active: !filterHighlightedOnly && filterStatus === 'RESOLVED' }"
-          @click="filterHighlightedOnly = false; filterStatus = 'RESOLVED'; loadReports()"
-        >
-          Lịch sử
-        </button>
-      </div>
-    </div>
-
-    <!-- Loading State -->
-    <div v-if="loading" class="empty-state">
-      <RefreshCw class="spinning empty-icon" />
-      <p>Đang tải dữ liệu kiểm duyệt...</p>
-    </div>
-
-    <!-- Empty State -->
-    <div v-else-if="reportGroups.length === 0" class="empty-state">
-      <CheckCircle class="empty-icon text-success" />
-      <h3>{{ filterStatus === 'RESOLVED' ? 'Chưa có lịch sử báo cáo nào' : 'Không có quán ăn nào cần xử lý' }}</h3>
-      <p>{{ filterStatus === 'RESOLVED' ? 'Hệ thống chưa có báo cáo nào đã xử lý.' : 'Tuyệt vời! Hiện tại không có báo cáo nào cần giải quyết.' }}</p>
-    </div>
-
-    <!-- Reports Table -->
-    <div v-else class="table-container">
-      <table class="report-table">
-        <thead>
-          <tr>
-            <th>Quán ăn</th>
-            <th>Mức độ báo cáo</th>
-            <th>Ghi chú phản ánh gần nhất</th>
-            <th>Thời gian</th>
-            <th>Trạng thái quán</th>
-            <th class="text-right">Thao tác duyệt</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="group in reportGroups"
-            :key="group.restaurant_id"
-            :class="{ 'flagged-row': group.is_highlighted }"
-          >
-            <!-- Tên quán & Địa chỉ -->
-            <td class="col-name">
-              <div class="restaurant-name-box">
-                <Store class="row-icon" />
-                <div>
-                  <b class="name">{{ group.restaurant_name }}</b>
-                  <small class="address">{{ group.restaurant_address }}</small>
+          <template v-else>
+            <button
+              v-for="group in filteredGroups"
+              :key="group.restaurant_id"
+              type="button"
+              class="li"
+              :class="{ on: selectedGroup?.restaurant_id === group.restaurant_id }"
+              @click="selectRestaurantGroup(group.restaurant_id)"
+            >
+              <div class="report-sq" :class="{ urgent: group.is_highlighted }">
+                <AlertTriangle v-if="group.is_highlighted" class="sq-icon" />
+                <Store v-else class="sq-icon" />
+              </div>
+              <div class="master-li-info">
+                <div class="r-title-row">
+                  <b>{{ group.restaurant_name }}</b>
+                  <span class="count-pill" :class="{ urgent: group.is_highlighted }">
+                    {{ group.pending_reports_count }} lượt
+                  </span>
                 </div>
-              </div>
-            </td>
-
-            <!-- Badge số lượt báo cáo -->
-            <td class="col-count">
-              <div
-                class="report-badge"
-                :class="{
-                  'badge-urgent': group.is_highlighted,
-                  'badge-normal': !group.is_highlighted,
-                }"
-              >
-                <AlertTriangle v-if="group.is_highlighted" class="badge-icon" />
-                <span>{{ group.pending_reports_count }} lượt báo cáo</span>
-              </div>
-              <span v-if="group.is_highlighted" class="badge-subtext">
-                ⚠️ Cần kiểm duyệt ngay!
-              </span>
-            </td>
-
-            <!-- Loại & Ghi chú gần nhất -->
-            <td class="col-note">
-              <div class="note-with-type">
-                <span
-                  class="report-type-badge"
-                  :class="getReportTypeMeta(group.reports[0]?.report_type).badgeClass"
-                >
+                <small>
                   {{ getReportTypeMeta(group.reports[0]?.report_type).label }}
-                </span>
-                <span
-                  class="note-text"
-                  :title="group.reports[0]?.note || getReportTypeMeta(group.reports[0]?.report_type).label"
-                >
-                  {{ group.reports[0]?.note || `Báo cáo: ${getReportTypeMeta(group.reports[0]?.report_type).label}` }}
-                </span>
+                  · {{ formatRelativeTime(group.latest_report_at) }}
+                </small>
               </div>
-            </td>
+            </button>
 
-            <!-- Thời gian -->
-            <td class="col-time">
-              <span class="time-tag">
-                <Clock class="time-icon" />
-                {{ formatRelativeTime(group.latest_report_at) }}
-              </span>
-            </td>
+            <div v-if="filteredGroups.length === 0" class="master-empty">
+              {{ filterMode === 'RESOLVED' ? 'Chưa có lịch sử báo cáo' : 'Không có báo cáo cần xử lý' }}
+            </div>
+          </template>
+        </div>
+      </aside>
 
-            <!-- Trạng thái -->
-            <td class="col-status">
-              <span
-                class="status-chip"
-                :class="group.is_active ? 'active-chip' : 'inactive-chip'"
-              >
-                <span class="status-dot"></span>
-                {{ group.is_active ? 'Đang mở' : 'Tạm tắt' }}
-              </span>
-            </td>
+      <!-- Cột Phải: Chi tiết quán & danh sách phản ánh -->
+      <section class="card detail-pane">
+        <div v-if="!selectedGroup" class="empty-detail-guide">
+          <CheckCircle class="guide-icon" />
+          <h4>{{ filterMode === 'RESOLVED' ? 'Chưa có lịch sử báo cáo' : 'Không có báo cáo nào cần xử lý' }}</h4>
+          <p>{{ filterMode === 'RESOLVED' ? 'Hệ thống chưa ghi nhận báo cáo đã xử lý.' : 'Chọn một quán ở cột bên trái để xem chi tiết và duyệt.' }}</p>
+        </div>
 
-            <!-- Thao tác -->
-            <td class="col-actions text-right">
-              <div class="action-btn-group">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-detail"
-                  title="Xem danh sách chi tiết các lượt báo cáo"
-                  @click="selectedGroupForDetail = group"
-                >
-                  <Eye class="btn-icon" />
-                  Xem ({{ group.reports.length }})
-                </button>
+        <div v-else class="detail-container">
+          <!-- Header quán đang chọn -->
+          <div class="pad detail-header">
+            <div class="header-top-row">
+              <div class="detail-titles">
+                <div class="title-badges">
+                  <Chip :variant="selectedGroup.is_active ? 'ok' : 'bad'">
+                    {{ selectedGroup.is_active ? 'Đang mở' : 'Tạm tắt' }}
+                  </Chip>
+                  <Chip v-if="selectedGroup.is_highlighted" variant="bad">
+                    Cảnh báo ≥ 10 lượt
+                  </Chip>
+                </div>
+                <h3>{{ selectedGroup.restaurant_name }}</h3>
+                <p v-if="selectedGroup.restaurant_address" class="restaurant-addr">
+                  <MapPin class="inline-icon" />
+                  {{ selectedGroup.restaurant_address }}
+                </p>
+              </div>
 
-                <!-- Nếu đang ở tab Lịch sử: CHỈ CÓ NÚT XEM VÀ XOÁ -->
-                <template v-if="filterStatus === 'RESOLVED'">
+              <!-- Thao tác duyệt -->
+              <div class="report-actions">
+                <template v-if="filterMode === 'RESOLVED'">
                   <button
                     type="button"
-                    class="btn btn-sm btn-outline-danger"
-                    title="Xóa toàn bộ lịch sử báo cáo của quán này"
-                    :disabled="deletingId === group.restaurant_id"
-                    @click="handleDeleteHistory(group.restaurant_id, group.restaurant_name)"
+                    class="btn btn-secondary btn-sm danger-btn"
+                    :disabled="deletingId === selectedGroup.restaurant_id"
+                    @click="handleDeleteHistory(selectedGroup.restaurant_id, selectedGroup.restaurant_name)"
                   >
                     <Trash2 class="btn-icon" />
-                    Xoá
+                    <span>Xoá lịch sử</span>
                   </button>
                 </template>
-
-                <!-- Nếu đang ở tab Chờ kiểm duyệt / Cần xử lý gấp: CÓ NÚT DUYỆT / XỬ LÝ GIỮ QUÁN / BÁC BỎ -->
                 <template v-else>
                   <button
                     type="button"
-                    class="btn btn-sm btn-danger"
-                    :disabled="resolvingId === group.restaurant_id"
-                    @click="handleResolve(group.restaurant_id, 'APPROVE')"
-                  >
-                    <CheckCircle class="btn-icon" />
-                    Xác nhận &amp; Ẩn quán
-                  </button>
-
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-keep"
-                    title="Đánh dấu đã xử lý nhưng vẫn giữ quán hiển thị"
-                    :disabled="resolvingId === group.restaurant_id"
-                    @click="handleResolve(group.restaurant_id, 'RESOLVE_KEEP')"
-                  >
-                    <CheckCircle class="btn-icon" />
-                    Đã xử lý (Giữ quán)
-                  </button>
-
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline"
-                    :disabled="resolvingId === group.restaurant_id"
-                    @click="handleResolve(group.restaurant_id, 'REJECT')"
+                    class="btn btn-secondary btn-sm"
+                    :disabled="resolvingId === selectedGroup.restaurant_id"
+                    @click="handleResolve(selectedGroup.restaurant_id, 'REJECT')"
                   >
                     <XCircle class="btn-icon" />
-                    Bác bỏ
+                    <span>Bác bỏ</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    :disabled="resolvingId === selectedGroup.restaurant_id"
+                    @click="handleResolve(selectedGroup.restaurant_id, 'RESOLVE_KEEP')"
+                  >
+                    <CheckCircle class="btn-icon" />
+                    <span>Giữ quán</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    :disabled="resolvingId === selectedGroup.restaurant_id"
+                    @click="handleResolve(selectedGroup.restaurant_id, 'APPROVE')"
+                  >
+                    <CheckCircle class="btn-icon" />
+                    <span>Ẩn quán</span>
                   </button>
                 </template>
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+            </div>
 
-    <!-- Modal Chi Tiết Các Lượt Báo Cáo -->
-    <div v-if="selectedGroupForDetail" class="modal-backdrop" @click.self="selectedGroupForDetail = null">
-      <div class="modal-dialog">
-        <header class="modal-header">
-          <div>
-            <h3>Chi tiết phản ánh: {{ selectedGroupForDetail.restaurant_name }}</h3>
-            <p>{{ selectedGroupForDetail.restaurant_address }}</p>
+            <div class="meta-row">
+              <span class="meta-item">
+                Tổng lượt phản ánh: <b>{{ selectedGroup.reports.length }}</b>
+                <span v-if="reportTypeBreakdown.length > 0">
+                  ({{ reportTypeBreakdown.map((b) => `${b.label}: ${b.count}`).join(' · ') }})
+                </span>
+              </span>
+              <span class="meta-item">
+                <Clock class="inline-icon" />
+                Gần nhất: <b>{{ formatRelativeTime(selectedGroup.latest_report_at) }}</b>
+              </span>
+            </div>
           </div>
-          <button class="btn-close" @click="selectedGroupForDetail = null">✕</button>
-        </header>
 
-        <div class="modal-body">
-          <div class="detail-summary-bar">
-            <span>Tổng cộng: <strong>{{ selectedGroupForDetail.pending_reports_count }} lượt báo cáo</strong></span>
-            <span v-if="selectedGroupForDetail.is_highlighted" class="badge-urgent inline">
-              ⚠️ Đã đạt ngưỡng cảnh báo 10+ lượt
+          <!-- Phân trang chi tiết (chỉ hiện khi > 1 trang) -->
+          <div v-if="detailTotalPages > 1" class="reports-toolbar">
+            <span style="font-size: 12.5px; color: var(--text-muted, #64748b);">
+              Hiển thị {{ (detailPage - 1) * detailPageSize + 1 }}–{{ Math.min(detailPage * detailPageSize, selectedGroup.reports.length) }} / {{ selectedGroup.reports.length }} lượt
             </span>
+            <div class="detail-pg">
+              <button
+                type="button"
+                class="pg-btn"
+                :disabled="detailPage <= 1"
+                @click="detailPage--"
+              >
+                ‹
+              </button>
+              <span>{{ detailPage }} / {{ detailTotalPages }}</span>
+              <button
+                type="button"
+                class="pg-btn"
+                :disabled="detailPage >= detailTotalPages"
+                @click="detailPage++"
+              >
+                ›
+              </button>
+            </div>
           </div>
 
-          <div class="reports-timeline">
+          <!-- Danh sách chi tiết từng lượt phản ánh (5 lượt / trang) -->
+          <div class="reports-list">
             <div
-              v-for="(rp, idx) in selectedGroupForDetail.reports"
+              v-for="(rp, idx) in pagedDetailReports"
               :key="rp.id"
-              class="timeline-item"
+              class="report-item"
             >
-              <div class="timeline-dot"></div>
-              <div class="timeline-content">
-                <div class="timeline-meta">
-                  <b>Lượt báo cáo {{ idx + 1 }}</b>
-                  <span
-                    class="report-type-badge"
-                    :class="getReportTypeMeta(rp.report_type).badgeClass"
-                  >
+              <div class="report-item-top">
+                <div class="report-item-meta">
+                  <b>Lượt {{ (detailPage - 1) * detailPageSize + idx + 1 }}</b>
+                  <Chip :variant="getReportTypeMeta(rp.report_type).variant">
                     {{ getReportTypeMeta(rp.report_type).label }}
-                  </span>
-                  <span
-                    class="report-status-badge"
-                    :class="{
-                      'status-approved': rp.status === 'APPROVED',
-                      'status-rejected': rp.status === 'REJECTED',
-                      'status-pending': rp.status === 'PENDING',
-                    }"
+                  </Chip>
+                  <Chip
+                    :variant="rp.status === 'APPROVED' ? 'ok' : rp.status === 'REJECTED' ? 'default' : 'warn'"
                   >
                     {{ rp.status === 'APPROVED' ? 'Đã duyệt' : rp.status === 'REJECTED' ? 'Đã bác bỏ' : 'Chờ duyệt' }}
-                  </span>
-                  <span class="date">{{ formatDate(rp.created_at) }}</span>
+                  </Chip>
                 </div>
-                <div class="timeline-user">
-                  <span class="user-badge" :class="{ 'is-registered': rp.user_name && rp.user_name !== 'Khách vãng lai' }">
-                    <UserIcon class="user-icon" />
-                    <strong>{{ rp.user_name || 'Khách vãng lai' }}</strong>
-                    <span v-if="rp.user_email" class="user-email">({{ rp.user_email }})</span>
-                  </span>
-                </div>
-                <p class="timeline-note">
-                  {{ rp.note ? `"${rp.note}"` : `Báo cáo: ${getReportTypeMeta(rp.report_type).label}` }}
-                </p>
-                <small class="timeline-ip" v-if="rp.client_ip">IP/Mạng: {{ rp.client_ip }}</small>
+                <span class="report-date">{{ formatDate(rp.created_at) }}</span>
               </div>
+
+              <div class="report-user">
+                <UserIcon class="user-icon" />
+                <strong>{{ rp.user_name || 'Khách vãng lai' }}</strong>
+                <span v-if="rp.user_email" class="user-email">({{ rp.user_email }})</span>
+              </div>
+
+              <p class="report-note">
+                {{ rp.note || `Báo cáo: ${getReportTypeMeta(rp.report_type).label}` }}
+              </p>
             </div>
           </div>
         </div>
-
-        <footer class="modal-footer">
-          <!-- Nếu mở từ tab Lịch sử: CHỈ CÓ NÚT XOÁ VÀ ĐÓNG -->
-          <template v-if="filterStatus === 'RESOLVED'">
-            <button
-              type="button"
-              class="btn btn-outline-danger"
-              :disabled="deletingId === selectedGroupForDetail.restaurant_id"
-              @click="handleDeleteHistory(selectedGroupForDetail.restaurant_id, selectedGroupForDetail.restaurant_name)"
-            >
-              <Trash2 class="btn-icon" />
-              Xoá lịch sử quán này
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline"
-              @click="selectedGroupForDetail = null"
-            >
-              Đóng
-            </button>
-          </template>
-
-          <!-- Nếu mở từ tab Chờ kiểm duyệt / Cần xử lý gấp: CÓ NÚT DUYỆT -->
-          <template v-else>
-            <button
-              type="button"
-              class="btn btn-outline"
-              @click="handleResolve(selectedGroupForDetail.restaurant_id, 'REJECT')"
-            >
-              Bác bỏ tất cả báo cáo
-            </button>
-            <button
-              type="button"
-              class="btn btn-keep"
-              @click="handleResolve(selectedGroupForDetail.restaurant_id, 'RESOLVE_KEEP')"
-            >
-              Đã xử lý (Giữ quán)
-            </button>
-            <button
-              type="button"
-              class="btn btn-danger"
-              @click="handleResolve(selectedGroupForDetail.restaurant_id, 'APPROVE')"
-            >
-              Xác nhận &amp; Ẩn quán
-            </button>
-          </template>
-        </footer>
-      </div>
+      </section>
     </div>
 
     <ConfirmDialog
@@ -571,7 +496,6 @@ onMounted(() => {
       :title="confirmTitle"
       :message="confirmMessage"
       :confirm-text="confirmText"
-      cancel-text="Hủy"
       :danger="confirmDanger"
       :loading="confirmLoading"
       @confirm="executeConfirmedAction"
@@ -583,655 +507,374 @@ onMounted(() => {
 .reports-tab {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-}
-
-.tab-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.tab-header h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0 0 4px;
-}
-
-.subtitle {
-  color: var(--mut);
-  font-size: 13.5px;
-  margin: 0;
-}
-
-/* Stats Cards */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
 }
 
-.stat-card {
-  background: var(--card);
-  border: 1px solid var(--bdr);
-  border-radius: 12px;
-  padding: 16px;
+.split {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+  align-items: stretch;
+  height: calc(100vh - 145px);
+  min-height: 540px;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+.master-pane {
+  padding: 12px;
   display: flex;
-  align-items: center;
-  gap: 14px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
 }
 
-.stat-card.danger.active {
-  border-color: #FECDD3;
-  background: #FFF1F2;
+.master-srch {
+  width: 100%;
+  flex: 0 0 auto;
+  height: 38px;
 }
 
-.stat-icon-wrapper {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.stat-icon-wrapper.blue {
-  background: #E0F2FE;
-  color: #0284C7;
-}
-
-.stat-icon-wrapper.red {
-  background: #FFE4E6;
-  color: #E11D48;
-}
-
-.stat-content {
+.detail-pane {
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.stat-label {
-  font-size: 12.5px;
-  color: var(--mut);
-}
-
-.stat-value {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.stat-value.red {
-  color: #E11D48;
-}
-
-/* Filter Bar */
-.filter-bar {
+.li {
+  width: 100%;
   display: flex;
-  gap: 10px;
   align-items: center;
-}
-
-.tab-pills {
-  display: flex;
-  gap: 8px;
-  background: var(--card);
-  padding: 4px;
+  gap: 10px;
+  padding: 10px;
   border-radius: 10px;
-  border: 1px solid var(--bdr);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.pill {
-  padding: 6px 14px;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--mut);
-  font-size: 13px;
-  font-weight: 500;
+.li:hover {
+  background: #f8fafc;
+}
+
+.li.on {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.reports-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  flex-wrap: wrap;
+}
+
+.detail-pg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted, #64748b);
+}
+
+.pg-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: #fff;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
+  justify-content: center;
+  font-size: 15px;
 }
 
-.pill:hover {
-  color: var(--ink);
-  background: var(--bg);
+.pg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
-.pill.active {
-  background: var(--pri);
-  color: #fff;
-  font-weight: 600;
-}
-
-.danger-pill.active {
-  background: #E11D48 !important;
-  color: #fff !important;
-}
-
-.pill-icon {
-  width: 14px;
-  height: 14px;
-}
-
-/* Table */
-.table-container {
-  background: var(--card);
-  border: 1px solid var(--bdr);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-
-.report-table {
+.filter-select {
   width: 100%;
-  border-collapse: collapse;
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-surface, #fff);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  margin-bottom: 2px;
+}
+
+.master-list-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.master-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+  font-size: 13px;
+}
+
+.report-sq {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #f1f5f9;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.report-sq.urgent {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sq-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.master-li-info {
+  flex: 1;
+  min-width: 0;
   text-align: left;
 }
 
-.report-table th {
-  background: var(--bg);
-  padding: 12px 16px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--mut);
-  border-bottom: 1px solid var(--bdr);
-}
-
-.report-table td {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--bdr);
-  font-size: 13.5px;
-  color: var(--ink);
-}
-
-.flagged-row {
-  background: #FFF1F2 !important;
-  border-left: 4px solid #E11D48;
-}
-
-.restaurant-name-box {
+.r-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 6px;
 }
 
-.row-icon {
-  width: 22px;
-  height: 22px;
-  color: var(--pri);
-  flex-shrink: 0;
+.r-title-row b {
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.restaurant-name-box .name {
-  display: block;
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.restaurant-name-box .address {
+.master-li-info small {
   display: block;
   font-size: 12px;
-  color: var(--mut);
+  color: var(--text-muted, #64748b);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.report-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.badge-urgent {
-  background: #FFE4E6;
-  color: #E11D48;
-  border: 1px solid #FDA4AF;
-}
-
-.badge-normal {
-  background: #FEF3C7;
-  color: #D97706;
-}
-
-.badge-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.badge-subtext {
-  display: block;
+.count-pill {
   font-size: 11px;
   font-weight: 700;
-  color: #E11D48;
-  margin-top: 3px;
-}
-
-.note-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-style: italic;
-  color: #475569;
-}
-
-.time-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--mut);
-}
-
-.time-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.col-status {
-  white-space: nowrap;
-  width: 105px;
-}
-
-.status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 99px;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  line-height: 1.3;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
   flex-shrink: 0;
 }
 
-.active-chip {
-  background: #ECFDF5;
-  color: #059669;
-  border: 1px solid #A7F3D0;
+.count-pill.urgent {
+  background: #fee2e2;
+  color: #dc2626;
 }
 
-.active-chip .status-dot {
-  background: #10B981;
+.detail-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
-.inactive-chip {
-  background: #F1F5F9;
-  color: #64748B;
-  border: 1px solid #E2E8F0;
+.detail-header {
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
 }
 
-.inactive-chip .status-dot {
-  background: #94A3B8;
+.header-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.action-btn-group {
+.title-badges {
   display: flex;
   gap: 6px;
-  justify-content: flex-end;
+  margin-bottom: 6px;
 }
 
-/* Buttons */
-.btn {
+.detail-titles h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.restaurant-addr {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.report-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted, #64748b);
+}
+
+.meta-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: all 0.15s ease;
+  gap: 5px;
 }
 
-.btn-sm {
-  padding: 5px 10px;
-  font-size: 12px;
-}
-
-.btn-icon {
+.inline-icon {
   width: 14px;
   height: 14px;
 }
 
-.btn-outline {
-  background: #fff;
-  border-color: var(--bdr);
-  color: var(--ink);
+.reports-list {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.btn-outline:hover {
-  background: var(--bg);
+.report-item {
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.report-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.report-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.report-date {
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+}
+
+.report-user {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.user-icon {
+  width: 13px;
+  height: 13px;
+  color: #64748b;
+}
+
+.user-email {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.report-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.empty-detail-guide {
+  padding: 60px 24px;
+  text-align: center;
+  color: var(--text-muted, #64748b);
+}
+
+.guide-icon {
+  width: 36px;
+  height: 36px;
+  color: #10b981;
+  margin-bottom: 10px;
+}
+
+.empty-detail-guide h4 {
+  margin: 0 0 6px;
+  color: #0f172a;
+}
+
+.empty-detail-guide p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.danger-btn {
+  color: #dc2626;
 }
 
 .btn-danger {
-  background: #E11D48;
+  background: #dc2626;
   color: #fff;
+  border-color: #dc2626;
 }
 
-.btn-danger:hover {
-  background: #BE123C;
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
 }
 
-.btn-detail {
-  background: #F0FDF4;
-  color: #166534;
-  border-color: #BBF7D0;
-}
-
-.btn-detail:hover {
-  background: #DCFCE7;
-}
-
-.text-right {
-  text-align: right;
-}
-
-.spinning {
-  animation: spin 0.8s linear infinite;
+.spin-icon {
+  animation: spin 1s linear infinite;
 }
 
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-.empty-state {
-  padding: 48px 16px;
-  text-align: center;
-  background: var(--card);
-  border: 1px dashed var(--bdr);
-  border-radius: 12px;
-}
-
-.empty-icon {
-  width: 40px;
-  height: 40px;
-  margin-bottom: 12px;
-}
-
-.text-success {
-  color: #10B981;
-}
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 16px;
-}
-
-.modal-dialog {
-  background: #fff;
-  border-radius: 14px;
-  max-width: 580px;
-  width: 100%;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-}
-
-.modal-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--bdr);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.modal-header h3 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  color: var(--ink);
-}
-
-.modal-header p {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--mut);
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  font-size: 18px;
-  color: var(--mut);
-  cursor: pointer;
-}
-
-.modal-body {
-  padding: 16px 20px;
-  overflow-y: auto;
-}
-
-.detail-summary-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--bg);
-  padding: 10px 14px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  font-size: 13px;
-}
-
-.reports-timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.timeline-item {
-  display: flex;
-  gap: 12px;
-  position: relative;
-}
-
-.timeline-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #E11D48;
-  margin-top: 5px;
-  flex-shrink: 0;
-}
-
-.timeline-content {
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  padding: 10px 12px;
-  flex: 1;
-}
-
-.timeline-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
-.timeline-meta .date {
-  color: var(--mut);
-}
-
-.timeline-user {
-  margin-bottom: 6px;
-}
-
-.user-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: #F1F5F9;
-  color: #475569;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 11.5px;
-}
-
-.user-badge.is-registered {
-  background: #E0F2FE;
-  color: #0369A1;
-}
-
-.user-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.user-email {
-  color: #64748B;
-  font-size: 11px;
-}
-
-.timeline-note {
-  margin: 0 0 4px;
-  font-size: 13px;
-  color: #334155;
-}
-
-.timeline-ip {
-  color: #94A3B8;
-  font-size: 11px;
-}
-
-.modal-footer {
-  padding: 12px 20px;
-  border-top: 1px solid var(--bdr);
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.resolved-history-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #F1F5F9;
-  color: #64748B;
-}
-
-.report-status-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 4px;
-}
-
-.status-approved {
-  background: #FFE4E6;
-  color: #BE123C;
-}
-
-.status-rejected {
-  background: #F1F5F9;
-  color: #64748B;
-}
-
-.status-pending {
-  background: #FEF3C7;
-  color: #B45309;
-}
-
-.header-actions {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.btn-outline-danger {
-  background: transparent;
-  color: #E11D48;
-  border: 1px solid #FDA4AF;
-}
-
-.btn-outline-danger:hover:not(:disabled) {
-  background: #FFF1F2;
-  border-color: #E11D48;
-}
-
-.note-with-type {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.report-type-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.report-type-badge.type-closed {
-  background: #F1F5F9;
-  color: #334155;
-  border: 1px solid #CBD5E1;
-}
-
-.report-type-badge.type-info {
-  background: #EFF6FF;
-  color: #1D4ED8;
-  border: 1px solid #BFDBFE;
-}
-
-.report-type-badge.type-danger {
-  background: #FEF2F2;
-  color: #B91C1C;
-  border: 1px solid #FECACA;
-}
-
-.report-type-badge.type-warn {
-  background: #FFFBEB;
-  color: #B45309;
-  border: 1px solid #FDE68A;
-}
-
-.report-type-badge.type-other {
-  background: #F5F3FF;
-  color: #6D28D9;
-  border: 1px solid #DDD6FE;
-}
-
-.btn-keep {
-  background: #ECFDF5;
-  color: #065F46;
-  border: 1px solid #A7F3D0;
-}
-
-.btn-keep:hover:not(:disabled) {
-  background: #D1FAE5;
 }
 </style>

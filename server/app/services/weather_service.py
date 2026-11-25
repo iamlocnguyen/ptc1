@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 import httpx
-from sqlalchemy import select, text, func
+from sqlalchemy import select, text, func, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
@@ -16,6 +16,8 @@ from server.app.schemas.weather import (
     WeatherUpdate,
     WeatherResponse,
     CurrentWeatherResponse,
+    WeatherLabelSummary,
+    WeatherPagedResponse,
 )
 from server.app.schemas.category import CategoryResponse
 from server.app.models.category import Category
@@ -246,6 +248,171 @@ class WeatherService:
         if limit is not None:
             stmt = stmt.offset(offset).limit(limit)
         return list(db.scalars(stmt).all())
+
+    @staticmethod
+    def get_weathers_paged(
+        db: Session,
+        active_only: bool = False,
+        season: Optional[str] = None,
+        label: Optional[int] = None,
+        hour: Optional[int] = None,
+        search: Optional[str] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> WeatherPagedResponse:
+        """Truy vấn danh sách bản ghi thời tiết có lọc & phân trang từ server."""
+        stmt = select(Weather)
+        count_stmt = select(func.count(Weather.id))
+
+        filters = []
+        if active_only:
+            filters.append(Weather.is_active.is_(True))
+        if season:
+            filters.append(Weather.season == season.strip().lower())
+        if label is not None:
+            filters.append(Weather.label == label)
+        if hour is not None:
+            filters.append(Weather.hour == hour)
+        if search and search.strip():
+            kw = f"%{search.strip()}%"
+            filters.append(
+                or_(
+                    Weather.code.ilike(kw),
+                    Weather.pattern_code.ilike(kw),
+                    Weather.name.ilike(kw),
+                    Weather.condition.ilike(kw),
+                )
+            )
+
+        for f in filters:
+            stmt = stmt.where(f)
+            count_stmt = count_stmt.where(f)
+
+        total = int(db.scalar(count_stmt) or 0)
+        items = list(
+            db.scalars(
+                stmt.order_by(Weather.id.asc()).offset(offset).limit(limit)
+            ).all()
+        )
+        return WeatherPagedResponse(
+            items=[WeatherResponse.model_validate(item) for item in items],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
+
+    @staticmethod
+    def get_weather_labels_summary(db: Session) -> List[WeatherLabelSummary]:
+        """Trả về thống kê 15 nhãn ngữ cảnh thời tiết (0..14) kèm nhóm món ăn gợi ý."""
+        from server.app.core.weather_encoder import WEATHER_LABEL_NAMES
+        from server.app.core.weather_food_rules import classify_food_categories
+
+        # Metadata tiếng Việt + thông số đại diện để lấy nhóm món gợi ý từ rule engine
+        label_meta = {
+            0: ("Mưa to / Bão dông", "Lượng mưa ≥ 5.0mm hoặc dông bão", dict(temperature=24.0, humidity=92.0, precipitation=10.0, condition="HEAVY_RAIN", season="summer", hour=18)),
+            1: ("Mưa vừa trời lạnh", "Mưa ≥ 1.0mm và nhiệt độ < 18°C", dict(temperature=15.0, humidity=88.0, precipitation=3.0, condition="MODERATE_RAIN", season="winter", hour=18)),
+            2: ("Mưa vừa trời ấm", "Mưa ≥ 1.0mm và nhiệt độ ≥ 18°C", dict(temperature=25.0, humidity=88.0, precipitation=3.0, condition="MODERATE_RAIN", season="summer", hour=18)),
+            3: ("Mưa phùn trời lạnh", "Mưa phùn (< 1.0mm) và nhiệt độ < 18°C", dict(temperature=15.0, humidity=88.0, precipitation=0.5, condition="LIGHT_DRIZZLE", season="spring", hour=12)),
+            4: ("Mưa phùn nồm ẩm", "Mưa phùn (< 1.0mm) và nhiệt độ ≥ 18°C", dict(temperature=22.0, humidity=92.0, precipitation=0.5, condition="LIGHT_DRIZZLE", season="spring", hour=12)),
+            5: ("Rét đậm", "Không mưa, nhiệt độ < 12°C", dict(temperature=10.0, humidity=70.0, precipitation=0.0, condition="CLOUDY", season="winter", hour=12)),
+            6: ("Lạnh khô ráo", "Không mưa, 12–18°C, độ ẩm < 75%", dict(temperature=15.0, humidity=60.0, precipitation=0.0, condition="SUNNY", season="winter", hour=12)),
+            7: ("Lạnh ẩm", "Không mưa, 12–18°C, độ ẩm ≥ 75%", dict(temperature=15.0, humidity=82.0, precipitation=0.0, condition="CLOUDY", season="winter", hour=12)),
+            8: ("Mát mẻ dễ chịu", "Không mưa, 18–23°C, độ ẩm < 85%", dict(temperature=21.0, humidity=68.0, precipitation=0.0, condition="PARTLY_CLOUDY", season="autumn", hour=12)),
+            9: ("Mát hơi ẩm", "Không mưa, 18–23°C, độ ẩm ≥ 85%", dict(temperature=21.0, humidity=88.0, precipitation=0.0, condition="CLOUDY", season="spring", hour=12)),
+            10: ("Ấm áp dễ chịu", "Không mưa, 23–28°C, độ ẩm < 80%", dict(temperature=25.5, humidity=68.0, precipitation=0.0, condition="PARTLY_CLOUDY", season="autumn", hour=12)),
+            11: ("Ấm oi ẩm", "Không mưa, 23–28°C, độ ẩm ≥ 80%", dict(temperature=26.0, humidity=85.0, precipitation=0.0, condition="CLOUDY", season="summer", hour=12)),
+            12: ("Nắng nóng", "Không mưa, 28–33°C, khô hoặc nắng", dict(temperature=30.5, humidity=65.0, precipitation=0.0, condition="SUNNY", season="summer", hour=12)),
+            13: ("Nóng hầm hập", "Không mưa, 28–33°C, độ ẩm ≥ 75%", dict(temperature=30.5, humidity=82.0, precipitation=0.0, condition="CLOUDY", season="summer", hour=12)),
+            14: ("Nắng nóng gay gắt", "Không mưa, nhiệt độ ≥ 33°C", dict(temperature=35.5, humidity=65.0, precipitation=0.0, condition="SUNNY", season="summer", hour=13)),
+        }
+
+        rows = db.execute(
+            select(Weather.label, func.count(Weather.id))
+            .where(Weather.label.is_not(None))
+            .group_by(Weather.label)
+        ).all()
+        counts = {int(lbl): int(cnt) for lbl, cnt in rows if lbl is not None}
+
+        # Đọc cấu hình danh mục theo nhãn đã lưu trong Category.weather_labels
+        categories = list(db.scalars(select(Category)).all())
+        db_cats_by_label: dict[int, List[int]] = {i: [] for i in WEATHER_LABEL_NAMES}
+        for cat in categories:
+            for lbl in (cat.weather_labels or []):
+                if lbl in db_cats_by_label:
+                    db_cats_by_label[lbl].append(cat.id)
+
+        result: List[WeatherLabelSummary] = []
+        for idx, code in WEATHER_LABEL_NAMES.items():
+            name_vi, criteria, sample_params = label_meta[idx]
+            cat_ids = db_cats_by_label.get(idx) or classify_food_categories(**sample_params)
+            result.append(
+                WeatherLabelSummary(
+                    label=idx,
+                    code=code,
+                    name_vi=name_vi,
+                    criteria=criteria,
+                    sample_count=counts.get(idx, 0),
+                    recommended_category_ids=cat_ids,
+                )
+            )
+        return result
+
+    @staticmethod
+    def set_label_category_link(
+        db: Session,
+        label: int,
+        category_id: int,
+        enabled: bool,
+    ) -> List[int]:
+        """Bật hoặc tắt liên kết giữa một nhãn thời tiết (0..14) và một danh mục món ăn."""
+        from server.app.core.weather_encoder import WEATHER_LABEL_NAMES
+
+        if label not in WEATHER_LABEL_NAMES:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Nhãn thời tiết {label} không hợp lệ (chỉ hỗ trợ 0..14).",
+            )
+
+        target_cat = db.get(Category, category_id)
+        if not target_cat:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy danh mục ID {category_id}.",
+            )
+
+        # Nếu nhãn chưa từng được cấu hình trong DB, khởi tạo theo rule mặc định trước khi sửa
+        existing_for_label = list(
+            db.scalars(select(Category).where(Category.weather_labels.contains([label]))).all()
+        )
+        if not existing_for_label:
+            summary = next((s for s in WeatherService.get_weather_labels_summary(db) if s.label == label), None)
+            default_ids = set(summary.recommended_category_ids if summary else [])
+            if default_ids:
+                for cat in db.scalars(select(Category).where(Category.id.in_(default_ids))).all():
+                    labels_list = list(cat.weather_labels or [])
+                    if label not in labels_list:
+                        labels_list.append(label)
+                        cat.weather_labels = sorted(labels_list)
+                        db.add(cat)
+                db.flush()
+                db.refresh(target_cat)
+
+        current_labels = list(target_cat.weather_labels or [])
+        if enabled:
+            if label not in current_labels:
+                current_labels.append(label)
+                target_cat.weather_labels = sorted(current_labels)
+                db.add(target_cat)
+        else:
+            if label in current_labels:
+                target_cat.weather_labels = [l for l in current_labels if l != label]
+                db.add(target_cat)
+
+        db.commit()
+        updated_ids = list(
+            db.scalars(select(Category.id).where(Category.weather_labels.contains([label]))).all()
+        )
+        return updated_ids
 
     @staticmethod
     def get_weather_by_id(db: Session, weather_id: int) -> Weather:

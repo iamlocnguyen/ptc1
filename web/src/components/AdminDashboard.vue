@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import type {
   RoleLoginResponse,
   Weather,
+  WeatherLabelSummary,
   Restaurant,
   Category,
   Dish,
@@ -184,6 +185,8 @@ const menuLoading = ref(false);
 
 // Weather Rules State
 const weathers = ref<Weather[]>([]);
+const weatherLabels = ref<WeatherLabelSummary[]>([]);
+const weatherTotalCount = ref(0);
 const globalCategories = ref<Category[]>([]);
 const weatherRulesLoading = ref(false);
 const selectedWeather = ref<Weather | null>(null);
@@ -193,16 +196,19 @@ const weatherLinkingMap = ref<Record<number, boolean>>({});
 async function loadWeatherRulesData() {
   weatherRulesLoading.value = true;
   try {
-    const [wList, catList] = await Promise.all([
-      api.getAllWeathers(false),
+    const [labels, paged, catList] = await Promise.all([
+      api.getWeatherLabels(),
+      api.getWeathersPaged({ limit: 20, offset: 0 }),
       api.getAllCategories(false),
     ]);
-    weathers.value = wList;
+    weatherLabels.value = labels;
+    weathers.value = paged.items;
+    weatherTotalCount.value = paged.total;
     globalCategories.value = catList;
-    if (!selectedWeather.value && wList.length > 0) {
-      selectWeather(wList[0]);
+    if (!selectedWeather.value && paged.items.length > 0) {
+      selectWeather(paged.items[0]);
     } else if (selectedWeather.value) {
-      const current = (wList as Weather[]).find((w: Weather) => w.id === selectedWeather.value!.id) || wList[0];
+      const current = paged.items.find((w: Weather) => w.id === selectedWeather.value!.id) || paged.items[0];
       if (current) selectWeather(current);
     }
   } catch (err: any) {
@@ -214,12 +220,8 @@ async function loadWeatherRulesData() {
 
 async function selectWeather(w: Weather) {
   selectedWeather.value = w;
-  try {
-    const linkedCats = await api.getCategoriesByWeather(w.id);
-    weatherCategoryIds.value = new Set(linkedCats.map(cat => cat.id));
-  } catch (err: any) {
-    showError(err?.message || 'Không thể tải danh mục liên kết thời tiết');
-  }
+  const labelInfo = weatherLabels.value.find((l) => l.label === w.label);
+  weatherCategoryIds.value = new Set(labelInfo?.recommended_category_ids || []);
 }
 
 async function handleToggleWeatherCategory(cat: Category) {
@@ -423,7 +425,7 @@ onMounted(() => {
     :dish-count="stats?.total_dishes"
     :ingredient-count="ingredientCount"
     :user-count="stats?.total_users ?? users.length"
-    :weather-count="weathers.length"
+    :weather-count="weatherLabels.length || 15"
     :report-count="reportCount"
     :flagged-report-count="flaggedReportCount"
     :notification-count="notificationCount"
@@ -504,6 +506,8 @@ onMounted(() => {
       <WeatherRulesTab
         v-else-if="currentTab === 'weather_rules'"
         :weathers="weathers"
+        :weather-labels="weatherLabels"
+        :weather-total-count="weatherTotalCount"
         :global-categories="globalCategories"
         :selected-weather="selectedWeather"
         :weather-category-ids="weatherCategoryIds"

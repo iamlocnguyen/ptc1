@@ -133,3 +133,26 @@ class CurrentWeatherResponse(BaseModel):
         description="Danh sách nhóm danh mục món ăn phù hợp với thời tiết này",
     )
     is_live: bool = Field(True, description="True nếu lấy trực tiếp từ OpenWeatherMap, False nếu dùng fallback")
+
+
+class WeatherLabelSummary(BaseModel):
+    """Tóm tắt 1 trong 15 nhãn ngữ cảnh thời tiết (0..14) cho Web Admin."""
+
+    label: int = Field(..., ge=0, le=14, description="Mã nhãn số nguyên (0..14)")
+    code: str = Field(..., description="Tên mã nhãn tiếng Anh (vd: heavy_rain_storm)")
+    name_vi: str = Field(..., description="Tên tiếng Việt dễ hiểu")
+    criteria: str = Field(..., description="Điều kiện phân loại")
+    sample_count: int = Field(0, ge=0, description="Số bản ghi trong bảng weather thuộc nhãn này")
+    recommended_category_ids: List[int] = Field(
+        default_factory=list,
+        description="Danh sách ID nhóm món ăn gợi ý tiêu biểu cho nhãn này",
+    )
+
+
+class WeatherPagedResponse(BaseModel):
+    """Kết quả phân trang từ server cho danh sách bản ghi thời tiết."""
+
+    items: List[WeatherResponse] = Field(default_factory=list)
+    total: int = Field(0, ge=0)
+    limit: int = Field(20, ge=1)
+    offset: int = Field(0, ge=0)

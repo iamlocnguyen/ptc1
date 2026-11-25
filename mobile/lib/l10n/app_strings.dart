@@ -587,7 +587,12 @@ class AppStrings {
       'en': 'Demo accounts (1-tap sign in):',
     },
     'role_admin_badge': {'vi': 'Quản trị', 'en': 'Admin'},
-    'sample_fullname_hint': {'vi': 'Nguyễn Hoàng Minh', 'en': 'Alex Nguyen'},
+    'sample_fullname_hint': {'vi': 'Nhập họ và tên', 'en': 'Enter full name'},
+    'hint_email': {'vi': 'Nhập email của bạn', 'en': 'Enter your email'},
+    'hint_phone': {'vi': 'Nhập số điện thoại', 'en': 'Enter phone number'},
+    'hint_password': {'vi': 'Nhập mật khẩu', 'en': 'Enter password'},
+    'hint_password_register': {'vi': 'Ít nhất 6 ký tự', 'en': 'At least 6 characters'},
+    'hint_confirm_password': {'vi': 'Nhập lại mật khẩu', 'en': 'Re-enter password'},
     'email_valid_hint': {
       'vi': 'Email hợp lệ, dùng để nhận lịch gợi ý vi chất bữa ăn',
       'en': 'Valid email, used for personalized nutrition schedules',

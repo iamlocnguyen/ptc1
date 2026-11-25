@@ -3,7 +3,14 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
-from server.app.schemas.weather import WeatherResponse, WeatherCreate, WeatherUpdate, CurrentWeatherResponse
+from server.app.schemas.weather import (
+    WeatherResponse,
+    WeatherCreate,
+    WeatherUpdate,
+    CurrentWeatherResponse,
+    WeatherLabelSummary,
+    WeatherPagedResponse,
+)
 from server.app.services.weather_service import WeatherService
 
 router = APIRouter()
@@ -64,6 +71,64 @@ def list_weathers(
         active_only=active_only,
         pattern_code=pattern_code,
         hour=hour,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/labels",
+    response_model=List[WeatherLabelSummary],
+    summary="Thống kê 15 nhãn ngữ cảnh thời tiết (0..14)",
+    description="Trả về 15 nhãn thời tiết tổng hợp kèm số lượng mẫu thực tế và danh mục món ăn gợi ý cho Admin.",
+)
+def list_weather_labels(db: Session = Depends(get_db)):
+    WeatherService.seed_weather_patterns(db)
+    return WeatherService.get_weather_labels_summary(db)
+
+
+@router.post(
+    "/labels/{label}/categories/{category_id}",
+    response_model=List[int],
+    summary="Gắn nhóm món ăn vào một nhãn thời tiết (0..14)",
+)
+def link_label_category(label: int, category_id: int, db: Session = Depends(get_db)):
+    return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=True)
+
+
+@router.delete(
+    "/labels/{label}/categories/{category_id}",
+    response_model=List[int],
+    summary="Gỡ nhóm món ăn khỏi một nhãn thời tiết (0..14)",
+)
+def unlink_label_category(label: int, category_id: int, db: Session = Depends(get_db)):
+    return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=False)
+
+
+@router.get(
+    "/paged",
+    response_model=WeatherPagedResponse,
+    summary="Tra cứu danh sách thời tiết phân trang từ server",
+    description="Phân trang và lọc theo mùa, nhãn (0..14), giờ hoặc từ khóa để tránh tải toàn bộ 96,000 bản ghi.",
+)
+def list_weathers_paged(
+    active_only: bool = False,
+    season: Optional[str] = Query(None, description="Lọc theo mùa (spring, summer, autumn, winter)"),
+    label: Optional[int] = Query(None, ge=0, le=14, description="Lọc theo nhãn ngữ cảnh (0..14)"),
+    hour: Optional[int] = Query(None, ge=0, le=23, description="Lọc theo khung giờ (0..23)"),
+    search: Optional[str] = Query(None, description="Tìm kiếm theo code, pattern_code, tên, condition"),
+    limit: int = Query(20, ge=1, le=100, description="Số bản ghi mỗi trang"),
+    offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
+    db: Session = Depends(get_db),
+):
+    WeatherService.seed_weather_patterns(db)
+    return WeatherService.get_weathers_paged(
+        db=db,
+        active_only=active_only,
+        season=season,
+        label=label,
+        hour=hour,
+        search=search,
         limit=limit,
         offset=offset,
     )

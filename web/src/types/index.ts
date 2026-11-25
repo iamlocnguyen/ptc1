@@ -160,9 +160,26 @@ export interface Weather {
   season_id?: number | null;
   season?: string | null;
   season_name?: string | null;
+  label?: number | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
+}
+
+export interface WeatherLabelSummary {
+  label: number;
+  code: string;
+  name_vi: string;
+  criteria: string;
+  sample_count: number;
+  recommended_category_ids: number[];
+}
+
+export interface WeatherPagedResponse {
+  items: Weather[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface Dish {

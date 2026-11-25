@@ -90,53 +90,6 @@
   border-color: var(--pri);
 }
 
-/* Selected weather hint when on another page */
-.master-selected-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--pri-s);
-  border: 1px dashed color-mix(in srgb, var(--pri) 40%, transparent);
-  font-size: 11.5px;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.master-selected-hint:hover {
-  background: color-mix(in srgb, var(--pri-s) 80%, var(--pri) 20%);
-}
-
-.hint-text {
-  min-width: 0;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--ink);
-}
-
-.hint-text span {
-  color: var(--mut);
-  white-space: nowrap;
-}
-
-.hint-text b {
-  color: var(--pri);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 120px;
-}
-
-.hint-jump {
-  color: var(--pri);
-  font-weight: 600;
-  white-space: nowrap;
-  font-size: 11px;
-}
-
 .master-list-scroll {
   display: flex;
   flex-direction: column;

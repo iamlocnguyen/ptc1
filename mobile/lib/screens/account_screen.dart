@@ -688,6 +688,8 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
         backgroundColor: kPrimary,
         behavior: SnackBarBehavior.floating,
+        persist: false,
+        duration: const Duration(seconds: 3),
         action: SnackBarAction(
           label: isVi ? 'Đăng nhập' : 'Sign in',
           textColor: Colors.white,
