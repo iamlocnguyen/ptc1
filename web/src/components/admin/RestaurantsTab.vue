@@ -975,7 +975,7 @@ async function handleDeleteSubmit() {
 }
 
 .search-input:focus {
-  border-color: #2563eb;
+  border-color: var(--pri);
 }
 
 .filter-row {
@@ -1052,9 +1052,9 @@ async function handleDeleteSubmit() {
 }
 
 .restaurant-list-item.active {
-  background: #eff6ff;
-  border-color: #3b82f6;
-  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.12);
+  background: var(--pri-s);
+  border-color: color-mix(in srgb, var(--pri) 25%, transparent);
+  box-shadow: var(--sh);
 }
 
 .item-avatar-wrap {
@@ -1384,8 +1384,8 @@ async function handleDeleteSubmit() {
 }
 
 .form-input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: var(--pri);
+  box-shadow: 0 0 0 2px var(--pri-s);
 }
 
 .input-with-button {

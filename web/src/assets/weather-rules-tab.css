@@ -1,7 +1,13 @@
 ﻿.weather-rules-tab {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  height: calc(100vh - 38px);
+}
+
+.weather-rules-tab :deep(.hd) {
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 .btn-icon {
@@ -34,7 +40,9 @@
   display: grid;
   grid-template-columns: 285px 1fr;
   gap: 14px;
-  align-items: start;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
 }
 
 /* Master pane (left) */
@@ -43,11 +51,14 @@
   flex-direction: column;
   padding: 10px;
   gap: 8px;
+  height: 100%;
+  min-height: 0;
 }
 
 .master-srch {
   max-width: 100%;
   width: 100%;
+  flex: none;
 }
 
 .srch-icon {
@@ -130,8 +141,8 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: 520px;
-  min-height: 200px;
+  flex: 1;
+  min-height: 160px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -343,8 +354,11 @@
 /* Detail pane (right) */
 .detail-pane {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 .empty-detail-guide {
@@ -535,8 +549,16 @@
 }
 
 @media (max-width: 860px) {
+  .weather-rules-tab {
+    height: auto;
+  }
   .split {
     grid-template-columns: 1fr;
+  }
+  .master-pane,
+  .detail-pane {
+    height: auto;
+    overflow: visible;
   }
   .master-list-scroll {
     max-height: 240px;

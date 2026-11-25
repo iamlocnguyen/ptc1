@@ -149,7 +149,7 @@ onMounted(loadNotifications);
       subtitle="Phát thông báo chung toàn hệ thống tới người dùng ứng dụng Mobile"
     >
       <template #actions>
-        <button type="button" class="btn btn-outline" :disabled="loading" @click="loadNotifications">
+        <button type="button" class="btn btn-secondary" :disabled="loading" @click="loadNotifications">
           <RefreshCw :size="15" /> Làm mới
         </button>
         <button type="button" class="btn btn-primary" @click="openCreateModal">

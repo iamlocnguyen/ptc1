@@ -33,7 +33,264 @@
 .users-tab {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  height: calc(100vh - 38px);
+}
+
+.users-tab :deep(.hd) {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+/* Master-detail split (đồng bộ với MenusTab & IngredientsTab) */
+.split {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.master-pane {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.master-srch {
+  max-width: 100%;
+  width: 100%;
+  flex: none;
+}
+
+.filter-select {
+  width: 100%;
+  height: 34px;
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.filter-select:focus {
+  outline: none;
+  border-color: var(--pri);
+  background: var(--card);
+}
+
+.master-list-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  text-align: left;
+  transition: var(--transition);
+  cursor: pointer;
+  width: 100%;
+}
+
+.li:hover {
+  background: #f8fafc;
+}
+
+.li.on {
+  background: var(--pri-s);
+  color: var(--pri);
+  font-weight: 600;
+  border-color: color-mix(in srgb, var(--pri) 22%, transparent);
+}
+
+.master-li-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.master-li-info b {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.master-li-info small {
+  color: var(--mut);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  margin-top: 2px;
+}
+
+.li.on .master-li-info small {
+  color: var(--pri);
+  opacity: 0.85;
+}
+
+.master-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--mut);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.master-empty p {
+  margin: 0;
+}
+
+.text-bad {
+  color: var(--bad);
+}
+
+/* Detail pane (right) */
+.detail-pane {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.empty-detail-guide {
+  padding: 56px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--mut);
+}
+
+.guide-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--pri);
+  opacity: 0.5;
+}
+
+.empty-detail-guide h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.empty-detail-guide p {
+  margin: 0;
+  font-size: 13.5px;
+  max-width: 400px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-user-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.user-avatar-lg {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.detail-titles {
+  min-width: 0;
+}
+
+.detail-titles h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.detail-sub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--mut);
+  margin-top: 2px;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.detail-body {
+  padding: 18px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 860px) {
+  .users-tab {
+    height: auto;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .master-pane,
+  .detail-pane {
+    height: auto;
+    overflow: visible;
+  }
+
+  .master-list-scroll {
+    max-height: 240px;
+  }
+
+  .detail-body {
+    overflow: visible;
+  }
 }
 
 .btn-icon {
@@ -109,38 +366,40 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: var(--transition);
 }
 
 .filter-chip-btn:hover {
   border-color: var(--pri);
   color: var(--ink);
+  background: #f8fafc;
 }
 
 .filter-chip-btn.on {
-  background: var(--pri);
-  border-color: var(--pri);
-  color: #fff;
+  background: var(--pri-s);
+  border-color: color-mix(in srgb, var(--pri) 25%, transparent);
+  color: var(--pri);
   font-weight: 600;
 }
 
 .filter-chip-btn.ok.on {
-  background: var(--ok);
-  border-color: var(--ok);
-  color: #fff;
+  background: var(--ok-s);
+  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+  color: var(--ok);
 }
 
 .filter-chip-btn.warn.on {
-  background: var(--warn);
-  border-color: var(--warn);
-  color: #2b1800;
+  background: var(--warn-s);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  color: #92400e;
 }
 
 .chip-count {
   font-size: 10.5px;
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  padding: 1px 5px;
+  background: rgba(17, 24, 22, 0.06);
+  padding: 1px 6px;
   border-radius: 99px;
+  font-variant-numeric: tabular-nums;
 }
 
 .filter-notice {
@@ -258,27 +517,31 @@
 .btn-detail {
   border: 1px solid var(--line);
   background: var(--card);
-  padding: 6px 12px;
-  border-radius: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--mut);
+  color: var(--ink);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: var(--transition);
 }
 
 .btn-detail:hover {
-  background: var(--bg);
+  background: var(--pri-s);
   color: var(--pri);
   border-color: var(--pri);
 }
 
 .detail-icon {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
+  flex: none;
 }
 
 /* Modal detail styling */

@@ -4,14 +4,11 @@ import type { AdminUser, UserProfile, Category, FavouriteDish } from '../../type
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import PageHeader from '../common/PageHeader.vue';
-import DataTable from '../common/DataTable.vue';
 import Chip from '../common/Chip.vue';
-import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import {
   Search,
   RefreshCw,
-  Eye,
   User,
   Activity,
   Heart,
@@ -307,15 +304,6 @@ const dynamicFilterChips = computed(() => {
 
   return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 });
-
-function toggleFilterChip(label: string) {
-  if (selectedFilterChip.value === label) {
-    selectedFilterChip.value = null;
-  } else {
-    selectedFilterChip.value = label;
-  }
-  currentPage.value = 1;
-}
 
 function handleResetFilters() {
   searchQuery.value = '';
@@ -643,18 +631,35 @@ async function saveUserChanges() {
   }
 }
 
-// USER DETAIL MODAL
 // ====================================================
-const showDetailModal = ref(false);
+// USER DETAIL SELECTION (MASTER-DETAIL)
+// ====================================================
 const selectedUser = ref<AdminUser | null>(null);
 
-function openUserDetail(u: AdminUser) {
+function selectUser(u: AdminUser) {
+  if (selectedUser.value?.id === u.id) return;
   selectedUser.value = u;
   isEditingUser.value = false;
-  showDetailModal.value = true;
   fetchSingleProfile(u.id);
   fetchUserFavourites(u.id);
 }
+
+// Auto-select first user when list loads or selected user is removed
+watch(
+  () => filteredUsers.value,
+  (list) => {
+    if (list.length === 0) {
+      if (!selectedUser.value || !props.users.some((u) => u.id === selectedUser.value?.id)) {
+        selectedUser.value = null;
+      }
+      return;
+    }
+    if (!selectedUser.value || !props.users.some((u) => u.id === selectedUser.value?.id)) {
+      selectUser(list[0]);
+    }
+  },
+  { immediate: true }
+);
 
 const activeProfile = computed(() => {
   if (!selectedUser.value) return null;
@@ -687,12 +692,13 @@ async function handleDeleteUserSubmit() {
     await api.deleteUserAsAdmin(target.id);
     showToast(`Đã xóa tài khoản "${target.email}" thành công!`);
     showDeleteUserConfirm.value = false;
-    if (selectedUser.value?.id === target.id) {
-      showDetailModal.value = false;
-    }
     const idx = props.users.findIndex((u) => u.id === target.id);
     if (idx !== -1) {
       props.users.splice(idx, 1);
+    }
+    if (selectedUser.value?.id === target.id) {
+      selectedUser.value = null;
+      isEditingUser.value = false;
     }
     emit('refresh');
   } catch (err: any) {
@@ -729,182 +735,172 @@ function getInitialLetter(name?: string | null, email?: string): string {
       </template>
     </PageHeader>
 
-    <DataTable
-      v-model:current-page="currentPage"
-      :total-items="filteredUsers.length"
-      :page-size="pageSize"
-      item-name="người dùng"
-      :loading="loading"
-      :error="error"
-      :empty="filteredUsers.length === 0"
-      empty-message="Không tìm thấy người dùng nào phù hợp với bộ lọc."
-      empty-action="Đặt lại bộ lọc"
-      @empty-action-click="handleResetFilters"
-      @retry="emit('retry')"
-    >
-      <!-- Toolbar slot: Search box & dynamic filter chips -->
-      <template #toolbar>
-        <div class="users-toolbar">
-          <!-- Unaccented search box -->
-          <label class="srch" aria-label="Tìm kiếm người dùng">
-            <Search class="srch-icon" />
-            <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="Tìm theo email, họ tên (không dấu)..."
+    <!-- Bố cục 2 cột Master-Detail -->
+    <div class="split">
+      <!-- Cột Trái (290px): Danh sách người dùng -->
+      <aside class="card master-pane" aria-label="Danh sách người dùng">
+        <label class="srch master-srch" aria-label="Tìm kiếm người dùng">
+          <Search class="srch-icon" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Tìm email, họ tên (không dấu)..."
+          />
+        </label>
+
+        <!-- Lọc theo tag dạng dropdown gọn 1 dòng -->
+        <select
+          v-if="users.length <= 100 && dynamicFilterChips.length > 0"
+          :value="selectedFilterChip || ''"
+          class="filter-select"
+          aria-label="Lọc theo tag dinh dưỡng"
+          @change="selectedFilterChip = ($event.target as HTMLSelectElement).value || null"
+        >
+          <option value="">Tất cả tag ({{ users.length }})</option>
+          <option
+            v-for="chip in dynamicFilterChips"
+            :key="chip.label"
+            :value="chip.label"
+          >
+            {{ chip.label }} ({{ chip.count }})
+          </option>
+        </select>
+
+        <!-- Trạng thái loading / error / list -->
+        <div v-if="loading && users.length === 0" class="master-empty">
+          Đang tải danh sách...
+        </div>
+        <div v-else-if="error && users.length === 0" class="master-empty">
+          <p class="text-bad">{{ error }}</p>
+          <button type="button" class="btn btn-secondary btn-sm" @click="emit('retry')">
+            Thử lại
+          </button>
+        </div>
+        <div v-else class="master-list-scroll">
+          <button
+            v-for="u in filteredUsers"
+            :key="u.id"
+            type="button"
+            class="li"
+            :class="{ on: selectedUser?.id === u.id }"
+            @click="selectUser(u)"
+          >
+            <img
+              v-if="getSafeAvatarUrl(u.avatar_url) && !failedAvatars[u.id]"
+              :src="getSafeAvatarUrl(u.avatar_url)!"
+              :alt="u.full_name || u.email"
+              class="user-avatar"
+              style="object-fit: cover;"
+              referrerpolicy="no-referrer"
+              loading="lazy"
+              decoding="async"
+              @error="failedAvatars[u.id] = true"
             />
-          </label>
-
-          <!-- Dynamic filter chips (Single-select) -->
-          <div v-if="users.length <= 100 && dynamicFilterChips.length > 0" class="filter-chips-bar">
-            <span class="filter-label">Lọc theo tag:</span>
-            <div class="chips-scroll">
-              <button
-                type="button"
-                class="filter-chip-btn"
-                :class="{ on: selectedFilterChip === null }"
-                @click="selectedFilterChip = null; currentPage = 1"
-              >
-                Tất cả
-              </button>
-
-              <button
-                v-for="chip in dynamicFilterChips"
-                :key="chip.label"
-                type="button"
-                class="filter-chip-btn"
-                :class="[chip.variant, { on: selectedFilterChip === chip.label }]"
-                @click="toggleFilterChip(chip.label)"
-              >
-                <span>{{ chip.label }}</span>
-                <span class="chip-count">{{ chip.count }}</span>
-              </button>
+            <div v-else class="user-avatar">
+              {{ getInitialLetter(u.full_name, u.email) }}
             </div>
-          </div>
 
-          <!-- Note if users > 100 -->
-          <div v-else-if="users.length > 100" class="filter-notice">
-            <small>Bộ lọc tag nâng cao tạm ẩn do số lượng người dùng vượt quá 100.</small>
+            <div class="master-li-info">
+              <b :title="u.full_name || 'Chưa đặt họ tên'">{{ u.full_name || 'Chưa đặt họ tên' }}</b>
+              <small :title="u.email">{{ u.email }}</small>
+            </div>
+          </button>
+
+          <div v-if="filteredUsers.length === 0" class="master-empty">
+            <p>Không tìm thấy người dùng phù hợp</p>
+            <button
+              v-if="searchQuery || selectedFilterChip"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="handleResetFilters"
+            >
+              Đặt lại bộ lọc
+            </button>
           </div>
         </div>
-      </template>
+      </aside>
 
-      <!-- Table headers in default slot -->
-      <thead>
-        <tr>
-          <th style="width: 320px;">Người dùng</th>
-          <th>Hồ sơ sức khỏe &amp; Chế độ ăn</th>
-          <th style="width: 170px;">Ngày tạo</th>
-          <th style="width: 120px; text-align: right;">Thao tác</th>
-        </tr>
-      </thead>
+      <!-- Cột Phải: Chi tiết & Chỉnh sửa hồ sơ người dùng -->
+      <div class="card detail-pane">
+        <div v-if="!selectedUser" class="empty-detail-guide">
+          <User class="guide-icon" />
+          <h4>Chưa chọn người dùng</h4>
+          <p>Chọn một người dùng ở danh sách bên trái để xem hồ sơ sức khỏe, dị ứng và món yêu thích.</p>
+        </div>
 
-      <!-- Table body rows in default slot -->
-      <tbody>
-        <tr v-for="u in pagedUsers" :key="u.id">
-          <!-- Cột 1: Người dùng (Avatar ảnh thật hoặc chữ cái fallback, full_name đậm, email nhỏ) -->
-          <td>
-            <div class="user-cell">
+        <template v-else>
+          <!-- Header chi tiết -->
+          <div class="detail-header">
+            <div class="detail-user-head">
               <img
-                v-if="getSafeAvatarUrl(u.avatar_url) && !failedAvatars[u.id]"
-                :src="getSafeAvatarUrl(u.avatar_url)!"
-                :alt="u.full_name || u.email"
-                class="user-avatar"
+                v-if="getSafeAvatarUrl(selectedUser.avatar_url) && !failedAvatars[selectedUser.id]"
+                :src="getSafeAvatarUrl(selectedUser.avatar_url)!"
+                :alt="selectedUser.full_name || selectedUser.email"
+                class="user-avatar user-avatar-lg"
                 style="object-fit: cover;"
                 referrerpolicy="no-referrer"
-                loading="lazy"
-                decoding="async"
-                @error="failedAvatars[u.id] = true"
+                @error="failedAvatars[selectedUser.id] = true"
               />
-              <div v-else class="user-avatar">
-                {{ getInitialLetter(u.full_name, u.email) }}
+              <div v-else class="user-avatar user-avatar-lg">
+                {{ getInitialLetter(selectedUser.full_name, selectedUser.email) }}
               </div>
-              <div class="user-meta">
-                <span class="user-name">{{ u.full_name || 'Chưa đặt họ tên' }}</span>
-                <span class="user-email">{{ u.email }}</span>
-                <span v-if="u.phone" class="user-phone">{{ u.phone }}</span>
+              <div class="detail-titles">
+                <h3>{{ selectedUser.full_name || 'Chưa đặt họ tên' }}</h3>
+                <div class="detail-sub-meta">
+                  <span>{{ selectedUser.email }}</span>
+                  <span v-if="selectedUser.phone || activeProfile?.phone">· {{ selectedUser.phone || activeProfile?.phone }}</span>
+                  <span>· Tạo: {{ formatLocalDateTime(selectedUser.created_at) }}</span>
+                </div>
               </div>
             </div>
-          </td>
 
-          <!-- Cột 2: Hồ sơ sức khỏe & ăn uống -->
-          <td>
-            <!-- Skeleton while profile is loading -->
-            <div v-if="profileLoadingMap[u.id]" class="profile-chips-skeleton">
-              <div class="mini-skeleton-chip"></div>
-              <div class="mini-skeleton-chip" style="width: 72px;"></div>
-            </div>
-
-            <!-- Error chip if network error occurred -->
-            <div v-else-if="profileErrorMap[u.id]" class="profile-chips-wrap">
-              <span class="error-chip">Không tải được</span>
-            </div>
-
-            <!-- Chips or Chưa khai báo -->
-            <div v-else class="profile-chips-wrap">
-              <template v-if="getUserChips(u.id).length > 0">
-                <Chip
-                  v-for="c in getUserChips(u.id)"
-                  :key="c.key"
-                  :variant="c.variant"
+            <div class="detail-actions">
+              <template v-if="!isEditingUser">
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  :disabled="isModalProfileLoading"
+                  @click="startEditUser"
                 >
-                  {{ c.label }}
-                </Chip>
+                  <Edit class="btn-icon" />
+                  <span>Chỉnh sửa</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger"
+                  title="Xóa vĩnh viễn tài khoản người dùng này"
+                  @click="confirmDeleteUser(selectedUser)"
+                >
+                  <Trash2 class="btn-icon" />
+                </button>
               </template>
-              <span v-else class="unonboarded-hint">
-                Chưa khai báo
-              </span>
+              <template v-else>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  :disabled="userSaving"
+                  @click="handleCancelEditClick"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  form="editUserForm"
+                  class="btn btn-primary"
+                  :disabled="userSaving"
+                >
+                  {{ userSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
+                </button>
+              </template>
             </div>
-          </td>
+          </div>
 
-          <!-- Cột 3: Ngày tạo (Local time dd/MM/yyyy HH:mm) -->
-          <td>
-            <span class="date-cell">
-              {{ formatLocalDateTime(u.created_at) }}
-            </span>
-          </td>
-
-          <!-- Cột 4: Thao tác (Nút Xem chi tiết & Xóa) -->
-          <td style="text-align: right;">
-            <div class="user-actions-row">
-              <button
-                type="button"
-                class="btn-detail"
-                aria-label="Xem chi tiết hồ sơ người dùng"
-                @click="openUserDetail(u)"
-              >
-                <Eye class="detail-icon" />
-                <span>Xem chi tiết</span>
-              </button>
-              <button
-                type="button"
-                class="btn-delete-user"
-                title="Xóa người dùng"
-                aria-label="Xóa người dùng"
-                @click="confirmDeleteUser(u)"
-              >
-                <Trash2 class="trash-icon" />
-              </button>
+          <!-- Nội dung hồ sơ -->
+          <div class="detail-body">
+            <div v-if="isModalProfileLoading && !isEditingUser" class="modal-loading-state">
+              <RefreshCw class="spin-icon modal-spin" />
+              <span>Đang nạp thông tin hồ sơ...</span>
             </div>
-          </td>
-        </tr>
-      </tbody>
-    </DataTable>
-
-    <!-- BaseModal: Chi tiết & Chỉnh sửa hồ sơ người dùng -->
-    <BaseModal
-      v-model="showDetailModal"
-      :title="isEditingUser ? 'Chỉnh sửa hồ sơ người dùng' : 'Chi tiết hồ sơ người dùng'"
-      :subtitle="selectedUser ? selectedUser.email : ''"
-      max-width="640px"
-      :close-on-backdrop="!isEditingUser"
-      :close-on-esc="!isEditingUser"
-      :prevent-close="userSaving"
-    >
-      <div v-if="isModalProfileLoading && !isEditingUser" class="modal-loading-state">
-        <RefreshCw class="spin-icon modal-spin" />
-        <span>Đang nạp thông tin hồ sơ...</span>
-      </div>
 
       <!-- CHẾ ĐỘ 1: XEM CHI TIẾT (READ-ONLY) -->
       <div v-else-if="selectedUser && !isEditingUser" class="modal-detail-content">
@@ -1296,59 +1292,10 @@ function getInitialLetter(name?: string | null, email?: string): string {
           </div>
         </section>
       </form>
-
-      <template #footer>
-        <!-- Footer chế độ Xem chi tiết -->
-        <template v-if="!isEditingUser">
-          <button
-            type="button"
-            class="btn btn-danger"
-            style="margin-right: auto;"
-            title="Xóa vĩnh viễn tài khoản người dùng này"
-            @click="confirmDeleteUser(selectedUser)"
-          >
-            <Trash2 class="btn-icon" />
-            <span>Xóa tài khoản</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            @click="showDetailModal = false"
-          >
-            Đóng
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="isModalProfileLoading"
-            @click="startEditUser"
-          >
-            <Edit class="btn-icon" />
-            <span>Chỉnh sửa</span>
-          </button>
+          </div>
         </template>
-
-        <!-- Footer chế độ Chỉnh sửa -->
-        <template v-else>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="userSaving"
-            @click="handleCancelEditClick"
-          >
-            Hủy
-          </button>
-          <button
-            type="submit"
-            form="editUserForm"
-            class="btn btn-primary"
-            :disabled="userSaving"
-          >
-            {{ userSaving ? 'Đang lưu...' : 'Lưu thay đổi' }}
-          </button>
-        </template>
-      </template>
-    </BaseModal>
+      </div>
+    </div>
 
     <!-- ConfirmDialog: Xác nhận hủy thay đổi khi đang sửa -->
     <ConfirmDialog

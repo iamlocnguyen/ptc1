@@ -12,7 +12,6 @@ import SwitchToggle from '../common/SwitchToggle.vue';
 import {
   Plus,
   Search,
-  Salad,
   Edit,
   Trash2,
   RefreshCw,
@@ -20,7 +19,6 @@ import {
   ExternalLink,
   AlertTriangle,
   Layers,
-  Check,
   X,
 } from 'lucide-vue-next';
 
@@ -40,9 +38,11 @@ const error = ref<string | null>(null);
 // Bộ lọc
 const searchQuery = ref('');
 const statusFilter = ref<'all' | 'on' | 'off'>('all');
-const selectedGroupId = ref<number | null>(null);
+const usageFilter = ref<'all' | 'used' | 'unused'>('all');
+const selectedGroupId = ref<number | 'ungrouped' | null>(null);
 const currentPage = ref(1);
 const pageSize = 10;
+const togglingId = ref<number | null>(null);
 
 // Modal Thêm / Sửa nguyên liệu
 const showModal = ref(false);
@@ -65,8 +65,8 @@ const ingredientToDelete = ref<Ingredient | null>(null);
 const forceDelete = ref(false);
 const deleteLoading = ref(false);
 
-// Modal Quản lý Nhóm nguyên liệu
-const showGroupsModal = ref(false);
+// Thêm nhóm nhanh trên sidebar
+const showAddGroupInline = ref(false);
 const newGroupName = ref('');
 const newGroupDesc = ref('');
 const savingNewGroup = ref(false);
@@ -99,7 +99,9 @@ const filteredIngredients = computed(() => {
   let list = ingredients.value;
 
   // Lọc theo nhóm nguyên liệu
-  if (selectedGroupId.value !== null) {
+  if (selectedGroupId.value === 'ungrouped') {
+    list = list.filter((i) => !i.group_id);
+  } else if (selectedGroupId.value !== null) {
     list = list.filter((i) => i.group_id === selectedGroupId.value);
   }
 
@@ -108,6 +110,13 @@ const filteredIngredients = computed(() => {
     list = list.filter((i) => i.is_active);
   } else if (statusFilter.value === 'off') {
     list = list.filter((i) => !i.is_active);
+  }
+
+  // Lọc theo mức độ sử dụng trong món ăn
+  if (usageFilter.value === 'used') {
+    list = list.filter((i) => (i.dish_count || 0) > 0);
+  } else if (usageFilter.value === 'unused') {
+    list = list.filter((i) => (i.dish_count || 0) === 0);
   }
 
   // Lọc theo từ khóa tìm kiếm (tên, mô tả hoặc tên nhóm)
@@ -134,10 +143,11 @@ const paginatedIngredients = computed(() => {
 const totalCount = computed(() => ingredients.value.length);
 const activeCount = computed(() => ingredients.value.filter((i) => i.is_active).length);
 const usedCount = computed(() => ingredients.value.filter((i) => (i.dish_count || 0) > 0).length);
+const ungroupedCount = computed(() => ingredients.value.filter((i) => !i.group_id).length);
 const groupCount = computed(() => groups.value.length);
 
 // Reset trang khi thay đổi tìm kiếm hoặc bộ lọc
-watch([searchQuery, statusFilter, selectedGroupId], () => {
+watch([searchQuery, statusFilter, usageFilter, selectedGroupId], () => {
   currentPage.value = 1;
 });
 
@@ -173,6 +183,7 @@ async function fetchIngredients() {
 function resetFilters() {
   searchQuery.value = '';
   statusFilter.value = 'all';
+  usageFilter.value = 'all';
   selectedGroupId.value = null;
   currentPage.value = 1;
 }
@@ -184,7 +195,7 @@ function openCreateModal() {
   formName.value = '';
   formDescription.value = '';
   // Nếu đang chọn một nhóm cụ thể thì mặc định gán vào nhóm đó
-  formGroupId.value = selectedGroupId.value;
+  formGroupId.value = typeof selectedGroupId.value === 'number' ? selectedGroupId.value : null;
   formIsActive.value = true;
   showModal.value = true;
 }
@@ -245,6 +256,7 @@ async function saveIngredient() {
 // Bật / Tắt trạng thái hoạt động nhanh
 async function toggleActive(ing: Ingredient) {
   const nextStatus = !ing.is_active;
+  togglingId.value = ing.id;
   try {
     const updated = await api.updateIngredient(ing.id, {
       is_active: nextStatus,
@@ -253,6 +265,8 @@ async function toggleActive(ing: Ingredient) {
     showToast(`Đã ${nextStatus ? 'kích hoạt' : 'tạm ẩn'} nguyên liệu "${ing.name}".`);
   } catch (err: any) {
     showToast(err.message || 'Lỗi cập nhật trạng thái');
+  } finally {
+    togglingId.value = null;
   }
 }
 
@@ -301,11 +315,13 @@ async function confirmDelete() {
 // ==========================================
 // CÁC HÀM QUẢN LÝ NHÓM NGUYÊN LIỆU (GROUPS)
 // ==========================================
-function openGroupsModal() {
-  newGroupName.value = '';
-  newGroupDesc.value = '';
-  editingGroupId.value = null;
-  showGroupsModal.value = true;
+function toggleAddGroupInline() {
+  showAddGroupInline.value = !showAddGroupInline.value;
+  if (showAddGroupInline.value) {
+    newGroupName.value = '';
+    newGroupDesc.value = '';
+    editingGroupId.value = null;
+  }
 }
 
 // Tạo nhóm nguyên liệu mới
@@ -325,6 +341,7 @@ async function createGroup() {
     groups.value.push(created);
     newGroupName.value = '';
     newGroupDesc.value = '';
+    showAddGroupInline.value = false;
     showToast(`Tạo nhóm "${cleanName}" thành công!`);
   } catch (err: any) {
     showToast(err.message || 'Lỗi tạo nhóm nguyên liệu');
@@ -422,20 +439,12 @@ onMounted(() => {
   <div class="ingredients-tab">
     <PageHeader
       title="Quản lý Nguyên liệu & Nhóm"
-      subtitle="Quản lý danh mục nguyên liệu thực phẩm, phân loại theo nhóm (Hải sản, Thịt gia súc, Rau củ...) và kiểm soát món ăn sử dụng."
+      subtitle="Quản lý danh mục nguyên liệu thực phẩm, phân loại theo nhóm và kiểm soát món ăn sử dụng."
     >
       <template #actions>
         <button
           type="button"
-          class="btn btn-sec"
-          @click="openGroupsModal"
-        >
-          <Layers class="btn-icon" />
-          <span>Quản lý nhóm ({{ groupCount }})</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-pri"
+          class="btn btn-primary"
           @click="openCreateModal"
         >
           <Plus class="btn-icon" />
@@ -444,211 +453,351 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <!-- Thống kê nhanh -->
-    <div class="stats-pills">
-      <div class="stat-pill">
-        <span class="stat-pill-label">Tổng nguyên liệu:</span>
-        <b class="stat-pill-val">{{ totalCount }}</b>
-      </div>
-      <div class="stat-pill">
-        <span class="stat-pill-label">Nhóm nguyên liệu:</span>
-        <b class="stat-pill-val stat-pri">{{ groupCount }} nhóm</b>
-      </div>
-      <div class="stat-pill">
-        <span class="stat-pill-label">Đang hoạt động:</span>
-        <b class="stat-pill-val stat-ok">{{ activeCount }}</b>
-      </div>
-      <div class="stat-pill">
-        <span class="stat-pill-label">Đang dùng trong món ăn:</span>
-        <b class="stat-pill-val stat-info">{{ usedCount }}</b>
-      </div>
+    <!-- Tóm tắt nhanh 1 dòng -->
+    <div class="summary-strip">
+      <span><b>{{ totalCount }}</b> nguyên liệu</span>
+      <span class="dot">·</span>
+      <span><b>{{ groupCount }}</b> nhóm</span>
+      <span class="dot">·</span>
+      <span class="text-ok"><b>{{ activeCount }}</b> đang dùng</span>
+      <span class="dot">·</span>
+      <span><b>{{ usedCount }}</b> có trong món ăn</span>
     </div>
 
-    <!-- Thanh lọc Nhóm nguyên liệu dạng Tabs cuộn ngang -->
-    <div class="group-tabs-wrap">
-      <div class="group-tabs-scroll" role="tablist" aria-label="Nhóm nguyên liệu">
-        <button
-          type="button"
-          class="group-tab-btn"
-          :class="{ active: selectedGroupId === null }"
-          @click="selectedGroupId = null"
-        >
-          <span>Tất cả</span>
-          <span class="tab-count">{{ totalCount }}</span>
-        </button>
-        <button
-          v-for="grp in groups"
-          :key="grp.id"
-          type="button"
-          class="group-tab-btn"
-          :class="{ active: selectedGroupId === grp.id }"
-          @click="selectedGroupId = grp.id"
-        >
-          <span>{{ grp.name }}</span>
-          <span class="tab-count">{{ grp.ingredient_count || 0 }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Bảng dữ liệu chính -->
-    <DataTable
-      v-model:current-page="currentPage"
-      :total-items="filteredIngredients.length"
-      :page-size="pageSize"
-      item-name="nguyên liệu"
-      :loading="loading"
-      :error="error"
-      :empty="filteredIngredients.length === 0"
-      empty-message="Không tìm thấy nguyên liệu nào phù hợp với bộ lọc."
-      empty-action="Đặt lại bộ lọc"
-      @empty-action-click="resetFilters"
-      @retry="fetchIngredients"
-    >
-      <!-- Toolbar slot -->
-      <template #toolbar>
-        <label class="srch" aria-label="Tìm kiếm nguyên liệu">
-          <Search class="srch-icon" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Tìm theo tên nguyên liệu, nhóm, mô tả (thit bo, hai san, nam)..."
-          />
-        </label>
-
-        <div class="seg" role="group" aria-label="Lọc theo trạng thái">
+    <!-- Bố cục 2 cột: Master-detail đồng bộ với MenusTab -->
+    <div class="split">
+      <!-- Cột trái: Danh sách Nhóm nguyên liệu -->
+      <aside class="card master-pane" aria-label="Danh sách nhóm nguyên liệu">
+        <div class="sidebar-header">
+          <div class="sidebar-title">
+            <Layers class="sidebar-title-icon" />
+            <span>Nhóm ({{ groupCount }})</span>
+          </div>
           <button
             type="button"
-            :class="{ on: statusFilter === 'all' }"
-            @click="statusFilter = 'all'"
+            class="sidebar-add-btn"
+            :title="showAddGroupInline ? 'Đóng' : 'Thêm nhóm mới'"
+            @click="toggleAddGroupInline"
           >
-            Tất cả
-          </button>
-          <button
-            type="button"
-            :class="{ on: statusFilter === 'on' }"
-            @click="statusFilter = 'on'"
-          >
-            Đang dùng
-          </button>
-          <button
-            type="button"
-            :class="{ on: statusFilter === 'off' }"
-            @click="statusFilter = 'off'"
-          >
-            Tạm ẩn
+            <X v-if="showAddGroupInline" class="btn-icon" />
+            <Plus v-else class="btn-icon" />
           </button>
         </div>
 
-        <button
-          type="button"
-          class="btn-icon-sq"
-          title="Tải lại danh sách"
-          aria-label="Tải lại"
-          @click="fetchIngredients"
+        <!-- Form thêm nhóm nhanh -->
+        <form
+          v-if="showAddGroupInline"
+          class="sidebar-add-form"
+          @submit.prevent="createGroup"
         >
-          <RefreshCw class="btn-icon" :class="{ spinning: loading }" />
-        </button>
-      </template>
+          <input
+            v-model="newGroupName"
+            type="text"
+            class="form-input form-input-sm"
+            placeholder="Tên nhóm mới..."
+            required
+            autofocus
+          />
+          <input
+            v-model="newGroupDesc"
+            type="text"
+            class="form-input form-input-sm"
+            placeholder="Mô tả ngắn (tùy chọn)..."
+          />
+          <div class="sidebar-add-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              @click="showAddGroupInline = false"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary btn-xs"
+              :disabled="savingNewGroup"
+            >
+              {{ savingNewGroup ? 'Đang lưu...' : 'Tạo nhóm' }}
+            </button>
+          </div>
+        </form>
 
-      <!-- Table headers -->
-      <thead>
-        <tr>
-          <th>Tên nguyên liệu</th>
-          <th style="width: 170px;">Nhóm nguyên liệu</th>
-          <th>Mô tả / Ghi chú</th>
-          <th style="width: 140px; text-align: center;">Món ăn sử dụng</th>
-          <th style="width: 130px; text-align: center;">Trạng thái</th>
-          <th style="width: 100px; text-align: right;">Thao tác</th>
-        </tr>
-      </thead>
+        <!-- Danh sách nhóm dọc -->
+        <nav class="master-list-scroll" role="tablist" aria-label="Lọc theo nhóm nguyên liệu">
+          <button
+            type="button"
+            class="li"
+            :class="{ on: selectedGroupId === null }"
+            @click="selectedGroupId = null"
+          >
+            <span class="sidebar-item-name">Tất cả nguyên liệu</span>
+            <span class="sidebar-count">{{ totalCount }}</span>
+          </button>
 
-      <!-- Table body -->
-      <tbody>
-        <tr v-for="ing in paginatedIngredients" :key="ing.id">
-          <!-- Tên nguyên liệu -->
-          <td>
-            <div class="ing-name-cell">
-              <div class="ing-icon-wrap">
-                <Salad class="ing-icon" />
+          <div
+            v-for="grp in groups"
+            :key="grp.id"
+            class="sidebar-group-wrap"
+          >
+            <!-- Chế độ sửa nhanh tên nhóm -->
+            <div v-if="editingGroupId === grp.id" class="sidebar-edit-box">
+              <input
+                v-model="editGroupName"
+                type="text"
+                class="form-input form-input-sm"
+                placeholder="Tên nhóm..."
+                required
+                @keyup.enter="saveEditGroup(grp)"
+                @keyup.esc="cancelEditGroup"
+              />
+              <input
+                v-model="editGroupDesc"
+                type="text"
+                class="form-input form-input-sm"
+                placeholder="Mô tả..."
+                @keyup.enter="saveEditGroup(grp)"
+                @keyup.esc="cancelEditGroup"
+              />
+              <div class="sidebar-edit-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-xs"
+                  title="Hủy"
+                  @click="cancelEditGroup"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-xs"
+                  title="Lưu"
+                  :disabled="savingEditGroup"
+                  @click="saveEditGroup(grp)"
+                >
+                  Lưu
+                </button>
               </div>
-              <div>
-                <b class="ing-title">{{ ing.name }}</b>
-                <div v-if="ing.created_at" class="ing-date">
-                  Ngày tạo: {{ new Date(ing.created_at).toLocaleDateString('vi-VN') }}
+            </div>
+
+            <!-- Hiển thị bình thường -->
+            <div
+              v-else
+              class="li"
+              :class="{ on: selectedGroupId === grp.id }"
+              role="tab"
+              :aria-selected="selectedGroupId === grp.id"
+              tabindex="0"
+              :title="grp.description || grp.name"
+              @click="selectedGroupId = grp.id"
+              @keydown.enter.space.prevent="selectedGroupId = grp.id"
+            >
+              <span class="sidebar-item-name">{{ grp.name }}</span>
+              <div class="sidebar-item-right">
+                <div class="sidebar-item-actions" @click.stop>
+                  <button
+                    type="button"
+                    class="sb-act-btn"
+                    title="Sửa nhóm"
+                    @click="startEditGroup(grp)"
+                  >
+                    <Edit class="sb-act-icon" />
+                  </button>
+                  <button
+                    type="button"
+                    class="sb-act-btn sb-act-danger"
+                    title="Xóa nhóm"
+                    @click="promptDeleteGroup(grp)"
+                  >
+                    <Trash2 class="sb-act-icon" />
+                  </button>
                 </div>
+                <span class="sidebar-count">{{ grp.ingredient_count || 0 }}</span>
               </div>
             </div>
-          </td>
+          </div>
 
-          <!-- Nhóm nguyên liệu -->
-          <td>
-            <span v-if="ing.group_name" class="group-pill">
-              <Layers class="group-pill-icon" />
-              <span>{{ ing.group_name }}</span>
-            </span>
-            <span v-else class="text-mut text-italic text-sm">Chưa phân nhóm</span>
-          </td>
+          <button
+            v-if="ungroupedCount > 0"
+            type="button"
+            class="li sidebar-item-muted"
+            :class="{ on: selectedGroupId === 'ungrouped' }"
+            @click="selectedGroupId = 'ungrouped'"
+          >
+            <span class="sidebar-item-name">Chưa phân nhóm</span>
+            <span class="sidebar-count">{{ ungroupedCount }}</span>
+          </button>
+        </nav>
+      </aside>
 
-          <!-- Mô tả -->
-          <td>
-            <span v-if="ing.description" class="ing-desc">{{ ing.description }}</span>
-            <span v-else class="text-mut text-italic">— Chưa có mô tả —</span>
-          </td>
+      <!-- Cột phải: Bảng dữ liệu chính -->
+      <div class="ingredients-main">
+        <DataTable
+          v-model:current-page="currentPage"
+          :total-items="filteredIngredients.length"
+          :page-size="pageSize"
+          item-name="nguyên liệu"
+          :loading="loading"
+          :error="error"
+          :empty="filteredIngredients.length === 0"
+          empty-message="Không tìm thấy nguyên liệu nào phù hợp với bộ lọc."
+          empty-action="Đặt lại bộ lọc"
+          @empty-action-click="resetFilters"
+          @retry="fetchIngredients"
+        >
+          <!-- Toolbar slot -->
+          <template #toolbar>
+            <label class="srch" aria-label="Tìm kiếm nguyên liệu">
+              <Search class="srch-icon" />
+              <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="Tìm theo tên nguyên liệu, mô tả (thit bo, hai san, nam)..."
+              />
+            </label>
 
-          <!-- Món ăn sử dụng -->
-          <td style="text-align: center;">
-            <button
-              v-if="(ing.dish_count || 0) > 0"
-              type="button"
-              class="badge-link"
-              title="Bấm để xem danh sách món ăn"
-              @click="viewIngredientDishes(ing)"
-            >
-              <Utensils class="badge-icon" />
-              <span>{{ ing.dish_count }} món</span>
-              <ExternalLink class="badge-ext-icon" />
-            </button>
-            <span v-else class="badge-zero">0 món</span>
-          </td>
-
-          <!-- Trạng thái -->
-          <td style="text-align: center;">
-            <button
-              type="button"
-              class="status-toggle-btn"
-              :title="ing.is_active ? 'Bấm để tạm ẩn' : 'Bấm để kích hoạt'"
-              @click="toggleActive(ing)"
-            >
-              <StatusPill :status="ing.is_active ? 'active' : 'inactive'">
-                {{ ing.is_active ? 'Hoạt động' : 'Tạm ẩn' }}
-              </StatusPill>
-            </button>
-          </td>
-
-          <!-- Thao tác -->
-          <td style="text-align: right;">
-            <div class="row-actions">
+            <div class="seg" role="group" aria-label="Lọc theo trạng thái">
               <button
                 type="button"
-                class="tb-btn"
-                title="Chỉnh sửa nguyên liệu"
-                @click="openEditModal(ing)"
+                :class="{ on: statusFilter === 'all' }"
+                @click="statusFilter = 'all'"
               >
-                <Edit class="tb-icon" />
+                Tất cả
               </button>
               <button
                 type="button"
-                class="tb-btn tb-danger"
-                title="Xóa nguyên liệu"
-                @click="promptDelete(ing)"
+                :class="{ on: statusFilter === 'on' }"
+                @click="statusFilter = 'on'"
               >
-                <Trash2 class="tb-icon" />
+                Đang dùng
+              </button>
+              <button
+                type="button"
+                :class="{ on: statusFilter === 'off' }"
+                @click="statusFilter = 'off'"
+              >
+                Tạm ẩn
               </button>
             </div>
-          </td>
-        </tr>
-      </tbody>
-    </DataTable>
+
+            <select
+              v-model="usageFilter"
+              class="filter-select"
+              aria-label="Lọc theo món ăn sử dụng"
+            >
+              <option value="all">Mọi mức dùng</option>
+              <option value="used">Có trong món</option>
+              <option value="unused">Chưa gán món (0 món)</option>
+            </select>
+
+            <button
+              type="button"
+              class="btn-icon-sq"
+              title="Tải lại danh sách"
+              aria-label="Tải lại"
+              @click="fetchIngredients"
+            >
+              <RefreshCw class="btn-icon" :class="{ spinning: loading }" />
+            </button>
+          </template>
+
+          <!-- Table headers -->
+          <thead>
+            <tr>
+              <th>Tên nguyên liệu</th>
+              <th style="width: 170px;">Nhóm</th>
+              <th>Mô tả / Ghi chú</th>
+              <th style="width: 120px; text-align: center;">Món ăn</th>
+              <th style="width: 90px; text-align: center;">Hiển thị</th>
+              <th style="width: 88px; text-align: right;">Thao tác</th>
+            </tr>
+          </thead>
+
+          <!-- Table body -->
+          <tbody>
+            <tr v-for="ing in paginatedIngredients" :key="ing.id">
+              <!-- Tên nguyên liệu -->
+              <td>
+                <b
+                  class="ing-title"
+                  :title="ing.created_at ? `Ngày tạo: ${new Date(ing.created_at).toLocaleDateString('vi-VN')}` : undefined"
+                >
+                  {{ ing.name }}
+                </b>
+              </td>
+
+              <!-- Nhóm nguyên liệu -->
+              <td>
+                <span v-if="ing.group_name" class="group-tag">
+                  <span class="group-dot"></span>
+                  <span>{{ ing.group_name }}</span>
+                </span>
+                <span v-else class="text-mut">—</span>
+              </td>
+
+              <!-- Mô tả -->
+              <td>
+                <span
+                  v-if="ing.description"
+                  class="ing-desc"
+                  :title="ing.description"
+                >
+                  {{ ing.description }}
+                </span>
+                <span v-else class="text-mut">—</span>
+              </td>
+
+              <!-- Món ăn sử dụng -->
+              <td style="text-align: center;">
+                <button
+                  v-if="(ing.dish_count || 0) > 0"
+                  type="button"
+                  class="badge-link"
+                  title="Bấm để xem danh sách món ăn"
+                  @click="viewIngredientDishes(ing)"
+                >
+                  <Utensils class="badge-icon" />
+                  <span>{{ ing.dish_count }} món</span>
+                  <ExternalLink class="badge-ext-icon" />
+                </button>
+                <span v-else class="badge-zero">0 món</span>
+              </td>
+
+              <!-- Trạng thái -->
+              <td style="text-align: center;">
+                <SwitchToggle
+                  :model-value="ing.is_active"
+                  :loading="togglingId === ing.id"
+                  :aria-label="`Bật hoặc tắt ${ing.name}`"
+                  @change="toggleActive(ing)"
+                />
+              </td>
+
+              <!-- Thao tác -->
+              <td style="text-align: right;">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="tb-btn"
+                    title="Chỉnh sửa nguyên liệu"
+                    @click="openEditModal(ing)"
+                  >
+                    <Edit class="tb-icon" />
+                  </button>
+                  <button
+                    type="button"
+                    class="tb-btn tb-danger"
+                    title="Xóa nguyên liệu"
+                    @click="promptDelete(ing)"
+                  >
+                    <Trash2 class="tb-icon" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </DataTable>
+      </div>
+    </div>
 
     <!-- MODAL: THÊM / SỬA NGUYÊN LIỆU -->
     <BaseModal
@@ -656,7 +805,7 @@ onMounted(() => {
       :title="isEditing ? 'Chỉnh sửa nguyên liệu' : 'Thêm nguyên liệu mới'"
       @close="showModal = false"
     >
-      <form class="modal-form" @submit.prevent="saveIngredient">
+      <form id="ingredientForm" class="modal-form" @submit.prevent="saveIngredient">
         <div class="form-group">
           <label class="form-label">Tên nguyên liệu <span class="req">*</span></label>
           <input
@@ -698,145 +847,27 @@ onMounted(() => {
             </span>
           </label>
         </div>
-
-        <div class="modal-actions">
-          <button
-            type="button"
-            class="btn btn-sec"
-            :disabled="formSaving"
-            @click="showModal = false"
-          >
-            Hủy
-          </button>
-          <button
-            type="submit"
-            class="btn btn-pri"
-            :disabled="formSaving"
-          >
-            <RefreshCw v-if="formSaving" class="btn-icon spinning" />
-            <span>{{ isEditing ? 'Lưu thay đổi' : 'Tạo nguyên liệu' }}</span>
-          </button>
-        </div>
       </form>
-    </BaseModal>
 
-    <!-- MODAL: QUẢN LÝ NHÓM NGUYÊN LIỆU (GROUPS) -->
-    <BaseModal
-      v-model="showGroupsModal"
-      title="Quản lý Nhóm nguyên liệu"
-      @close="showGroupsModal = false"
-    >
-      <div class="groups-manager">
-        <!-- Form thêm nhóm mới -->
-        <form class="add-group-box" @submit.prevent="createGroup">
-          <div class="add-group-row">
-            <input
-              v-model="newGroupName"
-              type="text"
-              class="form-input"
-              placeholder="Tên nhóm mới (vd: Hải sản, Thịt đỏ, Đồ khô...)"
-              required
-            />
-            <button
-              type="submit"
-              class="btn btn-pri"
-              :disabled="savingNewGroup"
-            >
-              <Plus class="btn-icon" />
-              <span>Thêm nhóm</span>
-            </button>
-          </div>
-          <input
-            v-model="newGroupDesc"
-            type="text"
-            class="form-input form-input-sub"
-            placeholder="Mô tả ngắn nhóm nguyên liệu (tuỳ chọn)..."
-          />
-        </form>
-
-        <!-- Danh sách nhóm hiện có -->
-        <div class="groups-list">
-          <div
-            v-for="grp in groups"
-            :key="grp.id"
-            class="group-row-item"
-          >
-            <!-- Nếu đang sửa nhóm này -->
-            <div v-if="editingGroupId === grp.id" class="group-edit-row">
-              <input
-                v-model="editGroupName"
-                type="text"
-                class="form-input form-input-sm"
-                required
-              />
-              <input
-                v-model="editGroupDesc"
-                type="text"
-                class="form-input form-input-sm"
-                placeholder="Mô tả..."
-              />
-              <div class="group-edit-btns">
-                <button
-                  type="button"
-                  class="btn-icon-sq btn-icon-ok"
-                  title="Lưu"
-                  :disabled="savingEditGroup"
-                  @click="saveEditGroup(grp)"
-                >
-                  <Check class="btn-icon" />
-                </button>
-                <button
-                  type="button"
-                  class="btn-icon-sq"
-                  title="Hủy"
-                  @click="cancelEditGroup"
-                >
-                  <X class="btn-icon" />
-                </button>
-              </div>
-            </div>
-
-            <!-- Nếu đang xem bình thường -->
-            <div v-else class="group-view-row">
-              <div class="group-view-info">
-                <div class="group-title-row">
-                  <b class="group-name-text">{{ grp.name }}</b>
-                  <span class="group-count-badge">{{ grp.ingredient_count || 0 }} nguyên liệu</span>
-                </div>
-                <small v-if="grp.description" class="group-desc-text">{{ grp.description }}</small>
-              </div>
-              <div class="group-actions">
-                <button
-                  type="button"
-                  class="tb-btn"
-                  title="Sửa tên nhóm"
-                  @click="startEditGroup(grp)"
-                >
-                  <Edit class="tb-icon" />
-                </button>
-                <button
-                  type="button"
-                  class="tb-btn tb-danger"
-                  title="Xóa nhóm"
-                  @click="promptDeleteGroup(grp)"
-                >
-                  <Trash2 class="tb-icon" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-actions">
-          <button
-            type="button"
-            class="btn btn-sec"
-            @click="showGroupsModal = false"
-          >
-            Đóng
-          </button>
-        </div>
-      </div>
+      <template #footer>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="formSaving"
+          @click="showModal = false"
+        >
+          Hủy
+        </button>
+        <button
+          type="submit"
+          form="ingredientForm"
+          class="btn btn-primary"
+          :disabled="formSaving"
+        >
+          <RefreshCw v-if="formSaving" class="btn-icon spinning" />
+          <span>{{ isEditing ? 'Lưu thay đổi' : 'Tạo nguyên liệu' }}</span>
+        </button>
+      </template>
     </BaseModal>
 
     <!-- CONFIRM DIALOG: XÓA NHÓM NGUYÊN LIỆU -->
@@ -913,15 +944,15 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="modal-actions">
+      <template #footer>
         <button
           type="button"
-          class="btn btn-sec"
+          class="btn btn-secondary"
           @click="showDishesModal = false"
         >
           Đóng
         </button>
-      </div>
+      </template>
     </BaseModal>
 
     <!-- CONFIRM DIALOG: XÓA NGUYÊN LIỆU -->
@@ -964,164 +995,373 @@ onMounted(() => {
 .ingredients-tab {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  height: calc(100vh - 38px);
 }
 
-/* Thống kê nhanh */
-.stats-pills {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.stat-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--card, #ffffff);
-  border: 1px solid var(--line, #e2e8f0);
-  border-radius: 20px;
-  font-size: 13px;
-  color: var(--mut, #64748b);
-}
-
-.stat-pill-val {
-  font-weight: 700;
-  color: var(--fg, #0f172a);
-}
-
-.stat-ok {
-  color: #16a34a;
-}
-
-.stat-pri {
-  color: #2563eb;
-}
-
-.stat-info {
-  color: #0284c7;
-}
-
-/* Thanh Tabs Nhóm nguyên liệu cuộn ngang */
-.group-tabs-wrap {
-  width: 100%;
-  border-bottom: 1px solid var(--line, #e2e8f0);
-  padding-bottom: 2px;
-}
-
-.group-tabs-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: thin;
-}
-
-.group-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  border: 1px solid var(--line, #e2e8f0);
-  background: var(--card, #ffffff);
-  color: var(--fg, #334155);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.group-tab-btn:hover {
-  border-color: #93c5fd;
-  color: #2563eb;
-  background: #f8fafc;
-}
-
-.group-tab-btn.active {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.tab-count {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.06);
-}
-
-.group-tab-btn.active .tab-count {
-  background: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-}
-
-/* Pill nhóm nguyên liệu trong bảng */
-.group-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #334155;
-}
-
-.group-pill-icon {
-  width: 12px;
-  height: 12px;
-  color: #64748b;
-}
-
-/* Cell Tên nguyên liệu */
-.ing-name-cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ing-icon-wrap {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
-  color: #16a34a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ingredients-tab :deep(.hd) {
+  margin-bottom: 0;
   flex-shrink: 0;
 }
 
-.ing-icon {
-  width: 18px;
-  height: 18px;
+.btn-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.srch-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--mut);
+  flex: none;
+}
+
+.btn-icon-sq {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--mut);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-icon-sq:hover {
+  border-color: var(--pri);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* Tóm tắt nhanh 1 dòng */
+.summary-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mut);
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.summary-strip b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.summary-strip .text-ok,
+.summary-strip .text-ok b {
+  color: var(--ok);
+}
+
+.summary-strip .dot {
+  opacity: 0.45;
+}
+
+/* Bố cục 2 cột: Master-detail đồng bộ với MenusTab */
+.split {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.master-pane {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sidebar-title-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--mut);
+}
+
+.sidebar-add-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--mut);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.sidebar-add-btn:hover {
+  border-color: var(--pri);
+  color: var(--ink);
+  background: var(--pri-s);
+}
+
+.sidebar-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.sidebar-add-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 12px;
+  height: 28px;
+}
+
+.master-list-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: var(--transition);
+  cursor: pointer;
+  width: 100%;
+}
+
+.li:hover {
+  background: #f8fafc;
+}
+
+.li.on {
+  background: var(--pri-s);
+  color: var(--pri);
+  font-weight: 600;
+  border-color: color-mix(in srgb, var(--pri) 22%, transparent);
+}
+
+.sidebar-item-muted {
+  color: var(--mut);
+}
+
+.sidebar-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-item-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #f1f5f9;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+
+.li.on .sidebar-count {
+  background: rgba(17, 24, 22, 0.08);
+  color: var(--pri);
+}
+
+.sidebar-item-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.li:hover .sidebar-item-actions,
+.li:focus-within .sidebar-item-actions {
+  display: inline-flex;
+}
+
+.sb-act-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mut);
+  cursor: pointer;
+  padding: 0;
+}
+
+.sb-act-btn:hover {
+  background: rgba(17, 24, 22, 0.08);
+  color: var(--ink);
+}
+
+.sb-act-danger:hover {
+  background: var(--bad-s);
+  color: var(--bad);
+}
+
+.sb-act-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.sidebar-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--pri);
+  border-radius: 8px;
+  margin: 2px 0;
+}
+
+.sidebar-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ingredients-main {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.filter-select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.filter-select:focus {
+  outline: none;
+  border-color: var(--pri);
+  background: var(--card);
+}
+
+/* Tag nhóm nguyên liệu trong bảng (1 dòng, không xuống hàng) */
+.group-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--pri-s);
+  border: 1px solid color-mix(in srgb, var(--pri) 14%, transparent);
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pri);
+  opacity: 0.65;
+  flex-shrink: 0;
 }
 
 .ing-title {
   font-size: 14px;
-  color: var(--fg, #0f172a);
-}
-
-.ing-date {
-  font-size: 11.5px;
-  color: var(--mut, #64748b);
-  margin-top: 2px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .ing-desc {
   font-size: 13px;
-  color: var(--fg, #334155);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  color: var(--mut);
+  display: block;
+  max-width: 300px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 860px) {
+  .ingredients-tab {
+    height: auto;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .master-pane,
+  .ingredients-main {
+    height: auto;
+    overflow: visible;
+  }
+
+  .master-list-scroll {
+    max-height: 240px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 4px;
+  }
 }
 
 /* Badge món ăn sử dụng */
@@ -1130,19 +1370,19 @@ onMounted(() => {
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #2563eb;
-  border-radius: 14px;
+  background: var(--pri-s);
+  border: 1px solid color-mix(in srgb, var(--pri) 18%, transparent);
+  color: var(--pri);
+  border-radius: 99px;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: var(--transition);
 }
 
 .badge-link:hover {
-  background: #dbeafe;
-  border-color: #93c5fd;
+  border-color: var(--pri);
+  background: color-mix(in srgb, var(--pri-s) 70%, var(--line));
 }
 
 .badge-icon {
@@ -1365,8 +1605,8 @@ onMounted(() => {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--pri-s);
+  color: var(--pri);
   font-weight: 500;
 }
 

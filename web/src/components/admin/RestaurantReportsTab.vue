@@ -16,6 +16,8 @@ import {
 import type { RestaurantReportGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import PageHeader from '../common/PageHeader.vue';
+import ConfirmDialog from '../common/ConfirmDialog.vue';
 
 const emit = defineEmits<{
   (e: 'stats-updated'): void;
@@ -35,6 +37,41 @@ const totalFlagged = ref(0);
 const selectedGroupForDetail = ref<RestaurantReportGroup | null>(null);
 const resolvingId = ref<number | null>(null);
 const deletingId = ref<number | null>(null);
+
+// ConfirmDialog state
+const showConfirmDialog = ref(false);
+const confirmTitle = ref('');
+const confirmMessage = ref('');
+const confirmText = ref('Xác nhận');
+const confirmDanger = ref(true);
+const confirmLoading = ref(false);
+let pendingConfirmAction: (() => Promise<void>) | null = null;
+
+function openConfirm(opts: {
+  title: string;
+  message: string;
+  confirmText?: string;
+  danger?: boolean;
+  action: () => Promise<void>;
+}) {
+  confirmTitle.value = opts.title;
+  confirmMessage.value = opts.message;
+  confirmText.value = opts.confirmText || 'Xác nhận';
+  confirmDanger.value = opts.danger ?? true;
+  pendingConfirmAction = opts.action;
+  showConfirmDialog.value = true;
+}
+
+async function executeConfirmedAction() {
+  if (!pendingConfirmAction) return;
+  confirmLoading.value = true;
+  try {
+    await pendingConfirmAction();
+    showConfirmDialog.value = false;
+  } finally {
+    confirmLoading.value = false;
+  }
+}
 
 async function loadReports() {
   loading.value = true;
@@ -56,51 +93,73 @@ async function loadReports() {
   }
 }
 
-async function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'REJECT') {
+function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'REJECT') {
+  let title = 'Bác bỏ báo cáo?';
   let confirmMsg = 'Bạn có chắc chắn muốn bác bỏ toàn bộ báo cáo của quán này? Quán vẫn sẽ hoạt động bình thường.';
+  let btnText = 'Bác bỏ';
+  let danger = false;
+
   if (action === 'APPROVE') {
+    title = 'Xác nhận & Ẩn quán?';
     confirmMsg = 'Bạn có chắc chắn muốn xác nhận báo cáo và ẩn quán này? Quán sẽ bị ẩn khỏi toàn bộ ứng dụng người dùng.';
+    btnText = 'Ẩn quán';
+    danger = true;
   } else if (action === 'RESOLVE_KEEP') {
+    title = 'Đánh dấu đã xử lý?';
     confirmMsg = 'Bạn xác nhận đã tiếp nhận/xử lý xong các báo cáo và vẫn giữ quán này hiển thị trên ứng dụng?';
+    btnText = 'Xác nhận';
+    danger = false;
   }
 
-  if (!window.confirm(confirmMsg)) return;
-
-  resolvingId.value = groupId;
-  try {
-    const res = await api.resolveRestaurantReports(groupId, action);
-    showToast(res.message);
-    await loadReports();
-    if (selectedGroupForDetail.value?.restaurant_id === groupId) {
-      selectedGroupForDetail.value = null;
-    }
-  } catch (err: any) {
-    showToast(err?.message || 'Lỗi khi xử lý báo cáo');
-  } finally {
-    resolvingId.value = null;
-  }
+  openConfirm({
+    title,
+    message: confirmMsg,
+    confirmText: btnText,
+    danger,
+    action: async () => {
+      resolvingId.value = groupId;
+      try {
+        const res = await api.resolveRestaurantReports(groupId, action);
+        showToast(res.message);
+        await loadReports();
+        if (selectedGroupForDetail.value?.restaurant_id === groupId) {
+          selectedGroupForDetail.value = null;
+        }
+      } catch (err: any) {
+        showToast(err?.message || 'Lỗi khi xử lý báo cáo');
+      } finally {
+        resolvingId.value = null;
+      }
+    },
+  });
 }
 
-async function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
+function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
   const confirmMsg = restaurantId
     ? `Bạn có chắc chắn muốn xóa toàn bộ lịch sử báo cáo của quán "${restaurantName || restaurantId}" không?`
     : 'Bạn có chắc chắn muốn xóa toàn bộ tất cả lịch sử báo cáo đã xử lý trong hệ thống không?';
 
-  if (!window.confirm(confirmMsg)) return;
-
-  deletingId.value = restaurantId ?? -1;
-  try {
-    const res = await api.deleteRestaurantReportHistory(restaurantId);
-    showToast(res.message);
-    if (selectedGroupForDetail.value?.restaurant_id === restaurantId || !restaurantId) {
-      selectedGroupForDetail.value = null;
-    }
-    await loadReports();
-  } catch (err: any) {
-    showToast(err?.message || 'Lỗi khi xóa lịch sử báo cáo');
-  } finally {
-    deletingId.value = null;
-  }
+  openConfirm({
+    title: 'Xóa lịch sử báo cáo',
+    message: confirmMsg,
+    confirmText: 'Xóa lịch sử',
+    danger: true,
+    action: async () => {
+      deletingId.value = restaurantId ?? -1;
+      try {
+        const res = await api.deleteRestaurantReportHistory(restaurantId);
+        showToast(res.message);
+        if (selectedGroupForDetail.value?.restaurant_id === restaurantId || !restaurantId) {
+          selectedGroupForDetail.value = null;
+        }
+        await loadReports();
+      } catch (err: any) {
+        showToast(err?.message || 'Lỗi khi xóa lịch sử báo cáo');
+      } finally {
+        deletingId.value = null;
+      }
+    },
+  });
 }
 
 function formatDate(isoStr: string) {
@@ -148,15 +207,11 @@ onMounted(() => {
 
 <template>
   <div class="reports-tab">
-    <!-- Top Header -->
-    <header class="tab-header">
-      <div>
-        <h2>Kiểm duyệt báo cáo</h2>
-        <p class="subtitle">
-          Tiếp nhận phản ánh từ cộng đồng người dùng. Quán có từ <strong>10 lượt báo cáo</strong> sẽ được đánh dấu nổi bật để ưu tiên xác minh.
-        </p>
-      </div>
-      <div class="header-actions">
+    <PageHeader
+      title="Kiểm duyệt báo cáo"
+      subtitle="Tiếp nhận phản ánh từ cộng đồng người dùng. Quán có từ 10 lượt báo cáo sẽ được đánh dấu nổi bật để ưu tiên xác minh."
+    >
+      <template #actions>
         <button
           v-if="filterStatus === 'RESOLVED' && reportGroups.length > 0"
           type="button"
@@ -165,14 +220,19 @@ onMounted(() => {
           @click="handleDeleteHistory()"
         >
           <Trash2 class="btn-icon" />
-          Xoá tất cả lịch sử
+          <span>Xoá tất cả lịch sử</span>
         </button>
-        <button class="btn btn-outline" :disabled="loading" @click="loadReports">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="loading"
+          @click="loadReports"
+        >
           <RefreshCw class="btn-icon" :class="{ spinning: loading }" />
-          Làm mới
+          <span>Làm mới</span>
         </button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <!-- Stats Summary Cards -->
     <div class="stats-grid">
@@ -505,6 +565,17 @@ onMounted(() => {
         </footer>
       </div>
     </div>
+
+    <ConfirmDialog
+      v-model="showConfirmDialog"
+      :title="confirmTitle"
+      :message="confirmMessage"
+      :confirm-text="confirmText"
+      cancel-text="Hủy"
+      :danger="confirmDanger"
+      :loading="confirmLoading"
+      @confirm="executeConfirmedAction"
+    />
   </div>
 </template>
 

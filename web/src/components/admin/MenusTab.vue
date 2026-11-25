@@ -145,6 +145,11 @@ function handleImageError(dishId: number) {
   failedImageMap.value[dishId] = true;
 }
 
+const failedRestaurantImageMap = ref<Record<number, boolean>>({});
+function handleRestaurantImageError(restaurantId: number) {
+  failedRestaurantImageMap.value[restaurantId] = true;
+}
+
 // Unified available categories list (deduplicated by id)
 const availableCategories = computed(() => {
   const map = new Map<number, Category>();
@@ -483,7 +488,17 @@ async function handleDeleteDishSubmit() {
             :class="{ on: r.id === selectedRestaurantId }"
             @click="emit('selectRestaurant', r.id)"
           >
-            <div class="sq">{{ r.name.charAt(0).toUpperCase() }}</div>
+            <div class="master-avatar-wrap">
+              <img
+                v-if="r.image_url && !failedRestaurantImageMap[r.id]"
+                :src="r.image_url"
+                :alt="r.name"
+                class="master-avatar"
+                loading="lazy"
+                @error="handleRestaurantImageError(r.id)"
+              />
+              <div v-else class="sq master-avatar-fallback">{{ r.name.charAt(0).toUpperCase() }}</div>
+            </div>
             <div class="master-li-info">
               <b>{{ r.name }}</b>
               <small>{{ r.address || 'Chưa cập nhật địa chỉ' }}</small>
@@ -1009,7 +1024,13 @@ async function handleDeleteDishSubmit() {
 .menus-tab {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  height: calc(100vh - 38px);
+}
+
+.menus-tab :deep(.hd) {
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 .btn-icon {
@@ -1029,7 +1050,9 @@ async function handleDeleteDishSubmit() {
   display: grid;
   grid-template-columns: 270px 1fr;
   gap: 14px;
-  align-items: start;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
 }
 
 /* Master pane (left) */
@@ -1038,18 +1061,22 @@ async function handleDeleteDishSubmit() {
   flex-direction: column;
   padding: 10px;
   gap: 8px;
+  height: 100%;
+  min-height: 0;
 }
 
 .master-srch {
   max-width: 100%;
   width: 100%;
+  flex: none;
 }
 
 .master-list-scroll {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  max-height: 560px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -1082,6 +1109,32 @@ async function handleDeleteDishSubmit() {
 .master-li-info {
   min-width: 0;
   flex: 1;
+}
+
+.master-avatar-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--pri-s);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.master-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.master-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
 }
 
 .master-li-info b {
@@ -1119,8 +1172,11 @@ async function handleDeleteDishSubmit() {
 /* Detail pane (right) */
 .detail-pane {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 .empty-detail-guide {
@@ -1462,8 +1518,16 @@ async function handleDeleteDishSubmit() {
 }
 
 @media (max-width: 860px) {
+  .menus-tab {
+    height: auto;
+  }
   .split {
     grid-template-columns: 1fr;
+  }
+  .master-pane,
+  .detail-pane {
+    height: auto;
+    overflow: visible;
   }
   .master-list-scroll {
     max-height: 240px;
