@@ -305,6 +305,10 @@ erDiagram
     USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
     ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
     RESTAURANTS ||--o{ PRECOMPUTED_HUB_RESTAURANTS : "located near hub (1-N, cascade delete)"
+    CATEGORIES }o..o{ WEATHER : "weather_labels ARRAY(0..14) <-> label (logical)"
+    USERS }o..o{ CATEGORIES : "favorite_category_ids ARRAY (logical)"
+    MEAL_TYPES }o..o{ DISHES : "meal_types ARRAY (logical)"
+    MEAL_TYPES |o..o{ CONTEXT_RULES : "meal_period (logical)"
 ```
 </details>
 
