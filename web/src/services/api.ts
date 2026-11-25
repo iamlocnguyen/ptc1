@@ -470,24 +470,6 @@ export const api = {
     request<{ message: string }>(`/weather/${weatherId}`, {
       method: "DELETE",
     }),
-  getCategoriesByWeather: (weatherId: number) =>
-    request<import("../types").Category[]>(
-      `/weather-categories/weathers/${weatherId}/categories`,
-    ),
-  linkWeatherCategory: (weatherId: number, categoryId: number) =>
-    request<any>(
-      `/weather-categories/weathers/${weatherId}/categories/${categoryId}`,
-      {
-        method: "POST",
-      },
-    ),
-  unlinkWeatherCategory: (weatherId: number, categoryId: number) =>
-    request<any>(
-      `/weather-categories/weathers/${weatherId}/categories/${categoryId}`,
-      {
-        method: "DELETE",
-      },
-    ),
   // --- INGREDIENTS ---
   getIngredients: (params?: {
     skip?: number;

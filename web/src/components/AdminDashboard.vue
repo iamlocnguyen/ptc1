@@ -191,7 +191,6 @@ const globalCategories = ref<Category[]>([]);
 const weatherRulesLoading = ref(false);
 const selectedWeather = ref<Weather | null>(null);
 const weatherCategoryIds = ref<Set<number>>(new Set());
-const weatherLinkingMap = ref<Record<number, boolean>>({});
 
 async function loadWeatherRulesData() {
   weatherRulesLoading.value = true;
@@ -224,47 +223,13 @@ async function selectWeather(w: Weather) {
   weatherCategoryIds.value = new Set(labelInfo?.recommended_category_ids || []);
 }
 
-async function handleToggleWeatherCategory(cat: Category) {
-  if (!selectedWeather.value) return;
-  const wId = selectedWeather.value.id;
-  const isLinked = weatherCategoryIds.value.has(cat.id);
-  weatherLinkingMap.value[cat.id] = true;
-  try {
-    if (isLinked) {
-      await api.unlinkWeatherCategory(wId, cat.id);
-      weatherCategoryIds.value.delete(cat.id);
-      weatherCategoryIds.value = new Set(weatherCategoryIds.value);
-      showNotice(`Đã gỡ danh mục "${cat.name}" khỏi thời tiết "${selectedWeather.value.name}"`);
-    } else {
-      await api.linkWeatherCategory(wId, cat.id);
-      weatherCategoryIds.value.add(cat.id);
-      weatherCategoryIds.value = new Set(weatherCategoryIds.value);
-      showNotice(`Đã liên kết danh mục "${cat.name}" vào thời tiết "${selectedWeather.value.name}"`);
-    }
-  } catch (err: any) {
-    showError(err?.message || 'Không thể cập nhật liên kết thời tiết');
-  } finally {
-    weatherLinkingMap.value[cat.id] = false;
-  }
-}
-
-
-
 // Accounts State
 const users = ref<AdminUser[]>([]);
 const accountsLoading = ref(false);
 
 
 // Notification Alert
-const noticeMsg = ref<string | null>(null);
 const errorMsg = ref<string | null>(null);
-
-function showNotice(msg: string) {
-  noticeMsg.value = msg;
-  setTimeout(() => {
-    if (noticeMsg.value === msg) noticeMsg.value = null;
-  }, 4000);
-}
 
 function showError(msg: string) {
   errorMsg.value = msg;
@@ -511,10 +476,8 @@ onMounted(() => {
         :global-categories="globalCategories"
         :selected-weather="selectedWeather"
         :weather-category-ids="weatherCategoryIds"
-        :weather-linking-map="weatherLinkingMap"
         :loading="weatherRulesLoading"
         @select-weather="selectWeather"
-        @toggle-category="handleToggleWeatherCategory"
         @weather-created="handleWeatherCreated"
         @weather-updated="handleWeatherUpdated"
         @weather-deleted="handleWeatherDeleted"

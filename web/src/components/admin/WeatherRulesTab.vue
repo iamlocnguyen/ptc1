@@ -29,21 +29,18 @@ const props = withDefaults(
     globalCategories: Category[];
     selectedWeather: Weather | null;
     weatherCategoryIds: Set<number>;
-    weatherLinkingMap?: Record<number, boolean>;
     loading: boolean;
     error?: string | null;
   }>(),
   {
     weatherLabels: () => [],
     weatherTotalCount: 0,
-    weatherLinkingMap: () => ({}),
     error: null,
   }
 );
 
 const emit = defineEmits<{
   (e: 'selectWeather', weather: Weather): void;
-  (e: 'toggleCategory', category: Category): void;
   (e: 'weatherCreated', weather: Weather): void;
   (e: 'weatherUpdated', weather: Weather): void;
   (e: 'weatherDeleted', weatherId: number): void;
