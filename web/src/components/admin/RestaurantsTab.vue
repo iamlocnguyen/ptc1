@@ -165,11 +165,6 @@ function initMap() {
     updateMarkerPosition(lat, lon, false);
     showToast(`Đã chọn toạ độ: (${lat}, ${lon})`);
   });
-
-  // Invalidate size once rendered
-  nextTick(() => {
-    mapInstance?.invalidateSize();
-  });
 }
 
 function applyTileLayer() {
@@ -216,9 +211,17 @@ function updateMarkerPosition(lat: number, lon: number, pan = true) {
   markerInstance.setLatLng([lat, lon]);
   markerInstance.setIcon(createCustomPin(formIsSponsor.value));
   if (pan) {
-    mapInstance.flyTo([lat, lon], Math.max(mapInstance.getZoom(), 16), {
-      duration: 0.8,
-    });
+    const center = mapInstance.getCenter();
+    const zoom = mapInstance.getZoom();
+    const isSameSpot =
+      Math.abs(center.lat - lat) < 0.00001 &&
+      Math.abs(center.lng - lon) < 0.00001 &&
+      zoom >= 16;
+    if (!isSameSpot) {
+      mapInstance.flyTo([lat, lon], Math.max(zoom, 16), {
+        duration: 0.8,
+      });
+    }
   }
 }
 
@@ -257,7 +260,7 @@ watch(formIsSponsor, (val) => {
 });
 
 // --- SELECT / SWITCH LOGIC ---
-function selectRestaurant(r: Restaurant) {
+function selectRestaurant(r: Restaurant, pan = true) {
   mode.value = 'edit';
   selectedRestaurantId.value = r.id;
   formName.value = r.name;
@@ -277,7 +280,7 @@ function selectRestaurant(r: Restaurant) {
     .map((l: any) => (typeof l === 'string' ? l : l.name || String(l)))
     .join(', ');
 
-  updateMarkerPosition(r.latitude, r.longitude, true);
+  updateMarkerPosition(r.latitude, r.longitude, pan);
 }
 
 function switchToCreateMode() {
@@ -328,20 +331,27 @@ watch(
   { immediate: true }
 );
 
+let mountInvalidateTimer: ReturnType<typeof setTimeout> | null = null;
+
 onMounted(() => {
   nextTick(() => {
     initMap();
-    setTimeout(() => {
-      mapInstance?.invalidateSize();
-    }, 150);
     if (props.restaurants.length > 0 && selectedRestaurantId.value) {
       const found = props.restaurants.find((r) => r.id === selectedRestaurantId.value);
-      if (found) selectRestaurant(found);
+      if (found) selectRestaurant(found, false);
     }
+    // Chờ hiệu ứng tab-fade-slide (220ms) kết thúc rồi mới invalidateSize không animate
+    mountInvalidateTimer = setTimeout(() => {
+      mapInstance?.invalidateSize({ animate: false });
+    }, 260);
   });
 });
 
 onBeforeUnmount(() => {
+  if (mountInvalidateTimer) {
+    clearTimeout(mountInvalidateTimer);
+    mountInvalidateTimer = null;
+  }
   if (mapInstance) {
     mapInstance.remove();
     mapInstance = null;

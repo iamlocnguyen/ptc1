@@ -558,3 +558,39 @@ def test_db_check_constraint_admin_rating(db_session: Session):
         db_session.commit()
     db_session.rollback()
 
+
+def test_get_restaurant_detail_includes_dishes(client: TestClient):
+    """Kiểm tra GET /restaurants/{id} trả về thông tin quán kèm danh sách món ăn."""
+    res_resp = client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Quán Cơm Sinh Viên",
+            "address": "10 Trâu Quỳ, Gia Lâm, Hà Nội",
+            "latitude": 21.0060,
+            "longitude": 105.9340,
+        },
+    )
+    assert res_resp.status_code == status.HTTP_201_CREATED
+    rest_id = res_resp.json()["id"]
+
+    client.post(
+        f"/api/v1/restaurants/{rest_id}/dishes",
+        json={"name": "Cơm sườn", "price": 35000.0, "tags": ["quick_meal"]},
+    )
+    client.post(
+        f"/api/v1/restaurants/{rest_id}/dishes",
+        json={"name": "Trà đá", "price": 5000.0, "is_available": False},
+    )
+
+    detail_resp = client.get(f"/api/v1/restaurants/{rest_id}")
+    assert detail_resp.status_code == status.HTTP_200_OK
+    detail = detail_resp.json()
+    assert detail["id"] == rest_id
+    assert len(detail["dishes"]) == 2
+    assert {d["name"] for d in detail["dishes"]} == {"Cơm sườn", "Trà đá"}
+
+    no_dishes_resp = client.get(f"/api/v1/restaurants/{rest_id}?include_dishes=false")
+    assert no_dishes_resp.status_code == status.HTTP_200_OK
+    assert no_dishes_resp.json()["dishes"] == []
+
+

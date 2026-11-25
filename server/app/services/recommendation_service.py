@@ -150,8 +150,31 @@ def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float
     return None
 
 
-def get_active_context_tags(db: Session, temp: Optional[float], period_name: str) -> List[str]:
-    """Lấy danh sách suggested_tags từ bảng context_rules khớp với nhiệt độ và buổi ăn."""
+def _matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
+    """Kiểm tra trạng thái thời tiết hiện tại có khớp với điều kiện của luật hay không."""
+    rw = normalize_text(rule_weather).lower()
+    cw = normalize_text(current_cond).lower()
+    if not rw or not cw:
+        return False
+    if cw in rw or "bất kỳ" in rw:
+        return True
+    keyword_groups = (
+        ("mưa", "rain", "drizzle", "shower", "storm", "thunder"),
+        ("nắng", "sunny", "clear", "oi"),
+        ("nồm", "ẩm", "humid", "sương"),
+        ("mát", "cloud", "cool", "gió"),
+        ("lạnh", "rét", "cold", "freez"),
+    )
+    return any(any(k in cw for k in grp) and any(k in rw for k in grp) for grp in keyword_groups)
+
+
+def get_active_context_tags(
+    db: Session,
+    temp: Optional[float],
+    period_name: str,
+    weather_condition: Optional[str] = None,
+) -> List[str]:
+    """Lấy danh sách suggested_tags từ bảng context_rules khớp với nhiệt độ, buổi ăn và thời tiết."""
     try:
         t = float(temp) if temp is not None else 24.0
         rules = db.execute(
@@ -160,18 +183,32 @@ def get_active_context_tags(db: Session, temp: Optional[float], period_name: str
         if not rules:
             return []
 
-        # 1. Tìm luật khớp cả nhiệt độ lẫn buổi ăn
-        p_lower = normalize_text(period_name).lower()
-        for r in rules:
-            if r.min_temp <= t <= r.max_temp:
-                r_meal = normalize_text(r.meal_period).lower()
-                if p_lower in r_meal or "cả ngày" in r_meal or any(p in r_meal for p in p_lower.split()):
-                    return r.suggested_tags or []
+        temp_rules = [r for r in rules if r.min_temp <= t <= r.max_temp]
+        if not temp_rules:
+            return []
 
-        # 2. Fallback: Lấy luật khớp dải nhiệt độ
-        for r in rules:
-            if r.min_temp <= t <= r.max_temp:
-                return r.suggested_tags or []
+        p_lower = normalize_text(period_name).lower()
+        meal_core = p_lower.replace("bữa ", "").strip()
+        cond_str = weather_condition.strip() if isinstance(weather_condition, str) else ""
+
+        best_rule = None
+        best_score = -1
+        for r in temp_rules:
+            score = 0
+            r_meal = normalize_text(r.meal_period).lower()
+            if p_lower and (p_lower in r_meal or "cả ngày" in r_meal or (meal_core and meal_core in r_meal)):
+                score += 2
+            if cond_str and _matches_weather_condition(r.weather_condition or "", cond_str):
+                score += 2
+            # Ưu tiên luật thời tiết/buổi ăn cụ thể hơn luật chung mùng 1/ngày rằm
+            if r.rule_code == "RULE_15_CHAY_THANH_TINH_MUNG_1":
+                score -= 1
+            if score > best_score:
+                best_score = score
+                best_rule = r
+
+        if best_rule is not None:
+            return best_rule.suggested_tags or []
     except Exception:
         pass
     return []
@@ -363,6 +400,7 @@ class RecommendationService:
             db=db,
             temp=eff_temp,
             period_name=period_info.get("name", ""),
+            weather_condition=eff_cond,
         )
 
         # 6. Tải sở thích cá nhân của User (Favourited, Explicit, Implicit)

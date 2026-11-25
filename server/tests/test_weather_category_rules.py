@@ -60,7 +60,7 @@ def test_rainy_condition():
     assert is_rainy_condition(precipitation=0.0, condition="Light Rain") is True
     assert is_rainy_condition(precipitation=0.0, condition="Mưa rào") is True
     assert is_rainy_condition(precipitation=0.0, condition="Thunderstorm") is True
-    assert is_rainy_condition(precipitation=0.5, condition="Sunny") is False
+    assert is_rainy_condition(precipitation=0.05, condition="Sunny") is False
     assert is_rainy_condition(precipitation=None, condition=None) is False
 
 

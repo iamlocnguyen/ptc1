@@ -163,7 +163,9 @@ def test_backfill_dish_best_sellers_idempotent_and_edge_cases(db_session):
 
 def test_cars_best_seller_bonus_wins_tie_and_populates_badge(db_session):
     """S3 Happy: Hai món ngang ngữ cảnh -> món best_seller thắng, có badge và explanation."""
-    r = _create_restaurant(db_session, "Quán CARS Tie", lat=21.0062, lon=105.9325)
+    r = _create_restaurant(db_session, "Quán CARS Tie", lat=10.0062, lon=106.9325)
+    r.is_sponsor = True
+    db_session.flush()
     d_regular = Dish(
         restaurant_id=r.id,
         name="Phở Bò Thường",
@@ -188,7 +190,7 @@ def test_cars_best_seller_bonus_wins_tie_and_populates_badge(db_session):
     db_session.flush()
 
     rec = RecommendationService.get_contextual_recommendations(
-        db=db_session, lat=21.0062, lon=105.9325, temp=24.0, seed=1
+        db=db_session, lat=10.0062, lon=106.9325, temp=24.0, seed=1
     )
     all_recs = ([rec.hero_restaurant] if rec.hero_restaurant else []) + rec.recommended_restaurants
     target = next((x for x in all_recs if x.id == r.id), None)

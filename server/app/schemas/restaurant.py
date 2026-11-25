@@ -2,6 +2,7 @@ import re
 from datetime import datetime, time
 from typing import Optional, List, Annotated
 from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator, model_validator
+from server.app.schemas.dish import DishResponse
 
 
 def parse_time_or_none(v: Optional[object]) -> Optional[object]:
@@ -165,6 +166,10 @@ class RestaurantResponse(RestaurantBase):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RestaurantDetailResponse(RestaurantResponse):
+    dishes: List[DishResponse] = Field(default_factory=list, description="Danh sách món ăn của quán")
 
 
 class NearbyRestaurantResponse(RestaurantResponse):

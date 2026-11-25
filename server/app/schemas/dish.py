@@ -12,6 +12,7 @@ class DishBase(BaseModel):
     category_id: Optional[int] = Field(None, description="ID nhóm danh mục (Foreign Key)")
     category: Optional[str] = Field(None, max_length=100, description="Nhóm món (vd: Món chính, Khai vị, Đồ uống)")
     spicy_level: int = Field(0, ge=0, le=3, description="Mức độ cay (0: không cay, 1: cay nhẹ, 2: cay vừa, 3: rất cay)")
+    tags: List[str] = Field(default_factory=list, description="Mảng thẻ đặc tính món ăn (hot_soup, refreshing, spicy, quick_meal...)")
     dietary_tags: List[str] = Field(default_factory=list, description="Mảng chế độ ăn (vegetarian, vegan, halal, keto...)")
     meal_types: List[str] = Field(default_factory=list, description="Mảng bữa ăn (breakfast, lunch, dinner, snack, all_day)")
     allergens: List[str] = Field(default_factory=list, description="Mảng dị ứng thực phẩm (peanut, seafood, dairy...)")
@@ -47,6 +48,16 @@ class DishBase(BaseModel):
                 cleaned.append(t)
         return cleaned
 
+    @field_validator("tags")
+    @classmethod
+    def normalize_tags_list(cls, v: List[str]) -> List[str]:
+        cleaned: List[str] = []
+        for t in v:
+            t = t.strip().lower()
+            if t and t not in cleaned:
+                cleaned.append(t)
+        return cleaned
+
 
 class DishCreate(DishBase):
     pass
@@ -61,6 +72,7 @@ class DishUpdate(BaseModel):
     category_id: Optional[int] = Field(None, description="ID nhóm danh mục")
     category: Optional[str] = Field(None, max_length=100, description="Nhóm món")
     spicy_level: Optional[int] = Field(None, ge=0, le=3, description="Mức độ cay (0 đến 3)")
+    tags: Optional[List[str]] = Field(None, description="Mảng thẻ đặc tính món ăn")
     dietary_tags: Optional[List[str]] = Field(None, description="Mảng chế độ ăn")
     meal_types: Optional[List[str]] = Field(None, description="Mảng bữa ăn")
     allergens: Optional[List[str]] = Field(None, description="Mảng dị ứng thực phẩm")
@@ -102,6 +114,18 @@ class DishUpdate(BaseModel):
             cleaned: List[str] = []
             for t in v:
                 t = t.strip()
+                if t and t not in cleaned:
+                    cleaned.append(t)
+            return cleaned
+        return None
+
+    @field_validator("tags")
+    @classmethod
+    def normalize_tags_list(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is not None:
+            cleaned: List[str] = []
+            for t in v:
+                t = t.strip().lower()
                 if t and t not in cleaned:
                     cleaned.append(t)
             return cleaned

@@ -258,4 +258,24 @@ def test_seasonal_main_ingredient_bonus_and_edge_cases():
     assert exact_none is False
 
 
+def test_context_rules_weather_matching_and_seed(db_session):
+    """Kiểm tra seed_default_context_rules và get_active_context_tags khớp weather_condition."""
+    from server.app.db.init_db import seed_default_context_rules
+    from server.app.models.context_rule import ContextRule
+    from server.app.services.recommendation_service import get_active_context_tags
+
+    seed_default_context_rules(db_session)
+    assert db_session.query(ContextRule).count() >= 21
+
+    # Cùng nhiệt độ 28°C, Bữa tối: mưa rào phải ưu tiên rule mưa (nóng, đậm đà...) thay vì oi bức đêm hè
+    rainy_tags = get_active_context_tags(db_session, temp=28.0, period_name="Bữa tối", weather_condition="Mưa rào")
+    assert "nóng" in rainy_tags
+    assert "đậm đà" in rainy_tags
+
+    # Bữa sáng 30°C trời nắng phải ưu tiên luật sáng hè thay vì RULE_15 (chay)
+    summer_morning_tags = get_active_context_tags(db_session, temp=30.0, period_name="Bữa sáng", weather_condition="Sunny")
+    assert "mùa hè" in summer_morning_tags
+    assert "bổ dưỡng" not in summer_morning_tags
+
+
 

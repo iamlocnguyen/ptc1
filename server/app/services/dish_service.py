@@ -107,6 +107,7 @@ class DishService:
                 category_str = category.name
 
         cleaned_ingredients = [i.strip() for i in data.ingredients if i.strip()] if data.ingredients else []
+        cleaned_tags = [t.strip() for t in data.tags if t.strip()] if data.tags else []
         cleaned_dietary = [d.strip() for d in data.dietary_tags if d.strip()] if data.dietary_tags else []
         cleaned_meal_types = [m.strip() for m in data.meal_types if m.strip()] if data.meal_types else ["all_day"]
         cleaned_allergens = [a.strip() for a in data.allergens if a.strip()] if data.allergens else []
@@ -116,6 +117,7 @@ class DishService:
             category_id=data.category_id,
             category=category_str,
             spicy_level=data.spicy_level,
+            tags=cleaned_tags,
             dietary_tags=cleaned_dietary,
             meal_types=cleaned_meal_types,
             allergens=cleaned_allergens,
@@ -254,6 +256,9 @@ class DishService:
 
         if "ingredients" in update_data:
             DishService._sync_dish_ingredients(db, dish, update_data["ingredients"])
+
+        if "tags" in update_data and update_data["tags"] is None:
+            update_data["tags"] = []
 
         for key, value in update_data.items():
             if key in ["category_id", "meal_types", "ingredients"]:

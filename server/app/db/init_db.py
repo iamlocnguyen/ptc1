@@ -1,8 +1,10 @@
 import logging
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 from server.app.core.config import settings
 from server.app.db.base import Base
 from server.app.db.session import engine, SessionLocal
+from server.app.models.context_rule import ContextRule
 from server.app.services.admin_service import AdminService
 from server.app.services.user_service import UserService
 from server.app.services.meal_type_service import MealTypeService
@@ -890,6 +892,7 @@ def init_database() -> None:
         MealTypeService.seed_default_meal_types(db)
         CategoryService.seed_default_categories(db)
         WeatherService.seed_weather_patterns(db)
+        seed_default_context_rules(db)
         if getattr(settings, "AUTO_SEED_INITIAL_DATA", True):
             from server.app.services.initial_seed_service import InitialSeedService
             InitialSeedService.seed_initial_data_if_needed(db)
@@ -909,3 +912,53 @@ def init_database() -> None:
             sync_all_restaurant_signature_images(db, force_overwrite=False, ensure_unique=True)
             run_image_deduplication(db)
             HubPrecomputeService.sync_hub_presets(db)
+
+
+DEFAULT_CONTEXT_RULES = (
+    ("RULE_01_RET_DAM_MUA_TRUA_TOI", "Rét đậm mưa gió bữa Trưa / Tối", "Mưa rào / Mưa phùn / Rét buốt", 5.0, 14.0, "Bữa trưa, Bữa tối", ["nóng", "lẩu", "cay", "ấm bụng", "mùa đông", "đậm đà"], "Lẩu & Nướng, Phở & Bún"),
+    ("RULE_02_RET_DAM_SANG_SOM", "Sáng sớm mùa đông rét buốt", "Trời lạnh khô / Sương mù / Gió bấc", 6.0, 15.0, "Bữa sáng", ["nóng", "nước", "ấm bụng", "bình dân", "mùa đông"], "Phở, Bún & Món nước, Cơm & Xôi"),
+    ("RULE_03_LANH_KHO_TRUA_CONG_SO", "Trưa đông hanh khô no bụng", "Trời nhiều mây / Hanh khô se lạnh", 14.0, 19.0, "Bữa trưa", ["nóng", "đậm đà", "no lâu", "bình dân", "mùa đông"], "Cơm & Xôi, Phở, Bún & Món nước"),
+    ("RULE_04_LANH_TOI_LAI_RAI", "Tối se lạnh tụ tập nướng lẩu", "Gió mùa đông bắc / Se lạnh", 13.0, 19.0, "Bữa tối, Đêm", ["nóng", "nướng", "lai rai", "cay", "ấm bụng"], "Lẩu & Nướng, Ốc & Quán lai rai"),
+    ("RULE_05_NOM_AM_MUA_XUAN_SANG", "Sáng xuân mưa phùn nồm ẩm", "Mưa phùn / Nồm ẩm / Độ ẩm cao", 18.0, 24.0, "Bữa sáng", ["nóng", "nước", "thanh đạm", "bình dân", "mùa xuân"], "Phở, Bún & Món nước, Bánh mì"),
+    ("RULE_06_NOM_AM_TRUA_GIAI_NGAY", "Trưa nồm ẩm giải ngấy", "Ẩm ướt / Trời âm u nồm", 20.0, 25.0, "Bữa trưa", ["chua cay", "thanh đạm", "cuốn", "mùa xuân"], "Bánh truyền thống & Món cuốn, Phở, Bún & Món nước"),
+    ("RULE_07_MAT_ME_DE_CHIU_SANG", "Sáng mùa thu mát mẻ khoan khoái", "Trời mát / Nắng nhẹ / Dễ chịu", 20.0, 26.0, "Bữa sáng", ["nước", "thanh đạm", "bình dân", "quanh năm"], "Phở, Bún & Món nước, Cà phê & Thức uống giải khát"),
+    ("RULE_08_MAT_ME_CHIEU_XE_AN_VAT", "Chiều thu se lạnh ăn vặt xế chiều", "Trời mát / Gió hiu hiu / Nắng vàng hanh", 20.0, 26.0, "Bữa xế", ["ăn vặt", "ấm", "bình dân", "ngọt", "mùa thu"], "Đồ ăn vặt, Chè & Tráng miệng"),
+    ("RULE_09_NANG_NONG_TRUA_HE_OI_BUC", "Trưa hè nắng gắt oi ả (>33°C)", "Nắng gắt / Nắng nóng cực độ / Nắng chói", 32.0, 42.0, "Bữa trưa", ["thanh đạm", "giải nhiệt", "chua cay", "bình dân", "mùa hè"], "Phở, Bún & Món nước, Cơm & Xôi"),
+    ("RULE_10_NANG_NONG_CHIEU_GIAI_KHAT", "Xế chiều hè nóng cần giải khát", "Nắng nóng kéo dài / Oi ả", 31.0, 40.0, "Bữa xế", ["lạnh", "giải nhiệt", "ngọt", "ăn vặt", "mùa hè"], "Cà phê & Thức uống giải khát, Chè & Tráng miệng"),
+    ("RULE_11_MUA_RAO_HE_CHIEU_TOI", "Mưa rào dông chiều hè bất chợt", "Mưa dông / Sấm chớp / Mưa to gió lớn", 25.0, 31.0, "Bữa tối", ["nóng", "đậm đà", "nước", "no lâu", "ấm bụng"], "Phở, Bún & Món nước, Cơm & Xôi"),
+    ("RULE_12_OI_BUC_DEM_HE_LAI_RAI", "Tối đêm hè oi bức nhậu lai rai", "Oi bức về đêm / Nóng ẩm", 28.0, 35.0, "Bữa tối, Đêm", ["thanh đạm", "lai rai", "lạnh", "giải nhiệt"], "Ốc & Quán lai rai, Cà phê & Thức uống giải khát"),
+    ("RULE_13_HANH_KHO_TRUA_THU", "Trưa thu hanh vàng cấp nước", "Nắng hanh / Độ ẩm thấp / Khô ráo", 23.0, 29.0, "Bữa trưa", ["nước", "thanh đạm", "no lâu", "quanh năm"], "Phở, Bún & Món nước, Cơm & Xôi"),
+    ("RULE_14_DEM_KHUYA_DOI_BUNG", "Đêm khuya đói bụng làm ấm người", "Trời lạnh về đêm / Sương đêm", 14.0, 22.0, "Đêm", ["nóng", "nước", "ấm bụng", "bình dân", "no lâu"], "Phở, Bún & Món nước, Bánh mì"),
+    ("RULE_15_CHAY_THANH_TINH_MUNG_1", "Mùng một / Ngày rằm ẩm thực thanh tịnh", "Thời tiết ôn hòa / Bất kỳ", 16.0, 32.0, "Bữa sáng, Bữa trưa, Bữa tối", ["thanh đạm", "bổ dưỡng", "nước", "quanh năm"], "Ẩm thực Chay & Thực dưỡng"),
+    ("RULE_16_CUOI_TUAN_TU_TAP_TOI", "Tối cuối tuần tụ tập bạn bè xôm tụ", "Trời mát / Dễ chịu / Khô ráo", 18.0, 27.0, "Bữa tối", ["nóng", "nướng", "lẩu", "lai rai", "đậm đà"], "Lẩu & Nướng, Ốc & Quán lai rai"),
+    ("RULE_17_SANG_HE_NANG_AM", "Sáng mùa hè nắng ấm", "Trời nắng / Ấm áp / Dễ chịu", 26.0, 38.0, "Bữa sáng", ["nước", "thanh đạm", "bình dân", "mùa hè"], "Phở, Bún & Món nước, Bánh mì"),
+    ("RULE_18_TRUA_AM_NANG_NHE", "Trưa nắng ấm trước cao điểm hè", "Trời nắng / Ấm áp / Nắng nhẹ", 29.0, 32.0, "Bữa trưa", ["thanh đạm", "giải nhiệt", "bình dân", "quanh năm"], "Cơm & Xôi, Phở, Bún & Món nước"),
+    ("RULE_19_XE_CHIEU_LANH", "Bữa xế chiều trời lạnh", "Trời lạnh / Gió mùa / Se lạnh", 5.0, 20.0, "Bữa xế", ["nóng", "ấm", "ăn vặt", "bình dân", "mùa đông"], "Đồ ăn vặt, Chè & Tráng miệng"),
+    ("RULE_20_XE_CHIEU_MAT_AM", "Bữa xế chiều trời mát ấm", "Trời mát / Nắng nhẹ / Ấm áp", 26.0, 31.0, "Bữa xế", ["giải nhiệt", "ăn vặt", "ngọt", "quanh năm"], "Đồ ăn vặt, Chè & Tráng miệng, Cà phê & Thức uống giải khát"),
+    ("RULE_21_MUA_BAN_NGAY_HE", "Mưa rào ban ngày mùa hè", "Mưa rào / Mưa dông / Mưa vừa", 24.0, 32.0, "Bữa sáng, Bữa trưa, Bữa xế", ["nóng", "nước", "đậm đà", "ấm bụng"], "Phở, Bún & Món nước, Cơm & Xôi"),
+)
+
+
+def seed_default_context_rules(db: Session) -> int:
+    """Tự động nạp các luật ngữ cảnh mặc định còn thiếu vào bảng context_rules."""
+    existing_codes = set(db.scalars(select(ContextRule.rule_code)).all())
+    added = 0
+    for code, name, weather, min_t, max_t, period, tags, cats in DEFAULT_CONTEXT_RULES:
+        if code in existing_codes:
+            continue
+        db.add(
+            ContextRule(
+                rule_code=code,
+                rule_name=name,
+                weather_condition=weather,
+                min_temp=min_t,
+                max_temp=max_t,
+                meal_period=period,
+                suggested_tags=tags,
+                suggested_categories=cats,
+            )
+        )
+        added += 1
+    if added:
+        db.commit()
+    return added

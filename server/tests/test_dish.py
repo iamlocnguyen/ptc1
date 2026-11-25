@@ -347,3 +347,30 @@ def test_get_all_dish_tags(client):
     assert isinstance(data["custom_tags"], list)
     assert isinstance(data["all_tags"], list)
 
+
+def test_create_and_update_dish_tags(client: TestClient, test_restaurant: Restaurant):
+    """Kiểm tra tạo và cập nhật mảng tags đặc tính của món ăn qua API CRUD."""
+    create_resp = client.post(
+        f"/api/v1/restaurants/{test_restaurant.id}/dishes",
+        json={
+            "name": "Bún Bò Huế Nóng",
+            "price": 50000.0,
+            "tags": ["Hot_Soup", "SPICY", "hot_soup"],
+        },
+    )
+    assert create_resp.status_code == status.HTTP_201_CREATED
+    created = create_resp.json()
+    assert created["tags"] == ["hot_soup", "spicy"]
+
+    update_resp = client.put(
+        f"/api/v1/dishes/{created['id']}",
+        json={"tags": ["Quick_Meal", "comfort_food"]},
+    )
+    assert update_resp.status_code == status.HTTP_200_OK
+    assert update_resp.json()["tags"] == ["quick_meal", "comfort_food"]
+
+    detail_resp = client.get(f"/api/v1/dishes/{created['id']}")
+    assert detail_resp.status_code == status.HTTP_200_OK
+    assert detail_resp.json()["tags"] == ["quick_meal", "comfort_food"]
+
+

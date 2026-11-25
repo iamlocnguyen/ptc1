@@ -7,10 +7,12 @@ from server.app.schemas.restaurant import (
     RestaurantCreate,
     RestaurantUpdate,
     RestaurantResponse,
+    RestaurantDetailResponse,
     NearbyRestaurantResponse,
     DistanceResponse,
     RestaurantRouteResponse,
 )
+from server.app.services.dish_service import DishService
 from server.app.services.map_service import map_service, haversine_distance
 from server.app.services.restaurant_service import RestaurantService
 from server.app.services.hub_precompute_service import HubPrecomputeService
@@ -309,13 +311,25 @@ def get_distance_to_restaurant(
 #   - 404 Not Found: Không tìm thấy quán ăn với ID tương ứng
 @router.get(
     "/restaurants/{restaurant_id}",
-    response_model=RestaurantResponse,
-    summary="Khách hàng xem chi tiết toạ độ quán ăn để dẫn đường",
+    response_model=RestaurantDetailResponse,
+    summary="Khách hàng xem chi tiết quán ăn kèm danh sách món ăn",
     tags=["Restaurants (Public)"],
 )
 def get_public_restaurant_detail(
     restaurant_id: int,
+    include_dishes: bool = Query(True, description="Kèm danh sách món ăn của quán"),
     db: Session = Depends(get_db),
-) -> RestaurantResponse:
-    # Trả về thông tin đầy đủ của quán ăn theo ID
-    return RestaurantService.get_restaurant_by_id(db=db, restaurant_id=restaurant_id)
+) -> RestaurantDetailResponse:
+    # Trả về thông tin đầy đủ của quán ăn theo ID, kèm thực đơn nếu include_dishes=True
+    restaurant = RestaurantService.get_restaurant_by_id(db=db, restaurant_id=restaurant_id)
+    base_data = RestaurantResponse.model_validate(restaurant).model_dump()
+    dish_items = []
+    if include_dishes:
+        dishes = DishService.get_dishes_by_restaurant(
+            db=db,
+            restaurant_id=restaurant_id,
+            available_only=False,
+            limit=500,
+        )
+        dish_items = [DishService.to_dish_response(d) for d in dishes]
+    return RestaurantDetailResponse(**base_data, dishes=dish_items)
