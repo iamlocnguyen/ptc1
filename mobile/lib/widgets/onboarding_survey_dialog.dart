@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import 'student_preferences_sheet.dart';
 
@@ -44,25 +45,22 @@ class _FoodBowlPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Vùng nền tròn xanh nhạt băng tuyết
-    final bgPaint = Paint()..color = const Color(0xFFE0F2FE);
+    // Vùng nền tròn ngà ấm
+    final bgPaint = Paint()..color = kPrimarySoft;
     canvas.drawCircle(Offset(w / 2, h / 2), w * 0.44, bgPaint);
 
-    // Các viên đồ ăn bên trong bát
-    // Viên màu xanh ngọc (bên trái)
-    final greenBall = Paint()..color = const Color(0xFF34D399);
-    canvas.drawCircle(Offset(w * 0.36, h * 0.43), w * 0.11, greenBall);
+    // Các viên đồ ăn bên trong bát (vibe ẩm thực cổ điển)
+    final herbBall = Paint()..color = kBmiNormal;
+    canvas.drawCircle(Offset(w * 0.36, h * 0.43), w * 0.11, herbBall);
 
-    // Viên màu vàng tươi (bên phải)
-    final yellowBall = Paint()..color = const Color(0xFFFBBF24);
-    canvas.drawCircle(Offset(w * 0.64, h * 0.43), w * 0.11, yellowBall);
+    final amberBall = Paint()..color = kAmberGold;
+    canvas.drawCircle(Offset(w * 0.64, h * 0.43), w * 0.11, amberBall);
 
-    // Viên màu cam đậm (ở giữa nổi lên trên)
-    final orangeBall = Paint()..color = const Color(0xFFF97316);
-    canvas.drawCircle(Offset(w * 0.50, h * 0.36), w * 0.12, orangeBall);
+    final terracottaBall = Paint()..color = kTerracotta;
+    canvas.drawCircle(Offset(w * 0.50, h * 0.36), w * 0.12, terracottaBall);
 
-    // Thân bát men màu xanh ngọc sẫm (Deep Teal)
-    final bowlPaint = Paint()..color = const Color(0xFF0D7A65);
+    // Thân bát men màu Obsidian Deep Pine
+    final bowlPaint = Paint()..color = kPrimary;
     final bowlRect = Rect.fromCenter(
       center: Offset(w * 0.5, h * 0.53),
       width: w * 0.52,
@@ -72,7 +70,7 @@ class _FoodBowlPainter extends CustomPainter {
 
     // Viền miệng bát nằm ngang
     final rimPaint = Paint()
-      ..color = const Color(0xFF0D7A65)
+      ..color = kPrimary
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -143,7 +141,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   ];
 
   final Set<String> _selectedDiets = {};
-  final Set<String> _selectedAllergies = {'Hải sản'};
+  final Set<String> _selectedAllergies = {};
 
   bool _saving = false;
   String? _error;
@@ -167,7 +165,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   List<Category> _categories = [];
   bool _loadingCategories = false;
-  final Set<int> _selectedCategoryIds = {4, 5}; // Mặc định chọn Bánh truyền thống & Lẩu nướng như ảnh 2
+  final Set<int> _selectedCategoryIds = {};
 
   static final List<String> _defaultAllergyOptions = [
     'Hải sản',
@@ -489,10 +487,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
           decoration: BoxDecoration(
-            color: isActive ? const Color(0xFFEBF6F3) : Colors.transparent,
+            color: isActive ? kPrimarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isActive ? const Color(0xFF0D7A65) : Colors.transparent,
+              color: isActive ? kPrimary : Colors.transparent,
               width: 1.5,
             ),
           ),
@@ -514,26 +512,24 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: (!isActive && isFilled)
-                      ? const Color(0xFF0D7A65)
+                      ? kPrimary
                       : Colors.transparent,
                   border: Border.all(
                     color: isActive
-                        ? const Color(0xFF0D7A65)
-                        : (isFilled ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1)),
+                        ? kPrimary
+                        : (isFilled ? kPrimary : kBorderStrong),
                     width: 1.5,
                   ),
                 ),
                 child: Center(
                   child: (!isActive && isFilled)
-                      ? const Icon(Icons.check, size: 15, color: Colors.white)
+                      ? const Icon(Icons.check, size: 15, color: kBtnPrimaryFg)
                       : Text(
                           '${index + 1}',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: isActive
-                                ? const Color(0xFF0D7A65)
-                                : const Color(0xFF94A3B8),
+                            color: isActive ? kPrimary : kTextMuted,
                           ),
                         ),
                 ),
@@ -545,8 +541,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: isActive
-                      ? const Color(0xFF0D7A65)
-                      : (isFilled ? const Color(0xFF1E293B) : const Color(0xFF64748B)),
+                      ? kPrimary
+                      : (isFilled ? kTextDark : kTextSecondary),
                 ),
               ),
               const SizedBox(height: 2),
@@ -558,8 +554,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   fontSize: 11,
                   fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
                   color: isActive
-                      ? const Color(0xFF0D7A65)
-                      : (isFilled ? const Color(0xFF0D7A65) : const Color(0xFF94A3B8)),
+                      ? kPrimary
+                      : (isFilled ? const Color(0xFF8A6420) : kTextMuted),
                 ),
               ),
             ],
@@ -578,15 +574,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0D7A65) : Colors.white,
+          color: selected ? kPrimary : kSurfaceWhite,
           borderRadius: BorderRadius.circular(24),
-          border: selected ? null : Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+          border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(Icons.check, size: 15, color: Colors.white),
+              const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
               const SizedBox(width: 6),
             ],
             Text(
@@ -594,7 +590,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               style: GoogleFonts.nunito(
                 fontSize: 13.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : const Color(0xFF1E293B),
+                color: selected ? kBtnPrimaryFg : kTextDark,
               ),
             ),
           ],
@@ -654,15 +650,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0D7A65) : Colors.white,
+          color: selected ? kPrimary : kSurfaceWhite,
           borderRadius: BorderRadius.circular(24),
-          border: selected ? null : Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+          border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(Icons.check, size: 15, color: Colors.white),
+              const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
               const SizedBox(width: 6),
             ],
             Text(
@@ -670,7 +666,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               style: GoogleFonts.nunito(
                 fontSize: 13.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : const Color(0xFF1E293B),
+                color: selected ? kBtnPrimaryFg : kTextDark,
               ),
             ),
           ],
@@ -689,9 +685,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF0D7A65) : Colors.white,
+            color: selected ? kPrimary : kSurfaceWhite,
             borderRadius: BorderRadius.circular(24),
-            border: selected ? null : Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+            border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
           ),
           child: Center(
             child: Text(
@@ -700,7 +696,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               style: GoogleFonts.nunito(
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : const Color(0xFF1E293B),
+                color: selected ? kBtnPrimaryFg : kTextDark,
               ),
             ),
           ),
@@ -723,10 +719,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEBF6F3) : Colors.white,
+            color: selected ? kPrimarySoft : kSurfaceWhite,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+              color: selected ? kPrimary : kBorderStrong,
               width: selected ? 1.5 : 1.2,
             ),
           ),
@@ -738,7 +734,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 style: GoogleFonts.nunito(
                   fontSize: 13.5,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? const Color(0xFF0D7A65) : const Color(0xFF1E293B),
+                  color: selected ? kPrimary : kTextDark,
                 ),
               ),
               const SizedBox(height: 3),
@@ -747,7 +743,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 style: GoogleFonts.nunito(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: kTextMuted,
                 ),
               ),
             ],
@@ -771,10 +767,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEBF6F3) : Colors.white,
+            color: selected ? kPrimarySoft : kSurfaceWhite,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+              color: selected ? kPrimary : kBorderStrong,
               width: selected ? 1.5 : 1.2,
             ),
           ),
@@ -786,7 +782,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 style: GoogleFonts.nunito(
                   fontSize: 13,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? const Color(0xFF0D7A65) : const Color(0xFF1E293B),
+                  color: selected ? kPrimary : kTextDark,
                 ),
               ),
               const SizedBox(height: 2),
@@ -795,7 +791,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 style: GoogleFonts.nunito(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: kTextMuted,
                 ),
               ),
             ],
@@ -821,10 +817,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0D7A65) : const Color(0xFFF8FAFC),
+          color: selected ? kPrimary : kSurfaceMuted,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+            color: selected ? kPrimary : kBorderStrong,
             width: selected ? 1.4 : 1.0,
           ),
         ),
@@ -833,7 +829,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           style: GoogleFonts.nunito(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? Colors.white : const Color(0xFF1E293B),
+            color: selected ? kBtnPrimaryFg : kTextDark,
           ),
         ),
       ),
@@ -845,133 +841,141 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   // ============================================================================
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      child: Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 720),
-        child: Column(
-          children: [
-            // ================================================================
-            // HEADER BANNER (MÀU XANH NHẸ + BADGE BÁT MÓN ĂN + NÚT ĐÓNG X)
-            // ================================================================
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-              color: const Color(0xFFEBF5FB),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    return PopScope(
+      canPop: !_saving,
+      child: Dialog(
+        backgroundColor: kScaffoldBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: kBorderColor, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 720),
+          child: Column(
+            children: [
+              // ================================================================
+              // HEADER BANNER (NGÀ ẤM EDITORIAL + BADGE BÁT MÓN ĂN + NÚT ĐÓNG X)
+              // ================================================================
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+                decoration: const BoxDecoration(
+                  color: kPrimarySoft,
+                  border: Border(bottom: BorderSide(color: kBorderColor, width: 1)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('survey_title').replaceAll('\n', ' '),
+                            style: GoogleFonts.nunito(
+                              color: kTextDark,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            tr('survey_subtitle_plain'),
+                            style: GoogleFonts.nunito(
+                              color: const Color(0xFF8A6420),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          // Thẻ phụ ẩn phục vụ test automation tương thích ngược
+                          const Opacity(
+                            opacity: 0.0,
+                            child: SizedBox(
+                              height: 0,
+                              child: Text('Sở Thích Ẩm Thực & Sức Khỏe'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          tr('survey_title').replaceAll('\n', ' '),
-                          style: GoogleFonts.nunito(
-                            color: const Color(0xFF1E293B),
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            height: 1.25,
+                        GestureDetector(
+                          onTap: _saving ? null : () => Navigator.of(context).pop(),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.close_rounded, size: 22, color: kTextSecondary),
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          tr('survey_subtitle_plain'),
-                          style: GoogleFonts.nunito(
-                            color: const Color(0xFF0D7A65),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        // Thẻ phụ ẩn phục vụ test automation tương thích ngược
-                        const Opacity(
-                          opacity: 0.0,
-                          child: SizedBox(
-                            height: 0,
-                            child: Text('Sở Thích Ẩm Thực & Sức Khỏe'),
-                          ),
-                        ),
+                        const SizedBox(height: 4),
+                        const _FoodBowlBadge(),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.close_rounded, size: 22, color: Color(0xFF64748B)),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const _FoodBowlBadge(),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            // ================================================================
-            // DÒNG HƯỚNG DẪN DƯỚI HEADER
-            // ================================================================
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  tr('onboarding_optional_hint'),
-                  style: GoogleFonts.nunito(
-                    color: const Color(0xFF64748B),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    height: 1.35,
+              // ================================================================
+              // DÒNG HƯỚNG DẪN DƯỚI HEADER
+              // ================================================================
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tr('onboarding_optional_hint'),
+                    style: GoogleFonts.nunito(
+                      color: kTextMuted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            // ================================================================
-            // THANH 3 BƯỚC / 3 TAB THEO ĐÚNG THIẾT KẾ MẪU
-            // ================================================================
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  _buildStepTab(
-                    index: 0,
-                    label: tr('step_category'),
-                    testLabel: '1. Thể Loại',
-                    isFilled: _isTab1Filled,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildStepTab(
-                    index: 1,
-                    label: tr('step_body'),
-                    testLabel: '2. Thể Chất',
-                    isFilled: _isTab2Filled,
-                  ),
-                  const SizedBox(width: 6),
-                  _buildStepTab(
-                    index: 2,
-                    label: tr('step_taste'),
-                    testLabel: '3. Khẩu Vị',
-                    isFilled: _isTab3Filled,
-                  ),
-                ],
+              // ================================================================
+              // THANH 3 BƯỚC / 3 TAB THEO ĐÚNG THIẾT KẾ MẪU
+              // ================================================================
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    _buildStepTab(
+                      index: 0,
+                      label: tr('step_category'),
+                      testLabel: '1. Thể Loại',
+                      isFilled: _isTab1Filled,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildStepTab(
+                      index: 1,
+                      label: tr('step_body'),
+                      testLabel: '2. Thể Chất',
+                      isFilled: _isTab2Filled,
+                    ),
+                    const SizedBox(width: 6),
+                    _buildStepTab(
+                      index: 2,
+                      label: tr('step_taste'),
+                      testLabel: '3. Khẩu Vị',
+                      isFilled: _isTab3Filled,
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              const Divider(height: 1, color: kBorderColor),
 
             if (_error != null)
               Container(
@@ -1014,7 +1018,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1E293B),
+                          color: kTextDark,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1023,8 +1027,50 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         style: GoogleFonts.nunito(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                          color: kTextMuted,
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _selectedCategoryIds.isEmpty ? kSurfaceMuted : kAmberSoftBg,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _selectedCategoryIds.isEmpty
+                                  ? 'Chưa chọn thể loại nào'
+                                  : 'Đã chọn ${_selectedCategoryIds.length} thể loại',
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _selectedCategoryIds.isEmpty
+                                    ? kTextMuted
+                                    : const Color(0xFF8A6420),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (_selectedCategoryIds.isNotEmpty)
+                            TextButton(
+                              onPressed: () => setState(() => _selectedCategoryIds.clear()),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Bỏ chọn tất cả',
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       if (_loadingCategories && _categories.isEmpty)
@@ -1050,11 +1096,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 duration: const Duration(milliseconds: 150),
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
                                 decoration: BoxDecoration(
-                                  color: selected ? const Color(0xFF0D7A65) : Colors.white,
+                                  color: selected ? kPrimary : kSurfaceWhite,
                                   borderRadius: BorderRadius.circular(24),
                                   border: selected
                                       ? null
-                                      : Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+                                      : Border.all(color: kBorderStrong, width: 1.2),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1064,10 +1110,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                         width: 17,
                                         height: 17,
                                         decoration: const BoxDecoration(
-                                          color: Colors.white,
+                                          color: kBtnPrimaryFg,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(Icons.check, size: 12, color: Color(0xFF0D7A65)),
+                                        child: const Icon(Icons.check, size: 12, color: kPrimary),
                                       ),
                                       const SizedBox(width: 6),
                                     ],
@@ -1076,7 +1122,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       style: GoogleFonts.nunito(
                                         fontSize: 13.5,
                                         fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                        color: selected ? Colors.white : const Color(0xFF1E293B),
+                                        color: selected ? kBtnPrimaryFg : kTextDark,
                                       ),
                                     ),
                                   ],
@@ -1093,7 +1139,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         style: GoogleFonts.nunito(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1E293B),
+                          color: kTextDark,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1104,7 +1150,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         style: GoogleFonts.nunito(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
+                          color: kTextMuted,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -1128,10 +1174,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               duration: const Duration(milliseconds: 150),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
                               decoration: BoxDecoration(
-                                color: selected ? const Color(0xFF0D7A65) : const Color(0xFFF8FAFC),
+                                color: selected ? kPrimary : kSurfaceWhite,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: selected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+                                  color: selected ? kPrimary : kBorderStrong,
                                   width: 1.2,
                                 ),
                               ),
@@ -1139,7 +1185,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (selected) ...[
-                                    const Icon(Icons.check, size: 14, color: Colors.white),
+                                    const Icon(Icons.check, size: 14, color: kBtnPrimaryFg),
                                     const SizedBox(width: 4),
                                   ],
                                   Text(
@@ -1147,7 +1193,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     style: GoogleFonts.nunito(
                                       fontSize: 13,
                                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                      color: selected ? Colors.white : const Color(0xFF1E293B),
+                                      color: selected ? kBtnPrimaryFg : kTextDark,
                                     ),
                                   ),
                                 ],
@@ -1598,7 +1644,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEBF6F3),
+                              color: kAmberSoftBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
@@ -1606,7 +1652,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               style: GoogleFonts.nunito(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0D7A65),
+                                color: const Color(0xFF8A6420),
                               ),
                             ),
                           ),
@@ -1646,8 +1692,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         min: 1.0,
                         max: 10.0,
                         divisions: 18,
-                        activeColor: const Color(0xFF0D7A65),
-                        inactiveColor: const Color(0xFFE2E8F0),
+                        activeColor: kPrimary,
+                        inactiveColor: kBorderStrong,
                         onChanged: (val) => setState(() => _searchRadiusKm = val),
                       ),
                     ],
@@ -1662,8 +1708,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
             Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFF1F5F9), width: 1.2)),
+                color: kScaffoldBg,
+                border: Border(top: BorderSide(color: kBorderColor, width: 1.2)),
               ),
               child: Row(
                 children: [
@@ -1675,7 +1721,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                     child: Text(
                       tr('maybe_later'),
                       style: GoogleFonts.nunito(
-                        color: const Color(0xFF475569),
+                        color: kTextSecondary,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1688,26 +1734,20 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0D7A65),
+                        color: kPrimary,
                         borderRadius: BorderRadius.circular(28),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x300D7A65),
-                            blurRadius: 10,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
+                        boxShadow: kAuthCtaShadow,
                       ),
                       child: _saving
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(color: kBtnPrimaryFg, strokeWidth: 2),
                             )
                           : Text(
                               tr('btn_save_complete'),
                               style: GoogleFonts.nunito(
-                                color: Colors.white,
+                                color: kBtnPrimaryFg,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 14.5,
                               ),
@@ -1720,6 +1760,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           ],
         ),
       ),
+    ),
     );
   }
 }

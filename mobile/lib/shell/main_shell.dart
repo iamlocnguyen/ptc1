@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../l10n/app_language.dart';
@@ -15,6 +16,7 @@ import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
+import '../widgets/onboarding_survey_dialog.dart';
 
 class MainShell extends StatefulWidget {
   final ApiService apiService;
@@ -36,6 +38,8 @@ class _MainShellState extends State<MainShell> {
   // ============================================================================
   late int _currentIndex;
   RoleLoginResponse? _currentUser;
+  bool _surveyOpening = false;
+  int _profileVersion = 0;
 
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _exploreScrollController = ScrollController();
@@ -146,7 +150,10 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  Future<void> _onLoginSuccess(RoleLoginResponse user) async {
+  Future<void> _onLoginSuccess(
+    RoleLoginResponse user, {
+    bool isNewRegistration = false,
+  }) async {
     // Đặt hạn phiên an toàn 7 ngày cho thực khách mobile
     final userWithExpiry = user.copyWith(
       expiresAt: user.expiresAt ?? DateTime.now().add(const Duration(days: 7)),
@@ -155,6 +162,17 @@ class _MainShellState extends State<MainShell> {
       _currentUser = userWithExpiry;
     });
     PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${tr('welcome_back')} ${userWithExpiry.fullName ?? userWithExpiry.email}!'),
+          backgroundColor: kPrimary,
+        ),
+      );
+      if (isNewRegistration) {
+        unawaited(_showOnboardingSurvey(userWithExpiry));
+      }
+    }
     try {
       await _secureStorage.write(
         key: _secureStorageKey,
@@ -163,13 +181,31 @@ class _MainShellState extends State<MainShell> {
     } catch (e) {
       debugPrint('Error saving session to secure storage: $e');
     }
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${tr('welcome_back')} ${userWithExpiry.fullName ?? userWithExpiry.email}!'),
-          backgroundColor: Colors.black,
+  }
+
+  Future<void> _showOnboardingSurvey(
+    RoleLoginResponse user, {
+    UserProfile? initialProfile,
+  }) async {
+    if (_surveyOpening || !mounted) return;
+    _surveyOpening = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (_) => OnboardingSurveyDialog(
+          api: widget.apiService,
+          userId: user.id,
+          initialProfile: initialProfile,
+          onCompleted: () {
+            if (mounted) {
+              setState(() => _profileVersion++);
+            }
+          },
         ),
       );
+    } finally {
+      _surveyOpening = false;
     }
   }
 
@@ -225,8 +261,9 @@ class _MainShellState extends State<MainShell> {
               api: widget.apiService,
               initialRegister: isRegister,
               showSkip: showSkip,
-              onSuccess: (res) {
-                _onLoginSuccess(res);
+              onSuccess: (_) {},
+              onAuthSuccess: (res, isNewReg) {
+                _onLoginSuccess(res, isNewRegistration: isNewReg);
                 onSuccess?.call();
               },
             ),
@@ -307,6 +344,14 @@ class _MainShellState extends State<MainShell> {
         currentUser: _currentUser,
         scrollController: _accountScrollController,
         onLoginSuccess: _onLoginSuccess,
+        onAuthSuccess: (res, isNewReg) =>
+            _onLoginSuccess(res, isNewRegistration: isNewReg),
+        onRequestSurvey: (profile) {
+          if (_currentUser != null) {
+            _showOnboardingSurvey(_currentUser!, initialProfile: profile);
+          }
+        },
+        profileVersion: _profileVersion,
         onUserUpdated: _onUserUpdated,
         onLogout: _onLogout,
         onNavigateToFavourites: _openFavouritesScreen,

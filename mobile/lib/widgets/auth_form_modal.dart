@@ -14,6 +14,7 @@ class AuthFormModal extends StatefulWidget {
   final bool initialRegister;
   final bool showSkip;
   final Function(RoleLoginResponse) onSuccess;
+  final void Function(RoleLoginResponse user, bool isNewRegistration)? onAuthSuccess;
 
   const AuthFormModal({
     super.key,
@@ -21,6 +22,7 @@ class AuthFormModal extends StatefulWidget {
     this.initialRegister = false,
     this.showSkip = false,
     required this.onSuccess,
+    this.onAuthSuccess,
   });
 
   @override
@@ -183,9 +185,12 @@ class _AuthFormModalState extends State<AuthFormModal> {
       _loading = true;
     });
 
+    final navigator = Navigator.of(context);
+    final isReg = _isRegister;
+
     try {
       RoleLoginResponse res;
-      if (!_isRegister) {
+      if (!isReg) {
         res = await widget.api.loginUser(email, pwd);
       } else {
         final confirmPwd = _confirmPasswordCtrl.text;
@@ -194,7 +199,8 @@ class _AuthFormModalState extends State<AuthFormModal> {
         res = await widget.api.registerUser(email, pwd, name, phone, confirmPwd);
       }
       if (mounted) {
-        Navigator.pop(context);
+        navigator.pop();
+        widget.onAuthSuccess?.call(res, isReg);
         widget.onSuccess(res);
       }
     } catch (e) {
@@ -231,20 +237,21 @@ class _AuthFormModalState extends State<AuthFormModal> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: kSurfaceWhite,
         title: Row(
           children: [
-            const Icon(Icons.lock_reset_rounded, color: Color(0xFF16A34A)),
+            const Icon(Icons.lock_reset_rounded, color: kPrimary),
             const SizedBox(width: 8),
-            Text(tr('forgot_pwd_title'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(tr('forgot_pwd_title'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16, color: kTextDark)),
           ],
         ),
         content: Text(
           tr('forgot_pwd_desc'),
-          style: GoogleFonts.nunito(fontSize: 13, height: 1.4),
+          style: GoogleFonts.nunito(fontSize: 13, height: 1.4, color: kTextSecondary),
         ),
         actions: [
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+            style: FilledButton.styleFrom(backgroundColor: kPrimary, foregroundColor: kBtnPrimaryFg),
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('close')),
           ),
@@ -473,7 +480,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     if (_isRegister) ...[
                       Row(
                         children: [
-                          const Icon(Icons.assignment_ind_outlined, size: 15, color: Color(0xFF16A34A)),
+                          const Icon(Icons.assignment_ind_outlined, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
                             tr('label_fullname'),
@@ -503,7 +510,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     // B. Trường: Email
                     Row(
                       children: [
-                        const Text('@', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.bold, fontSize: 14)),
+                        const Text('@', style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(width: 6),
                         Text(
                           tr('label_email'),
@@ -540,7 +547,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     if (_isRegister) ...[
                       Row(
                         children: [
-                          const Icon(Icons.phone_outlined, size: 15, color: Color(0xFF16A34A)),
+                          const Icon(Icons.phone_outlined, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
                             tr('label_phone'),
@@ -574,7 +581,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.vpn_key_outlined, size: 15, color: Color(0xFF16A34A)),
+                            const Icon(Icons.vpn_key_outlined, size: 15, color: kPrimary),
                             const SizedBox(width: 6),
                             Text(
                               tr('label_password'),
@@ -728,7 +735,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       // E. Trường: Xác nhận mật khẩu
                       Row(
                         children: [
-                          const Icon(Icons.history_rounded, size: 15, color: Color(0xFF16A34A)),
+                          const Icon(Icons.history_rounded, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
                             tr('label_confirm_pwd_plain'),

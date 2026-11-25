@@ -21,6 +21,9 @@ class AccountScreen extends StatefulWidget {
   final ApiService api;
   final RoleLoginResponse? currentUser;
   final Function(RoleLoginResponse) onLoginSuccess;
+  final void Function(RoleLoginResponse user, bool isNewRegistration)? onAuthSuccess;
+  final ValueChanged<UserProfile?>? onRequestSurvey;
+  final int profileVersion;
   final ValueChanged<RoleLoginResponse>? onUserUpdated;
   final VoidCallback onLogout;
   final VoidCallback? onNavigateToFavourites;
@@ -32,6 +35,9 @@ class AccountScreen extends StatefulWidget {
     required this.api,
     required this.currentUser,
     required this.onLoginSuccess,
+    this.onAuthSuccess,
+    this.onRequestSurvey,
+    this.profileVersion = 0,
     this.onUserUpdated,
     required this.onLogout,
     this.onNavigateToFavourites,
@@ -71,7 +77,8 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void didUpdateWidget(AccountScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentUser != oldWidget.currentUser) {
+    if (widget.currentUser != oldWidget.currentUser ||
+        widget.profileVersion != oldWidget.profileVersion) {
       _loadRoleData();
     }
   }
@@ -276,7 +283,13 @@ class _AccountScreenState extends State<AccountScreen> {
               api: widget.api,
               initialRegister: isRegister,
               onSuccess: (resp) {
-                widget.onLoginSuccess(resp);
+                if (widget.onAuthSuccess == null) {
+                  widget.onLoginSuccess(resp);
+                }
+                _loadRoleData();
+              },
+              onAuthSuccess: (resp, isNewReg) {
+                widget.onAuthSuccess?.call(resp, isNewReg);
                 _loadRoleData();
               },
             ),
@@ -474,41 +487,20 @@ class _AccountScreenState extends State<AccountScreen> {
               // 3. HÀNG BENTO 3 Ô CHỈ SỐ DINH DƯỠNG (APPLE HEALTH STYLE — 100% DỮ LIỆU THẬT)
               StaggeredFadeSlide(
                 index: 1,
-                child: Row(
-                  key: const ValueKey('account_editorial_health_bento'),
-                  children: [
-                    Expanded(
-                      child: _buildMetricBentoTile(
-                        label: isVi ? 'Chỉ số BMI' : 'BMI',
-                        value: bmiValueText,
-                        sub: bmiCategory,
-                        subColor: bmi != null ? kPrimary : kTextSecondary,
-                        onTap: _openNutritionSurvey,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildMetricBentoTile(
-                        label: isVi ? 'Mục tiêu' : 'Goal',
-                        value: goalText,
-                        sub: _profile?.dietaryPreferences.isNotEmpty == true
-                            ? DisplayFormat.dietaryLabel(_profile!.dietaryPreferences)
-                            : (isVi ? 'Cập nhật' : 'Update'),
-                        onTap: _openNutritionSurvey,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildMetricBentoTile(
-                        label: isVi ? 'Dị ứng' : 'Allergies',
-                        value: allergyText,
-                        sub: isOnboarded
-                            ? (isVi ? 'Đã lọc CARS' : 'CARS filtered')
-                            : (isVi ? 'Chưa lọc' : 'Not set'),
-                        onTap: _openNutritionSurvey,
-                      ),
-                    ),
-                  ],
+                child: _buildHealthBentoRow(
+                  isVi: isVi,
+                  bmi: bmi,
+                  bmiValueText: bmiValueText,
+                  bmiCategory: bmiCategory,
+                  goalText: goalText,
+                  goalSub: _profile?.dietaryPreferences.isNotEmpty == true
+                      ? DisplayFormat.dietaryLabel(_profile!.dietaryPreferences)
+                      : (isVi ? 'Cập nhật' : 'Update'),
+                  allergyText: allergyText,
+                  allergySub: isOnboarded
+                      ? (isVi ? 'Đã lọc CARS' : 'CARS filtered')
+                      : (isVi ? 'Chưa lọc' : 'Not set'),
+                  onTap: _openNutritionSurvey,
                 ),
               ),
               const SizedBox(height: 22),
@@ -516,55 +508,13 @@ class _AccountScreenState extends State<AccountScreen> {
               // 4. NHÓM CÀI ĐẶT (GỘP THÔNG TIN, DINH DƯỠNG, YÊU THÍCH & NGÔN NGỮ)
               StaggeredFadeSlide(
                 index: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isVi ? 'Cài đặt' : 'Settings',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: kTextDark,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    EditorialSurface(
-                      borderRadius: 16,
-                      child: Column(
-                        children: [
-                          _buildEditorialSettingsTile(
-                            key: const ValueKey('account_edit_profile_link'),
-                            icon: Icons.person_outline_rounded,
-                            title: tr('edit_profile_btn'),
-                            onTap: _openEditProfile,
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            key: const ValueKey('account_nutrition_profile_link'),
-                            icon: Icons.assignment_outlined,
-                            title: isVi ? 'Hồ sơ dinh dưỡng & Sở thích' : 'Nutrition & Preferences',
-                            trailingText: isOnboarded
-                                ? (isVi ? 'Đã thiết lập' : 'Completed')
-                                : (isVi ? 'Chưa thiết lập' : 'Not set'),
-                            onTap: _openNutritionSurvey,
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            icon: Icons.favorite_border_rounded,
-                            title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                            onTap: _openFavourites,
-                          ),
-                          const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                          _buildEditorialSettingsTile(
-                            icon: Icons.info_outline_rounded,
-                            title: tr('item_app_version'),
-                            trailingText: 'v1.0.0',
-                            showChevron: false,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: _buildSettingsSection(
+                  isVi: isVi,
+                  isGuest: false,
+                  isOnboarded: isOnboarded,
+                  onEditProfile: _openEditProfile,
+                  onNutritionSurvey: _openNutritionSurvey,
+                  onFavourites: _openFavourites,
                 ),
               ),
               const SizedBox(height: 20),
@@ -692,9 +642,171 @@ class _AccountScreenState extends State<AccountScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+            StaggeredFadeSlide(
+              index: 1,
+              child: _buildHealthBentoRow(
+                isVi: isVi,
+                bmi: null,
+                bmiValueText: '--',
+                bmiCategory: isVi ? 'Cần đăng nhập' : 'Login required',
+                goalText: '--',
+                goalSub: isVi ? 'Cần đăng nhập' : 'Login required',
+                allergyText: '--',
+                allergySub: isVi ? 'Cần đăng nhập' : 'Login required',
+                onTap: () => _promptLoginForFeature(isVi),
+              ),
+            ),
+            const SizedBox(height: 22),
+            StaggeredFadeSlide(
+              index: 2,
+              child: _buildSettingsSection(
+                isVi: isVi,
+                isGuest: true,
+                isOnboarded: false,
+                onEditProfile: () => _promptLoginForFeature(isVi),
+                onNutritionSurvey: () => _promptLoginForFeature(isVi),
+                onFavourites: () => _promptLoginForFeature(isVi),
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  /// Hiển thị thông báo yêu cầu đăng nhập khi Khách chạm vào chức năng cá nhân.
+  void _promptLoginForFeature(bool isVi) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          isVi
+              ? 'Đăng nhập để sử dụng tính năng này'
+              : 'Sign in to use this feature',
+        ),
+        backgroundColor: kPrimary,
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: isVi ? 'Đăng nhập' : 'Sign in',
+          textColor: Colors.white,
+          onPressed: () => _openAuthSheet(false),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHealthBentoRow({
+    required bool isVi,
+    required double? bmi,
+    required String bmiValueText,
+    required String bmiCategory,
+    required String goalText,
+    required String goalSub,
+    required String allergyText,
+    required String allergySub,
+    required VoidCallback onTap,
+  }) {
+    return Row(
+      key: const ValueKey('account_editorial_health_bento'),
+      children: [
+        Expanded(
+          child: _buildMetricBentoTile(
+            label: isVi ? 'Chỉ số BMI' : 'BMI',
+            value: bmiValueText,
+            sub: bmiCategory,
+            subColor: bmi != null ? kPrimary : kTextSecondary,
+            onTap: onTap,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildMetricBentoTile(
+            label: isVi ? 'Mục tiêu' : 'Goal',
+            value: goalText,
+            sub: goalSub,
+            onTap: onTap,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildMetricBentoTile(
+            label: isVi ? 'Dị ứng' : 'Allergies',
+            value: allergyText,
+            sub: allergySub,
+            onTap: onTap,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettingsSection({
+    required bool isVi,
+    required bool isGuest,
+    required bool isOnboarded,
+    required VoidCallback onEditProfile,
+    required VoidCallback onNutritionSurvey,
+    required VoidCallback onFavourites,
+  }) {
+    final guestHint = isVi ? 'Cần đăng nhập' : 'Login required';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isVi ? 'Cài đặt' : 'Settings',
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: kTextDark,
+          ),
+        ),
+        const SizedBox(height: 10),
+        EditorialSurface(
+          borderRadius: 16,
+          child: Column(
+            children: [
+              _buildEditorialSettingsTile(
+                key: const ValueKey('account_edit_profile_link'),
+                icon: Icons.manage_accounts_outlined,
+                title: tr('edit_profile_btn'),
+                trailingText: isGuest ? guestHint : null,
+                onTap: onEditProfile,
+              ),
+              const Divider(height: 1, indent: 52, color: kBorderSubtle),
+              _buildEditorialSettingsTile(
+                key: const ValueKey('account_nutrition_profile_link'),
+                icon: Icons.assignment_outlined,
+                title: isVi
+                    ? 'Hồ sơ dinh dưỡng & Sở thích'
+                    : 'Nutrition & Preferences',
+                trailingText: isGuest
+                    ? guestHint
+                    : (isOnboarded
+                        ? (isVi ? 'Đã thiết lập' : 'Completed')
+                        : (isVi ? 'Chưa thiết lập' : 'Not set')),
+                onTap: onNutritionSurvey,
+              ),
+              const Divider(height: 1, indent: 52, color: kBorderSubtle),
+              _buildEditorialSettingsTile(
+                key: const ValueKey('account_favourites_link'),
+                icon: Icons.favorite_border_rounded,
+                title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                trailingText: isGuest ? guestHint : null,
+                onTap: onFavourites,
+              ),
+              const Divider(height: 1, indent: 52, color: kBorderSubtle),
+              _buildEditorialSettingsTile(
+                icon: Icons.info_outline_rounded,
+                title: tr('item_app_version'),
+                trailingText: 'v1.0.0',
+                showChevron: false,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -719,6 +831,10 @@ class _AccountScreenState extends State<AccountScreen> {
 
   void _openNutritionSurvey() {
     if (widget.currentUser == null) return;
+    if (widget.onRequestSurvey != null) {
+      widget.onRequestSurvey!(_profile);
+      return;
+    }
     showDialog(
       context: context,
       barrierDismissible: true,
