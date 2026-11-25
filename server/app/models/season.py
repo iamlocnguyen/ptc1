@@ -12,7 +12,7 @@ class Season(Base, table=True):
     """Bảng 4 mùa chuẩn hóa (Spring, Summer, Autumn, Winter) phục vụ phân loại và gợi ý thời tiết."""
     __tablename__ = "seasons"
     __table_args__ = (
-        CheckConstraint("id >= 1 AND id <= 4", name="ck_seasons_id"),
+        CheckConstraint("id >= 1 AND id <= 5", name="ck_seasons_id"),
         CheckConstraint(
             "(start_date IS NULL OR length(start_date) = 5) AND "
             "(end_date IS NULL OR length(end_date) = 5)",

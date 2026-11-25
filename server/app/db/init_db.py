@@ -595,6 +595,286 @@ def apply_schema_patches(conn) -> None:
     """))
     backfill_dish_best_sellers(conn)
 
+    # --- REQ-079: Đổi tên bảng option_users -> opinion và bổ sung cột score ---
+    migrate_option_users_to_opinion(conn)
+
+    # --- REQ-080: Thêm mùa Quanh năm (id=5), weather_season_id cho ingredients, is_main cho dish_ingredients và main/sub_ingredients cho dishes ---
+    migrate_ingredient_season_and_dish_roles(conn)
+
+
+def migrate_option_users_to_opinion(conn) -> None:
+    """
+    Migration idempotent từ bảng `option_users` sang `opinion`:
+    - Nếu có `option_users` và chưa có `opinion`: RENAME TABLE sang `opinion`.
+    - Nếu chưa có `opinion`: tạo mới bảng `opinion` với cột `score`.
+    - Nếu đã có `opinion`: đảm bảo có cột `score INTEGER NOT NULL DEFAULT 0` và `hide BOOLEAN NOT NULL DEFAULT FALSE`.
+    - Nếu tồn tại song song cả 2 bảng: gộp dữ liệu an toàn rồi xóa `option_users`.
+    - Chuẩn hóa unique constraint `uq_opinion_user_cat`, check constraint `ck_opinion_score_range`, và các index.
+    """
+    has_option_users = conn.execute(
+        text("SELECT to_regclass('public.option_users') IS NOT NULL")
+    ).scalar()
+    has_opinion = conn.execute(
+        text("SELECT to_regclass('public.opinion') IS NOT NULL")
+    ).scalar()
+
+    if has_option_users and not has_opinion:
+        conn.execute(text("ALTER TABLE public.option_users RENAME TO opinion;"))
+        has_opinion = True
+        has_option_users = False
+
+    if not has_opinion:
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS public.opinion (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+                category_id INTEGER NOT NULL REFERENCES public.categories(id) ON DELETE CASCADE,
+                hide BOOLEAN NOT NULL DEFAULT FALSE,
+                score INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                CONSTRAINT uq_opinion_user_cat UNIQUE (user_id, category_id),
+                CONSTRAINT ck_opinion_score_range CHECK (score >= 0 AND score <= 100)
+            );
+        """))
+    else:
+        conn.execute(text("ALTER TABLE public.opinion ADD COLUMN IF NOT EXISTS score INTEGER NOT NULL DEFAULT 0;"))
+        conn.execute(text("ALTER TABLE public.opinion ADD COLUMN IF NOT EXISTS hide BOOLEAN NOT NULL DEFAULT FALSE;"))
+        conn.execute(text("ALTER TABLE public.opinion ALTER COLUMN hide SET DEFAULT FALSE;"))
+
+    if has_option_users and has_opinion:
+        conn.execute(text("""
+            INSERT INTO public.opinion (user_id, category_id, hide, score, created_at, updated_at)
+            SELECT
+                ou.user_id,
+                ou.category_id,
+                COALESCE(ou.hide, FALSE),
+                0,
+                COALESCE(ou.created_at, NOW()),
+                COALESCE(ou.updated_at, NOW())
+            FROM public.option_users ou
+            ON CONFLICT (user_id, category_id) DO UPDATE
+            SET
+                hide = public.opinion.hide OR EXCLUDED.hide,
+                updated_at = NOW();
+        """))
+        conn.execute(text("DROP TABLE public.option_users;"))
+
+    conn.execute(text("""
+        DO $$
+        DECLARE
+            existing_uq text;
+        BEGIN
+            SELECT con.conname INTO existing_uq
+            FROM pg_constraint con
+            JOIN pg_class rel ON rel.oid = con.conrelid
+            JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+            WHERE nsp.nspname = 'public'
+              AND rel.relname = 'opinion'
+              AND con.contype = 'u'
+              AND (
+                  SELECT array_agg(att.attname::text ORDER BY u.attpos)
+                  FROM unnest(con.conkey) WITH ORDINALITY AS u(attnum, attpos)
+                  JOIN pg_attribute att ON att.attrelid = rel.oid AND att.attnum = u.attnum
+              ) = ARRAY['user_id', 'category_id']::text[];
+
+            IF existing_uq IS NULL THEN
+                ALTER TABLE public.opinion
+                ADD CONSTRAINT uq_opinion_user_cat UNIQUE (user_id, category_id);
+            ELSIF existing_uq <> 'uq_opinion_user_cat' THEN
+                EXECUTE format('ALTER TABLE public.opinion RENAME CONSTRAINT %I TO uq_opinion_user_cat', existing_uq);
+            END IF;
+
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint con
+                JOIN pg_class rel ON rel.oid = con.conrelid
+                JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+                WHERE nsp.nspname = 'public'
+                  AND rel.relname = 'opinion'
+                  AND con.conname = 'ck_opinion_score_range'
+            ) THEN
+                ALTER TABLE public.opinion
+                ADD CONSTRAINT ck_opinion_score_range CHECK (score >= 0 AND score <= 100);
+            END IF;
+        END $$;
+    """))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_user_id ON public.opinion (user_id);"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_category_id ON public.opinion (category_id);"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_user_hide ON public.opinion (user_id, hide);"))
+
+
+def migrate_ingredient_season_and_dish_roles(conn) -> None:
+    """
+    Migration idempotent (REQ-080):
+    1. Nới `ck_seasons_id` lên `1..5` và seed bản ghi `id=5` (`all_year` - `Quanh năm`).
+    2. Thêm `ingredients.weather_season_id` (FK -> `seasons.id`, CHECK `1..5`, index) và backfill cho nguyên liệu.
+    3. Thêm `dish_ingredients.is_main` (`BOOLEAN NOT NULL DEFAULT FALSE`, index) và `dishes.main_ingredients` / `sub_ingredients` (`TEXT[]`, GIN index).
+    4. Backfill `dish_ingredients.is_main` và đồng bộ `dishes.main_ingredients`, `dishes.sub_ingredients`.
+    """
+    from server.app.core.ingredient_season_roles import (
+        classify_ingredient_weather_season,
+        is_main_ingredient_for_dish,
+    )
+
+    # 1. Seasons: nới ck_seasons_id lên 1..5 và seed id=5 (Quanh năm)
+    if conn.execute(text("SELECT to_regclass('public.seasons') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'ck_seasons_id' AND conrelid = 'public.seasons'::regclass
+                ) THEN
+                    ALTER TABLE public.seasons DROP CONSTRAINT ck_seasons_id;
+                END IF;
+                ALTER TABLE public.seasons
+                    ADD CONSTRAINT ck_seasons_id CHECK (id >= 1 AND id <= 5);
+            END $$;
+        """))
+        conn.execute(text("""
+            INSERT INTO public.seasons (id, code, name, description, start_date, end_date, sort_order, is_active)
+            VALUES (5, 'all_year', 'Quanh năm', 'Áp dụng quanh năm cho nguyên liệu phổ biến', NULL, NULL, 5, TRUE)
+            ON CONFLICT (id) DO UPDATE
+            SET
+                code = EXCLUDED.code,
+                name = EXCLUDED.name,
+                description = EXCLUDED.description,
+                sort_order = EXCLUDED.sort_order,
+                is_active = TRUE;
+        """))
+        conn.execute(text("""
+            SELECT setval(
+                pg_get_serial_sequence('public.seasons', 'id'),
+                COALESCE((SELECT MAX(id) FROM public.seasons), 5),
+                true
+            );
+        """))
+
+    # 2. Ingredients: thêm weather_season_id
+    if conn.execute(text("SELECT to_regclass('public.ingredients') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            ALTER TABLE public.ingredients
+            ADD COLUMN IF NOT EXISTS weather_season_id INTEGER REFERENCES public.seasons(id) ON DELETE SET NULL;
+        """))
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'ck_ingredients_weather_season_id_range'
+                      AND conrelid = 'public.ingredients'::regclass
+                ) THEN
+                    ALTER TABLE public.ingredients
+                    ADD CONSTRAINT ck_ingredients_weather_season_id_range
+                    CHECK (weather_season_id IS NULL OR (weather_season_id >= 1 AND weather_season_id <= 5));
+                END IF;
+            END $$;
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_ingredients_weather_season_id ON public.ingredients (weather_season_id);"))
+
+        # Backfill weather_season_id cho các nguyên liệu chưa có giá trị
+        ing_rows = conn.execute(
+            text("SELECT id, name, group_id FROM public.ingredients WHERE weather_season_id IS NULL")
+        ).fetchall()
+        for ing_id, ing_name, grp_id in ing_rows:
+            season_id = classify_ingredient_weather_season(ing_name, grp_id)
+            conn.execute(
+                text("UPDATE public.ingredients SET weather_season_id = :sid WHERE id = :iid"),
+                {"sid": season_id, "iid": ing_id},
+            )
+
+    # 3. DishIngredients & Dishes: thêm is_main, main_ingredients, sub_ingredients
+    if conn.execute(text("SELECT to_regclass('public.dish_ingredients') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            ALTER TABLE public.dish_ingredients
+            ADD COLUMN IF NOT EXISTS is_main BOOLEAN NOT NULL DEFAULT FALSE;
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dish_ingredients_dish_is_main ON public.dish_ingredients (dish_id, is_main);"))
+
+    if conn.execute(text("SELECT to_regclass('public.dishes') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            ALTER TABLE public.dishes
+            ADD COLUMN IF NOT EXISTS main_ingredients TEXT[] NOT NULL DEFAULT '{}'::text[],
+            ADD COLUMN IF NOT EXISTS sub_ingredients TEXT[] NOT NULL DEFAULT '{}'::text[];
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_main_ingredients_gin ON public.dishes USING GIN (main_ingredients);"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_sub_ingredients_gin ON public.dishes USING GIN (sub_ingredients);"))
+
+    # 4. Backfill dish_ingredients.is_main (cho các món chưa có dòng is_main = TRUE nào) & đồng bộ lên dishes
+    if (
+        conn.execute(text("SELECT to_regclass('public.dish_ingredients') IS NOT NULL")).scalar()
+        and conn.execute(text("SELECT to_regclass('public.dishes') IS NOT NULL")).scalar()
+        and conn.execute(text("SELECT to_regclass('public.ingredients') IS NOT NULL")).scalar()
+    ):
+        di_rows = conn.execute(text("""
+            SELECT di.id, di.dish_id, d.name AS dish_name, i.name AS ing_name, i.group_id, di.is_main
+            FROM public.dish_ingredients di
+            JOIN public.dishes d ON d.id = di.dish_id
+            JOIN public.ingredients i ON i.id = di.ingredient_id
+            ORDER BY di.dish_id, di.id
+        """)).fetchall()
+
+        by_dish = {}
+        for di_id, dish_id, dish_name, ing_name, grp_id, cur_is_main in di_rows:
+            by_dish.setdefault(dish_id, []).append((di_id, dish_name, ing_name, grp_id, cur_is_main))
+
+        for dish_id, items in by_dish.items():
+            # Nếu món đã có is_main = TRUE (đã backfill hoặc chỉnh tay), bỏ qua để giữ nguyên
+            if any(it[4] for it in items):
+                continue
+            main_ids = [
+                it[0]
+                for it in items
+                if is_main_ingredient_for_dish(it[1], it[2], it[3])
+            ]
+            # Bất biến: mỗi món có nguyên liệu phải có ít nhất 1 nguyên liệu chính
+            if not main_ids and items:
+                main_ids = [items[0][0]]
+            if main_ids:
+                conn.execute(
+                    text("UPDATE public.dish_ingredients SET is_main = TRUE WHERE id = ANY(:ids)"),
+                    {"ids": main_ids},
+                )
+
+        # Đồng bộ ngược từ dish_ingredients lên dishes.main_ingredients & dishes.sub_ingredients
+        conn.execute(text("""
+            WITH ranked_di AS (
+                SELECT
+                    di.id,
+                    di.dish_id,
+                    i.name::TEXT AS ingredient_name,
+                    di.is_main,
+                    ROW_NUMBER() OVER (PARTITION BY di.dish_id ORDER BY di.id) AS rn
+                FROM public.dish_ingredients di
+                JOIN public.ingredients i ON i.id = di.ingredient_id
+            ),
+            agg_dishes AS (
+                SELECT
+                    d.id AS dish_id,
+                    COALESCE(
+                        ARRAY_AGG(r.ingredient_name ORDER BY r.rn) FILTER (WHERE r.is_main IS TRUE),
+                        '{}'::TEXT[]
+                    ) AS main_arr,
+                    COALESCE(
+                        ARRAY_AGG(r.ingredient_name ORDER BY r.rn) FILTER (WHERE r.is_main IS FALSE),
+                        '{}'::TEXT[]
+                    ) AS sub_arr
+                FROM public.dishes d
+                LEFT JOIN ranked_di r ON r.dish_id = d.id
+                GROUP BY d.id
+            )
+            UPDATE public.dishes d
+            SET
+                main_ingredients = a.main_arr,
+                sub_ingredients = a.sub_arr
+            FROM agg_dishes a
+            WHERE d.id = a.dish_id
+              AND (
+                  d.main_ingredients IS DISTINCT FROM a.main_arr
+                  OR d.sub_ingredients IS DISTINCT FROM a.sub_arr
+              );
+        """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

@@ -606,29 +606,32 @@ class FavouriteDish {
   };
 }
 
-class OptionUser {
+class Opinion {
   final int id;
   final int userId;
   final int categoryId;
   final bool hide;
+  final int score;
   final String createdAt;
   final String updatedAt;
 
-  OptionUser({
+  Opinion({
     required this.id,
     required this.userId,
     required this.categoryId,
-    this.hide = true,
+    this.hide = false,
+    this.score = 0,
     required this.createdAt,
     required this.updatedAt,
   });
 
-  factory OptionUser.fromJson(Map<String, dynamic> json) {
-    return OptionUser(
+  factory Opinion.fromJson(Map<String, dynamic> json) {
+    return Opinion(
       id: json['id'] as int,
       userId: json['user_id'] as int,
       categoryId: json['category_id'] as int,
-      hide: json['hide'] as bool? ?? true,
+      hide: json['hide'] as bool? ?? false,
+      score: json['score'] as int? ?? 0,
       createdAt: json['created_at'] as String? ?? '',
       updatedAt: json['updated_at'] as String? ?? '',
     );
@@ -637,8 +640,11 @@ class OptionUser {
   Map<String, dynamic> toJson() => {
     'category_id': categoryId,
     'hide': hide,
+    'score': score,
   };
 }
+
+typedef OptionUser = Opinion;
 
 class UserProfile {
   final int id;

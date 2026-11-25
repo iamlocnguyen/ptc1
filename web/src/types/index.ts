@@ -185,6 +185,8 @@ export interface Dish {
   allergens?: string[];
   meal_type?: MealType;
   ingredients?: string[];
+  main_ingredients?: string[];
+  sub_ingredients?: string[];
   is_available: boolean;
   best_seller?: boolean;
   created_at?: string;
@@ -204,14 +206,17 @@ export interface DishTagsResponse {
   all_tags: string[];
 }
 
-export interface OptionUser {
+export interface Opinion {
   id: number;
   user_id: number;
   category_id: number;
   hide: boolean;
+  score: number;
   created_at: string;
   updated_at: string;
 }
+
+export type OptionUser = Opinion;
 
 export interface SystemStats {
   total_restaurants: number;
@@ -289,6 +294,7 @@ export interface Ingredient {
   description?: string | null;
   group_id?: number | null;
   group_name?: string | null;
+  weather_season_id?: number | null;
   allergen_group?: string | null;
   is_active: boolean;
   dish_count: number;

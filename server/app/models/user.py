@@ -18,7 +18,7 @@ from server.app.db.base import Base
 from server.app.models.base import AccountMixin
 
 if TYPE_CHECKING:
-    from server.app.models.option_user import OptionUser
+    from server.app.models.opinion import Opinion
 
 
 # Model thực thể người dùng hệ thống kèm hồ sơ sức khoẻ
@@ -94,15 +94,20 @@ class User(AccountMixin, Base, table=True):
     )
 
     # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
-    # Danh sách tùy chọn ẩn/hiện danh mục món ăn của người dùng (Quan hệ 1-N: 1 User -> Nhiều OptionUser)
-    # cascade="all, delete-orphan": Khi xóa người dùng, toàn bộ tùy chọn tương ứng sẽ tự động bị xóa theo
-    options: List["OptionUser"] = Relationship(
+    # Danh sách ý kiến / điểm thể loại món ăn của người dùng (Quan hệ 1-N: 1 User -> Nhiều Opinion)
+    # cascade="all, delete-orphan": Khi xóa người dùng, toàn bộ bản ghi opinion tương ứng sẽ tự động bị xóa theo
+    opinions: List["Opinion"] = Relationship(
         back_populates="user",
         sa_relationship_kwargs={
             "cascade": "all, delete-orphan",
             "passive_deletes": True,
         },
     )
+
+    @property
+    def options(self) -> List["Opinion"]:
+        """Alias tương thích ngược cho `user.options` -> `user.opinions`."""
+        return self.opinions
 
     @property
     def user_id(self) -> int:

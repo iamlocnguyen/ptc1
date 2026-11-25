@@ -203,3 +203,59 @@ def test_context_rules_tag_matching(client):
         assert "price" in top_dish
 
 
+def test_seasonal_main_ingredient_bonus_and_edge_cases():
+    """Kiểm tra compute_seasonal_bonus: đúng mùa (+4.5), quanh năm (+1.5), trái mùa/thiếu dữ liệu (0.0)."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    # Happy path: đúng mùa Đông (4) -> +4.5 và is_exact_season=True
+    bonus_exact, exact_flag = RecommendationService.compute_seasonal_bonus(
+        main_seasons={4},
+        current_season_id=4,
+        category_id=1,
+        season_category_ids=set(),
+    )
+    assert bonus_exact == 4.5
+    assert exact_flag is True
+
+    # Edge: vừa đúng mùa vừa quanh năm -> không cộng dồn, giữ +4.5
+    bonus_both, exact_both = RecommendationService.compute_seasonal_bonus(
+        main_seasons={4, 5},
+        current_season_id=4,
+        category_id=1,
+        season_category_ids=set(),
+    )
+    assert bonus_both == 4.5
+    assert exact_both is True
+
+    # Chỉ có quanh năm (5) -> +1.5, is_exact_season=False
+    bonus_all_year, exact_all_year = RecommendationService.compute_seasonal_bonus(
+        main_seasons={5},
+        current_season_id=4,
+        category_id=1,
+        season_category_ids=set(),
+    )
+    assert bonus_all_year == 1.5
+    assert exact_all_year is False
+
+    # Case SAI: trái mùa (chỉ có mùa Hạ=2 khi đang mùa Đông=4) -> 0.0
+    bonus_off, exact_off = RecommendationService.compute_seasonal_bonus(
+        main_seasons={2},
+        current_season_id=4,
+        category_id=1,
+        season_category_ids={1},
+    )
+    assert bonus_off == 0.0
+    assert exact_off is False
+
+    # Case SAI: current_season_id=None và main_seasons rỗng -> 0.0, không crash
+    bonus_none, exact_none = RecommendationService.compute_seasonal_bonus(
+        main_seasons=set(),
+        current_season_id=None,
+        category_id=None,
+        season_category_ids=set(),
+    )
+    assert bonus_none == 0.0
+    assert exact_none is False
+
+
+

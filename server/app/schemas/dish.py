@@ -16,6 +16,8 @@ class DishBase(BaseModel):
     meal_types: List[str] = Field(default_factory=list, description="Mảng bữa ăn (breakfast, lunch, dinner, snack, all_day)")
     allergens: List[str] = Field(default_factory=list, description="Mảng dị ứng thực phẩm (peanut, seafood, dairy...)")
     ingredients: List[str] = Field(default_factory=list, description="Danh sách nguyên liệu món ăn (vd: ['Thịt bò', 'Hành lá'])")
+    main_ingredients: List[str] = Field(default_factory=list, description="Danh sách nguyên liệu chính của món ăn")
+    sub_ingredients: List[str] = Field(default_factory=list, description="Danh sách nguyên liệu phụ của món ăn")
     is_available: bool = Field(True, description="Trạng thái còn món / tạm hết món")
     best_seller: bool = Field(False, description="Đánh dấu món bán chạy / chủ lực của quán")
 
@@ -35,7 +37,7 @@ class DishBase(BaseModel):
             return v if v else None
         return None
 
-    @field_validator("ingredients", "dietary_tags", "meal_types", "allergens")
+    @field_validator("ingredients", "main_ingredients", "sub_ingredients", "dietary_tags", "meal_types", "allergens")
     @classmethod
     def normalize_string_list(cls, v: List[str]) -> List[str]:
         cleaned: List[str] = []
@@ -63,6 +65,8 @@ class DishUpdate(BaseModel):
     meal_types: Optional[List[str]] = Field(None, description="Mảng bữa ăn")
     allergens: Optional[List[str]] = Field(None, description="Mảng dị ứng thực phẩm")
     ingredients: Optional[List[str]] = Field(None, description="Danh sách nguyên liệu")
+    main_ingredients: Optional[List[str]] = Field(None, description="Danh sách nguyên liệu chính")
+    sub_ingredients: Optional[List[str]] = Field(None, description="Danh sách nguyên liệu phụ")
     is_available: Optional[bool] = Field(None, description="Trạng thái còn món")
     best_seller: Optional[bool] = Field(None, description="Đánh dấu món bán chạy / chủ lực của quán")
 
@@ -91,7 +95,7 @@ class DishUpdate(BaseModel):
             return v if v else None
         return None
 
-    @field_validator("ingredients", "dietary_tags", "meal_types", "allergens")
+    @field_validator("ingredients", "main_ingredients", "sub_ingredients", "dietary_tags", "meal_types", "allergens")
     @classmethod
     def normalize_string_list(cls, v: Optional[List[str]]) -> Optional[List[str]]:
         if v is not None:

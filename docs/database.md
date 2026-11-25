@@ -150,6 +150,7 @@ erDiagram
     DISHES ||--o{ DISH_INGREDIENTS : "contains (1-N, cascade delete)"
     INGREDIENTS ||--o{ DISH_INGREDIENTS : "used in (1-N, cascade delete)"
     INGREDIENT_GROUPS |o--o{ INGREDIENTS : "categorizes (1-N, set null)"
+    SEASONS |o--o{ INGREDIENTS : "seasonal suitability (1-N, set null)"
     DISHES {
         int id PK "Khóa chính tự tăng"
         int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE"
@@ -165,6 +166,8 @@ erDiagram
         string meal_types "Mảng loại bữa ăn ARRAY(Text): breakfast, lunch..."
         string allergens "Mảng dị ứng ARRAY(Text): peanut, seafood..."
         string ingredients "Mảng nguyên liệu món ăn ARRAY(Text)"
+        string main_ingredients "Mảng nguyên liệu chính ARRAY(Text)"
+        string sub_ingredients "Mảng nguyên liệu phụ ARRAY(Text)"
         boolean is_available "Trạng thái còn món (Default: true)"
         boolean best_seller "Món bán chạy chủ lực của quán (Default: false)"
         timestamp created_at "Thời điểm tạo món (UTC)"
@@ -182,6 +185,7 @@ erDiagram
     INGREDIENTS {
         int id PK "Khóa chính tự tăng"
         int group_id FK "Khóa ngoại trỏ về INGREDIENT_GROUPS(id) ON DELETE SET NULL (Nullable, Index)"
+        int weather_season_id FK "Khóa ngoại trỏ về SEASONS(id) ON DELETE SET NULL (1..4 mùa, 5=Quanh năm)"
         string name UK "Tên nguyên liệu duy nhất (Unique, Index)"
         string description "Mô tả nguyên liệu (Nullable)"
         string allergen_group "Nhóm dị ứng thực phẩm (Nullable, Index)"
@@ -193,6 +197,7 @@ erDiagram
         int id PK "Khóa chính tự tăng"
         int dish_id FK "Khóa ngoại trỏ về DISHES(id) ON DELETE CASCADE (Index)"
         int ingredient_id FK "Khóa ngoại trỏ về INGREDIENTS(id) ON DELETE CASCADE (Index)"
+        boolean is_main "Đánh dấu nguyên liệu chính của món (Default: false)"
         timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
 
@@ -204,13 +209,14 @@ erDiagram
     RESTAURANTS ||--o{ RESTAURANT_REPORTS : "reported by (1-N, cascade delete)"
     USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
     ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
-    USERS ||--o{ OPTION_USERS : "configures (1-N, cascade delete)"
-    CATEGORIES ||--o{ OPTION_USERS : "configured by (1-N, cascade delete)"
-    OPTION_USERS {
+    USERS ||--o{ OPINION : "opinions & scores (1-N, cascade delete)"
+    CATEGORIES ||--o{ OPINION : "rated by (1-N, cascade delete)"
+    OPINION {
         int id PK "Khóa chính tự tăng"
         int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
         int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE CASCADE (Index)"
         boolean hide "Trạng thái ẩn danh mục (true: ẩn, false: hiển thị)"
+        int score "Điểm quan tâm tích lũy (0..100, +1 khi ấn món)"
         timestamp created_at "Thời điểm tạo (UTC)"
         timestamp updated_at "Thời điểm cập nhật (UTC)"
     }
@@ -419,16 +425,17 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 
 ---
 
-### 3.6b. Bảng `option_users` (Tùy chọn Ẩn/Hiện Danh Mục của Người dùng)
-Model ORM: `server/app/models/option_user.py`.
-Quan hệ: N-N giữa `users` và `categories` (`users ||--o{ option_users`, `categories ||--o{ option_users`), có khóa ngoại `user_id` và `category_id` kèm `ON DELETE CASCADE`.
+### 3.6b. Bảng `opinion` (Ý kiến, Điểm quan tâm & Tùy chọn Danh Mục của Người dùng)
+Model ORM: `server/app/models/opinion.py` (đổi tên từ `option_users`).
+Quan hệ: N-N giữa `users` và `categories` (`users ||--o{ opinion`, `categories ||--o{ opinion`), có khóa ngoại `user_id` và `category_id` kèm `ON DELETE CASCADE`, ràng buộc duy nhất `uq_opinion_user_cat (user_id, category_id)`.
 
 | Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa |
 | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
-| `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về người dùng sở hữu tùy chọn |
-| `category_id` | `INTEGER` | `NOT NULL`, `FK(categories.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về danh mục cần ẩn/hiện |
-| `hide` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái ẩn (true: ẩn, false: hiển thị) |
+| `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về người dùng sở hữu |
+| `category_id` | `INTEGER` | `NOT NULL`, `FK(categories.id ON DELETE CASCADE)`, `INDEX` | Khóa ngoại trỏ về danh mục món ăn |
+| `hide` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Trạng thái ẩn (true: ẩn, false: hiển thị) |
+| `score` | `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (0..100)` | Điểm quan tâm tích lũy (+1 mỗi lần người dùng ấn vào món thuộc thể loại này) |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo (UTC) |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian cập nhật gần nhất (UTC) |
 
@@ -619,8 +626,8 @@ Bảng lưu trữ danh sách các quán ăn có cự ly đi bộ thực tế $\l
    - `dishes.category_id` trỏ đến `categories.id` với `ON DELETE SET NULL`.
    - `favourite_dishes.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
    - `favourite_dishes.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
-   - `option_users.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
-   - `option_users.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
+   - `opinion.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `opinion.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
    - `weather_categories.weather_id` trỏ đến `weather.id` với `ON DELETE CASCADE`.
    - `weather_categories.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
    - `ingredients.group_id` trỏ đến `ingredient_groups.id` với `ON DELETE SET NULL`.
@@ -842,18 +849,21 @@ CREATE TABLE IF NOT EXISTS favourite_dishes (
 CREATE INDEX IF NOT EXISTS ix_favourite_dishes_user_id ON favourite_dishes (user_id);
 CREATE INDEX IF NOT EXISTS ix_favourite_dishes_dish_id ON favourite_dishes (dish_id);
 
--- 11. Bảng option_users (Tùy chọn ẩn danh mục của người dùng)
-CREATE TABLE IF NOT EXISTS option_users (
+-- 11. Bảng opinion (Ý kiến, điểm quan tâm & tùy chọn danh mục của người dùng)
+CREATE TABLE IF NOT EXISTS opinion (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-    hide BOOLEAN NOT NULL DEFAULT TRUE,
+    hide BOOLEAN NOT NULL DEFAULT FALSE,
+    score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0 AND score <= 100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_opinion_user_cat UNIQUE (user_id, category_id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_option_users_user_id ON option_users (user_id);
-CREATE INDEX IF NOT EXISTS ix_option_users_category_id ON option_users (category_id);
+CREATE INDEX IF NOT EXISTS ix_opinion_user_id ON opinion (user_id);
+CREATE INDEX IF NOT EXISTS ix_opinion_category_id ON opinion (category_id);
+CREATE INDEX IF NOT EXISTS ix_opinion_user_hide ON opinion (user_id, hide);
 
 -- 12. Bảng weather_categories (Liên kết Nhiều-Nhiều Thời tiết - Danh mục món ăn)
 CREATE TABLE IF NOT EXISTS weather_categories (

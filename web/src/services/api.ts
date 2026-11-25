@@ -402,22 +402,22 @@ export const api = {
     }),
   getUserFavourites: (userId: number) =>
     request<import("../types").FavouriteDish[]>(`/users/${userId}/favourites`),
-  // --- USER OPTIONS (CATEGORY HIDE PREFERENCES) ---
+  // --- USER OPINIONS (CATEGORY PREFERENCES & SCORES) ---
 
   getUserOptions: (userId: number, hide?: boolean) => {
     const qs = hide !== undefined ? `?hide=${hide}` : "";
 
-    return request<import("../types").OptionUser[]>(
-      `/users/${userId}/options${qs}`,
+    return request<import("../types").Opinion[]>(
+      `/users/${userId}/opinions${qs}`,
     );
   },
   setUserCategoryOption: (userId: number, categoryId: number, hide: boolean) =>
-    request<import("../types").OptionUser>(`/users/${userId}/options`, {
+    request<import("../types").Opinion>(`/users/${userId}/opinions`, {
       method: "POST",
       body: JSON.stringify({ category_id: categoryId, hide }),
     }),
   deleteUserCategoryOption: (userId: number, optionId: number) =>
-    request<void>(`/users/${userId}/options/${optionId}`, {
+    request<void>(`/users/${userId}/opinions/${optionId}`, {
       method: "DELETE",
     }),
   // --- WEATHER & WEATHER-CATEGORY RULES ---

@@ -2,15 +2,17 @@ import re
 import random
 import math
 import unicodedata
+from collections import defaultdict
 from datetime import datetime, time
 from typing import List, Optional, Tuple, Dict, Any, Set
 from zoneinfo import ZoneInfo
-from sqlalchemy import text, select
+from sqlalchemy import text, select, and_
 from sqlalchemy.orm import Session
 
 from server.app.models.user import User
 from server.app.models.favourite_dish import FavouriteDish
-from server.app.models.option_user import OptionUser
+from server.app.models.opinion import Opinion
+from server.app.models.ingredient import DishIngredient, Ingredient
 from server.app.models.weather import Weather
 from server.app.models.category import Category
 from server.app.models.context_rule import ContextRule
@@ -376,8 +378,8 @@ class RecommendationService:
             # Explicit Categories từ user.favorite_category_ids
             explicit_category_ids.update(user.favorite_category_ids or [])
 
-            # Categories từ option_users
-            opts = db.scalars(select(OptionUser).where(OptionUser.user_id == user.id)).all()
+            # Categories từ opinion
+            opts = db.scalars(select(Opinion).where(Opinion.user_id == user.id)).all()
             for opt in opts:
                 if not opt.hide:
                     explicit_category_ids.add(opt.category_id)
@@ -619,6 +621,15 @@ class RecommendationService:
             }
             restaurant_dishes_map[r_id]["dishes"].append(dish_item)
 
+        # Nạp hàng loạt mùa của nguyên liệu chính cho toàn bộ món ứng viên (tránh N+1 query)
+        candidate_dish_ids = [
+            d["id"]
+            for r_data in restaurant_dishes_map.values()
+            for d in r_data["dishes"]
+        ]
+        main_seasons_map = RecommendationService.get_main_ingredient_seasons_batch(db, candidate_dish_ids)
+        current_season_id = current_season.id if current_season else None
+
         # Chấm điểm chi tiết từng món ăn
         scored_restaurants: List[Dict[str, Any]] = []
 
@@ -742,8 +753,15 @@ class RecommendationService:
                     else:
                         budget_multiplier = max(0.40, 1.0 - 0.60 * ((price - budget_ceiling) / budget_ceiling))
 
-                # Điểm thưởng nhẹ theo chu kỳ 4 mùa (tối đa +3.0 điểm)
-                season_bonus = 3.0 if (d["category_id"] in season_category_ids) else 0.0
+                # Điểm thưởng theo mùa dựa trên nguyên liệu chính (is_main=TRUE -> weather_season_id)
+                dish_main_seasons = main_seasons_map.get(d["id"], set())
+                season_bonus, is_exact_season = RecommendationService.compute_seasonal_bonus(
+                    main_seasons=dish_main_seasons,
+                    current_season_id=current_season_id,
+                    category_id=d["category_id"],
+                    season_category_ids=season_category_ids,
+                )
+                d["is_exact_season"] = is_exact_season
 
                 # Điểm thưởng cho món bán chạy chủ lực của quán (sau Hard Filters & ngữ cảnh CARS)
                 best_seller_bonus = RecommendationService.BEST_SELLER_BONUS if d.get("best_seller") else 0.0
@@ -766,6 +784,8 @@ class RecommendationService:
                     badges.append(f"Hợp {period_info['name']}")
                     if d.get("context_badge"):
                         badges.append(d["context_badge"])
+                    if d.get("is_exact_season") and season_name:
+                        badges.append(f"Hợp mùa {season_name}")
                     if d["calories"]:
                         badges.append(f"{d['calories']} kcal")
                     badges.append(f"Cách {r_info['distance_display']}")
@@ -1075,4 +1095,47 @@ class RecommendationService:
             critic_picks=critic_picks,
             budget_picks=budget_picks,
         )
+
+    @staticmethod
+    def get_main_ingredient_seasons_batch(
+        db: Session,
+        dish_ids: List[int],
+    ) -> Dict[int, Set[int]]:
+        """Truy vấn batch `weather_season_id` của nguyên liệu chính (`is_main=TRUE`) cho danh sách món."""
+        if not dish_ids:
+            return {}
+        rows = db.execute(
+            select(DishIngredient.dish_id, Ingredient.weather_season_id)
+            .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
+            .where(
+                and_(
+                    DishIngredient.dish_id.in_(dish_ids),
+                    DishIngredient.is_main.is_(True),
+                    Ingredient.weather_season_id.is_not(None),
+                )
+            )
+            .distinct()
+        ).all()
+        result: Dict[int, Set[int]] = defaultdict(set)
+        for did, sid in rows:
+            if sid is not None:
+                result[int(did)].add(int(sid))
+        return dict(result)
+
+    @staticmethod
+    def compute_seasonal_bonus(
+        main_seasons: Set[int],
+        current_season_id: Optional[int],
+        category_id: Optional[int],
+        season_category_ids: Set[int],
+    ) -> Tuple[float, bool]:
+        """Tính điểm thưởng mùa từ nguyên liệu chính: đúng mùa (+4.5), quanh năm (+1.5), fallback danh mục (+2.0)."""
+        if current_season_id is not None and current_season_id in main_seasons:
+            return 4.5, True
+        if 5 in main_seasons:
+            return 1.5, False
+        if not main_seasons and category_id is not None and category_id in season_category_ids:
+            return 2.0, False
+        return 0.0, False
+
 

@@ -7,6 +7,7 @@ class IngredientBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Tên nguyên liệu")
     description: Optional[str] = Field(None, max_length=500, description="Mô tả hoặc ghi chú nguyên liệu")
     group_id: Optional[int] = Field(None, description="ID nhóm nguyên liệu (vd: Hải sản, Thịt gia súc...)")
+    weather_season_id: Optional[int] = Field(None, ge=1, le=5, description="ID mùa phù hợp (1..4 theo mùa, 5=Quanh năm)")
     allergen_group: Optional[str] = Field(
         None, max_length=100, description="Nhóm dị ứng thực phẩm (vd: Hải sản, Sữa, Trứng, Đậu phộng, Gluten...)"
     )
@@ -37,6 +38,7 @@ class IngredientUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100, description="Tên nguyên liệu")
     description: Optional[str] = Field(None, max_length=500, description="Mô tả nguyên liệu")
     group_id: Optional[int] = Field(None, description="ID nhóm nguyên liệu")
+    weather_season_id: Optional[int] = Field(None, ge=1, le=5, description="ID mùa phù hợp (1..4 theo mùa, 5=Quanh năm)")
     allergen_group: Optional[str] = Field(None, max_length=100, description="Nhóm dị ứng thực phẩm")
     is_active: Optional[bool] = Field(None, description="Trạng thái kích hoạt")
 
@@ -74,6 +76,7 @@ class IngredientResponse(BaseModel):
     description: Optional[str] = None
     group_id: Optional[int] = None
     group_name: Optional[str] = None
+    weather_season_id: Optional[int] = None
     allergen_group: Optional[str] = None
     is_active: bool
     created_at: datetime

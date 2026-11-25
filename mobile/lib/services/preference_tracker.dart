@@ -201,15 +201,24 @@ class PreferenceTracker extends ChangeNotifier {
     // Lưu xuống bộ nhớ local
     await _saveToStorage();
 
-    // Học ngầm: đẩy lên Backend khi đạt ngưỡng và chưa đồng bộ trong phiên
-    if (api != null && userId != null && newScore >= syncThreshold) {
-      final syncKey = '$userId:$catId';
-      if (!_syncedUserCategories.contains(syncKey)) {
-        _syncedUserCategories.add(syncKey);
-        api.trackUserInteraction(userId: userId, categoryId: catId).catchError((_) {
-          _syncedUserCategories.remove(syncKey);
-        });
-      }
+    // Đồng bộ trực tiếp +1 điểm lên bảng opinion trên Backend khi user đã đăng nhập
+    if (api != null && userId != null) {
+      api
+          .incrementUserOpinion(
+            userId: userId,
+            categoryId: catId,
+            delta: points,
+          )
+          .catchError((e) {
+        debugPrint('⚠️ [PreferenceTracker] Không thể đồng bộ điểm lên DB: $e');
+        return Opinion(
+          id: 0,
+          userId: userId,
+          categoryId: catId,
+          createdAt: '',
+          updatedAt: '',
+        );
+      });
     }
 
     notifyListeners();

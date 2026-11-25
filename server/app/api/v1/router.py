@@ -13,6 +13,7 @@ from server.app.controllers import (
     dishes,
     meal_types,
     weather,
+    opinion,
     option_user,
     user_profiles,
     recommendations,
@@ -78,9 +79,15 @@ api_router.include_router(
 )
 
 api_router.include_router(
+    opinion.router,
+    prefix="/users",
+    tags=["User Opinions"],
+)
+
+api_router.include_router(
     option_user.router,
     prefix="/users",
-    tags=["User Options"],
+    tags=["User Options (Deprecated)"],
 )
 
 api_router.include_router(

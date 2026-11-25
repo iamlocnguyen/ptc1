@@ -48,6 +48,25 @@ class _FakeApiService extends ApiService {
   }
 
   @override
+  Future<Opinion> incrementUserOpinion({
+    required int userId,
+    required int categoryId,
+    int delta = 1,
+    bool hide = false,
+  }) async {
+    calls.add('increment:$userId:$categoryId:$delta');
+    return Opinion(
+      id: 1,
+      userId: userId,
+      categoryId: categoryId,
+      hide: hide,
+      score: delta,
+      createdAt: '',
+      updatedAt: '',
+    );
+  }
+
+  @override
   Future<List<Restaurant>> getUserFavouriteRestaurants(int userId) async {
     calls.add('getFavs:$userId');
     return remoteFavs;
@@ -126,7 +145,7 @@ void main() {
       expect(dishNoMacro.macroEstimate, isNull);
     });
 
-    test('PreferenceTracker syncs implicit preference to backend only when score >= 3 and logged in', () async {
+    test('PreferenceTracker syncs +1 immediately to backend on valid dish click when logged in', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final tracker = PreferenceTracker.instance;
@@ -136,21 +155,26 @@ void main() {
       final fakeApi = _FakeApiService();
       final dish1 = Dish(id: 101, restaurantId: 1, categoryId: 1, name: 'Phở bò', price: 45000);
       final dish2 = Dish(id: 102, restaurantId: 1, categoryId: 1, name: 'Bún bò', price: 45000);
-      final dish3 = Dish(id: 103, restaurantId: 1, categoryId: 1, name: 'Miến gà', price: 45000);
 
-      // Click 1 & 2 -> score 2 < 3 -> chưa gọi API
-      await tracker.recordDishClick(dish1, api: fakeApi, userId: 7);
-      await tracker.recordDishClick(dish2, api: fakeApi, userId: 7);
-      expect(fakeApi.calls, isEmpty);
+      // Click món 1 khi đã đăng nhập -> gọi incrementUserOpinion ngay (+1)
+      final r1 = await tracker.recordDishClick(dish1, api: fakeApi, userId: 7);
+      expect(r1, isTrue);
+      expect(fakeApi.calls, contains('increment:7:1:1'));
 
-      // Click 3 -> score 3 >= 3 -> tự động gọi trackUserInteraction 1 lần
-      await tracker.recordDishClick(dish3, api: fakeApi, userId: 7);
-      expect(fakeApi.calls, contains('track:7:1'));
+      // Click lại cùng món 1 trong 30s cooldown -> bị chặn, không gọi thêm API
+      final r1Cooldown = await tracker.recordDishClick(dish1, api: fakeApi, userId: 7);
+      expect(r1Cooldown, isFalse);
+      expect(fakeApi.calls.where((c) => c == 'increment:7:1:1').length, 1);
+
+      // Click món 2 cùng category -> gọi thêm lần 2
+      final r2 = await tracker.recordDishClick(dish2, api: fakeApi, userId: 7);
+      expect(r2, isTrue);
+      expect(fakeApi.calls.where((c) => c == 'increment:7:1:1').length, 2);
 
       // Guest (userId == null) -> không gọi API
       final dish4 = Dish(id: 104, restaurantId: 1, categoryId: 2, name: 'Cơm tấm', price: 40000);
-      await tracker.recordDishClick(dish4, points: 5, api: fakeApi, userId: null);
-      expect(fakeApi.calls.where((c) => c.startsWith('track:null')), isEmpty);
+      await tracker.recordDishClick(dish4, points: 1, api: fakeApi, userId: null);
+      expect(fakeApi.calls.where((c) => c.startsWith('increment:null')), isEmpty);
     });
 
     test('FavoriteRestaurantsService syncs toggle with backend API', () async {
@@ -216,7 +240,7 @@ void main() {
       final dish = Dish(id: 201, restaurantId: 1, categoryId: 5, name: 'Lẩu bò', price: 200000);
       await tracker.recordDishClick(dish, points: 3, api: fakeApi, userId: 1);
       expect(tracker.getScore(5), 3);
-      expect(fakeApi.calls, contains('track:1:5'));
+      expect(fakeApi.calls, contains('increment:1:5:3'));
 
       // Logout (switchUser(null)) -> về namespace guest, không thấy điểm của User 1
       await tracker.switchUser(null, customPrefs: prefs);
@@ -228,7 +252,7 @@ void main() {
       expect(tracker.getScore(5), 0);
       await tracker.recordDishClick(dish, points: 3, api: fakeApi, userId: 2);
       expect(tracker.getScore(5), 3);
-      expect(fakeApi.calls, contains('track:2:5'));
+      expect(fakeApi.calls, contains('increment:2:5:3'));
 
       // Login lại User 1 -> vẫn giữ nguyên điểm đã lưu của User 1
       await tracker.switchUser(1, customPrefs: prefs);

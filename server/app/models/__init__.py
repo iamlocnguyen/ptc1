@@ -13,6 +13,7 @@ from server.app.models.review import Review
 from server.app.models.meal_type import MealType
 from server.app.models.weather import Weather
 from server.app.models.season import Season
+from server.app.models.opinion import Opinion
 from server.app.models.option_user import OptionUser
 from server.app.models.seed_meta import SeedMeta
 from server.app.models.notification import Notification
@@ -36,6 +37,7 @@ __all__ = [
     "MealType",
     "Weather",
     "Season",
+    "Opinion",
     "OptionUser",
     "SeedMeta",
     "Notification",

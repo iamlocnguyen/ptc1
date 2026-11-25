@@ -42,11 +42,20 @@ class SeasonService:
             "end_date": "01-31",
             "sort_order": 4,
         },
+        {
+            "id": 5,
+            "code": "all_year",
+            "name": "Quanh năm",
+            "description": "Áp dụng quanh năm cho nguyên liệu phổ biến",
+            "start_date": None,
+            "end_date": None,
+            "sort_order": 5,
+        },
     ]
 
     @classmethod
     def seed_default_seasons(cls, db: Session) -> int:
-        """Đảm bảo 4 mùa cố định (1..4) luôn hiện diện và cập nhật chu kỳ ngày bắt đầu/kết thúc."""
+        """Đảm bảo 5 mùa cố định (1..4 theo mùa, 5=Quanh năm) luôn hiện diện."""
         count = 0
         for s in cls.DEFAULT_SEASONS:
             existing = db.get(Season, s["id"])
@@ -94,7 +103,7 @@ class SeasonService:
         target = f"{month:02d}-{day:02d}"
         seasons = cls.get_all_seasons(db, active_only=True)
         for s in seasons:
-            if not s.start_date or not s.end_date:
+            if s.code == "all_year" or not s.start_date or not s.end_date:
                 continue
             if s.start_date <= s.end_date:
                 # Mùa trong năm dương lịch (Xuân: 02-01 đến 04-30, Hạ: 05-01 đến 08-31, Thu: 09-01 đến 11-30)

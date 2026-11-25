@@ -27,6 +27,8 @@ class Dish(Base, table=True):
             postgresql_where=text("best_seller = true"),
         ),
         Index("ix_dishes_ingredients_gin", "ingredients", postgresql_using="gin"),
+        Index("ix_dishes_main_ingredients_gin", "main_ingredients", postgresql_using="gin"),
+        Index("ix_dishes_sub_ingredients_gin", "sub_ingredients", postgresql_using="gin"),
         Index("ix_dishes_dietary_tags_gin", "dietary_tags", postgresql_using="gin"),
         Index("ix_dishes_meal_types_gin", "meal_types", postgresql_using="gin"),
         Index("ix_dishes_allergens_gin", "allergens", postgresql_using="gin"),
@@ -69,6 +71,14 @@ class Dish(Base, table=True):
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
     )
     ingredients: List[str] = Field(
+        default_factory=list,
+        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    )
+    main_ingredients: List[str] = Field(
+        default_factory=list,
+        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    )
+    sub_ingredients: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
     )

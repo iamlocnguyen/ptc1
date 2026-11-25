@@ -256,8 +256,8 @@ class ApiService {
   }) async {
     if (userId != null && categoryId != null) {
       try {
-        // Học ngầm: Ghi trực tiếp vào option_users với hide = true
-        await setUserOption(userId, categoryId, true);
+        // Cộng +1 điểm thể loại vào bảng opinion
+        await incrementUserOpinion(userId: userId, categoryId: categoryId);
       } catch (_) {}
     }
   }
@@ -476,13 +476,13 @@ class ApiService {
     _throwError(res);
   }
 
-  // --- USER OPTIONS (OptionUser) ---
+  // --- USER OPINIONS (Opinion) ---
   // ============================================================================
-  // NHÓM 8: APIS TÙY CHỌN & HỒ SƠ NGƯỜI DÙNG (OPTIONS, PROFILE & ALLERGENS)
+  // NHÓM 8: APIS Ý KIẾN & TÙY CHỌN NGƯỜI DÙNG (OPINIONS, PROFILE & ALLERGENS)
   // ============================================================================
-  Future<List<OptionUser>> getUserOptions(int userId, {bool? hide}) async {
+  Future<List<Opinion>> getUserOpinions(int userId, {bool? hide}) async {
     final res = await _requestWithFallback((base) {
-      String url = '$base/users/$userId/options';
+      String url = '$base/users/$userId/opinions';
       if (hide != null) {
         url += '?hide=$hide';
       }
@@ -490,14 +490,14 @@ class ApiService {
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
-      return list.map((e) => OptionUser.fromJson(e as Map<String, dynamic>)).toList();
+      return list.map((e) => Opinion.fromJson(e as Map<String, dynamic>)).toList();
     }
     return [];
   }
 
-  Future<OptionUser> setUserOption(int userId, int categoryId, bool hide) async {
+  Future<Opinion> setUserOpinion(int userId, int categoryId, bool hide) async {
     final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/users/$userId/options');
+      final uri = Uri.parse('$base/users/$userId/opinions');
       return _client.post(
         uri,
         headers: {'Content-Type': 'application/json'},
@@ -505,10 +505,41 @@ class ApiService {
       );
     });
     if (res.statusCode == 200 || res.statusCode == 201) {
-      return OptionUser.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+      return Opinion.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
     }
     _throwError(res);
   }
+
+  Future<Opinion> incrementUserOpinion({
+    required int userId,
+    required int categoryId,
+    int delta = 1,
+    bool hide = false,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/opinions/increment');
+      return _client.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'category_id': categoryId,
+          'delta': delta,
+          'hide': hide,
+        }),
+      );
+    });
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      return Opinion.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    _throwError(res);
+  }
+
+  // Alias tương thích ngược
+  Future<List<Opinion>> getUserOptions(int userId, {bool? hide}) =>
+      getUserOpinions(userId, hide: hide);
+
+  Future<Opinion> setUserOption(int userId, int categoryId, bool hide) =>
+      setUserOpinion(userId, categoryId, hide);
 
   Never _throwError(http.Response res) {
     String? message;
