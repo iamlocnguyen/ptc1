@@ -49,6 +49,7 @@ def get_contextual_recommendations(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0, description="Độ ẩm tương đối (%)"),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
     condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết (Sunny, Rain, Drizzle...)"),
+    weather_label: Optional[int] = Query(None, ge=0, le=14, description="Mã nhãn thời tiết số (0..14) từ /weather/current"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên phục vụ kiểm thử đơn vị"),
     db: Session = Depends(get_db),
 ) -> ContextualRecommendationResponse:
@@ -62,6 +63,7 @@ def get_contextual_recommendations(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
+        weather_label=weather_label,
         seed=seed,
     )
 

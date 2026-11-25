@@ -35,6 +35,7 @@ class WeatherBase(BaseModel):
     icon: Optional[str] = Field(None, max_length=100, description="Tên icon hoặc URL")
     season_id: Optional[int] = Field(None, ge=1, le=4, description="ID mùa trong năm (1: Xuân, 2: Hạ, 3: Thu, 4: Đông)")
     season: Optional[str] = Field(None, max_length=50, description="Mùa trong năm (spring, summer, autumn, winter)")
+    label: Optional[int] = Field(None, ge=0, le=14, description="Mã nhãn ngữ cảnh thời tiết số nguyên (0..14)")
     sort_order: int = Field(0, ge=0, description="Thứ tự hiển thị")
     is_active: bool = Field(True, description="Trạng thái kích hoạt")
 
@@ -123,6 +124,9 @@ class CurrentWeatherResponse(BaseModel):
     latitude: float = Field(..., description="Vĩ độ")
     longitude: float = Field(..., description="Kinh độ")
     location_name: Optional[str] = Field(None, description="Tên địa danh (HVNN, Hà Nội)")
+    db_condition: Optional[str] = Field(None, description="Cụm từ trạng thái chuẩn hóa theo DB (SUNNY, CLOUDY, SLIGHT_RAIN...)")
+    weather_label: Optional[int] = Field(None, ge=0, le=14, description="Mã nhãn số nguyên (0..14) được quy đổi từ thời tiết hiện tại")
+    weather_label_name: Optional[str] = Field(None, description="Tên mô tả của mã nhãn thời tiết (warm_pleasant, freezing_cold...)")
     matched_weather: Optional[WeatherResponse] = Field(None, description="Trạng thái Weather trong DB khớp với thời tiết này")
     recommended_categories: List[CategoryResponse] = Field(
         default_factory=list,

@@ -95,6 +95,7 @@ erDiagram
         string name UK "Tên nhóm danh mục (Unique toàn hệ thống, lower index)"
         string description "Mô tả danh mục (Nullable)"
         int display_order "Thứ tự sắp xếp hiển thị (Default: 0)"
+        string weather_labels "Mảng mã nhãn thời tiết số nguyên ARRAY(Integer) 0..14 (GIN Index)"
         boolean is_active "Trạng thái hiển thị (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
     }
@@ -139,7 +140,8 @@ erDiagram
         string condition "Điều kiện khí hậu (Nullable)"
         string icon "Tên icon thời tiết (Nullable)"
         string season "Mùa trong năm (spring, summer, autumn, winter) (Index)"
-                int sort_order "Thứ tự sắp xếp (Default: 0)"
+        int label "Mã nhãn ngữ cảnh thời tiết tổng hợp (0..14) (Nullable, Index)"
+        int sort_order "Thứ tự sắp xếp (Default: 0)"
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
     }
@@ -204,14 +206,6 @@ erDiagram
     ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
     USERS ||--o{ OPTION_USERS : "configures (1-N, cascade delete)"
     CATEGORIES ||--o{ OPTION_USERS : "configured by (1-N, cascade delete)"
-    WEATHER ||--o{ WEATHER_CATEGORIES : "associated with (1-N, cascade delete)"
-    CATEGORIES ||--o{ WEATHER_CATEGORIES : "associated with (1-N, cascade delete)"
-    WEATHER_CATEGORIES {
-        int id PK "Khóa chính tự tăng"
-        int weather_id FK "Khóa ngoại trỏ về WEATHER(id) ON DELETE CASCADE (Index)"
-        int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE CASCADE (Index)"
-        timestamp created_at "Thời điểm tạo liên kết (UTC)"
-    }
     OPTION_USERS {
         int id PK "Khóa chính tự tăng"
         int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"

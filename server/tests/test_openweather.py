@@ -9,7 +9,6 @@ from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
 from server.app.models.weather import Weather
 from server.app.services.weather_service import WeatherService
-from server.app.services.weather_category_service import WeatherCategoryService
 
 
 def test_weather_mapping_logic():
@@ -142,8 +141,14 @@ def test_current_weather_includes_recommended_categories(client: TestClient, db_
     assert data1["matched_weather"] is not None
     matched_id = data1["matched_weather"]["id"]
 
-    # 3. Gán danh mục món ăn này trực tiếp cho thời tiết đang khớp
-    WeatherCategoryService.link_weather_category(db_session, weather_id=matched_id, category_id=cat.id)
+    # 3. Gán nhãn thời tiết đang khớp trực tiếp vào `cat.weather_labels`
+    matched_row = db_session.query(Weather).filter(Weather.id == matched_id).first()
+    assert matched_row is not None
+    if matched_row.label is None:
+        matched_row.label = 10
+        db_session.commit()
+    cat.weather_labels = [matched_row.label]
+    db_session.commit()
 
     # 4. Gọi lại API thời tiết và kiểm tra danh mục được đề xuất
     res2 = client.get("/api/v1/weather/current")
@@ -152,6 +157,14 @@ def test_current_weather_includes_recommended_categories(client: TestClient, db_
 
     assert data2["matched_weather"] is not None
     assert "_PATTERN_" in data2["matched_weather"]["code"]
+    assert data2["db_condition"] in {
+        "SUNNY", "MAINLY_CLEAR", "PARTLY_CLOUDY", "CLOUDY",
+        "LIGHT_DRIZZLE", "MODERATE_DRIZZLE", "DENSE_DRIZZLE",
+        "SLIGHT_RAIN", "MODERATE_RAIN", "HEAVY_RAIN",
+    }
+    assert isinstance(data2["weather_label"], int)
+    assert 0 <= data2["weather_label"] <= 14
+    assert data2["weather_label_name"] is not None
     recommended_cats = data2["recommended_categories"]
     cat_names = [c["name"] for c in recommended_cats]
     assert "Món Nước & Canh Nóng" in cat_names

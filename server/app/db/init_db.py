@@ -182,7 +182,6 @@ def apply_schema_patches(conn) -> None:
                     HAVING count(*) > 1
                 LOOP
                     UPDATE dishes SET category_id = rec.keep_id WHERE category_id = ANY(rec.all_ids) AND category_id != rec.keep_id;
-                    UPDATE weather_categories SET category_id = rec.keep_id WHERE category_id = ANY(rec.all_ids) AND category_id != rec.keep_id;
                     DELETE FROM categories WHERE id = ANY(rec.all_ids) AND id != rec.keep_id;
                 END LOOP;
             END IF;
@@ -198,6 +197,37 @@ def apply_schema_patches(conn) -> None:
             END IF;
         END $$;
     """))
+
+    # Bỏ bảng trung gian weather_categories (chuyển sang lưu mảng số nguyên weather_labels trực tiếp trên categories)
+    conn.execute(text("DROP TABLE IF EXISTS weather_categories CASCADE;"))
+    conn.execute(text("""
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'categories' AND column_name = 'weather_labels' AND udt_name <> '_int4'
+            ) THEN
+                ALTER TABLE categories DROP COLUMN weather_labels CASCADE;
+            END IF;
+        END $$;
+    """))
+    conn.execute(text("""
+        ALTER TABLE categories
+        ADD COLUMN IF NOT EXISTS weather_labels INTEGER[] NOT NULL DEFAULT '{}'::integer[];
+    """))
+    conn.execute(text("""
+        CREATE INDEX IF NOT EXISTS ix_categories_weather_labels_gin
+        ON categories USING GIN (weather_labels);
+    """))
+    from server.app.core.weather_food_rules import CATEGORY_WEATHER_LABELS
+    for cid, labels in CATEGORY_WEATHER_LABELS.items():
+        conn.execute(
+            text(
+                "UPDATE categories SET weather_labels = :labels "
+                "WHERE id = :cid AND (weather_labels IS NULL OR cardinality(weather_labels) = 0)"
+            ),
+            {"cid": cid, "labels": labels},
+        )
 
     conn.execute(text("""
         DO $$
@@ -293,6 +323,20 @@ def apply_schema_patches(conn) -> None:
                 ALTER TABLE weather DROP COLUMN IF EXISTS avg_humidity;
                 ALTER TABLE weather DROP COLUMN IF EXISTS apparent_temp;
                 ALTER TABLE weather DROP COLUMN IF EXISTS weather_label;
+
+                -- Gỡ 4 cột đặc trưng số trung gian (chuyển sang tính ngầm) và giữ duy nhất 1 cột label (INTEGER 0..14)
+                ALTER TABLE weather DROP COLUMN IF EXISTS condition_score;
+                ALTER TABLE weather DROP COLUMN IF EXISTS season_score;
+                ALTER TABLE weather DROP COLUMN IF EXISTS hour_sin;
+                ALTER TABLE weather DROP COLUMN IF EXISTS hour_cos;
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'weather' AND column_name = 'label' AND data_type <> 'integer'
+                ) THEN
+                    ALTER TABLE weather DROP COLUMN label;
+                END IF;
+                ALTER TABLE weather ADD COLUMN IF NOT EXISTS label INTEGER DEFAULT NULL;
+                CREATE INDEX IF NOT EXISTS ix_weather_label ON weather (label);
 
                 -- Dọn sạch các mã mẫu cũ không đúng chuẩn
                 DELETE FROM weather WHERE code IN ('hot', 'rainy', 'cold', 'mild');

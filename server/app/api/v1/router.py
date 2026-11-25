@@ -14,7 +14,6 @@ from server.app.controllers import (
     meal_types,
     weather,
     option_user,
-    weather_categories,
     user_profiles,
     recommendations,
     seasons,
@@ -82,12 +81,6 @@ api_router.include_router(
     option_user.router,
     prefix="/users",
     tags=["User Options"],
-)
-
-api_router.include_router(
-    weather_categories.router,
-    prefix="/weather-categories",
-    tags=["Weather Categories"],
 )
 
 api_router.include_router(

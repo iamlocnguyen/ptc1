@@ -16,7 +16,6 @@ from server.app.controllers import (
     seasons,
     user_profiles,
     weather,
-    weather_categories,
 )
 
 __all__ = [
@@ -36,5 +35,4 @@ __all__ = [
     "seasons",
     "user_profiles",
     "weather",
-    "weather_categories",
 ]

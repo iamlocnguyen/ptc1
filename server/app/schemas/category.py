@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -7,6 +7,7 @@ class CategoryBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Tên nhóm danh mục")
     description: Optional[str] = Field(None, max_length=500, description="Mô tả nhóm danh mục")
     display_order: int = Field(0, ge=0, description="Thứ tự hiển thị (ưu tiên số nhỏ trước)")
+    weather_labels: List[int] = Field(default_factory=list, description="Danh sách mã nhãn thời tiết số (0..14) phù hợp")
     is_active: bool = Field(True, description="Trạng thái kích hoạt danh mục")
 
     @field_validator("name")

@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, select, text
 
 from server.app.models.weather import Weather
-from server.app.models.weather_category import WeatherCategory
 from server.app.models.category import Category
 from server.app.models.user import User
 from server.app.models.option_user import OptionUser
@@ -156,36 +155,22 @@ def test_legacy_weather_purged_and_only_flat_patterns_kept(seeded_weather_db, db
     assert legacy_count == 0, "Toàn bộ mã weather cũ (hot, rainy, cold, mild) phải được dọn sạch"
 
 
-def test_preserve_weather_category_links(seeded_weather_db, db_session: Session):
-    """Kiểm thử bảo toàn liên kết WeatherCategory khi chạy seed."""
+def test_preserve_category_weather_labels(seeded_weather_db, db_session: Session):
+    """Kiểm thử bảo toàn mảng `Category.weather_labels` khi chạy seed."""
     cat = db_session.query(Category).first()
     if not cat:
-        cat = Category(name="Danh mục Test Link", sort_order=1, is_active=True)
+        cat = Category(name="Danh mục Test Link", display_order=1, weather_labels=[10], is_active=True)
         db_session.add(cat)
         db_session.commit()
         db_session.refresh(cat)
-
-    w = db_session.query(Weather).filter(Weather.code == "SPRING_PATTERN_0001_H00").first()
-    assert w is not None
-
-    link = db_session.query(WeatherCategory).filter(
-        WeatherCategory.weather_id == w.id,
-        WeatherCategory.category_id == cat.id
-    ).first()
-    if not link:
-        link = WeatherCategory(weather_id=w.id, category_id=cat.id)
-        db_session.add(link)
+    elif not cat.weather_labels:
+        cat.weather_labels = [10]
         db_session.commit()
 
-    # Chạy lại seed với force=False
+    labels_before = list(cat.weather_labels)
     WeatherService.seed_weather_patterns(db_session, force=False)
-
-    # Kiểm tra liên kết vẫn còn nguyên
-    link_after = db_session.query(WeatherCategory).filter(
-        WeatherCategory.weather_id == w.id,
-        WeatherCategory.category_id == cat.id
-    ).first()
-    assert link_after is not None, "Liên kết WeatherCategory phải được bảo toàn nguyên vẹn sau seed"
+    db_session.refresh(cat)
+    assert list(cat.weather_labels) == labels_before
 
 
 def test_sequence_synced_after_seed(seeded_weather_db, db_session: Session):

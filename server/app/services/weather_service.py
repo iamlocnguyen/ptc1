@@ -18,7 +18,7 @@ from server.app.schemas.weather import (
     CurrentWeatherResponse,
 )
 from server.app.schemas.category import CategoryResponse
-from server.app.services.weather_category_service import WeatherCategoryService
+from server.app.models.category import Category
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +114,6 @@ class WeatherService:
     def seed_weather_patterns(db: Session, force: bool = False) -> int:
         """Tự động dọn dẹp các mẫu cũ và nạp/ghi đè 96,000 mẫu thời tiết phẳng (bỏ cột date, chỉ lấy hour) vào bảng weather."""
         from server.app.models.seed_meta import SeedMeta
-        from server.app.models.weather_category import WeatherCategory
 
         json_file = WeatherService.get_weather_flat_json_path()
         if not json_file.exists():
@@ -222,85 +221,9 @@ class WeatherService:
         except Exception as seq_err:
             logger.debug("[WeatherSeed] Không cần cập nhật sequence hoặc DB không hỗ trợ: %s", seq_err)
 
-        # Tự động nạp liên kết weather_categories nếu chưa có
-        WeatherService.seed_weather_categories_if_needed(db, force=force)
-
         db.commit()
         logger.info("[WeatherSeed] Đã tự động nạp và ghi đè thành công %s mẫu thời tiết chuẩn vào database (không dùng cột date).", upserted_count)
         return upserted_count
-
-    @staticmethod
-    def seed_weather_categories_if_needed(db: Session, force: bool = False) -> int:
-        """Đồng bộ liên kết danh mục món ăn theo ma trận Rule Engine (Nhiệt độ, Mưa, Khung giờ, Mùa) cho bảng weather_categories."""
-        from server.app.core.weather_food_rules import (
-            classify_food_categories,
-            get_weather_category_cache_key,
-        )
-        from server.app.models.weather_category import WeatherCategory
-        from server.app.services.category_service import CategoryService
-
-        # Đảm bảo 10 danh mục Master Categories luôn sẵn sàng
-        CategoryService.seed_default_categories(db)
-
-        count = db.scalar(select(func.count()).select_from(text("weather_categories"))) or 0
-        if not force and count > 0:
-            return 0
-
-        if force:
-            db.execute(text("TRUNCATE TABLE weather_categories RESTART IDENTITY CASCADE;"))
-
-        # Lấy toàn bộ bản ghi thời tiết cần phân loại (kèm độ ẩm và mã WMO)
-        rows = db.execute(
-            text(
-                "SELECT id, temperature, precipitation, condition, season, hour, humidity, weather_code "
-                "FROM weather ORDER BY id;"
-            )
-        ).fetchall()
-        if not rows:
-            return 0
-
-        # Áp dụng Memoization Cache theo tổ hợp đặc trưng để tối ưu tốc độ xử lý hàng trăm ngàn bản ghi
-        rule_cache = {}
-        links_batch = []
-        batch_size = 5000
-        total_inserted = 0
-
-        for r in rows:
-            wid, temp, precip, cond, season, hour, humidity, w_code = (
-                r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
-            )
-            ckey = get_weather_category_cache_key(
-                temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
-            )
-            if ckey not in rule_cache:
-                rule_cache[ckey] = classify_food_categories(
-                    temp, hour, precip, cond, season, humidity=humidity, weather_code=w_code
-                )
-            cat_ids = rule_cache[ckey]
-
-            for cid in cat_ids:
-                links_batch.append({"weather_id": wid, "category_id": cid})
-                if len(links_batch) >= batch_size:
-                    stmt = pg_insert(WeatherCategory).values(links_batch).on_conflict_do_nothing(
-                        index_elements=["weather_id", "category_id"]
-                    )
-                    db.execute(stmt)
-                    total_inserted += len(links_batch)
-                    links_batch = []
-
-        if links_batch:
-            stmt = pg_insert(WeatherCategory).values(links_batch).on_conflict_do_nothing(
-                index_elements=["weather_id", "category_id"]
-            )
-            db.execute(stmt)
-            total_inserted += len(links_batch)
-
-        db.commit()
-        logger.info(
-            "[WeatherCategorySeed] Đã phân loại và liên kết thành công %s bản ghi weather_categories.",
-            total_inserted,
-        )
-        return total_inserted
 
     @staticmethod
     def get_all_weathers(
@@ -562,6 +485,29 @@ class WeatherService:
         else:
             target_season = current_season
 
+        # Chuẩn hóa trạng thái API về cụm từ chuẩn DB (SUNNY, CLOUDY, SLIGHT_RAIN...) rồi suy ra mã nhãn số `label` (0..14)
+        from server.app.core.weather_encoder import (
+            get_weather_label_name,
+            normalize_to_db_condition,
+            predict_weather_label,
+        )
+
+        db_condition = normalize_to_db_condition(
+            condition=condition,
+            description=desc,
+            weather_id=w_id,
+            precipitation=precipitation,
+        )
+        predicted_label = predict_weather_label(
+            temperature=temp,
+            humidity=float(humidity),
+            precipitation=precipitation,
+            condition=db_condition,
+            season=target_season,
+            hour=current_hour,
+            weather_code=w_id,
+        )
+
         weighted_distance = (
             func.abs(func.coalesce(Weather.temperature, temp) - temp) * 2.0
             + func.abs(func.coalesce(Weather.humidity, float(humidity)) - float(humidity)) * 0.15
@@ -569,13 +515,30 @@ class WeatherService:
             + func.abs(func.coalesce(Weather.hour, current_hour) - current_hour) * 0.25
         )
 
+        # Ưu tiên khớp bản ghi Weather trong đúng cụm `Weather.label == predicted_label` & mùa mục tiêu
+        stmt_cluster_season = (
+            select(Weather)
+            .where(Weather.label == predicted_label, Weather.season == target_season)
+            .order_by(weighted_distance, Weather.id)
+            .limit(1)
+        )
+        matched_weather = db.scalars(stmt_cluster_season).first()
+        if not matched_weather:
+            matched_weather = db.scalars(
+                select(Weather)
+                .where(Weather.label == predicted_label)
+                .order_by(weighted_distance, Weather.id)
+                .limit(1)
+            ).first()
+
         stmt_pattern = (
             select(Weather)
             .where(Weather.season == target_season)
             .order_by(weighted_distance, Weather.id)
             .limit(1)
         )
-        matched_weather = db.scalars(stmt_pattern).first()
+        if not matched_weather:
+            matched_weather = db.scalars(stmt_pattern).first()
         if not matched_weather:
             matched_weather = db.scalars(
                 select(Weather).order_by(weighted_distance, Weather.id).limit(1)
@@ -583,31 +546,48 @@ class WeatherService:
 
         if not matched_weather:
             WeatherService.seed_weather_patterns(db)
-            matched_weather = db.scalars(stmt_pattern).first() or db.scalars(select(Weather).order_by(Weather.id).limit(1)).first()
+            matched_weather = (
+                db.scalars(select(Weather).where(Weather.label == predicted_label).order_by(weighted_distance, Weather.id).limit(1)).first()
+                or db.scalars(stmt_pattern).first()
+                or db.scalars(select(Weather).order_by(Weather.id).limit(1)).first()
+            )
+
+        effective_label = (
+            matched_weather.label
+            if (matched_weather is not None and matched_weather.label is not None)
+            else predicted_label
+        )
+        effective_label_name = get_weather_label_name(effective_label)
 
         recommended_categories: List[CategoryResponse] = []
-        if matched_weather:
-            try:
-                cats = WeatherCategoryService.get_categories_by_weather(db, matched_weather.id)
-                if not cats:
-                    from server.app.models.category import Category
-                    from server.app.core.weather_food_rules import classify_food_categories
+        try:
+            cats: List[Category] = []
+            if effective_label is not None:
+                cats = list(
+                    db.scalars(
+                        select(Category)
+                        .where(Category.weather_labels.contains([effective_label]))
+                        .order_by(Category.display_order.asc(), Category.id.asc())
+                    ).all()
+                )
+            if not cats:
+                from server.app.core.weather_food_rules import classify_food_categories
 
-                    cat_ids = classify_food_categories(
-                        temperature=temp,
-                        hour=current_hour,
-                        precipitation=precipitation,
-                        condition=condition,
-                        season=target_season,
-                        humidity=float(humidity),
-                        weather_code=w_id,
-                    )
-                    cats = db.scalars(select(Category).where(Category.id.in_(cat_ids))).all()
-                    if not cats:
-                        cats = db.scalars(select(Category).limit(5)).all()
-                recommended_categories = [CategoryResponse.model_validate(c) for c in cats]
-            except Exception as e:
-                logger.debug("Chưa có danh mục cho weather_id %s: %s", matched_weather.id, e)
+                cat_ids = classify_food_categories(
+                    temperature=temp,
+                    hour=current_hour,
+                    precipitation=precipitation,
+                    condition=db_condition,
+                    season=target_season,
+                    humidity=float(humidity),
+                    weather_code=w_id,
+                )
+                cats = list(db.scalars(select(Category).where(Category.id.in_(cat_ids))).all())
+                if not cats:
+                    cats = list(db.scalars(select(Category).limit(5)).all())
+            recommended_categories = [CategoryResponse.model_validate(c) for c in cats]
+        except Exception as e:
+            logger.debug("Chưa có danh mục cho weather label %s: %s", effective_label, e)
 
         return CurrentWeatherResponse(
             temperature=round(temp, 1),
@@ -620,6 +600,9 @@ class WeatherService:
             latitude=actual_lat,
             longitude=actual_lon,
             location_name=location_name,
+            db_condition=db_condition,
+            weather_label=effective_label,
+            weather_label_name=effective_label_name,
             matched_weather=WeatherResponse.model_validate(matched_weather) if matched_weather else None,
             recommended_categories=recommended_categories,
             is_live=is_live,

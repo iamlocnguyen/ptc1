@@ -738,3 +738,47 @@ def classify_food_categories(
         n = 3
 
     return ranked[:n]
+
+
+# Ánh xạ 10 thể loại món ăn (Category ID 1..10) với 15 mã nhãn số `weather.label` (0..14)
+# Quy ước mã số `weather.label`:
+#   0: heavy_rain_storm | 1: cold_rainy     | 2: warm_rainy    | 3: cold_drizzle  | 4: humid_drizzle
+#   5: freezing_cold    | 6: cold_dry       | 7: cold_humid    | 8: cool_pleasant | 9: cool_humid
+#  10: warm_pleasant    | 11: warm_humid    | 12: hot_sunny    | 13: hot_humid    | 14: extreme_heat
+CATEGORY_WEATHER_LABELS: Dict[int, List[int]] = {
+    # [1] Phở, Bún & Món nước: Hợp trời lạnh, mưa, nồm ẩm và mát mẻ
+    CAT_ID_PHO_BUN: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    # [2] Cơm & Xôi: Món ăn chắc bụng quanh năm (trừ nắng nóng gay gắt)
+    CAT_ID_COM_XOI: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    # [3] Bánh mì: Tiện lợi, nóng giòn khi lạnh/mưa/mát/ấm
+    CAT_ID_BANH_MI: [0, 1, 2, 6, 8, 10],
+    # [4] Đồ ăn vặt: Hợp mưa phùn, se lạnh hoặc nắng nhẹ
+    CAT_ID_DO_AN_VAT: [3, 8, 10, 12],
+    # [5] Cà phê & Thức uống giải khát: Đặc biệt hợp nắng nóng, oi bức, mát/ấm
+    CAT_ID_CA_PHE_GIAI_KHAT: [4, 6, 8, 9, 10, 11, 12, 13, 14],
+    # [6] Lẩu & Nướng: Lý tưởng khi trời rét, lạnh ẩm hoặc mưa
+    CAT_ID_LAU_NUONG: [0, 1, 2, 3, 5, 6, 7],
+    # [7] Bánh truyền thống & Món cuốn: Thanh nhẹ, hợp nồm ẩm, mát, ấm, nắng nóng
+    CAT_ID_BANH_TRUYEN_THONG: [4, 8, 9, 10, 11, 12, 13, 14],
+    # [8] Ốc & Quán lai rai: Hợp trời rét, lạnh ẩm hoặc mưa rào buổi tối
+    CAT_ID_OC_LAI_RAI: [2, 5, 7],
+    # [9] Chè & Tráng miệng: Giải nhiệt trời ấm/nóng/oi bức
+    CAT_ID_CHE_TRANG_MIENG: [10, 11, 12, 13, 14],
+    # [10] Ẩm thực Chay & Thực dưỡng: Thanh đạm, hợp trời mát, ấm và nắng nóng
+    CAT_ID_CHAY: [8, 9, 10, 11, 12, 13, 14],
+}
+
+
+def get_category_ids_for_weather_label(weather_label: Optional[int]) -> List[int]:
+    """Trả về danh sách ID thể loại món ăn phù hợp với mã nhãn số `weather.label` (0..14)."""
+    if weather_label is None or isinstance(weather_label, bool):
+        return []
+    try:
+        lbl = int(weather_label)
+    except (TypeError, ValueError):
+        return []
+    matched = [
+        cid for cid, labels in CATEGORY_WEATHER_LABELS.items()
+        if lbl in labels
+    ]
+    return sorted(matched, key=lambda cid: CATEGORY_DISPLAY_ORDER.get(cid, 99))

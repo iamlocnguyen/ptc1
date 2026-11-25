@@ -7,6 +7,8 @@ class ContextInfo(BaseModel):
     meal_period: str = Field(..., description="Tên bữa ăn hiện tại (Bữa sáng, Bữa trưa...)")
     meal_time_range: str = Field(..., description="Khung giờ bữa ăn (VD: 10:00 - 14:00)")
     weather_desc: str = Field(..., description="Mô tả thời tiết hiện tại")
+    weather_label: Optional[int] = Field(None, ge=0, le=14, description="Mã nhãn thời tiết số (0..14)")
+    weather_label_name: Optional[str] = Field(None, description="Tên mô tả nhãn thời tiết")
     season_name: Optional[str] = Field(None, description="Mùa hiện tại theo chu kỳ 4 mùa (Xuân/Hạ/Thu/Đông)")
     target_calories_display: str = Field(..., description="Khoảng calo mục tiêu (VD: 550 - 750 kcal)")
     unverified_allergies: List[str] = Field(default_factory=list, description="Các dị ứng user khai báo nhưng hệ thống chưa có dữ liệu kiểm định")

@@ -12,7 +12,7 @@ from server.app.models.user import User
 from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.option_user import OptionUser
 from server.app.models.weather import Weather
-from server.app.models.weather_category import WeatherCategory
+from server.app.models.category import Category
 from server.app.models.context_rule import ContextRule
 from server.app.services.season_service import SeasonService
 from server.app.core.weather_food_rules import (
@@ -209,6 +209,7 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
+        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
     ) -> ContextualRecommendationResponse:
         # Thời gian địa phương Việt Nam
@@ -298,26 +299,55 @@ class RecommendationService:
         eff_precip = precipitation if precipitation is not None else snap.get("precipitation", 0.0)
         eff_cond = condition if (isinstance(condition, str) and condition.strip()) else snap.get("condition")
 
-        # Xác định danh mục phù hợp thời tiết trực tiếp qua Rule Engine đa chiều
-        weather_category_ids: Set[int] = set(
-            classify_food_categories(
-                temperature=eff_temp if eff_temp is not None else 24.0,
-                hour=now_local.hour,
-                precipitation=eff_precip,
-                condition=eff_cond,
-                season=season_code or None,
-                humidity=eff_humidity,
-            )
+        # Xác định mã nhãn số `weather_label` (0..14) từ tham số truyền vào / DB / chuẩn hóa cụm từ API
+        from server.app.core.weather_encoder import (
+            get_weather_label_name,
+            normalize_to_db_condition,
+            predict_weather_label,
         )
 
-        # Bổ sung tương thích ngược nếu DB có bản ghi Weather khớp mã weather_code truyền vào
-        if code_norm:
+        effective_weather_label: Optional[int] = weather_label
+        if effective_weather_label is None and code_norm:
             weather_row = db.scalar(select(Weather).where(Weather.code == code_norm))
-            if weather_row:
-                cat_rows = db.scalars(
-                    select(WeatherCategory.category_id).where(WeatherCategory.weather_id == weather_row.id)
-                ).all()
-                weather_category_ids.update(cat_rows)
+            if weather_row and weather_row.label is not None:
+                effective_weather_label = weather_row.label
+
+        if effective_weather_label is None:
+            db_cond = normalize_to_db_condition(
+                condition=eff_cond,
+                precipitation=eff_precip,
+            )
+            effective_weather_label = predict_weather_label(
+                temperature=eff_temp if eff_temp is not None else 24.0,
+                humidity=eff_humidity if eff_humidity is not None else 70.0,
+                precipitation=eff_precip,
+                condition=db_cond,
+                season=season_code or None,
+                hour=now_local.hour,
+            )
+
+        effective_weather_label_name = get_weather_label_name(effective_weather_label)
+
+        # Ưu tiên lấy các danh mục món ăn đã gắn `weather_labels` trong DB theo `effective_weather_label`
+        db_label_category_ids = list(
+            db.scalars(
+                select(Category.id).where(Category.weather_labels.contains([effective_weather_label]))
+            ).all()
+        )
+        if db_label_category_ids:
+            weather_category_ids: Set[int] = set(db_label_category_ids)
+        else:
+            # Fallback sang Rule Engine nếu DB chưa seed `categories.weather_labels`
+            weather_category_ids = set(
+                classify_food_categories(
+                    temperature=eff_temp if eff_temp is not None else 24.0,
+                    hour=now_local.hour,
+                    precipitation=eff_precip,
+                    condition=eff_cond,
+                    season=season_code or None,
+                    humidity=eff_humidity,
+                )
+            )
 
         weather_desc = describe_weather_context(
             temperature=eff_temp,
@@ -898,6 +928,8 @@ class RecommendationService:
                 meal_period=period_info["name"],
                 meal_time_range=period_info["time_range"],
                 weather_desc=weather_desc,
+                weather_label=effective_weather_label,
+                weather_label_name=effective_weather_label_name,
                 season_name=season_name,
                 target_calories_display=target_cal_display,
                 unverified_allergies=unverified_allergies,
