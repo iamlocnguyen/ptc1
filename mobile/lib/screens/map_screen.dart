@@ -2109,15 +2109,19 @@ class _MapScreenState extends State<MapScreen> {
         // Hàng tiêu đề: "Chỉ đường" và các nút tùy chọn, chia sẻ, đóng X
         Row(
           children: [
-            Text(
-              '${tr('directions')} · ${_travelModeLabel(_selectedTravelMode)}',
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+            Expanded(
+              child: Text(
+                '${tr('directions')} · ${_travelModeLabel(_selectedTravelMode)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E293B),
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             InkWell(
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -2228,22 +2232,17 @@ class _MapScreenState extends State<MapScreen> {
         const SizedBox(height: 16),
 
         // Dãy nút hành động: [Bắt đầu] (Obsidian) | [Thực đơn] | [Chi tiết quán]
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              FilledButton.icon(
+        Row(
+          children: [
+            Expanded(
+              flex: 10,
+              child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: kBtnPrimaryBg,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
                   shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.navigation, size: 18),
-                label: Text(
-                  tr('start'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -2254,41 +2253,85 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   );
                 },
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.navigation, size: 16),
+                      const SizedBox(width: 5),
+                      Text(
+                        tr('start'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 10,
+              child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFE0F2FE),
                   foregroundColor: const Color(0xFF0369A1),
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
                   shape: const StadiumBorder(),
                 ),
-                icon: const Icon(Icons.restaurant_menu, size: 18),
-                label: Text(
-                  AppLanguage.instance.isVietnamese ? 'Thực đơn' : 'Menu',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
                 onPressed: () => _showMenuBottomSheet(_selectedRestaurant!),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.restaurant_menu, size: 16),
+                      const SizedBox(width: 5),
+                      Text(
+                        AppLanguage.instance.isVietnamese ? 'Thực đơn' : 'Menu',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 12,
+              child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFF1F5F9),
                   foregroundColor: const Color(0xFF475569),
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
                   shape: const StadiumBorder(),
                 ),
-                icon: const Icon(Icons.info_outline, size: 18),
-                label: Text(
-                  AppLanguage.instance.isVietnamese ? 'Chi tiết quán' : 'Details',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
                 onPressed: () => _openRestaurantDetail(_selectedRestaurant!),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.info_outline, size: 16),
+                      const SizedBox(width: 5),
+                      Text(
+                        AppLanguage.instance.isVietnamese ? 'Chi tiết quán' : 'Details',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -2407,20 +2450,27 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ],
           const SizedBox(height: 6),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Icon(Icons.place_outlined, size: 15, color: kBtnPrimaryBg),
-              const SizedBox(width: 4),
-              Text(
-                isVi ? 'Khoảng cách: $distKmText' : 'Distance: $distKmText',
-                key: const ValueKey('restaurant_distance_km_text'),
-                style: GoogleFonts.nunito(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: const Color(0xFF1E293B),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.place_outlined, size: 15, color: kBtnPrimaryBg),
+                  const SizedBox(width: 4),
+                  Text(
+                    isVi ? 'Khoảng cách: $distKmText' : 'Distance: $distKmText',
+                    key: const ValueKey('restaurant_distance_km_text'),
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: const Color(0xFF1E293B),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                 decoration: BoxDecoration(
@@ -2456,19 +2506,22 @@ class _MapScreenState extends State<MapScreen> {
                   ],
                 ),
               ),
-              if (r.rating != null && r.rating! > 0) ...[
-                const SizedBox(width: 8),
-                const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
-                const SizedBox(width: 2),
-                Text(
-                  r.rating!.toStringAsFixed(1),
-                  style: GoogleFonts.nunito(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E293B),
-                  ),
+              if (r.rating != null && r.rating! > 0)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
+                    const SizedBox(width: 2),
+                    Text(
+                      r.rating!.toStringAsFixed(1),
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1E293B),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
             ],
           ),
           if (r.openTime != null && r.closeTime != null) ...[

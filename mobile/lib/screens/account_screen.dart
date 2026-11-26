@@ -500,7 +500,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       : (isVi ? 'Cập nhật' : 'Update'),
                   allergyText: allergyText,
                   allergySub: isOnboarded
-                      ? (isVi ? 'Đã lọc CARS' : 'CARS filtered')
+                      ? (isVi ? 'Đã lọc dị ứng' : 'Allergies filtered')
                       : (isVi ? 'Chưa lọc' : 'Not set'),
                   onTap: _openNutritionSurvey,
                 ),

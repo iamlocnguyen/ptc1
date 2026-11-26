@@ -32,6 +32,9 @@ from scripts.build_showcase_video import (  # noqa: E402
 )
 from scripts.capture_demo_clips import (  # noqa: E402
     VALID_SCENE_KEYS,
+    filter_demo_api_payload,
+    is_demo_safe_restaurant,
+    is_lucky_pick_safe,
     resample_frames_to_cfr,
     validate_capture_inputs,
     validate_capture_manifest,
@@ -46,10 +49,11 @@ def _create_dummy_keyframes(folder: Path) -> None:
 
 
 def _create_dummy_captures(folder: Path, scene_keys: tuple[str, ...] = (
-    "scene_1_home",
-    "scene_2_detail",
+    "scene_1_account",
+    "scene_2_home",
     "scene_3_explore",
-    "scene_4_map",
+    "scene_4_detail",
+    "scene_5_map",
 )) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     scenes_meta: dict[str, dict] = {}
@@ -163,15 +167,15 @@ def test_validate_capture_inputs_and_manifest_s1_s2(tmp_path: Path) -> None:
 
     cap_dir = tmp_path / "captures"
     with pytest.raises(FileNotFoundError):
-        validate_capture_manifest(cap_dir, ("scene_1_home",))
+        validate_capture_manifest(cap_dir, ("scene_1_account",))
 
     _create_dummy_captures(cap_dir)
-    manifest = validate_capture_manifest(cap_dir, ("scene_1_home", "scene_4_map"))
+    manifest = validate_capture_manifest(cap_dir, ("scene_1_account", "scene_5_map"))
     assert manifest["fps"] == 30
 
-    (cap_dir / "scene_4_map" / "frame_0000.jpg").write_bytes(b"")
+    (cap_dir / "scene_5_map" / "frame_0000.jpg").write_bytes(b"")
     with pytest.raises(FileNotFoundError):
-        validate_capture_manifest(cap_dir, ("scene_4_map",))
+        validate_capture_manifest(cap_dir, ("scene_5_map",))
 
 
 def test_synthesize_demo_audio_happy_and_invalid_sfx_s2_s6(tmp_path: Path) -> None:
@@ -214,7 +218,7 @@ def test_build_product_demo_html_user_facing_and_xss_safe_s6_s8(tmp_path: Path) 
         DemoSceneSpec(
             index=1,
             duration_s=2.0,
-            capture_key="scene_1_home",
+            capture_key="scene_2_home",
             eyebrow="01",
             title="<script>alert(1)</script>Món ngon",
             subtitle="Mô tả",
@@ -298,7 +302,11 @@ def test_build_product_demo_html_callout_outside_phone_bezel_s11(tmp_path: Path)
     assert 'calc(100% + 22px)' in html_doc
     assert '"-150px"' not in html_doc
     assert 'id="fade-veil"' in html_doc
-    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(41.0)
+    assert len(DEMO_SCENES) == 6
+    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(50.0)
+    # Bảo đảm không nhảy cóc trái-phải giữa các cảnh app (1..5)
+    for sc in DEMO_SCENES[:-1]:
+        assert sc.hud_side == "left"
 
 
 def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
@@ -311,7 +319,7 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
     valid_scene = DemoSceneSpec(
         index=1,
         duration_s=8.0,
-        capture_key="scene_1_home",
+        capture_key="scene_2_home",
         eyebrow="01",
         title="Món ngon",
         subtitle="Mô tả",
@@ -333,7 +341,7 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="text must not be empty"):
         validate_demo_scene(
             DemoSceneSpec(
-                index=1, duration_s=5.0, capture_key="scene_1_home",
+                index=1, duration_s=5.0, capture_key="scene_2_home",
                 eyebrow="01", title="T", subtitle="S", badge="B", chips=(), mode="home",
                 camera_path=base_cam, callouts=(CalloutCue(0.5, 2.0, "   ", 30.0),),
             )
@@ -349,7 +357,7 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
         with pytest.raises(ValueError):
             validate_demo_scene(
                 DemoSceneSpec(
-                    index=1, duration_s=5.0, capture_key="scene_1_home",
+                    index=1, duration_s=5.0, capture_key="scene_2_home",
                     eyebrow="01", title="T", subtitle="S", badge="B", chips=(), mode="home",
                     camera_path=base_cam, callouts=(bad_cue,),
                 )
@@ -358,7 +366,7 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="fade_out_s"):
         validate_demo_scene(
             DemoSceneSpec(
-                index=1, duration_s=5.0, capture_key="scene_1_home",
+                index=1, duration_s=5.0, capture_key="scene_2_home",
                 eyebrow="01", title="T", subtitle="S", badge="B", chips=(), mode="home",
                 camera_path=base_cam, fade_out_s=5.0,
             )
@@ -368,7 +376,7 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="overlapping"):
         validate_demo_scene(
             DemoSceneSpec(
-                index=1, duration_s=5.0, capture_key="scene_1_home",
+                index=1, duration_s=5.0, capture_key="scene_2_home",
                 eyebrow="01", title="T", subtitle="S", badge="B", chips=(), mode="home",
                 camera_path=base_cam,
                 callouts=(CalloutCue(0.5, 3.0, "A", 20.0), CalloutCue(2.5, 4.5, "B", 60.0)),
@@ -378,8 +386,8 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
 
 def test_validate_scene_keys_and_audio_fade_bounds_s1_s2(tmp_path: Path) -> None:
     assert validate_scene_keys(None) == VALID_SCENE_KEYS
-    assert validate_scene_keys(["scene_1_home", "scene_3_explore", "scene_1_home"]) == (
-        "scene_1_home",
+    assert validate_scene_keys(["scene_2_home", "scene_3_explore", "scene_2_home"]) == (
+        "scene_2_home",
         "scene_3_explore",
     )
     with pytest.raises(ValueError):
@@ -391,6 +399,45 @@ def test_validate_scene_keys_and_audio_fade_bounds_s1_s2(tmp_path: Path) -> None
     with pytest.raises(ValueError, match="fade_out_s"):
         synthesize_demo_audio(wav_bad, duration_s=2.0, fade_out_s=2.5)
     assert not wav_bad.exists()
+
+
+def test_demo_restaurant_safety_filter_s1_s2_s6() -> None:
+    # Happy path: clean restaurants & dishes pass
+    assert is_demo_safe_restaurant("Mi sushi", "Sushi cá hồi tươi") is True
+    assert is_demo_safe_restaurant("Dan Dan | Hong Kong BBQ Kitchen | Trâu Quỳ, Gia Lâm") is True
+    assert is_demo_safe_restaurant("Bánh xèo không dầu mỡ - Bếp An Nhiên") is True
+
+    # S1: empty / whitespace
+    assert is_demo_safe_restaurant("") is False
+    assert is_demo_safe_restaurant("   ") is False
+
+    # S2/S6: kaomoji & sensitive restaurant names
+    assert is_demo_safe_restaurant("Hiệp Huy - Đặc Sản Nem Nướng Nha Trang ⊂((・⊥・))⊃") is False
+    assert is_demo_safe_restaurant("THỊT CHÓ ANH BÉO Chuyên thịt chó Tiểu Hổ") is False
+    assert is_demo_safe_restaurant("Quán Ngon", "Thịt chó hấp") is False
+
+    assert is_lucky_pick_safe({"restaurant": {"id": 338, "name": "Mi sushi"}}) is True
+    assert is_lucky_pick_safe({"restaurant": {"id": 185, "name": "THỊT CHÓ ANH BÉO"}}) is False
+    assert is_lucky_pick_safe({}) is False
+
+    filtered = filter_demo_api_payload([
+        {"id": 338, "name": "Mi sushi", "latitude": 21.0},
+        {"id": 185, "name": "THỊT CHÓ ANH BÉO", "latitude": 21.0},
+        {"id": 182, "name": "Hiệp Huy ⊂((・⊥・))⊃", "latitude": 21.0},
+    ])
+    assert len(filtered) == 1
+    assert filtered[0]["name"] == "Mi sushi"
+
+    ctx_filtered = filter_demo_api_payload({
+        "hero_restaurant": {"id": 182, "name": "Hiệp Huy ⊂((・⊥・))⊃", "latitude": 21.0},
+        "recommended_restaurants": [
+            {"id": 185, "name": "THỊT CHÓ ANH BÉO", "latitude": 21.0},
+            {"id": 291, "name": "Nem Nướng Cô Trắm", "latitude": 21.0},
+            {"id": 338, "name": "Mi sushi", "latitude": 21.0},
+        ],
+    })
+    assert ctx_filtered["hero_restaurant"]["id"] == 291
+    assert [r["id"] for r in ctx_filtered["recommended_restaurants"]] == [338]
 
 
 def test_render_product_demo_ffmpeg_tv_bt709_color_args_s6(tmp_path: Path) -> None:

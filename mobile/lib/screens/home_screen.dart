@@ -43,6 +43,28 @@ class HomeScreen extends StatefulWidget {
     this.scrollController,
   });
 
+  /// Ưu tiên nhãn ngữ cảnh thời tiết trước mùa và bữa ăn để khớp trải nghiệm trang chủ.
+  static String? pickPriorityContextBadge(List<String>? badges) {
+    if (badges == null || badges.isEmpty) return null;
+    String? weatherBadge;
+    String? seasonBadge;
+    String? otherFitBadge;
+    for (final b in badges) {
+      final lower = b.toLowerCase().trim();
+      if (lower.isEmpty) continue;
+      if (weatherBadge == null &&
+          (lower.contains('thời tiết') || lower.contains('weather'))) {
+        weatherBadge = b;
+      } else if (seasonBadge == null &&
+          (lower.contains('hợp mùa') || lower.contains('season'))) {
+        seasonBadge = b;
+      } else if (otherFitBadge == null && lower.startsWith('hợp ')) {
+        otherFitBadge = b;
+      }
+    }
+    return weatherBadge ?? seasonBadge ?? otherFitBadge;
+  }
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -742,16 +764,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
-    final contextBadge = r.recommendation?.badges.cast<String?>().firstWhere(
-          (b) {
-            if (b == null) return false;
-            final lower = b.toLowerCase();
-            return lower.contains('thời tiết') ||
-                lower.contains('weather') ||
-                lower.startsWith('hợp ');
-          },
-          orElse: () => null,
-        );
+    final contextBadge = HomeScreen.pickPriorityContextBadge(r.recommendation?.badges);
     final hasContextBadge = contextBadge != null;
     final hasBestSeller = r.recommendation?.featuredDish.bestSeller == true;
     final badgeLabel = hasContextBadge
@@ -809,26 +822,34 @@ class _HomeScreenState extends State<HomeScreen> {
                       Positioned(
                         top: 4,
                         left: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: badgeBgColor,
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 72),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: badgeBgColor,
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                badgeLabel,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  height: 1.1,
+                                ),
                               ),
-                            ],
-                          ),
-                          child: Text(
-                            badgeLabel,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.1,
                             ),
                           ),
                         ),

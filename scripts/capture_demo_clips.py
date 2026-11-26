@@ -7,25 +7,108 @@ import functools
 import http.server
 import json
 import os
+import re
 import socketserver
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, Route, sync_playwright
 
 VALID_SCENE_KEYS: tuple[str, ...] = (
-    "scene_1_home",
-    "scene_2_detail",
+    "scene_1_account",
+    "scene_2_home",
     "scene_3_explore",
-    "scene_4_map",
+    "scene_4_detail",
+    "scene_5_map",
 )
+
+FORBIDDEN_DEMO_RESTAURANT_KEYWORDS: tuple[str, ...] = (
+    "thịt chó",
+    "thit cho",
+    "tiểu hổ",
+    "tieu ho",
+    "thịt mèo",
+    "thit meo",
+)
+
+# Chỉ cho phép chữ (kể cả tiếng Việt), số, khoảng trắng và dấu câu phổ thông; loại bỏ kaomoji/ký hiệu lạ
+_SAFE_NAME_RE = re.compile(r"^[\w\s\.,\-\(\)&\|'/!:+#*\u00C0-\u024F\u1E00-\u1EFF]+$", re.UNICODE)
+
+
+def is_demo_safe_restaurant(name: str, dish_name: str = "") -> bool:
+    """Return True if restaurant/dish names are clean, respectful, and free of kaomoji."""
+    clean_name = unicodedata.normalize("NFC", (name or "").strip())
+    if not clean_name:
+        return False
+    clean_dish = unicodedata.normalize("NFC", (dish_name or "").strip())
+    combined_lower = f"{clean_name} {clean_dish}".lower()
+    for kw in FORBIDDEN_DEMO_RESTAURANT_KEYWORDS:
+        if kw in combined_lower:
+            return False
+    if not _SAFE_NAME_RE.match(clean_name):
+        return False
+    if clean_dish and not _SAFE_NAME_RE.match(clean_dish):
+        return False
+    return True
+
+
+def _extract_restaurant_names(item: dict) -> tuple[str, str]:
+    name = str(item.get("name") or "")
+    rec = item.get("recommendation")
+    dish_name = ""
+    if isinstance(rec, dict):
+        fd = rec.get("featured_dish")
+        if isinstance(fd, dict):
+            dish_name = str(fd.get("name") or "")
+    return name, dish_name
+
+
+def is_lucky_pick_safe(payload: dict) -> bool:
+    """Check whether a lucky-pick JSON response points to a clean restaurant."""
+    if not isinstance(payload, dict):
+        return False
+    res = payload.get("restaurant")
+    if not isinstance(res, dict):
+        return False
+    name, dish_name = _extract_restaurant_names(res)
+    return is_demo_safe_restaurant(name, dish_name)
+
+
+def filter_demo_api_payload(payload: object) -> object:
+    """Filter unsafe/kaomoji restaurants out of real API list/section/hero responses."""
+    if isinstance(payload, list):
+        filtered = []
+        for item in payload:
+            if isinstance(item, dict) and "latitude" in item and "name" in item:
+                name, dish_name = _extract_restaurant_names(item)
+                if not is_demo_safe_restaurant(name, dish_name):
+                    continue
+            filtered.append(filter_demo_api_payload(item))
+        return filtered
+    if isinstance(payload, dict):
+        out: dict = {}
+        for k, v in payload.items():
+            out[k] = filter_demo_api_payload(v)
+        hero = out.get("hero_restaurant")
+        if isinstance(hero, dict) and "name" in hero:
+            h_name, h_dish = _extract_restaurant_names(hero)
+            if not is_demo_safe_restaurant(h_name, h_dish):
+                recs = out.get("recommended_restaurants")
+                if isinstance(recs, list) and recs:
+                    out["hero_restaurant"] = recs.pop(0)
+                else:
+                    out["hero_restaurant"] = None
+        return out
+    return payload
 
 
 def validate_scene_keys(scene_keys: Sequence[str] | None) -> tuple[str, ...]:
@@ -416,6 +499,73 @@ def _login_demo_user(page: Page, email: str, password: str) -> None:
             pass
 
 
+def _install_demo_safety_routes(page: Page) -> None:
+    """Filter out sensitive/kaomoji restaurants from live API payloads without modifying DB."""
+    seen_lucky_ids: list[int] = []
+
+    def _handle_lucky_pick(route: Route) -> None:
+        base_url = route.request.url
+        parsed = urllib.parse.urlsplit(base_url)
+        qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+        base_seed = int(qs["seed"][0]) if "seed" in qs and qs["seed"][0].isdigit() else 101
+
+        for attempt in range(12):
+            qs_try = dict(qs)
+            qs_try["seed"] = [str(base_seed + attempt * 17)]
+            try_url = urllib.parse.urlunsplit(
+                (parsed.scheme, parsed.netloc, parsed.path, urllib.parse.urlencode(qs_try, doseq=True), parsed.fragment)
+            )
+            resp = route.fetch(url=try_url)
+            if resp.status != 200:
+                continue
+            try:
+                data = json.loads(resp.text())
+            except Exception:
+                continue
+            if not is_lucky_pick_safe(data):
+                continue
+            rid = data.get("restaurant", {}).get("id")
+            if isinstance(rid, int) and rid in seen_lucky_ids and attempt < 8:
+                continue
+            if isinstance(rid, int):
+                seen_lucky_ids.append(rid)
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            headers["content-type"] = "application/json; charset=utf-8"
+            headers["access-control-allow-origin"] = "*"
+            route.fulfill(
+                status=200,
+                headers=headers,
+                body=json.dumps(data, ensure_ascii=False),
+            )
+            return
+
+        raise RuntimeError("Gacha returned no demo-safe restaurant after retries")
+
+    def _handle_restaurant_feeds(route: Route) -> None:
+        resp = route.fetch()
+        if resp.status != 200:
+            route.fulfill(response=resp)
+            return
+        try:
+            raw = json.loads(resp.text())
+            cleaned = filter_demo_api_payload(raw)
+            headers = {k.lower(): v for k, v in resp.headers.items()}
+            headers["content-type"] = "application/json; charset=utf-8"
+            headers["access-control-allow-origin"] = "*"
+            route.fulfill(
+                status=200,
+                headers=headers,
+                body=json.dumps(cleaned, ensure_ascii=False),
+            )
+        except Exception:
+            route.fulfill(response=resp)
+
+    page.route("**/api/v1/recommendations/lucky-pick*", _handle_lucky_pick)
+    page.route("**/api/v1/recommendations/contextual*", _handle_restaurant_feeds)
+    page.route("**/api/v1/recommendations/curated-hub*", _handle_restaurant_feeds)
+    page.route("**/api/v1/restaurants*", _handle_restaurant_feeds)
+
+
 def capture_all_demo_scenes(
     root_dir: Path,
     web_dir: Path,
@@ -464,26 +614,58 @@ def capture_all_demo_scenes(
                     permissions=["geolocation"],
                     is_mobile=True,
                     has_touch=True,
+                    service_workers="block",
                 )
                 page = context.new_page()
+                _install_demo_safety_routes(page)
                 page.goto(app_url, wait_until="networkidle", timeout=45000)
                 page.wait_for_timeout(3200)
                 _enable_semantics(page)
                 page.wait_for_timeout(600)
 
-                # Login demo user so personalized Calo/allergy & full recommendations are active
+                # Login demo user so personalized BMI/Calo/allergy & full recommendations are active
                 _login_demo_user(page, email=email, password=password)
 
-                if "scene_1_home" in selected_keys:
-                    # Scene 1: HomeScreen (Thẻ thời tiết động + Gợi ý quán & nhãn Hợp thời tiết)
+                if "scene_1_account" in selected_keys:
+                    # Scene 1: AccountScreen (BMI · Mục tiêu Giảm cân · Đã lọc dị ứng)
+                    page.goto(app_url, wait_until="networkidle", timeout=45000)
+                    page.wait_for_timeout(2400)
+                    _enable_semantics(page)
+                    page.wait_for_timeout(400)
+                    _click_norm(page, 0.875, 0.968, 0.0, [], label="tab_account")
+                    page.wait_for_timeout(2200)
+
+                    account_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
+                    _schedule_smooth_scroll(account_actions, page, start_t=2.2, x=195, y=520, total_dy=240, steps=16, step_interval_s=0.032)
+                    _schedule_smooth_scroll(account_actions, page, start_t=4.8, x=195, y=520, total_dy=-240, steps=16, step_interval_s=0.032)
+
+                    res_account = _record_timed_segment(
+                        page,
+                        output_dir / "scene_1_account",
+                        duration_s=7.0,
+                        fps=fps,
+                        scheduled_actions=account_actions,
+                    )
+                    results[res_account.key] = {
+                        **asdict(res_account),
+                        "tap_events": [asdict(te) for te in res_account.tap_events],
+                    }
+
+                if "scene_2_home" in selected_keys:
+                    # Scene 2: HomeScreen (Thẻ thời tiết động + Gợi ý quán & nhãn Hợp thời tiết)
+                    page.goto(app_url, wait_until="networkidle", timeout=45000)
+                    page.wait_for_timeout(2800)
+                    _enable_semantics(page)
+                    page.wait_for_timeout(400)
+
                     home_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
                     _schedule_smooth_scroll(home_actions, page, start_t=2.0, x=195, y=520, total_dy=460, steps=26, step_interval_s=0.032)
-                    _schedule_smooth_scroll(home_actions, page, start_t=5.2, x=195, y=520, total_dy=-460, steps=26, step_interval_s=0.032)
+                    _schedule_smooth_scroll(home_actions, page, start_t=5.5, x=195, y=520, total_dy=-460, steps=26, step_interval_s=0.032)
 
                     res_home = _record_timed_segment(
                         page,
-                        output_dir / "scene_1_home",
-                        duration_s=8.0,
+                        output_dir / "scene_2_home",
+                        duration_s=8.5,
                         fps=fps,
                         scheduled_actions=home_actions,
                     )
@@ -492,44 +674,8 @@ def capture_all_demo_scenes(
                         "tap_events": [asdict(te) for te in res_home.tap_events],
                     }
 
-                if "scene_2_detail" in selected_keys:
-                    # Reload cleanly to Home (logged-in session persists via Remember Me) and open Mi sushi
-                    page.goto(app_url, wait_until="networkidle", timeout=45000)
-                    page.wait_for_timeout(2600)
-                    _enable_semantics(page)
-                    page.wait_for_timeout(400)
-                    # Try opening Mi sushi directly (clean dish descriptions), fallback to 2nd card
-                    _try_click_aria(
-                        page,
-                        ("Mi sushi",),
-                        0.0,
-                        [],
-                        fallback_norm=(0.50, 0.77),
-                        label="open_mi_sushi",
-                    )
-                    page.wait_for_timeout(2000)
-
-                    def _detail_tap_dish(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        _click_norm(page, 0.45, 0.62, t_now, taps, label="open_dish_macro")
-
-                    detail_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
-                    _schedule_smooth_scroll(detail_actions, page, start_t=1.6, x=195, y=520, total_dy=320, steps=18, step_interval_s=0.028)
-                    detail_actions.append((3.4, _detail_tap_dish))
-
-                    res_detail = _record_timed_segment(
-                        page,
-                        output_dir / "scene_2_detail",
-                        duration_s=8.0,
-                        fps=fps,
-                        scheduled_actions=detail_actions,
-                    )
-                    results[res_detail.key] = {
-                        **asdict(res_detail),
-                        "tap_events": [asdict(te) for te in res_detail.tap_events],
-                    }
-
                 if "scene_3_explore" in selected_keys:
-                    # Scene 3: Logged-in Tab Khám phá + Gacha "Ăn Gì Cũng Được!" + "Lắc Quán Khác"
+                    # Scene 3: Tab Khám phá (Chuẩn thể trạng & Calo) + Gacha "Ăn Gì Cũng Được!" sạch 100%
                     page.goto(app_url, wait_until="networkidle", timeout=45000)
                     page.wait_for_timeout(2400)
                     _enable_semantics(page)
@@ -562,11 +708,11 @@ def capture_all_demo_scenes(
                     res_explore = _record_timed_segment(
                         page,
                         output_dir / "scene_3_explore",
-                        duration_s=8.0,
+                        duration_s=10.0,
                         fps=fps,
                         scheduled_actions=[
-                            (1.8, _tap_gacha),
-                            (4.8, _tap_respin),
+                            (2.2, _tap_gacha),
+                            (5.8, _tap_respin),
                         ],
                     )
                     results[res_explore.key] = {
@@ -574,8 +720,81 @@ def capture_all_demo_scenes(
                         "tap_events": [asdict(te) for te in res_explore.tap_events],
                     }
 
-                if "scene_4_map" in selected_keys:
-                    # Scene 4: Tab Bản đồ -> Lọc 2 km -> Chọn quán -> Đổi phương tiện Xe máy -> Bấm Chỉ đường
+                if "scene_4_detail" in selected_keys:
+                    # Scene 4: Vào Bản đồ -> lọc 2km -> chọn pin Mi sushi -> bấm "Xem thực đơn & Chi tiết" để mở đúng Mi sushi
+                    detail_opened = [False]
+
+                    def _on_detail_resp(resp) -> None:
+                        try:
+                            if resp.status == 200 and "/restaurants/" in resp.url and "/dishes" in resp.url:
+                                detail_opened[0] = True
+                        except Exception:
+                            pass
+
+                    page.on("response", _on_detail_resp)
+                    try:
+                        page.goto(app_url, wait_until="networkidle", timeout=45000)
+                        page.wait_for_timeout(2400)
+                        _enable_semantics(page)
+                        page.wait_for_timeout(400)
+                        _click_norm(page, 0.625, 0.968, 0.0, [], label="tab_map_for_detail")
+                        page.wait_for_timeout(3400)
+
+                        _click_norm(page, 0.903, 0.045, 0.0, [], label="open_radius_detail")
+                        page.wait_for_timeout(1000)
+                        _click_norm(page, 0.295, 0.896, 0.0, [], label="pick_2km_detail")
+                        page.wait_for_timeout(800)
+                        _click_norm(page, 0.50, 0.954, 0.0, [], label="apply_radius_detail")
+                        page.wait_for_timeout(1600)
+
+                        _try_click_aria(
+                            page,
+                            ("Mi sushi",),
+                            0.0,
+                            [],
+                            fallback_norm=(0.645, 0.525),
+                            label="tap_mi_sushi_pin",
+                        )
+                        page.wait_for_timeout(1500)
+                        _try_click_aria(
+                            page,
+                            ("Xem thực đơn",),
+                            0.0,
+                            [],
+                            fallback_norm=(0.31, 0.895),
+                            label="open_mi_sushi_detail",
+                        )
+                        page.wait_for_timeout(2200)
+                    finally:
+                        try:
+                            page.remove_listener("response", _on_detail_resp)
+                        except Exception:
+                            pass
+
+                    if not detail_opened[0]:
+                        raise RuntimeError("scene_4_detail failed to open Mi sushi RestaurantDetailScreen")
+
+                    def _detail_tap_dish(t_now: float, taps: list[CaptureTapEvent]) -> None:
+                        _click_norm(page, 0.45, 0.62, t_now, taps, label="open_dish_macro")
+
+                    detail_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
+                    _schedule_smooth_scroll(detail_actions, page, start_t=1.6, x=195, y=520, total_dy=320, steps=18, step_interval_s=0.028)
+                    detail_actions.append((3.5, _detail_tap_dish))
+
+                    res_detail = _record_timed_segment(
+                        page,
+                        output_dir / "scene_4_detail",
+                        duration_s=8.5,
+                        fps=fps,
+                        scheduled_actions=detail_actions,
+                    )
+                    results[res_detail.key] = {
+                        **asdict(res_detail),
+                        "tap_events": [asdict(te) for te in res_detail.tap_events],
+                    }
+
+                if "scene_5_map" in selected_keys:
+                    # Scene 5: Tab Bản đồ -> Lọc 2 km -> Chọn Mi sushi -> Xe máy -> Chỉ đường
                     page.goto(app_url, wait_until="networkidle", timeout=45000)
                     page.wait_for_timeout(2400)
                     _enable_semantics(page)
@@ -595,7 +814,7 @@ def capture_all_demo_scenes(
                     def _tap_pin(t_now: float, taps: list[CaptureTapEvent]) -> None:
                         _try_click_aria(
                             page,
-                            ("Mi sushi", "Ngọc Thạch", "Lavish", "Thai Express"),
+                            ("Mi sushi", "Phở Tân", "Lavish", "Thai Express"),
                             t_now,
                             taps,
                             fallback_norm=(0.645, 0.525),
@@ -624,16 +843,16 @@ def capture_all_demo_scenes(
 
                     res_map = _record_timed_segment(
                         page,
-                        output_dir / "scene_4_map",
-                        duration_s=11.5,
+                        output_dir / "scene_5_map",
+                        duration_s=11.0,
                         fps=fps,
                         scheduled_actions=[
-                            (1.2, _open_radius),
-                            (2.2, _select_2km),
-                            (3.0, _apply_radius),
-                            (4.6, _tap_pin),
-                            (6.3, _tap_motorbike),
-                            (7.8, _tap_directions),
+                            (1.1, _open_radius),
+                            (2.1, _select_2km),
+                            (2.9, _apply_radius),
+                            (4.4, _tap_pin),
+                            (6.0, _tap_motorbike),
+                            (7.6, _tap_directions),
                         ],
                     )
                     results[res_map.key] = {

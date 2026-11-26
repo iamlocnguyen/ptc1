@@ -638,17 +638,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   imageUrl: imageUrl,
                   semanticLabel: r.displayName,
                 ),
-                // Lớp chuyển sắc tối sang trọng giúp chữ luôn rõ nét
+                // Lớp chuyển sắc tối sâu ở đáy giúp che watermark ảnh món và làm nổi bật chữ trắng
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      stops: const [0.35, 0.72, 1.0],
+                      stops: const [0.28, 0.56, 0.78, 1.0],
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: 0.45),
-                        Colors.black.withValues(alpha: 0.84),
+                        Colors.black.withValues(alpha: 0.42),
+                        Colors.black.withValues(alpha: 0.88),
+                        const Color(0xF5111816),
                       ],
                     ),
                   ),
