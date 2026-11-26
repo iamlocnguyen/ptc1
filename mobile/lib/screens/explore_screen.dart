@@ -512,7 +512,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 child: Dice3DArt(size: 28),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -526,16 +526,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 14.5,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: kTextDark,
                             letterSpacing: -0.3,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE2F0EC),
                           borderRadius: BorderRadius.circular(12),
@@ -561,19 +561,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     isVi
                         ? 'Chưa biết ăn gì? Bốc quán chuẩn gu & Calo'
                         : 'Unsure what to eat? Let AI pick for you',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: kTextSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
                 color: kBtnPrimaryBg,
                 borderRadius: BorderRadius.circular(22),

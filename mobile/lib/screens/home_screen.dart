@@ -742,10 +742,26 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
+    final contextBadge = r.recommendation?.badges.cast<String?>().firstWhere(
+          (b) {
+            if (b == null) return false;
+            final lower = b.toLowerCase();
+            return lower.contains('thời tiết') ||
+                lower.contains('weather') ||
+                lower.startsWith('hợp ');
+          },
+          orElse: () => null,
+        );
+    final hasContextBadge = contextBadge != null;
     final hasBestSeller = r.recommendation?.featuredDish.bestSeller == true;
-    final badgeLabel = hasBestSeller
-        ? (isVi ? 'Bán chạy' : 'Best Seller')
-        : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
+    final badgeLabel = hasContextBadge
+        ? contextBadge
+        : (hasBestSeller
+            ? (isVi ? 'Bán chạy' : 'Best Seller')
+            : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null));
+    final badgeBgColor = hasContextBadge
+        ? kPrimary.withValues(alpha: 0.94)
+        : kAmberGold.withValues(alpha: 0.95);
     final open = isOpenNow(r.openTime, r.closeTime);
 
     String? priceRangeText;
@@ -796,7 +812,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: kAmberGold.withValues(alpha: 0.95),
+                            color: badgeBgColor,
                             borderRadius: BorderRadius.circular(6),
                             boxShadow: [
                               BoxShadow(

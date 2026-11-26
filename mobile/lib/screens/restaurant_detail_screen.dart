@@ -859,6 +859,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ),
       builder: (ctx) {
         final macro = dish.macroEstimate;
+        final isVi = AppLanguage.instance.isVietnamese;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -942,11 +943,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            Text('Carbs: ${macro.carbsG}g (${macro.carbsPct}%)',
+                            Text('${isVi ? 'Tinh bột' : 'Carbs'}: ${macro.carbsG}g (${macro.carbsPct}%)',
                                 style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs)),
-                            Text('Protein: ${macro.proteinG}g (${macro.proteinPct}%)',
+                            Text('${isVi ? 'Đạm' : 'Protein'}: ${macro.proteinG}g (${macro.proteinPct}%)',
                                 style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein)),
-                            Text('Fat: ${macro.fatG}g (${macro.fatPct}%)',
+                            Text('${isVi ? 'Béo' : 'Fat'}: ${macro.fatG}g (${macro.fatPct}%)',
                                 style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat)),
                           ],
                         ),

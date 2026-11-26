@@ -1,4 +1,5 @@
 .project-memory/
+docs/demo-captures/
 db/
 .venv/
 __pycache__/
