@@ -344,6 +344,8 @@ class _SearchScreenState extends State<SearchScreen> {
         url,
         width: width,
         height: height,
+        cacheWidth: width.isFinite ? (width * MediaQuery.devicePixelRatioOf(context)).round() : null,
+        cacheHeight: height.isFinite ? (height * MediaQuery.devicePixelRatioOf(context)).round() : null,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => Image.asset(
           'assets/images/featured_food.jpg',

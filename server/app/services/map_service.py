@@ -253,24 +253,36 @@ class MapService:
         user_lon: float,
         rest_lat: float,
         rest_lon: float,
+        mode: str = "walk",
     ) -> RestaurantRouteResponse:
         """
-        Tìm tuyến đường đi bộ ngắn nhất từ vị trí người dùng đến quán ăn.
-        - Kiểm tra cache in-memory FIFO TTL (key: toạ độ làm tròn 4 chữ số, restaurant_id).
-        - Gọi OSRM Foot Routing Engine (routed-foot) qua HTTP GET với timeout 5s.
-        - Kiểm tra nghiêm ngặt HTTP 200, code == 'Ok' và cấu trúc routes.
-        - Nếu thành công: lưu vào cache và trả về.
-        - Nếu lỗi / timeout / 429 / 5xx / NoRoute: fallback về đường nối 2 điểm với cự ly Haversine * 1.3 và vận tốc 1.25 m/s. TUYỆT ĐỐI KHÔNG lưu fallback vào cache.
+        Tìm tuyến đường ngắn nhất từ vị trí người dùng đến quán ăn theo phương tiện (`walk`, `motorbike`, `car`).
+        - Kiểm tra cache in-memory FIFO TTL (key: toạ độ làm tròn 4 chữ số, restaurant_id, mode).
+        - Gọi OSRM Routing Engine tương ứng (routed-foot / routed-bike / routed-car) qua HTTP GET với timeout 5s.
+        - Nếu lỗi / timeout / 429 / 5xx / NoRoute: fallback về đường nối 2 điểm với cự ly Haversine * 1.3 và vận tốc tương ứng.
         """
-        cache_key = (round(user_lat, 4), round(user_lon, 4), restaurant_id)
+        norm_mode = mode if mode in ("walk", "motorbike", "car") else "walk"
+        cache_key = (round(user_lat, 4), round(user_lon, 4), restaurant_id, norm_mode)
         cached = self.route_cache.get(cache_key)
         if cached is not None:
             return cached
 
-        url = f"{self.foot_router_url}/{user_lon:.6f},{user_lat:.6f};{rest_lon:.6f},{rest_lat:.6f}"
+        router_urls = {
+            "walk": self.foot_router_url,
+            "motorbike": "https://routing.openstreetmap.de/routed-bike/route/v1/driving",
+            "car": "https://routing.openstreetmap.de/routed-car/route/v1/driving",
+        }
+        fallback_speeds_mps = {
+            "walk": 1.25,       # ~4.5 km/h
+            "motorbike": 6.94,  # ~25 km/h
+            "car": 9.72,        # ~35 km/h
+        }
+
+        base_router_url = router_urls[norm_mode]
+        url = f"{base_router_url}/{user_lon:.6f},{user_lat:.6f};{rest_lon:.6f},{rest_lat:.6f}"
         params = {"overview": "full", "geometries": "geojson"}
         headers = {
-            "User-Agent": f"{self.user_agent} - PTC1 Walking Route Service",
+            "User-Agent": f"{self.user_agent} - PTC1 Route Service ({norm_mode})",
             "Accept": "application/json",
         }
 
@@ -324,13 +336,14 @@ class MapService:
 
         except Exception as exc:
             logger.warning(
-                "OSRM foot routing fallback kích hoạt cho quán %s (%s). Lý do: %s",
-                restaurant_id, restaurant_name, exc,
+                "OSRM %s routing fallback kích hoạt cho quán %s (%s). Lý do: %s",
+                norm_mode, restaurant_id, restaurant_name, exc,
             )
-            # Fallback Haversine thuần Python với hệ số uốn lượn 1.3 và vận tốc 1.25 m/s
+            # Fallback Haversine thuần Python với hệ số uốn lượn 1.3 và vận tốc theo phương tiện
             h_dist = haversine_distance(user_lat, user_lon, rest_lat, rest_lon)
             fb_dist = round(h_dist * 1.3, 1)
-            fb_dur = round(fb_dist / 1.25, 1)
+            fb_speed = fallback_speeds_mps[norm_mode]
+            fb_dur = round(fb_dist / fb_speed, 1)
             fb_coords = [[user_lon, user_lat], [rest_lon, rest_lat]]
 
             return RestaurantRouteResponse(

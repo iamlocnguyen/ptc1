@@ -5,9 +5,20 @@ import '../l10n/app_language.dart';
 import '../utils/display_format.dart';
 
 class SearchHistoryManager {
-  static const String _storageKey = 'search_history';
+  static const String _legacyStorageKey = 'search_history';
+  static const String _storageKeyPrefix = 'search_history_v1';
+  static int? _currentUserId;
   static List<String> history = [];
   static SharedPreferences? _customPrefs;
+
+  static String get _storageKey => '${_storageKeyPrefix}_${_currentUserId ?? 'guest'}';
+
+  static Future<void> switchUser(int? userId) async {
+    if (_currentUserId == userId) return;
+    _currentUserId = userId;
+    history = [];
+    await init();
+  }
 
   static void setMockPrefs(SharedPreferences prefs) {
     _customPrefs = prefs;
@@ -40,10 +51,11 @@ class SearchHistoryManager {
     try {
       final prefs = await _getPrefs();
       if (prefs != null) {
-        final saved = prefs.getStringList(_storageKey);
-        if (saved != null) {
-          history = List<String>.from(saved);
+        var saved = prefs.getStringList(_storageKey);
+        if (saved == null && _currentUserId == null) {
+          saved = prefs.getStringList(_legacyStorageKey);
         }
+        history = saved != null ? List<String>.from(saved) : [];
       }
     } catch (_) {}
   }

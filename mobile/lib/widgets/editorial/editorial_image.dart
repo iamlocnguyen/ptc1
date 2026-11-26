@@ -39,8 +39,18 @@ class EditorialImage extends StatelessWidget {
     return (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
   }
 
+  int? _toCachePx(double? logicalSize, double dpr) {
+    if (logicalSize == null || !logicalSize.isFinite || logicalSize <= 0) {
+      return null;
+    }
+    return (logicalSize * dpr).round().clamp(1, 2048);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheW = _toCachePx(width, dpr);
+    final cacheH = _toCachePx(height, dpr);
     Widget content;
 
     if (imageProvider != null) {
@@ -57,6 +67,8 @@ class EditorialImage extends StatelessWidget {
         assetPath!,
         width: width,
         height: height,
+        cacheWidth: cacheW,
+        cacheHeight: cacheH,
         fit: fit,
         semanticLabel: semanticLabel,
         errorBuilder: (_, __, ___) => _buildNeutralFallback(),
@@ -66,6 +78,8 @@ class EditorialImage extends StatelessWidget {
         imageUrl!.trim(),
         width: width,
         height: height,
+        cacheWidth: cacheW,
+        cacheHeight: cacheH,
         fit: fit,
         semanticLabel: semanticLabel,
         loadingBuilder: (context, child, loadingProgress) {

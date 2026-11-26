@@ -11,12 +11,23 @@ class NotificationService extends ChangeNotifier {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  static const String _readKey = 'read_notification_ids_v1';
+  static const String _readKeyPrefix = 'read_notification_ids_v1';
 
+  int? _currentUserId;
   List<AppNotification> _notifications = [];
   final Set<int> _readIds = {};
   SharedPreferences? _customPrefs;
   bool _isLoading = false;
+
+  String get _readKey => '${_readKeyPrefix}_${_currentUserId ?? 'guest'}';
+
+  /// Chuyển ngữ cảnh tài khoản khi đăng nhập / đăng xuất để tách riêng trạng thái đã đọc.
+  Future<void> switchUser(int? userId) async {
+    if (_currentUserId == userId) return;
+    _currentUserId = userId;
+    _readIds.clear();
+    await loadReadIds();
+  }
 
   List<AppNotification> get notifications => List.unmodifiable(_notifications);
   bool get isLoading => _isLoading;
@@ -48,9 +59,12 @@ class NotificationService extends ChangeNotifier {
     try {
       final prefs = await _getPrefs();
       if (prefs != null) {
-        final raw = prefs.getStringList(_readKey);
+        var raw = prefs.getStringList(_readKey);
+        if (raw == null && _currentUserId == null) {
+          raw = prefs.getStringList(_readKeyPrefix);
+        }
+        _readIds.clear();
         if (raw != null) {
-          _readIds.clear();
           _readIds.addAll(raw.map((e) => int.tryParse(e) ?? 0).where((id) => id > 0));
         }
       }

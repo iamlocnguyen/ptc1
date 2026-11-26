@@ -268,6 +268,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         ),
                         child: Image.network(
                           res.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800',
+                          cacheHeight: (230 * MediaQuery.devicePixelRatioOf(context)).round(),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Image.asset(
                             'assets/images/featured_food.jpg',
@@ -997,6 +998,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   color: const Color(0xFFF1F5F9),
                   child: Image.network(
                     dish.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
+                    cacheWidth: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
+                    cacheHeight: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_rounded, color: Color(0xFF94A3B8)),
                   ),

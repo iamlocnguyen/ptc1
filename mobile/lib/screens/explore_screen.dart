@@ -1367,6 +1367,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       dish.imageUrl!,
                       width: double.infinity,
                       height: 160,
+                      cacheHeight: (160 * MediaQuery.devicePixelRatioOf(context)).round(),
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _buildCardFallbackImage(),
                     )

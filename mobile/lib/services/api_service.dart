@@ -111,10 +111,11 @@ class ApiService {
     required int restaurantId,
     required double userLat,
     required double userLon,
+    String mode = 'walk',
   }) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse(
-        '$base/restaurants/$restaurantId/route?user_lat=$userLat&user_lon=$userLon',
+        '$base/restaurants/$restaurantId/route?user_lat=$userLat&user_lon=$userLon&mode=$mode',
       );
       return _client.get(uri).timeout(const Duration(seconds: 10));
     });

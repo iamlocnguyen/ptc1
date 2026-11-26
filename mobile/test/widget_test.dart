@@ -128,6 +128,7 @@ class FakeApiService extends ApiService {
     required int restaurantId,
     required double userLat,
     required double userLon,
+    String mode = 'walk',
   }) async {
     return RestaurantRouteData(
       restaurantId: restaurantId,

@@ -235,6 +235,7 @@ async def get_walking_route_to_restaurant(
     restaurant_id: int = Path(..., gt=0, description="ID quán ăn"),
     user_lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ xuất phát của người dùng"),
     user_lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ xuất phát của người dùng"),
+    mode: str = Query("walk", pattern="^(walk|motorbike|car)$", description="Phương tiện di chuyển: walk, motorbike, car"),
     db: Session = Depends(get_db),
 ) -> RestaurantRouteResponse:
     # 1. Truy vấn thông tin quán ăn từ cơ sở dữ liệu
@@ -268,6 +269,7 @@ async def get_walking_route_to_restaurant(
         user_lon=user_lon,
         rest_lat=restaurant.latitude,
         rest_lon=restaurant.longitude,
+        mode=mode,
     )
 
 

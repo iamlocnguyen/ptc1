@@ -29,6 +29,8 @@ export 'widgets/restaurant_menu_widget.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 200;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 150 << 20;
   await PreferenceTracker.instance.init();
   await SearchHistoryManager.init();
   runApp(const Ptc1App());

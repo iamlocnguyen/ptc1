@@ -163,6 +163,8 @@ class _AccountScreenState extends State<AccountScreen> {
         key: ValueKey('$avatarUrl#$_avatarRevision'),
         width: 68,
         height: 68,
+        cacheWidth: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
+        cacheHeight: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildEditorialMonogramAvatar(),
         loadingBuilder: (context, child, loadingProgress) {

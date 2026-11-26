@@ -341,6 +341,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                       dish.imageUrl!,
                                       width: double.infinity,
                                       height: 220,
+                                      cacheHeight: (220 * MediaQuery.devicePixelRatioOf(ctx)).round(),
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => _buildDetailImagePlaceholder(),
                                     )
@@ -1308,6 +1309,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                         child: d.imageUrl != null && d.imageUrl!.isNotEmpty
                                                             ? Image.network(
                                                                 d.imageUrl!,
+                                                                cacheWidth: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
+                                                                cacheHeight: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
                                                                 fit: BoxFit.cover,
                                                                 errorBuilder: (_, __, ___) => _buildThumbnailPlaceholder(),
                                                               )

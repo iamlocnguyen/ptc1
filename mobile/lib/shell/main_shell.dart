@@ -13,6 +13,8 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
+import '../services/notification_service.dart';
+import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
@@ -107,6 +109,8 @@ class _MainShellState extends State<MainShell> {
           });
         }
         PreferenceTracker.instance.switchUser(refreshedUser.id).ignore();
+        NotificationService().switchUser(refreshedUser.id).ignore();
+        SearchHistoryManager.switchUser(refreshedUser.id).ignore();
       }
     } catch (e) {
       debugPrint('Error restoring secure storage session: $e');
@@ -162,6 +166,8 @@ class _MainShellState extends State<MainShell> {
       _currentUser = userWithExpiry;
     });
     PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
+    NotificationService().switchUser(userWithExpiry.id).ignore();
+    SearchHistoryManager.switchUser(userWithExpiry.id).ignore();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -231,6 +237,8 @@ class _MainShellState extends State<MainShell> {
       _currentUser = null;
     });
     PreferenceTracker.instance.switchUser(null).ignore();
+    NotificationService().switchUser(null).ignore();
+    SearchHistoryManager.switchUser(null).ignore();
     try {
       await _secureStorage.delete(key: _secureStorageKey);
     } catch (e) {
@@ -403,47 +411,50 @@ class _MainShellState extends State<MainShell> {
         ),
         child: SafeArea(
           top: false,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 58),
-            child: BottomNavigationBar(
-              currentIndex: _currentIndex,
-              onTap: _onTabTapped,
-              backgroundColor: kSurfaceWhite,
-              type: BottomNavigationBarType.fixed,
-              elevation: 0,
-              selectedItemColor: kPrimary,
-              unselectedItemColor: const Color(0xFF8A8A8E),
-              selectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 10.5,
-                letterSpacing: -0.1,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w500,
-                fontSize: 10.5,
-                letterSpacing: -0.1,
-              ),
-              items: [
-                BottomNavigationBarItem(
-                  icon: const AnimatedNavIcon(icon: Icons.home_outlined, isActive: false),
-                  activeIcon: const AnimatedNavIcon(icon: Icons.home_rounded, isActive: true),
-                  label: tr('tab_home'),
-                ),
-                BottomNavigationBarItem(
-                  icon: const AnimatedNavIcon(icon: Icons.explore_outlined, isActive: false),
-                  activeIcon: const AnimatedNavIcon(icon: Icons.explore_rounded, isActive: true),
-                  label: tr('tab_explore'),
-                ),
-                BottomNavigationBarItem(
-                  icon: const AnimatedNavIcon(icon: Icons.map_outlined, isActive: false),
-                  activeIcon: const AnimatedNavIcon(icon: Icons.map_rounded, isActive: true),
-                  label: tr('tab_map'),
-                ),
-                BottomNavigationBarItem(
-                  icon: const AnimatedNavIcon(icon: Icons.person_outline_rounded, isActive: false),
-                  activeIcon: const AnimatedNavIcon(icon: Icons.person_rounded, isActive: true),
-                  label: tr('tab_account'),
-                ),
+          child: SizedBox(
+            height: 54,
+            child: Row(
+              children: [
+                for (final (idx, icon, activeIcon, label) in [
+                  (0, Icons.home_outlined, Icons.home_rounded, tr('tab_home')),
+                  (1, Icons.explore_outlined, Icons.explore_rounded, tr('tab_explore')),
+                  (2, Icons.map_outlined, Icons.map_rounded, tr('tab_map')),
+                  (3, Icons.person_outline_rounded, Icons.person_rounded, tr('tab_account')),
+                ])
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _onTabTapped(idx),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          IconTheme(
+                            data: IconThemeData(
+                              size: 22,
+                              color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
+                            ),
+                            child: AnimatedNavIcon(
+                              icon: _currentIndex == idx ? activeIcon : icon,
+                              isActive: _currentIndex == idx,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              height: 1.15,
+                              letterSpacing: -0.1,
+                              fontWeight: _currentIndex == idx ? FontWeight.w700 : FontWeight.w500,
+                              color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

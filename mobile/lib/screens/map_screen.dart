@@ -13,7 +13,6 @@ import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
-import '../widgets/app_animations.dart';
 import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
@@ -727,6 +726,7 @@ class _MapScreenState extends State<MapScreen> {
         restaurantId: r.id,
         userLat: startPos.latitude,
         userLon: startPos.longitude,
+        mode: _selectedTravelMode.name,
       );
 
       if (!mounted || currentRequestId != _routeRequestId) return;
@@ -1016,12 +1016,14 @@ class _MapScreenState extends State<MapScreen> {
     final maxRegularMarkers = _currentZoom >= 15.0 ? 35 : 20;
     final displayedRegulars = inViewRegulars.take(maxRegularMarkers);
 
+    final hasSelection = selectedTarget != null;
+
     for (final r in displayedRegulars) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
-      // Quyết định hiện tên: Zoom >= 15.0 VÀ không đè chữ với nhãn khác
+      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 15.0 và không đè nhãn khác
       bool showLabel = false;
-      if (_currentZoom >= 15.0) {
+      if (!hasSelection && _currentZoom >= 15.0) {
         if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
           showLabel = true;
         }
@@ -1037,9 +1039,9 @@ class _MapScreenState extends State<MapScreen> {
     for (final r in inViewSponsors) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
-      // Quyết định hiện tên: Zoom >= 14.0 VÀ không đè chữ với nhãn khác
+      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 14.0 và không đè nhãn khác
       bool showLabel = false;
-      if (_currentZoom >= 14.0) {
+      if (!hasSelection && _currentZoom >= 14.0) {
         if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
           showLabel = true;
         }
@@ -1067,8 +1069,9 @@ class _MapScreenState extends State<MapScreen> {
       isSelected: isSelected,
       isSponsor: r.isSponsor,
       showLabel: showLabel,
-      hasRating: ratingText != null,
+      hasRating: showLabel && ratingText != null,
     );
+    final dimUnselected = !isSelected && _selectedRestaurant != null;
 
     return Marker(
       point: LatLng(r.latitude, r.longitude),
@@ -1097,10 +1100,12 @@ class _MapScreenState extends State<MapScreen> {
               _detectUserLocation(moveToUser: false);
             }
           },
-          child: SizedBox(
-            width: g.totalW,
-            height: g.totalH,
-            child: Stack(
+          child: Opacity(
+            opacity: dimUnselected ? 0.55 : 1.0,
+            child: SizedBox(
+              width: g.totalW,
+              height: g.totalH,
+              child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Positioned(
@@ -1186,7 +1191,7 @@ class _MapScreenState extends State<MapScreen> {
                                   ? (isSelected ? const Color(0xFFFDE047) : Colors.white)
                                   : (isSelected
                                       ? const Color(0xFFC5221F)
-                                      : Color.lerp(style.color, const Color(0xFF202124), 0.35)!),
+                                      : const Color(0xFF1E293B)),
                               height: 1.15,
                               shadows: _isSatelliteMode
                                   ? const [
@@ -1221,6 +1226,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
               ],
             ),
+          ),
           ),
         ),
       ),
@@ -1906,134 +1912,6 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
 
-                  // FLOATING PREVIEW CARD (HIỆN CALLOUT CHO QUÁN ĐANG CHỌN - 100% DỮ LIỆU THẬT)
-                  SmoothContentSwitcher(
-                    beginOffset: const Offset(0.0, -0.08),
-                    child: _selectedRestaurant == null
-                        ? const SizedBox.shrink(key: ValueKey('no_map_preview'))
-                        : Builder(
-                            key: ValueKey('map_preview_${_selectedRestaurant!.id}'),
-                            builder: (context) {
-                              final visiblePool = widget.currentUser == null
-                                  ? _restaurants.where((r) => r.isSponsor).toList()
-                                  : List<Restaurant>.from(_restaurants);
-                              if (visiblePool.isEmpty) return const SizedBox.shrink();
-
-                              final refPos = _userLocation ?? _currentCenter;
-                              visiblePool.sort((a, b) {
-                                final da = _calculateDistanceKm(refPos.latitude, refPos.longitude, a.latitude, a.longitude);
-                                final db = _calculateDistanceKm(refPos.latitude, refPos.longitude, b.latitude, b.longitude);
-                                return da.compareTo(db);
-                              });
-
-                              final target = _selectedRestaurant ?? visiblePool.first;
-                              final targetDistKm = _calculateDistanceKm(
-                                refPos.latitude,
-                                refPos.longitude,
-                                target.latitude,
-                                target.longitude,
-                              );
-                              final targetRating = DisplayFormat.rating(target.rating);
-                              final targetDistStr = DisplayFormat.distanceDisplay(targetDistKm);
-
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: PressableScale(
-                                    child: GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          _selectedRestaurant = target;
-                                          _searchCtrl.text = target.name;
-                                        });
-                                        _mapController.move(LatLng(target.latitude, target.longitude), 16.0);
-                                        _openRestaurantDetail(target);
-                                      },
-                                      child: Container(
-                                        constraints: BoxConstraints(
-                                          maxWidth: MediaQuery.of(context).size.width * 0.75,
-                                        ),
-                                        padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.12),
-                                              blurRadius: 8,
-                                              offset: const Offset(0, 3),
-                                            ),
-                                          ],
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            _buildSafeImage(
-                                              width: 38,
-                                              height: 38,
-                                              borderRadius: BorderRadius.circular(14),
-                                              imageUrl: target.imageUrl,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Flexible(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    target.name,
-                                                    style: GoogleFonts.nunito(
-                                                      fontWeight: FontWeight.w800,
-                                                      fontSize: 14,
-                                                      color: const Color(0xFF1E293B),
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
-                                                  const SizedBox(height: 2),
-                                                  Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      if (targetRating != null) ...[
-                                                        const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
-                                                        const SizedBox(width: 2),
-                                                        Text(
-                                                          '$targetRating ($targetDistStr)',
-                                                          style: GoogleFonts.nunito(
-                                                            fontWeight: FontWeight.w700,
-                                                            fontSize: 12.5,
-                                                            color: const Color(0xFF64748B),
-                                                          ),
-                                                        ),
-                                                      ] else
-                                                        Text(
-                                                          targetDistStr,
-                                                          style: GoogleFonts.nunito(
-                                                            fontWeight: FontWeight.w700,
-                                                            fontSize: 12.5,
-                                                            color: const Color(0xFF64748B),
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF94A3B8)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-
                   if (_error != null)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
@@ -2066,9 +1944,7 @@ class _MapScreenState extends State<MapScreen> {
             right: 16,
             top: _routePoints.isNotEmpty
                 ? MediaQuery.of(context).padding.top + 96
-                : (_selectedRestaurant != null
-                    ? MediaQuery.of(context).padding.top + 165
-                    : MediaQuery.of(context).padding.top + 68),
+                : MediaQuery.of(context).padding.top + 68,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2234,9 +2110,9 @@ class _MapScreenState extends State<MapScreen> {
         Row(
           children: [
             Text(
-              tr('directions'),
+              '${tr('directions')} · ${_travelModeLabel(_selectedTravelMode)}',
               style: const TextStyle(
-                fontSize: 20,
+                fontSize: 19,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF1E293B),
               ),
@@ -2474,53 +2350,51 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-          InkWell(
-            onTap: () => _openRestaurantDetail(r),
-            borderRadius: BorderRadius.circular(8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          r.name,
-                          style: GoogleFonts.nunito(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: const Color(0xFF0F291E),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: kBtnPrimaryBg),
-                    ],
-                  ),
-                ),
-                InkWell(
-                  key: const ValueKey('restaurant_sheet_close_btn'),
-                  onTap: () => setState(() => _selectedRestaurant = null),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => _openRestaurantDetail(r),
                   borderRadius: BorderRadius.circular(8),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                  child: Text(
+                    r.name,
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: const Color(0xFF0F291E),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                key: const ValueKey('restaurant_sheet_close_btn'),
+                onTap: () => setState(() => _selectedRestaurant = null),
+                borderRadius: BorderRadius.circular(8),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                ),
+              ),
+            ],
           ),
           if (r.address != null && r.address!.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     r.address!,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.nunito(
                       fontSize: 12,
@@ -2711,6 +2585,18 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  String _travelModeLabel(_TravelMode mode) {
+    final isVi = AppLanguage.instance.isVietnamese;
+    switch (mode) {
+      case _TravelMode.walk:
+        return isVi ? 'Đi bộ' : 'Walk';
+      case _TravelMode.motorbike:
+        return isVi ? 'Xe máy' : 'Motorbike';
+      case _TravelMode.car:
+        return isVi ? 'Ô tô' : 'Car';
+    }
+  }
+
   Widget _buildTravelModeChip({
     required _TravelMode mode,
     required Key chipKey,
@@ -2724,7 +2610,13 @@ class _MapScreenState extends State<MapScreen> {
       label: label,
       child: InkWell(
         key: chipKey,
-        onTap: () => setState(() => _selectedTravelMode = mode),
+        onTap: () {
+          if (_selectedTravelMode == mode) return;
+          setState(() => _selectedTravelMode = mode);
+          if (_routePoints.isNotEmpty && _selectedRestaurant != null) {
+            _fetchWalkingRoute(_selectedRestaurant!);
+          }
+        },
         borderRadius: BorderRadius.circular(20),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -2758,56 +2650,6 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  Widget _buildSafeImage({
-    required double width,
-    required double height,
-    BorderRadius? borderRadius,
-    String? imageUrl,
-  }) {
-    final clipRadius = borderRadius ?? BorderRadius.circular(14);
-    if (imageUrl != null && imageUrl.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: clipRadius,
-        child: Image.network(
-          imageUrl,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildFallbackFoodImage(width, height, clipRadius),
-        ),
-      );
-    }
-    return _buildFallbackFoodImage(width, height, clipRadius);
-  }
-
-
-  Widget _buildFallbackFoodImage(double width, double height, BorderRadius radius) {
-    return ClipRRect(
-      borderRadius: radius,
-      child: Image.asset(
-        'assets/images/featured_food.jpg',
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          width: width,
-          height: height,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFED7AA), Color(0xFFFDBA74)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: const Center(
-            child: Icon(Icons.restaurant_rounded, color: Color(0xFFC2410C), size: 34),
           ),
         ),
       ),

@@ -27,7 +27,7 @@ IconData iconForCuisineKind(CuisineKind kind) {
     case CuisineKind.dessert:
       return Icons.icecream_rounded;
     case CuisineKind.traditional:
-      return Icons.lunch_dining_rounded;
+      return Icons.ramen_dining_rounded;
     case CuisineKind.noodle:
       return Icons.ramen_dining_rounded;
     case CuisineKind.rice:

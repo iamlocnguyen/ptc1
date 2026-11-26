@@ -44,12 +44,14 @@ class _TravelModeTestApi extends ApiService {
     required int restaurantId,
     required double userLat,
     required double userLon,
+    String mode = 'walk',
   }) async {
     routeCallCount++;
     return super.getRestaurantWalkingRoute(
       restaurantId: restaurantId,
       userLat: userLat,
       userLon: userLon,
+      mode: mode,
     );
   }
 }
@@ -117,16 +119,16 @@ void main() {
     expect(find.text('Phở Gia Lâm'), findsWidgets);
 
     final distTextWidget = tester.widget<Text>(find.byKey(const ValueKey('restaurant_distance_km_text')));
-    expect(distTextWidget.data, matches(RegExp(r'^Khoảng cách: \d+\.\d km$')));
+    expect(distTextWidget.data, matches(RegExp(r'^Khoảng cách: (\d+ m|\d+\.\d km)$')));
 
     expect(find.text('Di chuyển bằng:'), findsOneWidget);
     expect(find.text('Đi bộ'), findsOneWidget);
     expect(find.text('Xe máy'), findsOneWidget);
     expect(find.text('Ô tô'), findsOneWidget);
 
-    // Tạm ẩn các nút chi tiết/chỉ đường/bookmark cũ
-    expect(find.text('Chỉ đường'), findsNothing);
-    expect(find.text('Xem chi tiết'), findsNothing);
+    // Hiển thị các nút hành động trên Bottom Sheet
+    expect(find.text('Chỉ đường'), findsOneWidget);
+    expect(find.text('Xem thực đơn & Chi tiết'), findsOneWidget);
     expect(find.byKey(const ValueKey('restaurant_bookmark_btn')), findsNothing);
 
     // Mặc định chọn Đi bộ
@@ -181,7 +183,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final distTextWidget = tester.widget<Text>(find.byKey(const ValueKey('restaurant_distance_km_text')));
-    expect(distTextWidget.data, matches(RegExp(r'^Khoảng cách: \d+\.\d km$')));
+    expect(distTextWidget.data, matches(RegExp(r'^Khoảng cách: (\d+ m|\d+\.\d km)$')));
     expect(find.text('Di chuyển bằng:'), findsOneWidget);
     expect(find.text('Đi bộ'), findsOneWidget);
     expect(find.text('Xe máy'), findsOneWidget);
@@ -213,7 +215,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final distTextWidget = tester.widget<Text>(find.byKey(const ValueKey('restaurant_distance_km_text')));
-    expect(distTextWidget.data, 'Khoảng cách: 0.0 km');
+    expect(distTextWidget.data, 'Khoảng cách: 0 m');
 
     // S3: bấm lặp lại nhiều lần vào cùng chip và đổi qua lại
     await tester.tap(find.byKey(const ValueKey('travel_mode_walk')));

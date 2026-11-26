@@ -76,6 +76,7 @@ class MockHybridApiService extends ApiService {
     required int restaurantId,
     required double userLat,
     required double userLon,
+    String mode = 'walk',
   }) async {
     walkingRouteCalls++;
     return RestaurantRouteData(
