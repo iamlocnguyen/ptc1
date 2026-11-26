@@ -150,10 +150,12 @@ onMounted(loadNotifications);
     >
       <template #actions>
         <button type="button" class="btn btn-secondary" :disabled="loading" @click="loadNotifications">
-          <RefreshCw :size="15" /> Làm mới
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
+          <span>Làm mới</span>
         </button>
         <button type="button" class="btn btn-primary" @click="openCreateModal">
-          <Plus :size="15" /> Tạo thông báo
+          <Plus class="btn-icon" />
+          <span>Tạo thông báo</span>
         </button>
       </template>
     </PageHeader>
@@ -283,8 +285,4 @@ onMounted(loadNotifications);
 .req { color: #dc2626; }
 .char-count { align-self: flex-end; color: #64748b; font-weight: 500; font-size: 12px; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 600; color: #334155; }
-.btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 8px 14px; font-weight: 700; font-size: 13.5px; cursor: pointer; }
-.btn-primary { background: #0f766e; color: #fff; border: none; }
-.btn-primary:hover { background: #0d665f; }
-.btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
 </style>

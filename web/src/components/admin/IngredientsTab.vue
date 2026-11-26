@@ -151,6 +151,11 @@ watch([searchQuery, statusFilter, usageFilter, selectedGroupId], () => {
   currentPage.value = 1;
 });
 
+// Tải lại cả nhóm và nguyên liệu
+async function refreshAll() {
+  await Promise.all([fetchGroups(), fetchIngredients()]);
+}
+
 // Tải danh sách nhóm nguyên liệu
 async function fetchGroups() {
   loadingGroups.value = true;
@@ -444,6 +449,15 @@ onMounted(() => {
       <template #actions>
         <button
           type="button"
+          class="btn btn-secondary"
+          :disabled="loading || loadingGroups"
+          @click="refreshAll"
+        >
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading || loadingGroups }" />
+          <span>Làm mới</span>
+        </button>
+        <button
+          type="button"
           class="btn btn-primary"
           @click="openCreateModal"
         >
@@ -688,16 +702,6 @@ onMounted(() => {
               <option value="used">Có trong món</option>
               <option value="unused">Chưa gán món (0 món)</option>
             </select>
-
-            <button
-              type="button"
-              class="btn-icon-sq"
-              title="Tải lại danh sách"
-              aria-label="Tải lại"
-              @click="fetchIngredients"
-            >
-              <RefreshCw class="btn-icon" :class="{ spinning: loading }" />
-            </button>
           </template>
 
           <!-- Table headers -->
@@ -1138,12 +1142,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 6px;
   margin-top: 2px;
-}
-
-.btn-xs {
-  padding: 4px 10px;
-  font-size: 12px;
-  height: 28px;
 }
 
 .master-list-scroll {

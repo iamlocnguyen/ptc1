@@ -458,6 +458,15 @@ async function handleDeleteDishSubmit() {
       <template #actions>
         <button
           type="button"
+          class="btn btn-secondary"
+          :disabled="loading"
+          @click="emit('retry')"
+        >
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
+          <span>Làm mới</span>
+        </button>
+        <button
+          type="button"
           class="btn btn-primary"
           :disabled="!selectedRestaurantId"
           aria-label="Thêm món ăn mới"

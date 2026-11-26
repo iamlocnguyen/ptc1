@@ -18,6 +18,7 @@ import {
   Layers,
   Save,
   RotateCcw,
+  RefreshCw,
   Store,
 } from 'lucide-vue-next';
 
@@ -516,10 +517,19 @@ async function handleDeleteSubmit() {
       <template #actions>
         <button
           type="button"
+          class="btn btn-secondary"
+          :disabled="loading"
+          @click="emit('refresh')"
+        >
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
+          <span>Làm mới</span>
+        </button>
+        <button
+          type="button"
           class="btn btn-primary"
           @click="switchToCreateMode"
         >
-          <Plus :size="16" />
+          <Plus class="btn-icon" />
           <span>Thêm quán mới</span>
         </button>
       </template>
@@ -1467,10 +1477,5 @@ async function handleDeleteSubmit() {
 
 .btn-danger.btn-outline:hover {
   background: #fef2f2;
-}
-
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 12px;
 }
 </style>

@@ -135,12 +135,14 @@ button {
   border: 1px solid var(--line);
   background: var(--card);
   border-radius: 8px;
-  padding: 7px 12px;
-  font-weight: 500;
+  height: 36px;
+  padding: 0 14px;
+  font-weight: 600;
   white-space: nowrap;
   color: var(--ink);
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1;
   transition: transform var(--duration-instant, 100ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
               background-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
               border-color var(--duration-fast, 150ms) var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
@@ -175,15 +177,50 @@ button {
 
 
 
-.btn-secondary {
-  background-color: var(--bg);
+.btn-secondary,
+.btn-outline {
+  background-color: var(--card);
   border-color: var(--line);
   color: var(--ink);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) {
   border-color: var(--pri);
   background-color: var(--pri-s);
+}
+
+.btn-sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.btn-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.spin-icon {
+  animation: btn-spin 0.8s linear infinite;
+}
+
+@keyframes btn-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-xs {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 6px;
 }
 
 .btn-danger {

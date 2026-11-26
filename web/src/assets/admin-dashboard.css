@@ -241,13 +241,18 @@
 
 /* BUTTONS */
 .btn-primary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background-color: #0f172a;
   color: #ffffff;
   border: none;
   font-size: 13px;
   font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s;
   white-space: nowrap;
@@ -263,14 +268,20 @@
 }
 
 .btn-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background-color: #ffffff;
   color: #0f172a;
   border: 1px solid #cbd5e1;
   font-size: 13px;
-  font-weight: 500;
-  padding: 8px 14px;
-  border-radius: 6px;
+  font-weight: 600;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 
@@ -279,13 +290,20 @@
 }
 
 .btn-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: transparent;
   border: 1px solid #e2e8f0;
   color: #475569;
   font-size: 12px;
-  padding: 6px 12px;
+  font-weight: 500;
+  height: 30px;
+  padding: 0 12px;
   border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 

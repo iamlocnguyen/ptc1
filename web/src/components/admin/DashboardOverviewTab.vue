@@ -119,13 +119,13 @@ function formatCreatedAt(dateStr?: string | null): string {
       <template #actions>
         <button
           type="button"
-          class="btn"
+          class="btn btn-secondary"
           aria-label="Làm mới dữ liệu tổng quan"
           :disabled="loading"
           @click="emit('refresh')"
         >
           <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
-          <span>{{ loading ? 'Đang nạp...' : 'Làm mới' }}</span>
+          <span>Làm mới</span>
         </button>
       </template>
     </PageHeader>

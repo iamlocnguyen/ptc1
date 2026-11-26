@@ -730,7 +730,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
           @click="handleRefreshClick"
         >
           <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading || refreshing }" />
-          <span>{{ loading || refreshing ? 'Đang nạp...' : 'Làm mới' }}</span>
+          <span>Làm mới</span>
         </button>
       </template>
     </PageHeader>
