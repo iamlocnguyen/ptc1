@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Set
 from fastapi import HTTPException, status
 from sqlalchemy import select, text, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from server.app.models.user import User
 from server.app.models.category import Category
@@ -16,16 +16,15 @@ class UserProfileService:
     # Lấy thông tin hồ sơ người dùng trực tiếp từ bảng users
     @staticmethod
     def get_user_profile(db: Session, user_id: int) -> User:
-        """Lấy hồ sơ người dùng trực tiếp từ bảng users."""
-        # 1. Tìm kiếm người dùng theo ID
-        user = db.get(User, user_id)
-        # 2. Xử lý trường hợp không tìm thấy tài khoản
+        """Lấy hồ sơ người dùng trực tiếp từ bảng users (kèm opinions chuẩn 3NF)."""
+        user = db.scalar(
+            select(User).options(selectinload(User.opinions)).where(User.id == user_id)
+        )
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy người dùng với ID {user_id}.",
             )
-        # 3. Trả về thực thể người dùng
         return user
 
     # Giữ tên cũ để tương thích ngược hoàn toàn với các unit tests và endpoints hiện tại
@@ -47,22 +46,20 @@ class UserProfileService:
             and update_data["favorite_category_ids"] is not None
         )
 
-        # 3. Validate và lọc danh sách category IDs nếu được truyền lên
+        new_fav_ids_list: List[int] = []
+        # 3. Validate và lọc danh sách category IDs nếu được truyền lên (lưu tại bảng opinion chuẩn 3NF)
         if has_fav_update:
-            cat_ids = update_data["favorite_category_ids"]
+            cat_ids = update_data.pop("favorite_category_ids")
             if cat_ids:
                 stmt = select(Category.id).where(Category.id.in_(cat_ids))
                 valid_ids = set(db.scalars(stmt).all())
-                # Giữ nguyên thứ tự và loại bỏ trùng lặp / id không hợp lệ
-                filtered_ids: List[int] = []
                 seen = set()
                 for cid in cat_ids:
                     if cid in valid_ids and cid not in seen:
-                        filtered_ids.append(cid)
+                        new_fav_ids_list.append(cid)
                         seen.add(cid)
-                update_data["favorite_category_ids"] = filtered_ids
-            else:
-                update_data["favorite_category_ids"] = []
+        elif "favorite_category_ids" in update_data:
+            update_data.pop("favorite_category_ids")
 
         # 4. Cập nhật các trường thông tin vào thực thể User
         for field, value in update_data.items():
@@ -75,19 +72,18 @@ class UserProfileService:
 
         # 6. Đồng bộ lựa chọn thể loại yêu thích sang bảng opinion (chọn = 100đ, bỏ chọn = 0đ nếu <= 100)
         if has_fav_update:
-            new_fav_ids = set(update_data["favorite_category_ids"])
             UserProfileService._sync_favorites_to_opinion(
                 db=db,
                 user_id=user.id,
                 old_ids=old_fav_ids,
-                new_ids=new_fav_ids,
+                new_ids=set(new_fav_ids_list),
             )
 
         # 7. Ghi nhận thời gian cập nhật và lưu thay đổi vào cơ sở dữ liệu
         user.updated_at = datetime.now(timezone.utc)
         db.commit()
-        db.refresh(user)
-        return user
+        db.expire(user)
+        return UserProfileService.get_user_profile(db, user.id)
 
     @staticmethod
     def _sync_favorites_to_opinion(

@@ -53,10 +53,10 @@ def test_seed_weather_patterns_success(seeded_weather_db, db_session: Session):
 
     assert pattern_count == 96000, f"Kỳ vọng 96000 mẫu nhưng nhận được {pattern_count}"
 
-    # Kiểm tra đủ 4 mùa, mỗi mùa 24,000 mẫu
-    for season in ["spring", "summer", "autumn", "winter"]:
+    # Kiểm tra đủ 4 mùa, mỗi mùa 24,000 mẫu (dùng season_id chuẩn 3NF)
+    for sid, season in [(1, "spring"), (2, "summer"), (3, "autumn"), (4, "winter")]:
         season_count = db_session.query(func.count(Weather.id)).filter(
-            Weather.season == season,
+            Weather.season_id == sid,
             Weather.code.like("%_PATTERN_%")
         ).scalar()
         assert season_count == 24000, f"Mùa {season} phải có 24000 mẫu, thực tế có {season_count}"
@@ -156,16 +156,19 @@ def test_legacy_weather_purged_and_only_flat_patterns_kept(seeded_weather_db, db
 
 
 def test_preserve_category_weather_labels(seeded_weather_db, db_session: Session):
-    """Kiểm thử bảo toàn mảng `Category.weather_labels` khi chạy seed."""
+    """Kiểm thử bảo toàn liên kết `category_weather_labels` khi chạy seed."""
+    from server.app.models.weather_label import CategoryWeatherLabel
+
     cat = db_session.query(Category).first()
     if not cat:
-        cat = Category(name="Danh mục Test Link", display_order=1, weather_labels=[10], is_active=True)
+        cat = Category(name="Danh mục Test Link", display_order=1, is_active=True)
         db_session.add(cat)
         db_session.commit()
         db_session.refresh(cat)
-    elif not cat.weather_labels:
-        cat.weather_labels = [10]
+    if not cat.weather_labels:
+        db_session.add(CategoryWeatherLabel(category_id=cat.id, weather_label_id=10))
         db_session.commit()
+        db_session.refresh(cat)
 
     labels_before = list(cat.weather_labels)
     WeatherService.seed_weather_patterns(db_session, force=False)

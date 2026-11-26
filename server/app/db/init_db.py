@@ -708,8 +708,15 @@ def migrate_option_users_to_opinion(conn) -> None:
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_opinion_user_hide ON public.opinion (user_id, hide);"))
 
     # Đồng bộ các favorite_category_ids đã chọn của user trước đây sang bảng opinion (>= 100đ, hide=false)
+    has_fav_col = conn.execute(text("""
+        SELECT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'favorite_category_ids'
+        )
+    """)).scalar()
     if (
-        conn.execute(text("SELECT to_regclass('public.users') IS NOT NULL")).scalar()
+        has_fav_col
+        and conn.execute(text("SELECT to_regclass('public.users') IS NOT NULL")).scalar()
         and conn.execute(text("SELECT to_regclass('public.categories') IS NOT NULL")).scalar()
     ):
         conn.execute(text("""
@@ -806,7 +813,7 @@ def migrate_ingredient_season_and_dish_roles(conn) -> None:
                 {"sid": season_id, "iid": ing_id},
             )
 
-    # 3. DishIngredients & Dishes: thêm is_main, main_ingredients, sub_ingredients
+    # 3. DishIngredients: thêm is_main (chuẩn 3NF, không lưu trùng main_ingredients/sub_ingredients trên dishes)
     if conn.execute(text("SELECT to_regclass('public.dish_ingredients') IS NOT NULL")).scalar():
         conn.execute(text("""
             ALTER TABLE public.dish_ingredients
@@ -814,16 +821,7 @@ def migrate_ingredient_season_and_dish_roles(conn) -> None:
         """))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dish_ingredients_dish_is_main ON public.dish_ingredients (dish_id, is_main);"))
 
-    if conn.execute(text("SELECT to_regclass('public.dishes') IS NOT NULL")).scalar():
-        conn.execute(text("""
-            ALTER TABLE public.dishes
-            ADD COLUMN IF NOT EXISTS main_ingredients TEXT[] NOT NULL DEFAULT '{}'::text[],
-            ADD COLUMN IF NOT EXISTS sub_ingredients TEXT[] NOT NULL DEFAULT '{}'::text[];
-        """))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_main_ingredients_gin ON public.dishes USING GIN (main_ingredients);"))
-        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_sub_ingredients_gin ON public.dishes USING GIN (sub_ingredients);"))
-
-    # 4. Backfill dish_ingredients.is_main (cho các món chưa có dòng is_main = TRUE nào) & đồng bộ lên dishes
+    # 4. Backfill dish_ingredients.is_main (cho các món chưa có dòng is_main = TRUE nào)
     if (
         conn.execute(text("SELECT to_regclass('public.dish_ingredients') IS NOT NULL")).scalar()
         and conn.execute(text("SELECT to_regclass('public.dishes') IS NOT NULL")).scalar()
@@ -842,7 +840,6 @@ def migrate_ingredient_season_and_dish_roles(conn) -> None:
             by_dish.setdefault(dish_id, []).append((di_id, dish_name, ing_name, grp_id, cur_is_main))
 
         for dish_id, items in by_dish.items():
-            # Nếu món đã có is_main = TRUE (đã backfill hoặc chỉnh tay), bỏ qua để giữ nguyên
             if any(it[4] for it in items):
                 continue
             main_ids = [
@@ -850,7 +847,6 @@ def migrate_ingredient_season_and_dish_roles(conn) -> None:
                 for it in items
                 if is_main_ingredient_for_dish(it[1], it[2], it[3])
             ]
-            # Bất biến: mỗi món có nguyên liệu phải có ít nhất 1 nguyên liệu chính
             if not main_ids and items:
                 main_ids = [items[0][0]]
             if main_ids:
@@ -859,50 +855,160 @@ def migrate_ingredient_season_and_dish_roles(conn) -> None:
                     {"ids": main_ids},
                 )
 
-        # Đồng bộ ngược từ dish_ingredients lên dishes.main_ingredients & dishes.sub_ingredients
+
+def apply_3nf_migration(conn) -> None:
+    """Chuẩn hóa 3NF idempotent cho DB hiện hữu: tạo bảng từ điển/trung gian, backfill và gỡ cột trùng lặp."""
+    from server.app.core.weather_encoder import WEATHER_LABEL_NAMES
+
+    # 1. Tạo & seed weather_labels (0..14)
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS public.weather_labels (
+            id INTEGER PRIMARY KEY,
+            code VARCHAR(60) NOT NULL UNIQUE,
+            name VARCHAR(100) NOT NULL,
+            description TEXT DEFAULT NULL,
+            is_active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            CONSTRAINT ck_weather_labels_id_range CHECK (id >= 0 AND id <= 14)
+        );
+    """))
+    for lbl_id, lbl_code in WEATHER_LABEL_NAMES.items():
+        conn.execute(
+            text("""
+                INSERT INTO public.weather_labels (id, code, name, is_active)
+                VALUES (:id, :code, :name, TRUE)
+                ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code;
+            """),
+            {"id": lbl_id, "code": lbl_code, "name": lbl_code.replace("_", " ").title()},
+        )
+
+    # 2. category_weather_labels & bỏ categories.weather_labels
+    if conn.execute(text("SELECT to_regclass('public.categories') IS NOT NULL")).scalar():
         conn.execute(text("""
-            WITH ranked_di AS (
-                SELECT
-                    di.id,
-                    di.dish_id,
-                    i.name::TEXT AS ingredient_name,
-                    di.is_main,
-                    ROW_NUMBER() OVER (PARTITION BY di.dish_id ORDER BY di.id) AS rn
-                FROM public.dish_ingredients di
-                JOIN public.ingredients i ON i.id = di.ingredient_id
-            ),
-            agg_dishes AS (
-                SELECT
-                    d.id AS dish_id,
-                    COALESCE(
-                        ARRAY_AGG(r.ingredient_name ORDER BY r.rn) FILTER (WHERE r.is_main IS TRUE),
-                        '{}'::TEXT[]
-                    ) AS main_arr,
-                    COALESCE(
-                        ARRAY_AGG(r.ingredient_name ORDER BY r.rn) FILTER (WHERE r.is_main IS FALSE),
-                        '{}'::TEXT[]
-                    ) AS sub_arr
-                FROM public.dishes d
-                LEFT JOIN ranked_di r ON r.dish_id = d.id
-                GROUP BY d.id
-            )
-            UPDATE public.dishes d
-            SET
-                main_ingredients = a.main_arr,
-                sub_ingredients = a.sub_arr
-            FROM agg_dishes a
-            WHERE d.id = a.dish_id
-              AND (
-                  d.main_ingredients IS DISTINCT FROM a.main_arr
-                  OR d.sub_ingredients IS DISTINCT FROM a.sub_arr
-              );
+            CREATE TABLE IF NOT EXISTS public.category_weather_labels (
+                id SERIAL PRIMARY KEY,
+                category_id INTEGER NOT NULL REFERENCES public.categories(id) ON DELETE CASCADE,
+                weather_label_id INTEGER NOT NULL REFERENCES public.weather_labels(id) ON DELETE CASCADE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                CONSTRAINT uq_category_weather_label UNIQUE (category_id, weather_label_id)
+            );
         """))
+        has_cat_wl = conn.execute(text("""
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'categories' AND column_name = 'weather_labels'
+            )
+        """)).scalar()
+        if has_cat_wl:
+            conn.execute(text("""
+                INSERT INTO public.category_weather_labels (category_id, weather_label_id)
+                SELECT c.id, wl_id
+                FROM public.categories c
+                CROSS JOIN LATERAL unnest(COALESCE(c.weather_labels, '{}'::integer[])) AS wl_id
+                JOIN public.weather_labels wl ON wl.id = wl_id
+                ON CONFLICT (category_id, weather_label_id) DO NOTHING;
+            """))
+            conn.execute(text("DROP INDEX IF EXISTS ix_categories_weather_labels_gin;"))
+            conn.execute(text("ALTER TABLE public.categories DROP COLUMN IF EXISTS weather_labels CASCADE;"))
+
+    # 3. dish_meal_types & bỏ cột trùng trên dishes
+    if conn.execute(text("SELECT to_regclass('public.dishes') IS NOT NULL")).scalar():
+        if conn.execute(text("SELECT to_regclass('public.meal_types') IS NOT NULL")).scalar():
+            conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS public.dish_meal_types (
+                    id SERIAL PRIMARY KEY,
+                    dish_id INTEGER NOT NULL REFERENCES public.dishes(id) ON DELETE CASCADE,
+                    meal_type_id INTEGER NOT NULL REFERENCES public.meal_types(id) ON DELETE CASCADE,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    CONSTRAINT uq_dish_meal_type UNIQUE (dish_id, meal_type_id)
+                );
+            """))
+            has_dish_mt = conn.execute(text("""
+                SELECT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'dishes' AND column_name = 'meal_types'
+                )
+            """)).scalar()
+            if has_dish_mt:
+                conn.execute(text("""
+                    INSERT INTO public.dish_meal_types (dish_id, meal_type_id)
+                    SELECT d.id, mt.id
+                    FROM public.dishes d
+                    CROSS JOIN LATERAL unnest(COALESCE(d.meal_types, '{}'::text[])) AS mt_code
+                    JOIN public.meal_types mt ON lower(mt.code) = lower(btrim(mt_code))
+                    ON CONFLICT (dish_id, meal_type_id) DO NOTHING;
+                """))
+        has_dish_cat = conn.execute(text("""
+            SELECT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'dishes' AND column_name = 'category'
+            )
+        """)).scalar()
+        if has_dish_cat and conn.execute(text("SELECT to_regclass('public.categories') IS NOT NULL")).scalar():
+            conn.execute(text("""
+                UPDATE public.dishes d
+                SET category_id = c.id
+                FROM public.categories c
+                WHERE d.category_id IS NULL
+                  AND d.category IS NOT NULL
+                  AND lower(btrim(d.category)) = lower(btrim(c.name));
+            """))
+        conn.execute(text("DROP INDEX IF EXISTS ix_dishes_restaurant_category;"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_dishes_ingredients_gin;"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_dishes_main_ingredients_gin;"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_dishes_sub_ingredients_gin;"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_dishes_meal_types_gin;"))
+        conn.execute(text("""
+            ALTER TABLE public.dishes
+            DROP COLUMN IF EXISTS category CASCADE,
+            DROP COLUMN IF EXISTS meal_types CASCADE,
+            DROP COLUMN IF EXISTS ingredients CASCADE,
+            DROP COLUMN IF EXISTS main_ingredients CASCADE,
+            DROP COLUMN IF EXISTS sub_ingredients CASCADE;
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_dishes_restaurant_category_id ON public.dishes (restaurant_id, category_id);"))
+
+    # 4. weather: bỏ weather.season & gắn FK weather.label -> weather_labels(id)
+    if conn.execute(text("SELECT to_regclass('public.weather') IS NOT NULL")).scalar():
+        conn.execute(text("DROP INDEX IF EXISTS ix_weather_season;"))
+        conn.execute(text("DROP INDEX IF EXISTS ix_weather_season_temp;"))
+        conn.execute(text("ALTER TABLE public.weather DROP COLUMN IF EXISTS season CASCADE;"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_weather_season_id_temp ON public.weather (season_id, temperature);"))
+        conn.execute(text("UPDATE public.weather SET label = NULL WHERE label IS NOT NULL AND (label < 0 OR label > 14);"))
+        conn.execute(text("""
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'fk_weather_label_weather_labels' AND conrelid = 'public.weather'::regclass
+                ) THEN
+                    ALTER TABLE public.weather
+                    ADD CONSTRAINT fk_weather_label_weather_labels
+                    FOREIGN KEY (label) REFERENCES public.weather_labels(id) ON DELETE SET NULL;
+                END IF;
+            END $$;
+        """))
+
+    # 5. users: bỏ favorite_category_ids (đã đồng bộ sang opinion ở bước trước)
+    if conn.execute(text("SELECT to_regclass('public.users') IS NOT NULL")).scalar():
+        conn.execute(text("ALTER TABLE public.users DROP COLUMN IF EXISTS favorite_category_ids CASCADE;"))
+
+    # 6. context_rules: thay meal_period bằng meal_type_id FK -> meal_types(id)
+    if conn.execute(text("SELECT to_regclass('public.context_rules') IS NOT NULL")).scalar():
+        if conn.execute(text("SELECT to_regclass('public.meal_types') IS NOT NULL")).scalar():
+            conn.execute(text("""
+                ALTER TABLE public.context_rules
+                ADD COLUMN IF NOT EXISTS meal_type_id INTEGER REFERENCES public.meal_types(id) ON DELETE SET NULL;
+            """))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_context_rules_meal_type_id ON public.context_rules (meal_type_id);"))
+        conn.execute(text("ALTER TABLE public.context_rules DROP COLUMN IF EXISTS meal_period CASCADE;"))
 
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""
     with engine.begin() as conn:
         apply_schema_patches(conn)
+        apply_3nf_migration(conn)
 
     Base.metadata.create_all(bind=engine)
 
@@ -911,6 +1017,7 @@ def init_database() -> None:
         AdminService.seed_default_admin(db)
         UserService.seed_default_user(db)
         MealTypeService.seed_default_meal_types(db)
+        WeatherService.seed_weather_labels(db)
         CategoryService.seed_default_categories(db)
         WeatherService.seed_weather_patterns(db)
         seed_default_context_rules(db)
@@ -962,6 +1069,21 @@ DEFAULT_CONTEXT_RULES = (
 
 def seed_default_context_rules(db: Session) -> int:
     """Tự động nạp các luật ngữ cảnh mặc định còn thiếu vào bảng context_rules."""
+    from server.app.models.meal_type import MealType
+
+    meal_map = {mt.code.lower(): mt.id for mt in db.scalars(select(MealType)).all()}
+    def _resolve_meal_type_id(period_str: str):
+        p = period_str.lower()
+        if "sáng" in p:
+            return meal_map.get("breakfast")
+        if "trưa" in p:
+            return meal_map.get("lunch")
+        if "tối" in p:
+            return meal_map.get("dinner")
+        if "xế" in p or "đêm" in p:
+            return meal_map.get("snack")
+        return meal_map.get("all_day")
+
     existing_codes = set(db.scalars(select(ContextRule.rule_code)).all())
     added = 0
     for code, name, weather, min_t, max_t, period, tags, cats in DEFAULT_CONTEXT_RULES:
@@ -974,7 +1096,7 @@ def seed_default_context_rules(db: Session) -> int:
                 weather_condition=weather,
                 min_temp=min_t,
                 max_temp=max_t,
-                meal_period=period,
+                meal_type_id=_resolve_meal_type_id(period),
                 suggested_tags=tags,
                 suggested_categories=cats,
             )

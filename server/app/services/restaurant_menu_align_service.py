@@ -1571,10 +1571,7 @@ class RestaurantMenuAlignService:
                     dish.price = price
                     dish.calories = cal
                     dish.spicy_level = spicy
-                    dish.category = cat_name
                     dish.category_id = cat_id
-                    dish.meal_types = meal_types
-                    dish.ingredients = ing_names
                 else:
                     # Tạo thêm món mới nếu quán có ít hơn 3 món
                     dish = Dish(
@@ -1583,13 +1580,13 @@ class RestaurantMenuAlignService:
                         price=price,
                         calories=cal,
                         spicy_level=spicy,
-                        category=cat_name,
                         category_id=cat_id,
-                        meal_types=meal_types,
-                        ingredients=ing_names,
                     )
                     db.add(dish)
                     db.flush()
+
+                from server.app.services.dish_service import DishService
+                DishService._sync_dish_meal_types(db, dish, meal_types)
 
                 total_dishes_realigned += 1
 

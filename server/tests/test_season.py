@@ -14,16 +14,17 @@ from server.app.services.recommendation_service import RecommendationService
 
 
 def test_seasons_table_has_exactly_4_seasons(db_session: Session):
-    """Kiểm tra bảng seasons có đúng 4 mùa cố định (1..4) với tên, mã và khoảng thời gian chuẩn."""
+    """Kiểm tra bảng seasons có đủ 5 mùa chuẩn hóa (1..5) với tên, mã và khoảng thời gian chuẩn."""
     SeasonService.seed_default_seasons(db_session)
     seasons = db_session.scalars(select(Season).order_by(Season.id)).all()
-    assert len(seasons) == 4, f"Bảng seasons phải có đúng 4 bản ghi, hiện có {len(seasons)}"
+    assert len(seasons) == 5, f"Bảng seasons phải có đúng 5 bản ghi, hiện có {len(seasons)}"
 
     expected = {
         1: ("spring", "Xuân", "02-01", "04-30"),
         2: ("summer", "Hạ", "05-01", "08-31"),
         3: ("autumn", "Thu", "09-01", "11-30"),
         4: ("winter", "Đông", "12-01", "01-31"),
+        5: ("all_year", "Quanh năm", None, None),
     }
     for s in seasons:
         exp_code, exp_name, exp_start, exp_end = expected[s.id]
@@ -36,29 +37,28 @@ def test_seasons_table_has_exactly_4_seasons(db_session: Session):
 
 
 def test_weather_records_have_valid_season_id(db_session: Session):
-    """Kiểm tra các bản ghi thời tiết đều được gán season_id và khớp với cột season."""
+    """Kiểm tra các bản ghi thời tiết đều được gán season_id hợp lệ trỏ tới bảng seasons (chuẩn 3NF)."""
     null_count = db_session.scalar(text("SELECT count(*) FROM weather WHERE season_id IS NULL"))
     assert null_count == 0, f"Có {null_count} bản ghi weather bị NULL season_id"
 
-    # Kiểm tra tính khớp 100% giữa text season và season_id
-    mismatch_count = db_session.scalar(text("""
-        SELECT count(*) 
-        FROM weather w 
-        JOIN seasons s ON w.season_id = s.id 
-        WHERE lower(w.season) != lower(s.code)
+    orphan_count = db_session.scalar(text("""
+        SELECT count(*)
+        FROM weather w
+        LEFT JOIN seasons s ON w.season_id = s.id
+        WHERE s.id IS NULL
     """))
-    assert mismatch_count == 0, f"Phát hiện {mismatch_count} bản ghi lệch giữa season string và season_id"
+    assert orphan_count == 0, f"Phát hiện {orphan_count} bản ghi weather có season_id không hợp lệ"
 
 
 def test_api_list_seasons(client: TestClient):
-    """Kiểm tra API GET /api/v1/seasons/ trả về danh sách 4 mùa kèm start_date và end_date."""
+    """Kiểm tra API GET /api/v1/seasons trả về danh sách 5 mùa chuẩn kèm start_date và end_date."""
     response = client.get("/api/v1/seasons")
     assert response.status_code == 200
     data = response.json()
-    assert len(data) == 4
-    assert [d["id"] for d in data] == [1, 2, 3, 4]
-    assert [d["code"] for d in data] == ["spring", "summer", "autumn", "winter"]
-    assert [d["name"] for d in data] == ["Xuân", "Hạ", "Thu", "Đông"]
+    assert len(data) == 5
+    assert [d["id"] for d in data] == [1, 2, 3, 4, 5]
+    assert [d["code"] for d in data] == ["spring", "summer", "autumn", "winter", "all_year"]
+    assert [d["name"] for d in data] == ["Xuân", "Hạ", "Thu", "Đông", "Quanh năm"]
     assert data[0]["start_date"] == "02-01"
     assert data[0]["end_date"] == "04-30"
     assert data[1]["start_date"] == "05-01"

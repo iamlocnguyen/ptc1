@@ -58,7 +58,6 @@ def _seed_lightweight_test_weathers(session: Session) -> None:
                 condition=cond,
                 icon=icon,
                 season_id=sid,
-                season=season,
                 sort_order=sort_order,
                 is_active=True,
             )
@@ -80,6 +79,7 @@ def setup_test_db():
     with TestingSessionLocal() as session:
         AdminService.seed_default_admin(session)
         MealTypeService.seed_default_meal_types(session)
+        WeatherService.seed_weather_labels(session)
         CategoryService.seed_default_categories(session)
         SeasonService.seed_default_seasons(session)
         if getattr(settings, "AUTO_SEED_WEATHER_TEST", False):

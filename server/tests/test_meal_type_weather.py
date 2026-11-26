@@ -70,7 +70,7 @@ def test_create_custom_weather(client: TestClient):
         "humidity": 80.0,
         "condition": "storm",
         "icon": "weather-lightning",
-        "season": "rainy",
+        "season": "summer",
         "sort_order": 5,
         "is_active": True,
     }
@@ -79,7 +79,8 @@ def test_create_custom_weather(client: TestClient):
     created = resp.json()
     assert created["id"] > 0
     assert created["code"] == "stormy"
-    assert created["season"] == "rainy"
+    assert created["season"] == "summer"
+    assert created["season_id"] == 2
 
 
 def test_create_dish_with_ingredients_and_meal_type_id(

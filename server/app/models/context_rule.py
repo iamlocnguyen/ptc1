@@ -1,9 +1,12 @@
 from datetime import datetime, timezone
-from typing import Optional, List
-from sqlalchemy import Column, String, Float, Boolean, DateTime, Text, text, func
+from typing import Optional, List, TYPE_CHECKING
+from sqlalchemy import Column, String, Float, Boolean, DateTime, Text, ForeignKey, text, func
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlmodel import Field
+from sqlmodel import Field, Relationship
 from server.app.db.base import Base
+
+if TYPE_CHECKING:
+    from server.app.models.meal_type import MealType
 
 
 class ContextRule(Base, table=True):
@@ -16,7 +19,10 @@ class ContextRule(Base, table=True):
     weather_condition: str = Field(sa_column=Column(String(100), nullable=False))
     min_temp: float = Field(sa_column=Column(Float, nullable=False))
     max_temp: float = Field(sa_column=Column(Float, nullable=False))
-    meal_period: str = Field(sa_column=Column(String(100), nullable=False))
+    meal_type_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(ForeignKey("meal_types.id", ondelete="SET NULL"), nullable=True, index=True),
+    )
     suggested_tags: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
@@ -28,3 +34,11 @@ class ContextRule(Base, table=True):
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), nullable=False),
     )
+
+    meal_type_ref: Optional["MealType"] = Relationship(
+        sa_relationship_kwargs={"passive_deletes": True},
+    )
+
+    @property
+    def meal_period(self) -> str:
+        return self.meal_type_ref.name if self.meal_type_ref else ""

@@ -52,11 +52,7 @@ class User(AccountMixin, Base, table=True):
         default=None, sa_type=String(50), nullable=True
     )  # maintain, lose_weight, gain_muscle, eat_healthy
 
-    # Tùy chọn ẩm thực & Khẩu vị
-    favorite_category_ids: List[int] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Integer), nullable=False, server_default=text("'{}'::integer[]")),
-    )
+    # Tùy chọn ẩm thực & Khẩu vị (chuẩn hóa 3NF: favorite_category_ids lưu tại bảng opinion)
     dietary_preferences: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
@@ -113,3 +109,12 @@ class User(AccountMixin, Base, table=True):
     def user_id(self) -> int:
         """Alias tương thích trả về id người dùng trong UserProfileResponse."""
         return self.id  # type: ignore[return-value]
+
+    @property
+    def favorite_category_ids(self) -> List[int]:
+        """Danh sách category_id yêu thích đọc từ bảng opinion (chuẩn 3NF)."""
+        return sorted(
+            op.category_id
+            for op in (self.opinions or [])
+            if not op.hide and (op.score or 0) >= 100
+        )

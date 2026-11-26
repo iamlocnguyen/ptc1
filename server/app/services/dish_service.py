@@ -1,6 +1,6 @@
 from typing import List, Optional
 from fastapi import HTTPException, status
-from sqlalchemy import select, distinct
+from sqlalchemy import select, distinct, exists
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, delete, text
 
@@ -44,20 +44,38 @@ class DishService:
         # 2. Xóa các liên kết cũ của món này trong dish_ingredients
         db.execute(delete(DishIngredient).where(DishIngredient.dish_id == dish.id))
 
-        # 3. Tạo các liên kết mới
+        # 3. Tạo các liên kết mới (chuẩn 3NF: chỉ lưu ở dish_ingredients)
         for ing in ingredient_objs:
             link = DishIngredient(dish_id=dish.id, ingredient_id=ing.id)
             db.add(link)
 
-        # 4. Giữ đồng bộ mảng text dish.ingredients
-        dish.ingredients = [ing.name for ing in ingredient_objs]
-
-        # 5. Tự động suy luận allergens cho món ăn từ allergen_group của các nguyên liệu
+        # 4. Tự động suy luận allergens cho món ăn từ allergen_group của các nguyên liệu
         auto_allergens = set(dish.allergens or [])
         for ing in ingredient_objs:
             if ing.allergen_group and ing.allergen_group.strip():
                 auto_allergens.add(ing.allergen_group.strip())
         dish.allergens = sorted(list(auto_allergens))
+        db.flush()
+
+    @staticmethod
+    def _sync_dish_meal_types(db: Session, dish: Dish, meal_type_codes: Optional[List[str]]) -> None:
+        """Đồng bộ danh sách loại bữa ăn của món ăn vào bảng trung gian dish_meal_types (chuẩn 3NF)."""
+        from server.app.models.meal_type import MealType, DishMealType
+
+        if meal_type_codes is None:
+            return
+        cleaned = [m.strip().lower() for m in meal_type_codes if isinstance(m, str) and m.strip()]
+        if not cleaned:
+            cleaned = ["all_day"]
+
+        all_mts = {mt.code.lower(): mt for mt in db.scalars(select(MealType)).all()}
+        db.execute(delete(DishMealType).where(DishMealType.dish_id == dish.id))
+        seen_ids = set()
+        for code in cleaned:
+            mt = all_mts.get(code)
+            if mt and mt.id not in seen_ids:
+                db.add(DishMealType(dish_id=dish.id, meal_type_id=mt.id))
+                seen_ids.add(mt.id)
         db.flush()
 
     @staticmethod
@@ -95,16 +113,24 @@ class DishService:
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
 
-        category_str = data.category.strip() if data.category else None
-        if data.category_id is not None:
-            category = db.get(Category, data.category_id)
+        category_id = data.category_id
+        if category_id is not None:
+            category = db.get(Category, category_id)
             if not category:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"Không tìm thấy danh mục món ăn với ID {data.category_id}.",
+                    detail=f"Không tìm thấy danh mục món ăn với ID {category_id}.",
                 )
-            if not category_str:
-                category_str = category.name
+        elif data.category and data.category.strip():
+            cat_name = data.category.strip()
+            cat_by_name = db.scalar(
+                select(Category).where(func.lower(Category.name) == cat_name.lower())
+            )
+            if not cat_by_name:
+                cat_by_name = Category(name=cat_name, display_order=99, is_active=True)
+                db.add(cat_by_name)
+                db.flush()
+            category_id = cat_by_name.id
 
         cleaned_ingredients = [i.strip() for i in data.ingredients if i.strip()] if data.ingredients else []
         cleaned_tags = [t.strip() for t in data.tags if t.strip()] if data.tags else []
@@ -114,14 +140,11 @@ class DishService:
 
         dish = Dish(
             restaurant_id=restaurant_id,
-            category_id=data.category_id,
-            category=category_str,
+            category_id=category_id,
             spicy_level=data.spicy_level,
             tags=cleaned_tags,
             dietary_tags=cleaned_dietary,
-            meal_types=cleaned_meal_types,
             allergens=cleaned_allergens,
-            ingredients=cleaned_ingredients,
             name=data.name.strip(),
             price=data.price,
             calories=data.calories,
@@ -132,9 +155,10 @@ class DishService:
         )
         db.add(dish)
         db.flush()
+        DishService._sync_dish_meal_types(db, dish, cleaned_meal_types)
         DishService._sync_dish_ingredients(db, dish, cleaned_ingredients)
         db.commit()
-        db.refresh(dish)
+        db.expire(dish)
         return DishService.get_dish_by_id(db, dish.id)
 
     @staticmethod
@@ -161,9 +185,17 @@ class DishService:
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
 
+        from server.app.models.ingredient import DishIngredient
+        from server.app.models.meal_type import DishMealType, MealType
+
         stmt = (
             select(Dish)
-            .options(joinedload(Dish.parent_category), selectinload(Dish.ingredient_items))
+            .options(
+                joinedload(Dish.parent_category),
+                selectinload(Dish.dish_ingredients).joinedload(DishIngredient.ingredient),
+                selectinload(Dish.ingredient_items),
+                selectinload(Dish.meal_type_items),
+            )
             .where(Dish.restaurant_id == restaurant_id)
         )
         if available_only:
@@ -173,18 +205,26 @@ class DishService:
         if category_id is not None:
             stmt = stmt.where(Dish.category_id == category_id)
         if category:
-            stmt = stmt.where(Dish.category == category.strip())
+            stmt = stmt.join(Category, Dish.category_id == Category.id).where(
+                func.lower(Category.name) == category.strip().lower()
+            )
         if spicy_level is not None:
             stmt = stmt.where(Dish.spicy_level == spicy_level)
         if dietary_tag:
             stmt = stmt.where(Dish.dietary_tags.contains([dietary_tag.strip()]))
         if meal_type:
-            stmt = stmt.where(Dish.meal_types.contains([meal_type.strip()]))
+            mt_code = meal_type.strip().lower()
+            stmt = stmt.where(
+                exists(
+                    select(DishMealType.id)
+                    .join(MealType, DishMealType.meal_type_id == MealType.id)
+                    .where(DishMealType.dish_id == Dish.id, func.lower(MealType.code) == mt_code)
+                )
+            )
         if allergen:
-            # Loại trừ món có chứa dị ứng này
             stmt = stmt.where(~Dish.allergens.contains([allergen.strip()]))
         if ingredient:
-            from server.app.models.ingredient import DishIngredient, Ingredient
+            from server.app.models.ingredient import Ingredient
             stmt = (
                 stmt.join(DishIngredient, Dish.id == DishIngredient.dish_id)
                 .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
@@ -193,7 +233,7 @@ class DishService:
 
         stmt = stmt.order_by(
             Dish.best_seller.desc(),
-            Dish.category.asc().nulls_last(),
+            Dish.category_id.asc().nulls_last(),
             Dish.id.asc(),
         ).offset(skip).limit(limit)
         return list(db.scalars(stmt).all())
@@ -201,9 +241,16 @@ class DishService:
     @staticmethod
     def get_dish_by_id(db: Session, dish_id: int) -> Dish:
         """Lấy chi tiết một món ăn theo ID."""
+        from server.app.models.ingredient import DishIngredient
+
         stmt = (
             select(Dish)
-            .options(joinedload(Dish.parent_category), selectinload(Dish.ingredient_items))
+            .options(
+                joinedload(Dish.parent_category),
+                selectinload(Dish.dish_ingredients).joinedload(DishIngredient.ingredient),
+                selectinload(Dish.ingredient_items),
+                selectinload(Dish.meal_type_items),
+            )
             .where(Dish.id == dish_id)
         )
         dish = db.scalar(stmt)
@@ -238,21 +285,22 @@ class DishService:
                         status_code=status.HTTP_404_NOT_FOUND,
                         detail=f"Không tìm thấy danh mục món ăn với ID {cat_id}.",
                     )
-                if "category" not in update_data or not update_data["category"]:
-                    dish.category = cat.name
                 dish.category_id = cat_id
             else:
                 dish.category_id = None
-                if "category" not in update_data or not update_data["category"]:
-                    dish.category = None
+        elif "category" in update_data and update_data["category"]:
+            cat_name = update_data["category"].strip()
+            cat_by_name = db.scalar(
+                select(Category).where(func.lower(Category.name) == cat_name.lower())
+            )
+            if not cat_by_name:
+                cat_by_name = Category(name=cat_name, display_order=99, is_active=True)
+                db.add(cat_by_name)
+                db.flush()
+            dish.category_id = cat_by_name.id
 
         if "meal_types" in update_data:
-            val = update_data["meal_types"]
-            if val is not None:
-                cleaned = [m.strip() for m in val if m.strip()]
-                dish.meal_types = cleaned if cleaned else ["all_day"]
-            else:
-                dish.meal_types = ["all_day"]
+            DishService._sync_dish_meal_types(db, dish, update_data["meal_types"])
 
         if "ingredients" in update_data:
             DishService._sync_dish_ingredients(db, dish, update_data["ingredients"])
@@ -261,14 +309,14 @@ class DishService:
             update_data["tags"] = []
 
         for key, value in update_data.items():
-            if key in ["category_id", "meal_types", "ingredients"]:
+            if key in ["category_id", "category", "meal_types", "ingredients"]:
                 continue
             if isinstance(value, str):
                 value = value.strip()
             setattr(dish, key, value)
 
         db.commit()
-        db.refresh(dish)
+        db.expire(dish)
         return DishService.get_dish_by_id(db, dish.id)
 
     @staticmethod
@@ -301,9 +349,10 @@ class DishService:
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
         stmt = (
-            select(distinct(Dish.category))
-            .where(Dish.restaurant_id == restaurant_id, Dish.category.is_not(None))
-            .order_by(Dish.category.asc())
+            select(distinct(Category.name))
+            .join(Dish, Dish.category_id == Category.id)
+            .where(Dish.restaurant_id == restaurant_id)
+            .order_by(Category.name.asc())
         )
         return [c for c in db.scalars(stmt).all() if c]
 

@@ -83,6 +83,31 @@ class WeatherService:
         return cls._shared_http_client
 
     @staticmethod
+    def seed_weather_labels(db: Session) -> int:
+        """Seed 15 nhãn ngữ cảnh thời tiết (0..14) vào bảng weather_labels (chuẩn 3NF)."""
+        from server.app.core.weather_encoder import WEATHER_LABEL_NAMES
+        from server.app.models.weather_label import WeatherLabel
+
+        existing = {wl.id: wl for wl in db.scalars(select(WeatherLabel)).all()}
+        added = 0
+        for lbl_id, lbl_code in WEATHER_LABEL_NAMES.items():
+            if lbl_id in existing:
+                if existing[lbl_id].code != lbl_code:
+                    existing[lbl_id].code = lbl_code
+            else:
+                db.add(
+                    WeatherLabel(
+                        id=lbl_id,
+                        code=lbl_code,
+                        name=lbl_code.replace("_", " ").title(),
+                        is_active=True,
+                    )
+                )
+                added += 1
+        db.commit()
+        return added
+
+    @staticmethod
     def seed_default_weathers(db: Session) -> List[Weather]:
         """(Deprecated) Đã thay thế hoàn toàn bằng nạp mẫu thời tiết chuẩn."""
         # Tự động dọn sạch các mã thời tiết cũ nếu có
@@ -185,8 +210,7 @@ class WeatherService:
                     "condition": item.get("condition"),
                     "icon": item.get("icon"),
                     "season_id": {"spring": 1, "summer": 2, "autumn": 3, "winter": 4}.get((item.get("season") or "").lower(), 1),
-                    "season": item.get("season"),
-                                        "sort_order": item.get("sort_order", 0),
+                    "sort_order": item.get("sort_order", 0),
                     "is_active": item.get("is_active", True),
                     "created_at": c_at,
                 })
@@ -206,8 +230,7 @@ class WeatherService:
                     "condition": stmt.excluded.condition,
                     "icon": stmt.excluded.icon,
                     "season_id": stmt.excluded.season_id,
-                    "season": stmt.excluded.season,
-                                        "sort_order": stmt.excluded.sort_order,
+                    "sort_order": stmt.excluded.sort_order,
                     "is_active": stmt.excluded.is_active,
                 },
             )
@@ -268,7 +291,12 @@ class WeatherService:
         if active_only:
             filters.append(Weather.is_active.is_(True))
         if season:
-            filters.append(Weather.season == season.strip().lower())
+            season_id_map = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4, "all_year": 5}
+            sid = season_id_map.get(season.strip().lower())
+            if sid is not None:
+                filters.append(Weather.season_id == sid)
+            else:
+                filters.append(Weather.season_id == -1)
         if label is not None:
             filters.append(Weather.label == label)
         if hour is not None:
@@ -333,13 +361,14 @@ class WeatherService:
         ).all()
         counts = {int(lbl): int(cnt) for lbl, cnt in rows if lbl is not None}
 
-        # Đọc cấu hình danh mục theo nhãn đã lưu trong Category.weather_labels
-        categories = list(db.scalars(select(Category)).all())
+        # Đọc cấu hình danh mục theo nhãn đã lưu trong bảng category_weather_labels (chuẩn 3NF)
+        from server.app.models.weather_label import CategoryWeatherLabel
+
+        links = list(db.scalars(select(CategoryWeatherLabel)).all())
         db_cats_by_label: dict[int, List[int]] = {i: [] for i in WEATHER_LABEL_NAMES}
-        for cat in categories:
-            for lbl in (cat.weather_labels or []):
-                if lbl in db_cats_by_label:
-                    db_cats_by_label[lbl].append(cat.id)
+        for link in links:
+            if link.weather_label_id in db_cats_by_label:
+                db_cats_by_label[link.weather_label_id].append(link.category_id)
 
         result: List[WeatherLabelSummary] = []
         for idx, code in WEATHER_LABEL_NAMES.items():
@@ -380,37 +409,43 @@ class WeatherService:
                 detail=f"Không tìm thấy danh mục ID {category_id}.",
             )
 
+        from server.app.models.weather_label import CategoryWeatherLabel
+
+        WeatherService.seed_weather_labels(db)
+
         # Nếu nhãn chưa từng được cấu hình trong DB, khởi tạo theo rule mặc định trước khi sửa
         existing_for_label = list(
-            db.scalars(select(Category).where(Category.weather_labels.contains([label]))).all()
+            db.scalars(
+                select(CategoryWeatherLabel.category_id).where(CategoryWeatherLabel.weather_label_id == label)
+            ).all()
         )
         if not existing_for_label:
             summary = next((s for s in WeatherService.get_weather_labels_summary(db) if s.label == label), None)
             default_ids = set(summary.recommended_category_ids if summary else [])
-            if default_ids:
-                for cat in db.scalars(select(Category).where(Category.id.in_(default_ids))).all():
-                    labels_list = list(cat.weather_labels or [])
-                    if label not in labels_list:
-                        labels_list.append(label)
-                        cat.weather_labels = sorted(labels_list)
-                        db.add(cat)
-                db.flush()
-                db.refresh(target_cat)
+            for cid in default_ids:
+                db.add(CategoryWeatherLabel(category_id=cid, weather_label_id=label))
+            db.flush()
 
-        current_labels = list(target_cat.weather_labels or [])
+        existing_link = db.scalar(
+            select(CategoryWeatherLabel).where(
+                CategoryWeatherLabel.category_id == category_id,
+                CategoryWeatherLabel.weather_label_id == label,
+            )
+        )
         if enabled:
-            if label not in current_labels:
-                current_labels.append(label)
-                target_cat.weather_labels = sorted(current_labels)
-                db.add(target_cat)
+            if not existing_link:
+                db.add(CategoryWeatherLabel(category_id=category_id, weather_label_id=label))
         else:
-            if label in current_labels:
-                target_cat.weather_labels = [l for l in current_labels if l != label]
-                db.add(target_cat)
+            if existing_link:
+                db.delete(existing_link)
 
         db.commit()
         updated_ids = list(
-            db.scalars(select(Category.id).where(Category.weather_labels.contains([label]))).all()
+            db.scalars(
+                select(CategoryWeatherLabel.category_id)
+                .where(CategoryWeatherLabel.weather_label_id == label)
+                .order_by(CategoryWeatherLabel.category_id.asc())
+            ).all()
         )
         return updated_ids
 
@@ -452,6 +487,11 @@ class WeatherService:
                 detail="Khung giờ phải nằm trong khoảng 0 đến 23.",
             )
 
+        season_map = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4, "all_year": 5}
+        resolved_season_id = data.season_id if data.season_id else (
+            season_map.get((data.season or "").strip().lower()) if data.season else None
+        )
+
         w = Weather(
             code=code_clean,
             pattern_code=data.pattern_code.strip() if data.pattern_code else None,
@@ -464,9 +504,8 @@ class WeatherService:
             weather_code=data.weather_code if data.weather_code is not None else 0,
             condition=data.condition.strip() if data.condition else None,
             icon=data.icon.strip() if data.icon else None,
-            season_id=data.season_id if data.season_id else ({"spring": 1, "summer": 2, "autumn": 3, "winter": 4}.get((data.season or "").lower()) if data.season else None),
-            season=data.season.strip() if data.season else None,
-                        sort_order=data.sort_order,
+            season_id=resolved_season_id,
+            sort_order=data.sort_order,
             is_active=data.is_active,
         )
         db.add(w)
@@ -485,6 +524,13 @@ class WeatherService:
             )
 
         update_dict = data.model_dump(exclude_unset=True)
+        if "season" in update_dict:
+            s_val = update_dict.pop("season")
+            if s_val and "season_id" not in update_dict:
+                season_map = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4, "all_year": 5}
+                mapped_id = season_map.get(str(s_val).strip().lower())
+                if mapped_id is not None:
+                    update_dict["season_id"] = mapped_id
         for key, val in update_dict.items():
             if val is not None and isinstance(val, str):
                 setattr(w, key, val.strip())
@@ -682,10 +728,12 @@ class WeatherService:
             + func.abs(func.coalesce(Weather.hour, current_hour) - current_hour) * 0.25
         )
 
+        target_season_id = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4}.get(target_season, 1)
+
         # Ưu tiên khớp bản ghi Weather trong đúng cụm `Weather.label == predicted_label` & mùa mục tiêu
         stmt_cluster_season = (
             select(Weather)
-            .where(Weather.label == predicted_label, Weather.season == target_season)
+            .where(Weather.label == predicted_label, Weather.season_id == target_season_id)
             .order_by(weighted_distance, Weather.id)
             .limit(1)
         )
@@ -700,7 +748,7 @@ class WeatherService:
 
         stmt_pattern = (
             select(Weather)
-            .where(Weather.season == target_season)
+            .where(Weather.season_id == target_season_id)
             .order_by(weighted_distance, Weather.id)
             .limit(1)
         )
@@ -730,10 +778,13 @@ class WeatherService:
         try:
             cats: List[Category] = []
             if effective_label is not None:
+                from server.app.models.weather_label import CategoryWeatherLabel
+
                 cats = list(
                     db.scalars(
                         select(Category)
-                        .where(Category.weather_labels.contains([effective_label]))
+                        .join(CategoryWeatherLabel, CategoryWeatherLabel.category_id == Category.id)
+                        .where(CategoryWeatherLabel.weather_label_id == effective_label)
                         .order_by(Category.display_order.asc(), Category.id.asc())
                     ).all()
                 )

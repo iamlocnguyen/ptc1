@@ -28,8 +28,9 @@ def render_diagrams(target=None):
     diagrams = []
 
     if target in (None, "all", "erd"):
-        erd_mermaid = extract_mermaid(os.path.join(docs_dir, "database.md"))
-        diagrams.append(("ERD", erd_mermaid, "erd-diagram.svg", "erd-diagram.png"))
+        from render_erd import render_erd
+        print("Đang vẽ ERD (custom layout)...")
+        render_erd()
 
     if target in (None, "all", "class"):
         class_mermaid = extract_mermaid(os.path.join(docs_dir, "class-diagram.md"))
@@ -84,6 +85,10 @@ def render_diagrams(target=None):
   </script>
 </body>
 </html>"""
+
+    if not diagrams:
+        print("\n🎉 HOÀN THÀNH VẼ VÀ XUẤT TOÀN BỘ SƠ ĐỒ THÀNH CÔNG!")
+        return
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)

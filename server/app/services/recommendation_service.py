@@ -177,8 +177,9 @@ def get_active_context_tags(
     """Lấy danh sách suggested_tags từ bảng context_rules khớp với nhiệt độ, buổi ăn và thời tiết."""
     try:
         t = float(temp) if temp is not None else 24.0
+        from sqlalchemy.orm import joinedload
         rules = db.execute(
-            select(ContextRule).where(ContextRule.is_active == True)
+            select(ContextRule).options(joinedload(ContextRule.meal_type_ref)).where(ContextRule.is_active == True)
         ).scalars().all()
         if not rules:
             return []
@@ -367,10 +368,14 @@ class RecommendationService:
 
         effective_weather_label_name = get_weather_label_name(effective_weather_label)
 
-        # Ưu tiên lấy các danh mục món ăn đã gắn `weather_labels` trong DB theo `effective_weather_label`
+        # Ưu tiên lấy các danh mục món ăn đã gắn trong bảng category_weather_labels (chuẩn 3NF)
+        from server.app.models.weather_label import CategoryWeatherLabel
+
         db_label_category_ids = list(
             db.scalars(
-                select(Category.id).where(Category.weather_labels.contains([effective_weather_label]))
+                select(CategoryWeatherLabel.category_id).where(
+                    CategoryWeatherLabel.weather_label_id == effective_weather_label
+                )
             ).all()
         )
         if db_label_category_ids:
@@ -414,10 +419,7 @@ class RecommendationService:
             fav_dishes = db.scalars(select(FavouriteDish.dish_id).where(FavouriteDish.user_id == user.id)).all()
             favourite_dish_ids = set(fav_dishes)
 
-            # Explicit Categories từ user.favorite_category_ids
-            explicit_category_ids.update(user.favorite_category_ids or [])
-
-            # Categories & điểm quan tâm từ opinion
+            # Categories & điểm quan tâm từ bảng opinion (chuẩn 3NF)
             opts = db.scalars(select(Opinion).where(Opinion.user_id == user.id)).all()
             for opt in opts:
                 opinion_scores[opt.category_id] = max(opinion_scores.get(opt.category_id, 0), opt.score or 0)
@@ -476,8 +478,10 @@ class RecommendationService:
                d.id as dish_id, d.name as dish_name, d.price as dish_price,
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
-               d.meal_types as dish_meal_types, d.category_id as dish_category_id,
-               d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+               COALESCE((SELECT array_agg(mt.code) FROM dish_meal_types dmt JOIN meal_types mt ON mt.id = dmt.meal_type_id WHERE dmt.dish_id = d.id), ARRAY['all_day']::text[]) as dish_meal_types,
+               d.category_id as dish_category_id,
+               d.image_url as dish_image_url,
+               COALESCE((SELECT array_agg(i.name) FROM dish_ingredients di JOIN ingredients i ON i.id = di.ingredient_id WHERE di.dish_id = d.id), '{}'::text[]) as dish_ingredients,
                d.tags as dish_tags,
                d.best_seller as dish_best_seller
         FROM nearby_restaurants nr
@@ -546,8 +550,10 @@ class RecommendationService:
                d.id as dish_id, d.name as dish_name, d.price as dish_price,
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
-               d.meal_types as dish_meal_types, d.category_id as dish_category_id,
-               d.image_url as dish_image_url, d.ingredients as dish_ingredients,
+               COALESCE((SELECT array_agg(mt.code) FROM dish_meal_types dmt JOIN meal_types mt ON mt.id = dmt.meal_type_id WHERE dmt.dish_id = d.id), ARRAY['all_day']::text[]) as dish_meal_types,
+               d.category_id as dish_category_id,
+               d.image_url as dish_image_url,
+               COALESCE((SELECT array_agg(i.name) FROM dish_ingredients di JOIN ingredients i ON i.id = di.ingredient_id WHERE di.dish_id = d.id), '{}'::text[]) as dish_ingredients,
                d.tags as dish_tags,
                d.best_seller as dish_best_seller
         FROM nearby_restaurants nr

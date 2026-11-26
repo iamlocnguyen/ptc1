@@ -40,6 +40,8 @@ def backfill_weather_labels(db: Session, batch_size: int = 5000) -> int:
         WHERE id = :id
     """)
 
+    _SEASON_MAP = {1: "spring", 2: "summer", 3: "autumn", 4: "winter", 5: "all_year"}
+
     while True:
         rows = db.execute(
             select(
@@ -48,7 +50,7 @@ def backfill_weather_labels(db: Session, batch_size: int = 5000) -> int:
                 Weather.humidity,
                 Weather.precipitation,
                 Weather.condition,
-                Weather.season,
+                Weather.season_id,
                 Weather.hour,
                 Weather.weather_code,
             )
@@ -67,7 +69,7 @@ def backfill_weather_labels(db: Session, batch_size: int = 5000) -> int:
                 humidity=row.humidity,
                 precipitation=row.precipitation,
                 condition=row.condition,
-                season=row.season,
+                season=_SEASON_MAP.get(row.season_id),
                 hour=row.hour,
                 weather_code=row.weather_code,
             )

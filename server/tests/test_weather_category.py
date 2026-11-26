@@ -38,42 +38,49 @@ def test_s1_s4_invalid_or_unknown_weather_label_returns_empty():
 
 
 def test_s8_category_weather_labels_gin_query_in_db(db_session: Session):
-    """S8 (DB Query): Truy vấn `Category.weather_labels.contains([label_id])` hoạt động chuẩn trên PostgreSQL."""
+    """S8 (DB Query): Truy vấn Category theo weather_label qua bảng trung gian category_weather_labels (3NF)."""
+    from server.app.models.weather_label import CategoryWeatherLabel
+
     cat = Category(
         name="Test Lẩu Nướng Mùa Đông",
         display_order=1,
-        weather_labels=CATEGORY_WEATHER_LABELS[6],
         is_active=True,
     )
     db_session.add(cat)
     db_session.flush()
+    for wl_id in CATEGORY_WEATHER_LABELS[6]:
+        db_session.add(CategoryWeatherLabel(category_id=cat.id, weather_label_id=wl_id))
+    db_session.flush()
 
     matched = db_session.scalars(
-        select(Category).where(Category.weather_labels.contains([5]))
+        select(Category)
+        .join(CategoryWeatherLabel, CategoryWeatherLabel.category_id == Category.id)
+        .where(CategoryWeatherLabel.weather_label_id == 5)
     ).all()
     assert any(c.id == cat.id for c in matched)
 
     not_matched = db_session.scalars(
-        select(Category).where(Category.weather_labels.contains([14]))
+        select(Category)
+        .join(CategoryWeatherLabel, CategoryWeatherLabel.category_id == Category.id)
+        .where(CategoryWeatherLabel.weather_label_id == 14)
     ).all()
     assert all(c.id != cat.id for c in not_matched)
 
 
 def test_contextual_recommendations_uses_weather_label_from_db(client, db_session: Session):
-    """Happy path & S2 (label=0): Gợi ý món ăn theo `weather_label` (0..14) khớp `categories.weather_labels`."""
+    """Happy path & S2 (label=0): Gợi ý món ăn theo `weather_label` (0..14) khớp `category_weather_labels`."""
     from server.app.models.dish import Dish
     from server.app.models.restaurant import Restaurant
+    from server.app.models.weather_label import CategoryWeatherLabel
 
     cat_hotpot = Category(
         name="Test Lẩu Nướng Nhãn 0",
         display_order=1,
-        weather_labels=[0, 5],
         is_active=True,
     )
     cat_dessert = Category(
         name="Test Chè Nhãn 14",
         display_order=2,
-        weather_labels=[14],
         is_active=True,
     )
     rest = Restaurant(
@@ -86,13 +93,17 @@ def test_contextual_recommendations_uses_weather_label_from_db(client, db_sessio
     )
     db_session.add_all([cat_hotpot, cat_dessert, rest])
     db_session.flush()
+    for wl_id in [0, 5]:
+        db_session.add(CategoryWeatherLabel(category_id=cat_hotpot.id, weather_label_id=wl_id))
+    db_session.add(CategoryWeatherLabel(category_id=cat_dessert.id, weather_label_id=14))
+    db_session.flush()
 
     dish_hotpot = Dish(
         restaurant_id=rest.id,
         category_id=cat_hotpot.id,
         name="Lẩu Thái Chua Cay",
         price=150000,
-        calories=600,
+        calories=400,
         is_available=True,
     )
     dish_dessert = Dish(
@@ -100,7 +111,7 @@ def test_contextual_recommendations_uses_weather_label_from_db(client, db_sessio
         category_id=cat_dessert.id,
         name="Chè Khúc Bạch Mát Lạnh",
         price=35000,
-        calories=300,
+        calories=400,
         is_available=True,
     )
     db_session.add_all([dish_hotpot, dish_dessert])

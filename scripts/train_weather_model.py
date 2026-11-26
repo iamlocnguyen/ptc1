@@ -122,13 +122,14 @@ def load_weather_dataset(
     limit: Optional[int] = None,
 ) -> Tuple[List[List[float]], List[int]]:
     """Đọc dữ liệu từ bảng `weather` và quy đổi thành cặp (X, y) phục vụ huấn luyện."""
+    _SEASON_MAP = {1: "spring", 2: "summer", 3: "autumn", 4: "winter", 5: "all_year"}
     stmt = (
         select(
             Weather.temperature,
             Weather.humidity,
             Weather.precipitation,
             Weather.condition,
-            Weather.season,
+            Weather.season_id,
             Weather.hour,
             Weather.weather_code,
             Weather.label,
@@ -153,7 +154,7 @@ def load_weather_dataset(
             humidity=row.humidity,
             precipitation=row.precipitation,
             condition=row.condition,
-            season=row.season,
+            season=_SEASON_MAP.get(row.season_id),
             hour=row.hour,
             weather_code=row.weather_code,
         )

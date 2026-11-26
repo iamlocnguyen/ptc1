@@ -141,13 +141,15 @@ def test_current_weather_includes_recommended_categories(client: TestClient, db_
     assert data1["matched_weather"] is not None
     matched_id = data1["matched_weather"]["id"]
 
-    # 3. Gán nhãn thời tiết đang khớp trực tiếp vào `cat.weather_labels`
+    # 3. Gán nhãn thời tiết đang khớp vào `category_weather_labels` (chuẩn 3NF)
+    from server.app.models.weather_label import CategoryWeatherLabel
+
     matched_row = db_session.query(Weather).filter(Weather.id == matched_id).first()
     assert matched_row is not None
     if matched_row.label is None:
         matched_row.label = 10
         db_session.commit()
-    cat.weather_labels = [matched_row.label]
+    db_session.add(CategoryWeatherLabel(category_id=cat.id, weather_label_id=matched_row.label))
     db_session.commit()
 
     # 4. Gọi lại API thời tiết và kiểm tra danh mục được đề xuất

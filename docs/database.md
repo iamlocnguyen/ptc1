@@ -37,7 +37,6 @@ erDiagram
         int birth_year "Năm sinh (1920-2026, Nullable)"
         string activity_level "Mức vận động: sedentary, light, moderate, active (Nullable)"
         string target_goal "Mục tiêu: maintain, lose_weight, gain_muscle, eat_healthy (Nullable)"
-        string favorite_category_ids "Mảng ID danh mục yêu thích ARRAY(Integer)"
         string dietary_preferences "Mảng chế độ ăn ARRAY(Text)"
         string spicy_tolerance "Khẩu vị cay: none, mild, medium, hot (Nullable)"
         string allergies "Mảng dị ứng thực phẩm ARRAY(Text)"
@@ -92,9 +91,24 @@ erDiagram
         string name UK "Tên nhóm danh mục (Unique toàn hệ thống, lower index)"
         string description "Mô tả danh mục (Nullable)"
         int display_order "Thứ tự sắp xếp hiển thị (Default: 0)"
-        string weather_labels "Mảng mã nhãn thời tiết số nguyên ARRAY(Integer) 0..14 (GIN Index)"
         boolean is_active "Trạng thái hiển thị (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
+    }
+
+    WEATHER_LABELS {
+        int id PK "Khóa chính cố định 15 nhãn (0..14)"
+        string code UK "Mã nhãn (heavy_rain_storm .. extreme_heat)"
+        string name "Tên hiển thị nhãn thời tiết"
+        string description "Mô tả chi tiết nhãn (Nullable)"
+        boolean is_active "Trạng thái kích hoạt (Default: true)"
+        timestamp created_at "Thời điểm tạo (UTC)"
+    }
+
+    CATEGORY_WEATHER_LABELS {
+        int id PK "Khóa chính tự tăng"
+        int category_id FK "Khóa ngoại trỏ về CATEGORIES(id) ON DELETE CASCADE"
+        int weather_label_id FK "Khóa ngoại trỏ về WEATHER_LABELS(id) ON DELETE CASCADE"
+        timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
 
     MEAL_TYPES {
@@ -135,8 +149,7 @@ erDiagram
         int weather_code "Mã phân loại thời tiết số WMO (Nullable)"
         string condition "Điều kiện khí hậu (Nullable)"
         string icon "Tên icon thời tiết (Nullable)"
-        string season "Mùa trong năm (spring, summer, autumn, winter) (Index, Nullable)"
-        int label "Mã nhãn ngữ cảnh thời tiết tổng hợp (0..14) (Nullable, Index)"
+        int label FK "Khóa ngoại trỏ về WEATHER_LABELS(id) ON DELETE SET NULL (0..14, Nullable, Index)"
         int sort_order "Thứ tự sắp xếp (Default: 0)"
         boolean is_active "Trạng thái kích hoạt (Default: true)"
         timestamp created_at "Thời điểm tạo (UTC)"
@@ -151,18 +164,20 @@ erDiagram
         int calories "Lượng calo món ăn kcal (Nullable, Check >= 0)"
         string description "Mô tả món ăn (Nullable)"
         string image_url "Đường dẫn ảnh món (Nullable)"
-        string category "Tên nhóm món dự phòng (Nullable)"
         int spicy_level "Độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay"
         string tags "Mảng nhãn đặc tính món ăn ARRAY(Text) (CARS)"
         string dietary_tags "Mảng chế độ ăn ARRAY(Text): vegetarian, vegan..."
-        string meal_types "Mảng loại bữa ăn ARRAY(Text): breakfast, lunch..."
         string allergens "Mảng dị ứng ARRAY(Text): peanut, seafood..."
-        string ingredients "Mảng nguyên liệu món ăn ARRAY(Text)"
-        string main_ingredients "Mảng nguyên liệu chính ARRAY(Text)"
-        string sub_ingredients "Mảng nguyên liệu phụ ARRAY(Text)"
         boolean is_available "Trạng thái còn món (Default: true)"
         boolean best_seller "Món bán chạy chủ lực của quán (Default: false)"
         timestamp created_at "Thời điểm tạo món (UTC)"
+    }
+
+    DISH_MEAL_TYPES {
+        int id PK "Khóa chính tự tăng"
+        int dish_id FK "Khóa ngoại trỏ về DISHES(id) ON DELETE CASCADE"
+        int meal_type_id FK "Khóa ngoại trỏ về MEAL_TYPES(id) ON DELETE CASCADE"
+        timestamp created_at "Thời điểm tạo liên kết (UTC)"
     }
 
     INGREDIENT_GROUPS {
@@ -272,7 +287,7 @@ erDiagram
         string weather_condition "Điều kiện thời tiết áp dụng"
         float min_temp "Nhiệt độ tối thiểu (độ C)"
         float max_temp "Nhiệt độ tối đa (độ C)"
-        string meal_period "Buổi ăn trong ngày"
+        int meal_type_id FK "Khóa ngoại trỏ về MEAL_TYPES(id) ON DELETE SET NULL (Nullable, Index)"
         string suggested_tags "Mảng từ khóa tags gợi ý ARRAY(Text)"
         string suggested_categories "Danh mục món gợi ý (Nullable)"
         string user_intent "Ý định người dùng tương ứng (Nullable)"
@@ -305,10 +320,12 @@ erDiagram
     USERS |o--o{ RESTAURANT_REPORTS : "submits (1-N, set null)"
     ADMINS |o--o{ RESTAURANT_REPORTS : "resolves (1-N, set null)"
     RESTAURANTS ||--o{ PRECOMPUTED_HUB_RESTAURANTS : "located near hub (1-N, cascade delete)"
-    CATEGORIES }o..o{ WEATHER : "weather_labels ARRAY(0..14) <-> label (logical)"
-    USERS }o..o{ CATEGORIES : "favorite_category_ids ARRAY (logical)"
-    MEAL_TYPES }o..o{ DISHES : "meal_types ARRAY (logical)"
-    MEAL_TYPES |o..o{ CONTEXT_RULES : "meal_period (logical)"
+    WEATHER_LABELS |o--o{ WEATHER : "classifies (1-N, set null)"
+    WEATHER_LABELS ||--o{ CATEGORY_WEATHER_LABELS : "linked to (1-N, cascade delete)"
+    CATEGORIES ||--o{ CATEGORY_WEATHER_LABELS : "suitable for (1-N, cascade delete)"
+    DISHES ||--o{ DISH_MEAL_TYPES : "served at (1-N, cascade delete)"
+    MEAL_TYPES ||--o{ DISH_MEAL_TYPES : "includes (1-N, cascade delete)"
+    MEAL_TYPES |o--o{ CONTEXT_RULES : "applies to (1-N, set null)"
 ```
 </details>
 
@@ -333,7 +350,6 @@ Model ORM: `server/app/models/user.py` kế thừa `AccountMixin`. Bảng tích 
 | `birth_year` | `INTEGER` | `NULLABLE`, `1920 - 2026` | Năm sinh |
 | `activity_level` | `VARCHAR(30)` | `NULLABLE`, `sedentary / light / moderate / active` | Mức độ vận động thể chất |
 | `target_goal` | `VARCHAR(50)` | `NULLABLE`, `maintain / lose_weight / gain_muscle / eat_healthy` | Mục tiêu dinh dưỡng |
-| `favorite_category_ids` | `INTEGER[]` | `NOT NULL`, Default: `'{}'::integer[]` | Mảng ID danh mục món ăn yêu thích |
 | `dietary_preferences` | `TEXT[]` | `NOT NULL`, Default: `'{}'::text[]` | Mảng chế độ ăn (eat clean, low-carb, keto, ăn chay...) |
 | `spicy_tolerance` | `VARCHAR(20)` | `NULLABLE`, `none / mild / medium / hot` | Khẩu vị ăn cay |
 | `allergies` | `TEXT[]` | `NOT NULL`, Default: `'{}'::text[]` | Mảng thành phần dị ứng thực phẩm |
@@ -407,7 +423,6 @@ Quan hệ: Danh mục toàn cục dùng chung hệ thống (Master Catalog). Mó
 | `name` | `VARCHAR(100)` | `NOT NULL`, `UNIQUE(lower(name))` | Tên nhóm danh mục toàn hệ thống (vd: "Cơm đĩa", "Khai vị", "Đồ uống") |
 | `description` | `VARCHAR(500)` | `NULLABLE`, Default: `NULL` | Mô tả nhóm món |
 | `display_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự hiển thị menu |
-| `weather_labels` | `INTEGER[]` | `NOT NULL`, Default: `'{}'::integer[]`, `GIN INDEX` | Mảng mã nhãn thời tiết số nguyên `0..14` |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái hiển thị danh mục |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo danh mục (UTC) |
 
@@ -427,15 +442,10 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 | `calories` | `INTEGER` | `NULLABLE`, Default: `NULL`, `CHECK (calories IS NULL OR calories >= 0)` | Lượng năng lượng calo của món ăn (Kcal) |
 | `description` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Giới thiệu, nguyên liệu, hương vị món ăn |
 | `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Đường dẫn ảnh minh họa món ăn |
-| `category` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL`, `INDEX` | Tên nhóm món dạng chuỗi (dự phòng tương thích ngược) |
 | `spicy_level` | `SMALLINT` / `INTEGER` | `NOT NULL`, Default: `0`, `CHECK (spicy_level BETWEEN 0 AND 3)` | Mức độ cay: 0-không cay, 1-nhẹ, 2-vừa, 3-rất cay |
 | `tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'` | Mảng nhãn đặc tính món ăn (CARS context_rules) |
 | `dietary_tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng chế độ ăn (vd: `['vegetarian', 'vegan', 'halal', 'keto']`) |
-| `meal_types` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng loại bữa ăn (vd: `['breakfast', 'lunch', 'dinner', 'snack', 'all_day']`) |
 | `allergens` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng thành phần gây dị ứng thực phẩm (vd: `['peanut', 'seafood', 'dairy']`) |
-| `ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu món ăn (vd: `['Thịt bò', 'Bánh phở', 'Hành lá']`) |
-| `main_ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu chính của món |
-| `sub_ingredients` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Mảng nguyên liệu phụ của món |
 | `is_available` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái món (còn món / tạm hết món) |
 | `best_seller` | `BOOLEAN` | `NOT NULL`, Default: `FALSE` | Đánh dấu món bán chạy / chủ lực của quán (partial index `ix_dishes_restaurant_best_seller`) |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo món (UTC) |
@@ -495,8 +505,7 @@ Bảng độc lập lưu trữ 96,000 bản ghi điều kiện thời tiết ph�
 | `weather_code` | `INTEGER` | `NOT NULL`, Default: `0` | Mã số điều kiện thời tiết theo WMO |
 | `condition` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Tình trạng khí hậu (SUNNY, CLOUDY, RAIN...) |
 | `icon` | `VARCHAR(100)` | `NULLABLE`, Default: `NULL` | Tên biểu tượng thời tiết (sunny.svg...) |
-| `season` | `VARCHAR(50)` | `NULLABLE`, `INDEX` | Mùa trong năm (`spring`, `summer`, `autumn`, `winter`) |
-| `label` | `INTEGER` | `NULLABLE`, `INDEX` | Mã nhãn ngữ cảnh thời tiết tổng hợp (`0..14`) |
+| `label` | `INTEGER` | `NULLABLE`, `FK(weather_labels.id ON DELETE SET NULL)`, `INDEX` | Khóa ngoại trỏ về từ điển 15 nhãn thời tiết (`0..14`) |
 | `sort_order` | `INTEGER` | `NOT NULL`, Default: `0` | Thứ tự sắp xếp hiển thị |
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời gian tạo (UTC) |
@@ -691,7 +700,7 @@ Model ORM: `server/app/models/context_rule.py`.
 | `weather_condition` | `VARCHAR(100)` | `NOT NULL` | Điều kiện thời tiết áp dụng |
 | `min_temp` | `DOUBLE PRECISION` | `NOT NULL` | Nhiệt độ tối thiểu (°C) |
 | `max_temp` | `DOUBLE PRECISION` | `NOT NULL` | Nhiệt độ tối đa (°C) |
-| `meal_period` | `VARCHAR(100)` | `NOT NULL` | Khung giờ / Buổi ăn |
+| `meal_type_id` | `INTEGER` | `NULLABLE`, `FK(meal_types.id ON DELETE SET NULL)`, `INDEX` | Khóa ngoại trỏ về `meal_types.id` |
 | `suggested_tags` | `TEXT[]` | `NOT NULL`, Default: `'{}'::text[]`, `GIN INDEX` | Mảng từ khóa `tags` gợi ý |
 | `suggested_categories` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Nhóm danh mục gợi ý kèm theo |
 | `user_intent` | `TEXT` | `NULLABLE`, Default: `NULL` | Ý đồ & tâm lý người dùng |
@@ -708,6 +717,48 @@ Model ORM: `server/app/models/seed_meta.py`.
 | `key` | `VARCHAR(100)` | `PRIMARY KEY` | Khóa định danh tác vụ seed |
 | `version` | `INTEGER` | `NOT NULL` | Phiên bản dữ liệu seed hiện tại |
 | `applied_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm áp dụng gần nhất (UTC) |
+
+---
+
+### 3.21. Bảng `weather_labels` (Từ điển 15 Nhãn Ngữ cảnh Thời tiết `0..14`)
+Model ORM: `server/app/models/weather_label.py` (`WeatherLabel`).
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `INTEGER` | `PRIMARY KEY`, `CHECK (0..14)` | Mã nhãn cố định (`0: heavy_rain_storm` .. `14: extreme_heat`) |
+| `code` | `VARCHAR(60)` | `NOT NULL`, `UNIQUE`, `INDEX` | Mã định danh nhãn chuẩn |
+| `name` | `VARCHAR(100)` | `NOT NULL` | Tên hiển thị nhãn thời tiết |
+| `description` | `TEXT` | `NULLABLE` | Mô tả chi tiết điều kiện nhãn |
+| `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái kích hoạt |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo (UTC) |
+
+---
+
+### 3.22. Bảng `category_weather_labels` (Liên kết N-N Danh mục - Nhãn Thời tiết)
+Model ORM: `server/app/models/weather_label.py` (`CategoryWeatherLabel`).
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `category_id` | `INTEGER` | `NOT NULL`, `FK(categories.id ON DELETE CASCADE)`, `INDEX` | Danh mục món ăn |
+| `weather_label_id` | `INTEGER` | `NOT NULL`, `FK(weather_labels.id ON DELETE CASCADE)`, `INDEX` | Nhãn thời tiết (`0..14`) |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo liên kết (UTC) |
+
+- **Ràng buộc duy nhất:** `uq_category_weather_label`: `UNIQUE (category_id, weather_label_id)`.
+
+---
+
+### 3.23. Bảng `dish_meal_types` (Liên kết N-N Món ăn - Loại Bữa ăn)
+Model ORM: `server/app/models/meal_type.py` (`DishMealType`).
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `dish_id` | `INTEGER` | `NOT NULL`, `FK(dishes.id ON DELETE CASCADE)`, `INDEX` | Món ăn |
+| `meal_type_id` | `INTEGER` | `NOT NULL`, `FK(meal_types.id ON DELETE CASCADE)`, `INDEX` | Loại bữa ăn (`breakfast`, `lunch`, `dinner`, `snack`, `all_day`) |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm tạo liên kết (UTC) |
+
+- **Ràng buộc duy nhất:** `uq_dish_meal_type`: `UNIQUE (dish_id, meal_type_id)`.
 
 ---
 
@@ -766,281 +817,9 @@ Model ORM: `server/app/models/seed_meta.py`.
 
 ---
 
-## 5. Kịch bản DDL SQL thuần (PostgreSQL Pure SQL Script)
+## 5. Kịch bản DDL SQL (PostgreSQL + PostGIS — Chuẩn 3NF 23 Bảng)
 
-Bạn có thể chạy trực tiếp kịch bản SQL này trên bất kỳ công cụ quản trị PostgreSQL nào (DBeaver, pgAdmin, DataGrip, psql):
-
-```sql
--- 1. Kích hoạt phần mở rộng PostGIS
-CREATE EXTENSION IF NOT EXISTS postgis;
-
--- 2. Bảng users (Tích hợp thông tin tài khoản và hồ sơ thể chất / ẩm thực)
-CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    hashed_password VARCHAR(255) NOT NULL,
-    full_name VARCHAR(255) DEFAULT NULL,
-    height_cm DOUBLE PRECISION DEFAULT NULL,
-    weight_kg DOUBLE PRECISION DEFAULT NULL,
-    gender VARCHAR(20) DEFAULT NULL,
-    birth_year INTEGER DEFAULT NULL,
-    activity_level VARCHAR(30) DEFAULT NULL,
-    target_goal VARCHAR(50) DEFAULT NULL,
-    favorite_category_ids INTEGER[] NOT NULL DEFAULT '{}',
-    dietary_preferences TEXT[] NOT NULL DEFAULT '{}',
-    spicy_tolerance VARCHAR(20) DEFAULT NULL,
-    allergies TEXT[] NOT NULL DEFAULT '{}',
-    budget_range VARCHAR(20) DEFAULT NULL,
-    is_onboarded BOOLEAN NOT NULL DEFAULT FALSE,
-    onboarded_at TIMESTAMPTZ DEFAULT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_users_height CHECK (height_cm IS NULL OR (height_cm >= 50 AND height_cm <= 260)),
-    CONSTRAINT ck_users_weight CHECK (weight_kg IS NULL OR (weight_kg >= 10 AND weight_kg <= 500))
-);
-CREATE INDEX IF NOT EXISTS ix_users_id ON users (id);
-CREATE INDEX IF NOT EXISTS ix_users_email ON users (email);
-
--- 3. Bảng admins
-CREATE TABLE IF NOT EXISTS admins (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    hashed_password VARCHAR(255) NOT NULL,
-    full_name VARCHAR(255) DEFAULT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    role_level INTEGER NOT NULL DEFAULT 1
-);
-CREATE INDEX IF NOT EXISTS ix_admins_id ON admins (id);
-CREATE INDEX IF NOT EXISTS ix_admins_email ON admins (email);
-
--- 4. Bảng restaurants
-CREATE TABLE IF NOT EXISTS restaurants (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    address VARCHAR(500) NOT NULL,
-    latitude DOUBLE PRECISION NOT NULL,
-    longitude DOUBLE PRECISION NOT NULL,
-    phone VARCHAR(50) DEFAULT NULL,
-    description VARCHAR(1000) DEFAULT NULL,
-    open_time TIME DEFAULT NULL,
-    close_time TIME DEFAULT NULL,
-    rating DOUBLE PRECISION DEFAULT NULL,
-    admin_rating DOUBLE PRECISION DEFAULT NULL,
-    maps_url TEXT DEFAULT NULL,
-    coords_source VARCHAR(50) DEFAULT NULL,
-    reviews_count INTEGER NOT NULL DEFAULT 0,
-    is_open BOOLEAN DEFAULT NULL,
-    open_status VARCHAR(100) DEFAULT NULL,
-    open_status_raw TEXT DEFAULT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    location GEOGRAPHY(POINT, 4326) GENERATED ALWAYS AS (
-        ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
-    ) STORED,
-    CONSTRAINT ck_restaurant_latitude CHECK (latitude >= -90.0 AND latitude <= 90.0),
-    CONSTRAINT ck_restaurant_longitude CHECK (longitude >= -180.0 AND longitude <= 180.0),
-    CONSTRAINT ck_restaurant_rating CHECK (rating IS NULL OR (rating >= 0.0 AND rating <= 5.0)),
-    CONSTRAINT ck_restaurant_admin_rating CHECK (admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0)),
-    CONSTRAINT ck_restaurant_reviews_count CHECK (reviews_count >= 0)
-);
-
-CREATE INDEX IF NOT EXISTS ix_restaurants_lat_lon ON restaurants (latitude, longitude);
-CREATE INDEX IF NOT EXISTS idx_restaurants_location ON restaurants USING GIST (location);
-
--- 5. Bảng categories (Nhóm danh mục món ăn thuộc quán - Quan hệ 1-N)
-CREATE TABLE IF NOT EXISTS categories (
-    id SERIAL PRIMARY KEY,
-    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
-    name VARCHAR(100) NOT NULL,
-    description VARCHAR(500) DEFAULT NULL,
-    display_order INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_restaurant_category_name UNIQUE (restaurant_id, name)
-);
-
-CREATE INDEX IF NOT EXISTS ix_categories_restaurant_id ON categories (restaurant_id);
-
--- 6. Bảng meal_types (Loại bữa ăn)
-CREATE TABLE IF NOT EXISTS meal_types (
-    id SERIAL PRIMARY KEY,
-    code VARCHAR(30) NOT NULL UNIQUE,
-    name VARCHAR(100) NOT NULL,
-    description VARCHAR(500) DEFAULT NULL,
-    start_time TIME DEFAULT NULL,
-    end_time TIME DEFAULT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS ix_meal_types_code ON meal_types (code);
-
--- 6b. Bảng seasons (4 Mùa chuẩn hóa)
-CREATE TABLE IF NOT EXISTS seasons (
-    id INTEGER PRIMARY KEY,
-    code VARCHAR(20) NOT NULL UNIQUE,
-    name VARCHAR(50) NOT NULL,
-    description VARCHAR(255) DEFAULT NULL,
-    start_date VARCHAR(5) DEFAULT NULL,
-    end_date VARCHAR(5) DEFAULT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_seasons_id CHECK (id >= 1 AND id <= 4)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_seasons_code ON seasons (code);
-
--- 7. Bảng weather (Trạng thái thời tiết mở rộng 96,000 mẫu quan trắc phẳng, không date)
-CREATE TABLE IF NOT EXISTS weather (
-    id SERIAL PRIMARY KEY,
-    season_id INTEGER REFERENCES seasons(id) ON DELETE SET NULL,
-    code VARCHAR(60) NOT NULL UNIQUE,
-    pattern_code VARCHAR(50) DEFAULT NULL,
-    hour INTEGER DEFAULT NULL,
-    name VARCHAR(255) NOT NULL,
-    description TEXT DEFAULT NULL,
-    temperature DOUBLE PRECISION DEFAULT NULL,
-    humidity DOUBLE PRECISION DEFAULT NULL,
-    precipitation DOUBLE PRECISION DEFAULT 0.0,
-    weather_code INTEGER DEFAULT 0,
-    condition VARCHAR(100) DEFAULT NULL,
-    icon VARCHAR(100) DEFAULT NULL,
-    season VARCHAR(50) DEFAULT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_weather_temperature_valid CHECK (temperature IS NULL OR (temperature >= -50.0 AND temperature <= 60.0)),
-    CONSTRAINT ck_weather_humidity_valid CHECK (humidity IS NULL OR (humidity >= 0.0 AND humidity <= 100.0)),
-    CONSTRAINT ck_weather_hour_valid CHECK (hour IS NULL OR (hour >= 0 AND hour <= 23))
-);
-CREATE INDEX IF NOT EXISTS ix_weather_code ON weather (code);
-CREATE INDEX IF NOT EXISTS ix_weather_season_id ON weather (season_id);
-CREATE INDEX IF NOT EXISTS ix_weather_pattern_code ON weather (pattern_code);
-CREATE INDEX IF NOT EXISTS ix_weather_hour ON weather (hour);
-CREATE INDEX IF NOT EXISTS ix_weather_pattern_hour ON weather (pattern_code, hour);
-CREATE INDEX IF NOT EXISTS ix_weather_season_temp ON weather (season, temperature);
-
--- 8. Bảng dishes (Món ăn thuộc quán ăn - Quan hệ 1-N)
-CREATE TABLE IF NOT EXISTS dishes (
-    id SERIAL PRIMARY KEY,
-    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
-    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-    meal_type_id INTEGER REFERENCES meal_types(id) ON DELETE SET NULL,
-    name VARCHAR(255) NOT NULL,
-    price DOUBLE PRECISION NOT NULL,
-    description VARCHAR(1000) DEFAULT NULL,
-    image_url VARCHAR(1000) DEFAULT NULL,
-    category VARCHAR(100) DEFAULT NULL,
-    meal_type VARCHAR(20) NOT NULL DEFAULT 'all_day',
-    ingredients TEXT[] NOT NULL DEFAULT '{}',
-    is_available BOOLEAN NOT NULL DEFAULT TRUE,
-    best_seller BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_dish_price CHECK (price >= 0),
-    CONSTRAINT ck_dishes_meal_type CHECK (meal_type IN ('breakfast', 'lunch', 'dinner', 'snack', 'all_day'))
-);
-
-CREATE INDEX IF NOT EXISTS ix_dishes_restaurant_id ON dishes (restaurant_id);
-CREATE INDEX IF NOT EXISTS ix_dishes_category_id ON dishes (category_id);
-CREATE INDEX IF NOT EXISTS ix_dishes_meal_type_id ON dishes (meal_type_id);
-CREATE INDEX IF NOT EXISTS ix_dishes_restaurant_category ON dishes (restaurant_id, category);
-CREATE INDEX IF NOT EXISTS ix_dishes_ingredients_gin ON dishes USING GIN (ingredients);
-
--- 9. Bảng favourite_dishes (Món ăn yêu thích của User - Pure Junction Table)
-CREATE TABLE IF NOT EXISTS favourite_dishes (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    dish_id INTEGER NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_user_favourite_dish UNIQUE (user_id, dish_id)
-);
-
-CREATE INDEX IF NOT EXISTS ix_favourite_dishes_user_id ON favourite_dishes (user_id);
-CREATE INDEX IF NOT EXISTS ix_favourite_dishes_dish_id ON favourite_dishes (dish_id);
-
--- 11. Bảng opinion (Ý kiến, điểm quan tâm & tùy chọn danh mục của người dùng)
-CREATE TABLE IF NOT EXISTS opinion (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-    hide BOOLEAN NOT NULL DEFAULT FALSE,
-    score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_opinion_user_cat UNIQUE (user_id, category_id)
-);
-
-CREATE INDEX IF NOT EXISTS ix_opinion_user_id ON opinion (user_id);
-CREATE INDEX IF NOT EXISTS ix_opinion_category_id ON opinion (category_id);
-CREATE INDEX IF NOT EXISTS ix_opinion_user_hide ON opinion (user_id, hide);
-
--- 12. Bảng weather_categories (Liên kết Nhiều-Nhiều Thời tiết - Danh mục món ăn)
-CREATE TABLE IF NOT EXISTS weather_categories (
-    id SERIAL PRIMARY KEY,
-    weather_id INTEGER NOT NULL REFERENCES weather(id) ON DELETE CASCADE,
-    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_weather_category UNIQUE (weather_id, category_id)
-);
-
-CREATE INDEX IF NOT EXISTS ix_weather_categories_weather_id ON weather_categories (weather_id);
-CREATE INDEX IF NOT EXISTS ix_weather_categories_category_id ON weather_categories (category_id);
--- 13. Bảng ingredients (Danh mục nguyên liệu toàn cục)
-CREATE TABLE IF NOT EXISTS ingredients (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE,
-    description TEXT DEFAULT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_ingredients_name ON ingredients (name);
-
--- 14. Bảng dish_ingredients (Liên kết Nhiều-Nhiều Món ăn - Nguyên liệu)
-CREATE TABLE IF NOT EXISTS dish_ingredients (
-    id SERIAL PRIMARY KEY,
-    dish_id INTEGER NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
-    ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_dish_ingredient UNIQUE (dish_id, ingredient_id)
-);
-CREATE INDEX IF NOT EXISTS ix_dish_ingredients_dish_id ON dish_ingredients (dish_id);
-CREATE INDEX IF NOT EXISTS ix_dish_ingredients_ingredient_id ON dish_ingredients (ingredient_id);
--- 11. Bảng ingredient_groups (Nhóm nguyên liệu chuẩn F&B)
-CREATE TABLE IF NOT EXISTS ingredient_groups (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE,
-    description TEXT DEFAULT NULL,
-    display_order INTEGER NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS ix_ingredient_groups_display_order ON ingredient_groups (display_order);
-
--- 12. Bảng ingredients (Nguyên liệu thực phẩm toàn cục)
-CREATE TABLE IF NOT EXISTS ingredients (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE,
-    description TEXT DEFAULT NULL,
-    group_id INTEGER REFERENCES ingredient_groups(id) ON DELETE SET NULL,
-    allergen_group VARCHAR(100) DEFAULT NULL,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS ix_ingredients_group_id ON ingredients (group_id);
-CREATE INDEX IF NOT EXISTS ix_ingredients_allergen_group ON ingredients (allergen_group);
-
--- 13. Bảng dish_ingredients (Bảng trung gian N-N giữa món ăn và nguyên liệu)
-CREATE TABLE IF NOT EXISTS dish_ingredients (
-    id SERIAL PRIMARY KEY,
-    dish_id INTEGER NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
-    ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_dish_ingredient UNIQUE (dish_id, ingredient_id)
-);
-CREATE INDEX IF NOT EXISTS ix_dish_ingredients_dish_id ON dish_ingredients (dish_id);
-CREATE INDEX IF NOT EXISTS ix_dish_ingredients_ingredient_id ON dish_ingredients (ingredient_id);
-```
+Toàn bộ lược đồ 23 bảng được khởi tạo tự động và đồng bộ idempotent qua `Base.metadata.create_all()` và `apply_3nf_migration()` tại `server/app/db/init_db.py` từ các model ORM trong `server/app/models/`. Các bảng mới bổ sung để hoàn thiện chuẩn 3NF gồm `weather_labels`, `category_weather_labels` và `dish_meal_types` (thay thế hoàn toàn các cột mảng/chuỗi trùng lặp trước đây).
 
 
 

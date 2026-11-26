@@ -321,21 +321,6 @@ class IngredientService:
         if data.is_active is not None:
             ing.is_active = data.is_active
 
-        # Nếu đổi tên, đồng bộ lại mảng text dish.ingredients của các món ăn liên kết
-        if new_name and new_name != old_name:
-            linked_dishes = db.scalars(
-                select(Dish)
-                .join(DishIngredient, DishIngredient.dish_id == Dish.id)
-                .where(DishIngredient.ingredient_id == ingredient_id)
-            ).all()
-            for dish in linked_dishes:
-                if dish.ingredients:
-                    dish.ingredients = [
-                        new_name if x.strip().lower() == old_name.lower() else x
-                        for x in dish.ingredients
-                    ]
-                    db.add(dish)
-
         db.add(ing)
         db.commit()
         db.refresh(ing)
@@ -383,19 +368,6 @@ class IngredientService:
                     f"Vui lòng gỡ nguyên liệu này khỏi các món ăn trước, hoặc xác nhận xóa bắt buộc."
                 ),
             )
-
-        if linked_dish_count > 0 and force:
-            linked_dishes = db.scalars(
-                select(Dish)
-                .join(DishIngredient, DishIngredient.dish_id == Dish.id)
-                .where(DishIngredient.ingredient_id == ingredient_id)
-            ).all()
-            for dish in linked_dishes:
-                if dish.ingredients:
-                    dish.ingredients = [
-                        x for x in dish.ingredients if x.strip().lower() != ing.name.lower()
-                    ]
-                    db.add(dish)
 
         db.execute(delete(DishIngredient).where(DishIngredient.ingredient_id == ingredient_id))
         db.delete(ing)

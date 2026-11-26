@@ -10,8 +10,9 @@ from server.app.models.ingredient_group import IngredientGroup
 from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.favourite_restaurant import FavouriteRestaurant
 from server.app.models.review import Review
-from server.app.models.meal_type import MealType
+from server.app.models.meal_type import MealType, DishMealType
 from server.app.models.weather import Weather
+from server.app.models.weather_label import WeatherLabel, CategoryWeatherLabel
 from server.app.models.season import Season
 from server.app.models.opinion import Opinion
 from server.app.models.option_user import OptionUser
@@ -35,7 +36,10 @@ __all__ = [
     "FavouriteRestaurant",
     "Review",
     "MealType",
+    "DishMealType",
     "Weather",
+    "WeatherLabel",
+    "CategoryWeatherLabel",
     "Season",
     "Opinion",
     "OptionUser",

@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from server.app.models.favourite_dish import FavouriteDish
     from server.app.models.category import Category
     from server.app.models.ingredient import DishIngredient, Ingredient
+    from server.app.models.meal_type import DishMealType, MealType
 
 
 # Model món ăn thuộc quán ăn
@@ -20,17 +21,13 @@ class Dish(Base, table=True):
         CheckConstraint("price >= 0", name="ck_dish_price"),
         CheckConstraint("spicy_level >= 0 AND spicy_level <= 3", name="ck_dishes_spicy_level"),
         CheckConstraint("calories IS NULL OR calories >= 0", name="ck_dishes_calories_non_negative"),
-        Index("ix_dishes_restaurant_category", "restaurant_id", "category"),
+        Index("ix_dishes_restaurant_category_id", "restaurant_id", "category_id"),
         Index(
             "ix_dishes_restaurant_best_seller",
             "restaurant_id",
             postgresql_where=text("best_seller = true"),
         ),
-        Index("ix_dishes_ingredients_gin", "ingredients", postgresql_using="gin"),
-        Index("ix_dishes_main_ingredients_gin", "main_ingredients", postgresql_using="gin"),
-        Index("ix_dishes_sub_ingredients_gin", "sub_ingredients", postgresql_using="gin"),
         Index("ix_dishes_dietary_tags_gin", "dietary_tags", postgresql_using="gin"),
-        Index("ix_dishes_meal_types_gin", "meal_types", postgresql_using="gin"),
         Index("ix_dishes_allergens_gin", "allergens", postgresql_using="gin"),
     )
 
@@ -47,8 +44,6 @@ class Dish(Base, table=True):
         default=None,
         sa_column=Column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True),
     )
-    # Tên danh mục dạng chuỗi text (dùng cho nhóm món tự do hoặc tương thích ngược)
-    category: Optional[str] = Field(default=None, sa_column=Column(String(100), nullable=True, index=True))
 
     spicy_level: int = Field(
         default=0,
@@ -62,23 +57,7 @@ class Dish(Base, table=True):
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
     )
-    meal_types: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
     allergens: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    ingredients: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    main_ingredients: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    sub_ingredients: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
     )
@@ -93,28 +72,49 @@ class Dish(Base, table=True):
     )
 
     # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
-    # Quán ăn (Restaurant) sở hữu món này (Quan hệ N-1)
     restaurant: Optional["Restaurant"] = Relationship(back_populates="dishes")
-
-    # Danh mục cha (Category) sở hữu món này (Quan hệ N-1, khác với cột text `category`)
     parent_category: Optional["Category"] = Relationship(back_populates="dishes")
-
-    # Danh sách bản ghi đánh dấu yêu thích của người dùng đối với món ăn này (Bảng trung gian favourite_dishes)
     favourite_users: List["FavouriteDish"] = Relationship(
         back_populates="dish",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
-
-    # Danh sách liên kết nguyên liệu (Bảng trung gian dish_ingredients)
     dish_ingredients: List["DishIngredient"] = Relationship(
         back_populates="dish",
         sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
     )
-
-    # Danh sách các nguyên liệu của món ăn (đọc qua secondary, chỉ xem)
     ingredient_items: List["Ingredient"] = Relationship(
         sa_relationship_kwargs={"secondary": "dish_ingredients", "viewonly": True},
     )
+    meal_type_links: List["DishMealType"] = Relationship(
+        back_populates="dish",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    meal_type_items: List["MealType"] = Relationship(
+        sa_relationship_kwargs={"secondary": "dish_meal_types", "viewonly": True},
+    )
+
+    @property
+    def category(self) -> Optional[str]:
+        return self.parent_category.name if self.parent_category else None
+
+    @property
+    def meal_types(self) -> List[str]:
+        codes = [mt.code for mt in (self.meal_type_items or []) if mt.code]
+        return codes if codes else ["all_day"]
+
+    @property
+    def ingredients(self) -> List[str]:
+        if self.dish_ingredients:
+            return [di.ingredient.name for di in self.dish_ingredients if di.ingredient]
+        return [i.name for i in (self.ingredient_items or [])]
+
+    @property
+    def main_ingredients(self) -> List[str]:
+        return [di.ingredient.name for di in (self.dish_ingredients or []) if di.ingredient and di.is_main]
+
+    @property
+    def sub_ingredients(self) -> List[str]:
+        return [di.ingredient.name for di in (self.dish_ingredients or []) if di.ingredient and not di.is_main]
 
     @property
     def macro_estimate(self) -> Optional[dict]:

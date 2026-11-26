@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, Integer, Index, Text, text, func, Column
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import String, Boolean, DateTime, Integer, Index, text, func, Column
 from sqlmodel import Field, Relationship
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.dish import Dish
+    from server.app.models.weather_label import CategoryWeatherLabel
 
 
 # Model danh mục thực đơn món ăn toàn cục
@@ -15,17 +15,12 @@ class Category(Base, table=True):
     __tablename__ = "categories"
     __table_args__ = (
         Index("uq_categories_name_lower", text("lower(name)"), unique=True),
-        Index("ix_categories_weather_labels_gin", "weather_labels", postgresql_using="gin"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(sa_type=String(100), nullable=False)
     description: Optional[str] = Field(default=None, sa_type=String(500), nullable=True)
     display_order: int = Field(default=0, sa_column=Column(Integer, nullable=False, default=0, server_default="0"))
-    weather_labels: List[int] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Integer), nullable=False, server_default=text("'{}'::integer[]")),
-    )
     is_active: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, default=True, server_default="true"))
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
@@ -33,9 +28,16 @@ class Category(Base, table=True):
     )
 
     # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
-    # Danh sách các món ăn thuộc danh mục này (Quan hệ 1-N: 1 Category -> Nhiều Dishes)
-    # passive_deletes=True: khi xóa danh mục, để CSDL PostgreSQL tự SET NULL category_id của món ăn, code Python không can thiệp thừa
     dishes: List["Dish"] = Relationship(
         back_populates="parent_category",
         sa_relationship_kwargs={"passive_deletes": True},
     )
+    weather_label_links: List["CategoryWeatherLabel"] = Relationship(
+        back_populates="category",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+
+    @property
+    def weather_labels(self) -> List[int]:
+        """Danh sách mã nhãn thời tiết (0..14) đọc từ bảng trung gian category_weather_labels."""
+        return sorted(link.weather_label_id for link in (self.weather_label_links or []))
