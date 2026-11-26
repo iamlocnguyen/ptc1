@@ -1258,6 +1258,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
                                       isDense: true,
                                       contentPadding: EdgeInsets.symmetric(vertical: 12),
                                     ),
@@ -1293,6 +1296,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
                                       isDense: true,
                                       contentPadding: EdgeInsets.symmetric(vertical: 12),
                                     ),
@@ -1334,6 +1340,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
                                       isDense: true,
                                       contentPadding: EdgeInsets.symmetric(vertical: 12),
                                     ),

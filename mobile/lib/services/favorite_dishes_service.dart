@@ -148,16 +148,15 @@ class FavoriteDishesService extends ChangeNotifier {
     final list = List<FavouriteDish>.from(current);
     final index = list.indexWhere((f) => f.dishId == dishId);
     if (index >= 0) {
-      final item = list[index];
       list.removeAt(index);
       _userFavoritesCache[userId] = list;
 
       if (api != null) {
-        api.removeFavourite(userId, item.id).catchError((_) {
-          return api.removeFavouriteDish(userId, dishId);
-        }).catchError((e) {
-          debugPrint('Error calling remote removeFavourite: $e');
-        });
+        try {
+          await api.removeFavouriteDish(userId, dishId);
+        } catch (e) {
+          debugPrint('Error calling remote removeFavouriteDish: $e');
+        }
       }
 
       await _saveToStorage(userId, list);
