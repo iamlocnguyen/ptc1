@@ -192,6 +192,7 @@ class RestaurantService:
                 "longitude": restaurant.longitude,
                 "phone": restaurant.phone,
                 "description": restaurant.description,
+                "image_url": restaurant.image_url,
                 "open_time": restaurant.open_time,
                 "close_time": restaurant.close_time,
                 "service_licenses": restaurant.service_licenses or [],

@@ -1014,6 +1014,51 @@ class RecommendationService:
         )
 
     @staticmethod
+    def _normalize_dish_key(name: Optional[str]) -> str:
+        """Chuẩn hóa tên món ăn để phát hiện trùng lặp qua Unicode NFC & khoảng trắng."""
+        if not name:
+            return ""
+        collapsed = " ".join(unicodedata.normalize("NFC", str(name)).split())
+        return collapsed.casefold()
+
+    @staticmethod
+    def _pick_diverse_curated(
+        candidates: List[RecommendedRestaurant],
+        limit: int,
+        used_restaurant_ids: Optional[Set[int]] = None,
+        used_dish_keys: Optional[Set[str]] = None,
+    ) -> List[RecommendedRestaurant]:
+        """Chọn tối đa `limit` quán ưu tiên khác quán & khác món với các cụm trước, tự nới nếu pool ít."""
+        if limit <= 0 or not candidates:
+            return []
+
+        seen_r: Set[int] = set(used_restaurant_ids or ())
+        seen_d: Set[str] = set(used_dish_keys or ())
+        chosen_indices: List[int] = []
+        chosen_set: Set[int] = set()
+
+        for need_unique_r, need_unique_d in ((True, True), (False, True), (False, False)):
+            if len(chosen_indices) >= limit:
+                break
+            for idx, item in enumerate(candidates):
+                if len(chosen_indices) >= limit:
+                    break
+                if idx in chosen_set:
+                    continue
+                dish_key = RecommendationService._normalize_dish_key(item.recommendation.featured_dish.name)
+                if need_unique_r and item.id in seen_r:
+                    continue
+                if need_unique_d and dish_key and dish_key in seen_d:
+                    continue
+                chosen_set.add(idx)
+                chosen_indices.append(idx)
+                seen_r.add(item.id)
+                if dish_key:
+                    seen_d.add(dish_key)
+
+        return [candidates[i] for i in chosen_indices]
+
+    @staticmethod
     def get_lucky_pick(
         db: Session,
         lat: float,
@@ -1025,6 +1070,7 @@ class RecommendationService:
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
         seed: Optional[int] = None,
+        exclude_restaurant_id: Optional[int] = None,
     ) -> LuckyPickResponse:
         rec = RecommendationService.get_contextual_recommendations(
             db=db,
@@ -1049,6 +1095,11 @@ class RecommendationService:
                 restaurant=None,
                 quote="Hiện chưa tìm thấy quán phù hợp quanh đây, thử tăng bán kính nhé!",
             )
+
+        if exclude_restaurant_id is not None and len(pool) >= 2:
+            filtered_pool = [r for r in pool if r.id != exclude_restaurant_id]
+            if filtered_pool:
+                pool = filtered_pool
 
         rng = random.Random(seed) if seed is not None else random.Random()
         chosen = rng.choice(pool)
@@ -1098,18 +1149,38 @@ class RecommendationService:
         all_candidates.extend(rec.recommended_restaurants)
 
         # 1. Top 3 AI Chốt Đơn Cấp Tốc
-        top3_picks = all_candidates[:3]
+        top3_picks = RecommendationService._pick_diverse_curated(all_candidates, 3)
+        used_r: Set[int] = {r.id for r in top3_picks}
+        used_d: Set[str] = {
+            RecommendationService._normalize_dish_key(r.recommendation.featured_dish.name)
+            for r in top3_picks
+        }
+        used_d.discard("")
 
-        # 2. Chuẩn Thể Trạng & Calo
+        # 2. Chuẩn Thể Trạng & Calo (ưu tiên tách quán/món với Top 3 khi pool đủ)
         nutrition_candidates = [
             r for r in all_candidates
             if r.recommendation.featured_dish.calories is not None
         ]
         nutrition_candidates.sort(
-            key=lambda r: r.recommendation.score,
+            key=lambda r: (r.recommendation.score, -r.id),
             reverse=True,
         )
-        nutrition_picks = nutrition_candidates[:5] if nutrition_candidates else all_candidates[:4]
+        nutrition_pool = nutrition_candidates if nutrition_candidates else all_candidates
+        nutrition_limit = 5 if nutrition_candidates else 4
+        nutrition_picks = RecommendationService._pick_diverse_curated(
+            nutrition_pool,
+            nutrition_limit,
+            used_restaurant_ids=used_r,
+            used_dish_keys=used_d,
+        )
+        used_r.update(r.id for r in nutrition_picks)
+        used_d.update(
+            k for k in (
+                RecommendationService._normalize_dish_key(r.recommendation.featured_dish.name)
+                for r in nutrition_picks
+            ) if k
+        )
 
         # 3. Thẩm Định Viên Khuyên Thử
         critic_candidates = [
@@ -1126,7 +1197,21 @@ class RecommendationService:
             ),
             reverse=True,
         )
-        critic_picks = critic_candidates[:5] if critic_candidates else all_candidates[:4]
+        critic_pool = critic_candidates if critic_candidates else all_candidates
+        critic_limit = 5 if critic_candidates else 4
+        critic_picks = RecommendationService._pick_diverse_curated(
+            critic_pool,
+            critic_limit,
+            used_restaurant_ids=used_r,
+            used_dish_keys=used_d,
+        )
+        used_r.update(r.id for r in critic_picks)
+        used_d.update(
+            k for k in (
+                RecommendationService._normalize_dish_key(r.recommendation.featured_dish.name)
+                for r in critic_picks
+            ) if k
+        )
 
         # 4. Bữa Ăn Tiết Kiệm (< 35k - 50k)
         budget_candidates = [
@@ -1139,7 +1224,14 @@ class RecommendationService:
                 r.distance_km,
             )
         )
-        budget_picks = budget_candidates[:5] if budget_candidates else all_candidates[:4]
+        budget_pool = budget_candidates if budget_candidates else all_candidates
+        budget_limit = 5 if budget_candidates else 4
+        budget_picks = RecommendationService._pick_diverse_curated(
+            budget_pool,
+            budget_limit,
+            used_restaurant_ids=used_r,
+            used_dish_keys=used_d,
+        )
 
         return CuratedHubResponse(
             context=rec.context,

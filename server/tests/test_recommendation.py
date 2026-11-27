@@ -294,4 +294,79 @@ def test_context_rules_weather_matching_and_seed(db_session):
     assert "bổ dưỡng" not in summer_morning_tags
 
 
+def test_curated_hub_diversity_and_lucky_pick_exclude_s1_s2_s6(client):
+    """Kiểm tra /curated-hub không lặp quán giữa Top 3 và Chuẩn thể trạng & /lucky-pick exclude_restaurant_id."""
+    res = client.get("/api/v1/recommendations/curated-hub?lat=21.0062&lon=105.9325&temp=25.0&seed=42")
+    assert res.status_code == 200
+    data = res.json()
+    top3_ids = {r["id"] for r in data["top3_quick_picks"]}
+    nut_ids = {r["id"] for r in data["nutrition_picks"]}
+    assert len(top3_ids) == len(data["top3_quick_picks"])
+    assert len(nut_ids) == len(data["nutrition_picks"])
+    # Khi pool ứng viên đủ đa dạng, Top 3 và Chuẩn thể trạng không lặp lại cùng quán
+    assert top3_ids.isdisjoint(nut_ids)
+
+    # /lucky-pick với exclude_restaurant_id trả quán khác khi pool >= 2
+    first_pick = client.get("/api/v1/recommendations/lucky-pick?lat=21.0062&lon=105.9325&temp=25.0&seed=7")
+    assert first_pick.status_code == 200
+    first_rest = first_pick.json().get("restaurant")
+    if first_rest is not None:
+        first_id = first_rest["id"]
+        second_pick = client.get(
+            f"/api/v1/recommendations/lucky-pick?lat=21.0062&lon=105.9325&temp=25.0&seed=7&exclude_restaurant_id={first_id}"
+        )
+        assert second_pick.status_code == 200
+        second_rest = second_pick.json().get("restaurant")
+        if second_rest is not None:
+            assert second_rest["id"] != first_id
+
+    # S2: exclude_restaurant_id=0 hoặc âm phải bị 422 validation
+    bad_exc = client.get("/api/v1/recommendations/lucky-pick?lat=21.0062&lon=105.9325&exclude_restaurant_id=0")
+    assert bad_exc.status_code == 422
+
+
+def test_pick_diverse_curated_edge_pools_s1_s2():
+    """Kiểm tra _pick_diverse_curated khi pool rỗng, 1 phần tử, hoặc trùng tên món Unicode."""
+    from server.app.services.recommendation_service import RecommendationService
+    from server.app.schemas.recommendation import FeaturedDishInfo, RecommendationDetail, RecommendedRestaurant
+
+    def _make_item(rid: int, dish_name: str, score: float) -> RecommendedRestaurant:
+        return RecommendedRestaurant(
+            id=rid,
+            name=f"Quán {rid}",
+            address="Gia Lâm",
+            latitude=21.0,
+            longitude=105.9,
+            is_sponsor=True,
+            distance_km=0.5,
+            distance_display="500m",
+            recommendation=RecommendationDetail(
+                score=score,
+                featured_dish=FeaturedDishInfo(
+                    id=rid * 10,
+                    name=dish_name,
+                    price=45000.0,
+                    calories=450,
+                    category_id=2,
+                ),
+                badges=[],
+                explanation="",
+            ),
+        )
+
+    assert RecommendationService._pick_diverse_curated([], 5) == []
+    one = [_make_item(1, "Phở bò", 90.0)]
+    picked_one = RecommendationService._pick_diverse_curated(one, 3, used_restaurant_ids={1}, used_dish_keys={"phở bò"})
+    assert [x.id for x in picked_one] == [1]
+
+    pool = [
+        _make_item(1, "Cơm sườn", 95.0),
+        _make_item(2, "Cơm   Sườn", 92.0),  # trùng tên món sau chuẩn hóa
+        _make_item(3, "Bún chả", 88.0),
+        _make_item(4, "Sushi cá hồi", 85.0),
+    ]
+    picked = RecommendationService._pick_diverse_curated(pool, 2, used_restaurant_ids={1}, used_dish_keys={"cơm sườn"})
+    assert [x.id for x in picked] == [3, 4]
+
+
 

@@ -102,6 +102,7 @@ def get_lucky_pick(
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
     condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên"),
+    exclude_restaurant_id: Optional[int] = Query(None, gt=0, description="ID quán vừa bốc để tránh lặp khi lắc lại"),
     db: Session = Depends(get_db),
 ) -> LuckyPickResponse:
     return RecommendationService.get_lucky_pick(
@@ -115,6 +116,7 @@ def get_lucky_pick(
         precipitation=precipitation,
         condition=condition,
         seed=seed,
+        exclude_restaurant_id=exclude_restaurant_id,
     )
 
 

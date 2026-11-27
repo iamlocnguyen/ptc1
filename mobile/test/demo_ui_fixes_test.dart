@@ -147,7 +147,7 @@ void main() {
     AppLanguage.instance.setLocale(const Locale('vi'));
   });
 
-  test('HomeScreen.pickPriorityContextBadge ưu tiên Hợp thời tiết trước Hợp bữa tối (S1/S2/S11)', () {
+  test('HomeScreen.pickPriorityContextBadge ưu tiên Hợp thời tiết -> Hợp mùa -> Hợp gu -> Hợp bữa (S1/S2/S11)', () {
     expect(
       HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp thời tiết']),
       'Hợp thời tiết',
@@ -155,6 +155,14 @@ void main() {
     expect(
       HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp mùa Thu']),
       'Hợp mùa Thu',
+    );
+    expect(
+      HomeScreen.pickPriorityContextBadge(['Hợp Bữa trưa', 'Hợp gu']),
+      'Hợp gu',
+    );
+    expect(
+      HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp gu', 'Hợp thời tiết']),
+      'Hợp thời tiết',
     );
     expect(
       HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối']),

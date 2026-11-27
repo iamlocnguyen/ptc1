@@ -31,13 +31,17 @@ from scripts.build_showcase_video import (  # noqa: E402
     validate_keyframes,
 )
 from scripts.capture_demo_clips import (  # noqa: E402
+    DEFAULT_DEMO_DB_NAME,
     VALID_SCENE_KEYS,
+    clone_demo_db,
+    drop_demo_db,
     filter_demo_api_payload,
     is_demo_safe_restaurant,
     is_lucky_pick_safe,
     resample_frames_to_cfr,
     validate_capture_inputs,
     validate_capture_manifest,
+    validate_demo_db_target,
     validate_scene_keys,
 )
 
@@ -49,7 +53,7 @@ def _create_dummy_keyframes(folder: Path) -> None:
 
 
 def _create_dummy_captures(folder: Path, scene_keys: tuple[str, ...] = (
-    "scene_1_account",
+    "scene_1_onboarding",
     "scene_2_home",
     "scene_3_explore",
     "scene_4_detail",
@@ -167,10 +171,10 @@ def test_validate_capture_inputs_and_manifest_s1_s2(tmp_path: Path) -> None:
 
     cap_dir = tmp_path / "captures"
     with pytest.raises(FileNotFoundError):
-        validate_capture_manifest(cap_dir, ("scene_1_account",))
+        validate_capture_manifest(cap_dir, ("scene_1_onboarding",))
 
     _create_dummy_captures(cap_dir)
-    manifest = validate_capture_manifest(cap_dir, ("scene_1_account", "scene_5_map"))
+    manifest = validate_capture_manifest(cap_dir, ("scene_1_onboarding", "scene_5_map"))
     assert manifest["fps"] == 30
 
     (cap_dir / "scene_5_map" / "frame_0000.jpg").write_bytes(b"")
@@ -303,7 +307,8 @@ def test_build_product_demo_html_callout_outside_phone_bezel_s11(tmp_path: Path)
     assert '"-150px"' not in html_doc
     assert 'id="fade-veil"' in html_doc
     assert len(DEMO_SCENES) == 6
-    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(50.0)
+    assert DEMO_SCENES[0].capture_key == "scene_1_onboarding"
+    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(60.0)
     # Bảo đảm không nhảy cóc trái-phải giữa các cảnh app (1..5)
     for sc in DEMO_SCENES[:-1]:
         assert sc.hud_side == "left"
@@ -475,3 +480,51 @@ def test_render_product_demo_ffmpeg_tv_bt709_color_args_s6(tmp_path: Path) -> No
     assert "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p" in captured_cmd
     assert "-color_range" in captured_cmd
     assert "tv" in captured_cmd
+
+
+def test_demo_db_isolation_guards_and_clone_s1_s5_s9() -> None:
+    """Kiểm tra guard bảo vệ DB gốc (S1/S5) và clone_demo_db giữ nguyên password & xử lý lỗi pg_dump (S9)."""
+    # Happy path
+    validate_demo_db_target("ptc1_db", DEFAULT_DEMO_DB_NAME)
+
+    # S1 / S2: tên DB rỗng hoặc chứa ký tự không hợp lệ
+    for bad_name in ("", "   ", "ptc1;drop", "123_demo", "ptc1-demo"):
+        with pytest.raises(ValueError):
+            validate_demo_db_target("ptc1_db", bad_name)
+
+    # S5: nghiêm cấm chạm vào DB gốc / DB hệ thống / trùng DB nguồn
+    for protected in ("ptc1_db", "PTC1_DB", "ptc1_test_db", "postgres", "template0", "template1", "custom_src"):
+        with pytest.raises(ValueError, match="protected database"):
+            validate_demo_db_target("custom_src", protected)
+
+    with pytest.raises(ValueError):
+        clone_demo_db("", DEFAULT_DEMO_DB_NAME)
+    with pytest.raises(ValueError):
+        drop_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_db")
+
+    # Happy path clone_demo_db với subprocess mock: password không bị che ***
+    mock_dump = MagicMock()
+    mock_dump.stdout = MagicMock()
+    mock_dump.wait.return_value = 0
+    with (
+        patch("scripts.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
+        patch("scripts.capture_demo_clips.subprocess.run") as mock_run,
+        patch("scripts.capture_demo_clips.subprocess.Popen", return_value=mock_dump),
+    ):
+        demo_url = clone_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_demo")
+        assert demo_url == "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo"
+        assert "***" not in demo_url
+        assert mock_run.call_count == 3
+
+    # S9: pg_dump trả exit code != 0 phải báo lỗi và đóng stdout
+    mock_dump_fail = MagicMock()
+    mock_dump_fail.stdout = MagicMock()
+    mock_dump_fail.wait.return_value = 2
+    with (
+        patch("scripts.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
+        patch("scripts.capture_demo_clips.subprocess.run"),
+        patch("scripts.capture_demo_clips.subprocess.Popen", return_value=mock_dump_fail),
+    ):
+        with pytest.raises(RuntimeError, match="pg_dump failed"):
+            clone_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_demo")
+    mock_dump_fail.stdout.close.assert_called_once()

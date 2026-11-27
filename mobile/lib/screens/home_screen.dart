@@ -43,11 +43,12 @@ class HomeScreen extends StatefulWidget {
     this.scrollController,
   });
 
-  /// Ưu tiên nhãn ngữ cảnh thời tiết trước mùa và bữa ăn để khớp trải nghiệm trang chủ.
+  /// Ưu tiên nhãn ngữ cảnh thời tiết -> mùa -> hợp gu -> bữa ăn để khớp trải nghiệm trang chủ.
   static String? pickPriorityContextBadge(List<String>? badges) {
     if (badges == null || badges.isEmpty) return null;
     String? weatherBadge;
     String? seasonBadge;
+    String? guBadge;
     String? otherFitBadge;
     for (final b in badges) {
       final lower = b.toLowerCase().trim();
@@ -58,11 +59,14 @@ class HomeScreen extends StatefulWidget {
       } else if (seasonBadge == null &&
           (lower.contains('hợp mùa') || lower.contains('season'))) {
         seasonBadge = b;
+      } else if (guBadge == null &&
+          (lower == 'hợp gu' || lower.contains('hợp gu'))) {
+        guBadge = b;
       } else if (otherFitBadge == null && lower.startsWith('hợp ')) {
         otherFitBadge = b;
       }
     }
-    return weatherBadge ?? seasonBadge ?? otherFitBadge;
+    return weatherBadge ?? seasonBadge ?? guBadge ?? otherFitBadge;
   }
 
   @override

@@ -262,3 +262,48 @@ def test_nearby_restaurants_hybrid_auto_fallback_when_sparse(client: TestClient)
     items_strict = res_strict.json()
     found_strict = next((r for r in items_strict if r["name"] == "Lẩu Dê Kiêu Kỵ"), None)
     assert found_strict is None
+
+
+def test_nearby_restaurants_include_image_url_happy_and_null_s1(client: TestClient):
+    """Kiểm tra /nearby trả đủ image_url (cả quán có ảnh lẫn quán NULL + nhánh fallback 5km)."""
+    sample_url = "https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r338_mi_sushi/d1226.jpg"
+    client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Sushi Trâu Quỳ",
+            "address": "91 Ngô Xuân Quảng, Gia Lâm, Hà Nội",
+            "latitude": 21.0055,
+            "longitude": 105.9365,
+            "image_url": sample_url,
+        },
+    )
+    client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Quán Không Ảnh Vùng Ven",
+            "address": "Kiêu Kỵ, Gia Lâm, Hà Nội",
+            "latitude": 20.9800,
+            "longitude": 105.9650,
+            "image_url": None,
+        },
+    )
+
+    res_near = client.get(
+        "/api/v1/restaurants/nearby",
+        params={"lat": 21.0046, "lon": 105.9387, "radius": 2.0, "auto_expand": False},
+    )
+    assert res_near.status_code == status.HTTP_200_OK
+    sushi = next((r for r in res_near.json() if r["name"] == "Sushi Trâu Quỳ"), None)
+    assert sushi is not None
+    assert sushi["image_url"] == sample_url
+
+    # Nhánh auto_expand=True khi đứng gần quán vùng ven không có ảnh (S1 null image_url)
+    res_fb = client.get(
+        "/api/v1/restaurants/nearby",
+        params={"lat": 20.9801, "lon": 105.9651, "radius": 2.0, "auto_expand": True},
+    )
+    assert res_fb.status_code == status.HTTP_200_OK
+    no_img = next((r for r in res_fb.json() if r["name"] == "Quán Không Ảnh Vùng Ven"), None)
+    assert no_img is not None
+    assert "image_url" in no_img
+    assert no_img["image_url"] is None

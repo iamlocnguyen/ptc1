@@ -212,22 +212,24 @@ SCENES: tuple[SceneSpec, ...] = (
 DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
     DemoSceneSpec(
         index=1,
-        duration_s=7.0,
-        capture_key="scene_1_account",
-        eyebrow="01 / 06 · CÁ NHÂN HÓA THỂ TRẠNG",
-        title="Hiểu rõ thể trạng & khẩu vị của bạn",
-        subtitle="Ghi nhận BMI, mục tiêu giảm cân và chế độ ăn để mọi gợi ý đều vừa vặn sức khỏe.",
-        badge="Hồ sơ dinh dưỡng thông minh",
-        chips=("Chỉ số BMI", "Mục tiêu cá nhân", "Tự lọc dị ứng"),
-        mode="account",
+        duration_s=13.0,
+        capture_key="scene_1_onboarding",
+        eyebrow="01 / 06 · CÁ NHÂN HÓA NGAY TỪ ĐẦU",
+        title="Chọn gu ăn & lọc dị ứng ngay khi vào app",
+        subtitle="Vừa đăng ký xong, chỉ vài chạm để thiết lập thể loại yêu thích, chỉ số BMI, mục tiêu và món cần tránh.",
+        badge="Thiết lập gu trong 10 giây",
+        chips=("Chọn thể loại yêu thích", "Tính BMI & mục tiêu", "Tự lọc dị ứng"),
+        mode="onboarding",
         hud_side="left",
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.4, text="BMI & mục tiêu Giảm cân", y_pct=36.0),
-            CalloutCue(start_s=3.6, end_s=6.6, text="Tự lọc món gây dị ứng", y_pct=62.0),
+            CalloutCue(start_s=0.4, end_s=3.8, text="Chọn thể loại yêu thích của bạn", y_pct=42.0),
+            CalloutCue(start_s=3.9, end_s=6.5, text="Thiết lập thể trạng & mục tiêu", y_pct=36.0),
+            CalloutCue(start_s=6.6, end_s=9.9, text="Tick dị ứng Sữa bò & ngân sách", y_pct=50.0),
+            CalloutCue(start_s=10.0, end_s=12.8, text="Hồ sơ BMI & lọc dị ứng sẵn sàng", y_pct=34.0),
         ),
         camera_path=(
             CameraPose(0.0, 340.0, 38.0, -40.0, 7.0, -16.0, 1.2, 0.90),
-            CameraPose(0.35, 368.0, 18.0, 6.0, 2.8, -11.0, 0.2, 0.94),
+            CameraPose(0.32, 368.0, 18.0, 6.0, 2.8, -11.0, 0.2, 0.94),
             CameraPose(1.0, 366.0, 16.0, 10.0, 2.2, -9.5, 0.0, 0.95),
         ),
     ),
@@ -236,15 +238,15 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         duration_s=8.5,
         capture_key="scene_2_home",
         eyebrow="02 / 06 · GỢI Ý THEO NGỮ CẢNH",
-        title="Mở app là thấy quán hợp bữa & thời tiết",
+        title="Mở app là thấy quán hợp gu & thời tiết",
         subtitle="Cập nhật thời tiết tại Gia Lâm cùng loạt quán đang mở cửa, giá từng món và nhãn phù hợp.",
-        badge="Thời tiết thực tế · Quán đang mở",
-        chips=("Thời tiết Gia Lâm", "Hợp bữa & gu ăn", "Giá từng món"),
+        badge="Thời tiết thực tế · Đúng gu",
+        chips=("Thời tiết Gia Lâm", "Nhãn Hợp gu & Thời tiết", "Giá từng món"),
         mode="home",
         hud_side="left",
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.7, text="Thời tiết thực tế tại vị trí", y_pct=19.0),
-            CalloutCue(start_s=3.9, end_s=8.0, text="Quán đang mở · Hợp bữa & gu", y_pct=45.0),
+            CalloutCue(start_s=0.5, end_s=3.6, text="Thẻ thời tiết động tại vị trí", y_pct=19.0),
+            CalloutCue(start_s=3.8, end_s=8.1, text="Quán đang mở · Chuẩn gu vừa chọn", y_pct=45.0),
         ),
         camera_path=(
             CameraPose(0.0, 366.0, 16.0, 10.0, 2.2, -9.5, 0.0, 0.95),
@@ -256,16 +258,17 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         index=3,
         duration_s=10.0,
         capture_key="scene_3_explore",
-        eyebrow="03 / 06 · KHÁM PHÁ & CHỐT MÓN 1 CHẠM",
+        eyebrow="03 / 06 · KHÁM PHÁ CALO & GACHA",
         title="Chuẩn Calo & Lắc chọn quán tức thì",
-        subtitle="Lọc món đúng mức Calo mục tiêu, bí ý tưởng chỉ cần lắc “Ăn Gì Cũng Được!” là có ngay.",
+        subtitle="Tách biệt Top yêu thích và món chuẩn thể trạng; bí ý tưởng chỉ cần lắc “Ăn Gì Cũng Được!” là xem menu ngay.",
         badge="Ăn Gì Cũng Được!",
-        chips=("Chuẩn thể trạng & Calo", "Lắc chọn 1 chạm", "Đổi quán ngay"),
+        chips=("Không lặp gợi ý", "Chuẩn thể trạng & Calo", "Lắc & mở menu ngay"),
         mode="explore",
         hud_side="left",
         callouts=(
-            CalloutCue(start_s=0.5, end_s=2.4, text="Chuẩn thể trạng & Calo", y_pct=65.0),
-            CalloutCue(start_s=2.6, end_s=9.5, text="Lắc chọn quán sạch chuẩn gu", y_pct=46.0),
+            CalloutCue(start_s=0.5, end_s=2.9, text="Top quán & Chuẩn Calo đa dạng", y_pct=58.0),
+            CalloutCue(start_s=3.1, end_s=7.7, text="Lắc chọn quán sạch chuẩn gu", y_pct=46.0),
+            CalloutCue(start_s=7.9, end_s=9.8, text="Chạm Xem menu mở chi tiết", y_pct=69.0),
         ),
         camera_path=(
             CameraPose(0.0, 366.0, 18.0, 8.0, 2.4, -10.0, 0.2, 0.94),
@@ -279,14 +282,14 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         capture_key="scene_4_detail",
         eyebrow="04 / 06 · THỰC ĐƠN & DINH DƯỠNG",
         title="Minh bạch Calo, dinh dưỡng & ATTP",
-        subtitle="Chạm từng món để xem tỷ lệ Tinh bột · Đạm · Béo, nguyên liệu tươi sạch và chứng nhận quán.",
+        subtitle="Ảnh thực tế chuẩn quán, chứng nhận ATTP/HACCP, lưu yêu thích và xem Tinh bột · Đạm · Béo từng món.",
         badge="Dinh dưỡng minh bạch",
-        chips=("Chứng nhận ATTP", "Tinh bột · Đạm · Béo", "Nguyên liệu chi tiết"),
+        chips=("Chứng nhận ATTP", "Lưu quán yêu thích", "Tinh bột · Đạm · Béo"),
         mode="detail",
         hud_side="left",
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.4, text="Chứng nhận ATTP & Thực đơn", y_pct=41.0),
-            CalloutCue(start_s=3.6, end_s=8.1, text="Tinh bột · Đạm · Béo từng món", y_pct=79.0),
+            CalloutCue(start_s=0.5, end_s=3.8, text="Ảnh chuẩn quán · ATTP & Yêu thích", y_pct=38.0),
+            CalloutCue(start_s=4.0, end_s=8.1, text="Tinh bột · Đạm · Béo & Nguyên liệu", y_pct=78.0),
         ),
         camera_path=(
             CameraPose(0.0, 366.0, 16.0, 10.0, 2.0, -9.0, 0.0, 0.95),
@@ -296,19 +299,19 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
     ),
     DemoSceneSpec(
         index=5,
-        duration_s=11.0,
+        duration_s=14.5,
         capture_key="scene_5_map",
         eyebrow="05 / 06 · BẢN ĐỒ & DẪN ĐƯỜNG TẬN NƠI",
-        title="Lọc 2 km quanh bạn, dẫn lộ trình ngay",
-        subtitle="Xem quán gần nhất theo bán kính 1–20 km, chọn Đi bộ, Xe máy hay Ô tô và chỉ đường trực tiếp.",
-        badge="Chỉ đường 1 chạm",
-        chips=("Lọc bán kính 1–20 km", "Đi bộ · Xe máy · Ô tô", "Lộ trình trực tiếp"),
+        title="Lọc 2 km quanh bạn, hiện lộ trình tức thì",
+        subtitle="Quét bán kính 1–20 km quanh bạn, chọn Đi bộ, Xe máy hay Ô tô và theo dõi lộ trình trực tiếp trên bản đồ.",
+        badge="Chỉ đường đa phương tiện",
+        chips=("Lọc bán kính 2 km", "Đi bộ · Xe máy · Ô tô", "Lộ trình trực tiếp"),
         mode="map",
         hud_side="left",
         callouts=(
-            CalloutCue(start_s=0.5, end_s=4.1, text="Lọc bán kính 2 km quanh bạn", y_pct=84.0),
-            CalloutCue(start_s=4.3, end_s=7.3, text="Chọn Mi sushi & Xe máy", y_pct=78.0),
-            CalloutCue(start_s=7.5, end_s=10.6, text="Lộ trình chỉ đường trực tiếp", y_pct=53.0),
+            CalloutCue(start_s=0.5, end_s=3.8, text="Lọc bán kính 2 km quanh bạn", y_pct=84.0),
+            CalloutCue(start_s=4.0, end_s=6.4, text="Chọn Mi sushi & Xe máy", y_pct=78.0),
+            CalloutCue(start_s=6.6, end_s=14.1, text="Tuyến đường & thời gian thực tế", y_pct=50.0),
         ),
         camera_path=(
             CameraPose(0.0, 366.0, 18.0, 10.0, 2.2, -9.5, 0.0, 0.95),
@@ -318,7 +321,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
     ),
     DemoSceneSpec(
         index=6,
-        duration_s=5.0,
+        duration_s=5.5,
         capture_key="scene_2_home",
         eyebrow="06 / 06 · PTC1",
         title="Ăn đúng vị · Hợp thời tiết · Ngay gần bạn",
@@ -863,10 +866,10 @@ def build_product_demo_html(
         idx = min(cnt - 1, max(0, preferred_idx))
         return (captures_dir / scene_key / f"frame_{idx:04d}.jpg").resolve().as_uri()
 
-    wing_left_uri = _safe_scene_frame_uri("scene_3_explore", 260) or _safe_scene_frame_uri(
+    wing_left_uri = _safe_scene_frame_uri("scene_3_explore", 225) or _safe_scene_frame_uri(
         next((k for k in manifest_scenes if "explore" in k), ""), 0
     )
-    wing_right_uri = _safe_scene_frame_uri("scene_5_map", 300) or _safe_scene_frame_uri("scene_4_map", 300)
+    wing_right_uri = _safe_scene_frame_uri("scene_5_map", 380) or _safe_scene_frame_uri("scene_4_map", 300)
 
     cursor = 0.0
     for idx, s in enumerate(scenes):
