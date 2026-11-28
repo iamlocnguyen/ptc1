@@ -833,6 +833,7 @@ class RecommendationContext {
   final String mealPeriod;
   final String mealTimeRange;
   final String weatherDesc;
+  final List<String> activeContextTags;
   final String targetCaloriesDisplay;
   final List<String> unverifiedAllergies;
   final String? guestNotice;
@@ -842,6 +843,7 @@ class RecommendationContext {
     required this.mealPeriod,
     required this.mealTimeRange,
     required this.weatherDesc,
+    this.activeContextTags = const [],
     required this.targetCaloriesDisplay,
     this.unverifiedAllergies = const [],
     this.guestNotice,
@@ -853,6 +855,7 @@ class RecommendationContext {
       mealPeriod: json['meal_period'] as String? ?? '',
       mealTimeRange: json['meal_time_range'] as String? ?? '',
       weatherDesc: json['weather_desc'] as String? ?? '',
+      activeContextTags: (json['active_context_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       targetCaloriesDisplay: json['target_calories_display'] as String? ?? '',
       unverifiedAllergies: (json['unverified_allergies'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       guestNotice: json['guest_notice'] as String?,

@@ -182,6 +182,22 @@ export interface WeatherPagedResponse {
   offset: number;
 }
 
+export interface ContextRule {
+  id: number;
+  rule_code: string;
+  rule_name: string;
+  weather_condition: string;
+  min_temp: number;
+  max_temp: number;
+  meal_type_id?: number | null;
+  meal_period: string;
+  suggested_tags: string[];
+  suggested_categories?: string | null;
+  user_intent?: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface Dish {
   id: number;
   restaurant_id: number;

@@ -10,6 +10,7 @@ from server.app.controllers import (
     map,
     restaurants,
     categories,
+    context_rules,
     dishes,
     meal_types,
     weather,
@@ -138,6 +139,12 @@ api_router.include_router(
 api_router.include_router(
     reviews.router,
     tags=["Restaurant Reviews"],
+)
+
+api_router.include_router(
+    context_rules.router,
+    prefix="/context-rules",
+    tags=["Context Rules"],
 )
 
 # [POSTMAN GUIDE]

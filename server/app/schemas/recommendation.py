@@ -10,6 +10,7 @@ class ContextInfo(BaseModel):
     weather_label: Optional[int] = Field(None, ge=0, le=14, description="Mã nhãn thời tiết số (0..14)")
     weather_label_name: Optional[str] = Field(None, description="Tên mô tả nhãn thời tiết")
     season_name: Optional[str] = Field(None, description="Mùa hiện tại theo chu kỳ 4 mùa (Xuân/Hạ/Thu/Đông)")
+    active_context_tags: List[str] = Field(default_factory=list, description="Các tag ngữ cảnh đang kích hoạt từ context_rules")
     target_calories_display: str = Field(..., description="Khoảng calo mục tiêu (VD: 550 - 750 kcal)")
     unverified_allergies: List[str] = Field(default_factory=list, description="Các dị ứng user khai báo nhưng hệ thống chưa có dữ liệu kiểm định")
     guest_notice: Optional[str] = Field(None, description="Lời nhắc đăng nhập cho khách vãng lai")

@@ -470,6 +470,28 @@ export const api = {
     request<{ message: string }>(`/weather/${weatherId}`, {
       method: "DELETE",
     }),
+
+  // --- CONTEXT RULES (CARS) ---
+  getContextRules: (activeOnly?: boolean) =>
+    request<import("../types").ContextRule[]>(
+      activeOnly !== undefined ? `/context-rules?active_only=${activeOnly}` : "/context-rules"
+    ),
+  createContextRule: (data: Partial<import("../types").ContextRule>) =>
+    request<import("../types").ContextRule>("/context-rules", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateContextRule: (ruleId: number, data: Partial<import("../types").ContextRule>) =>
+    request<import("../types").ContextRule>(`/context-rules/${ruleId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deleteContextRule: (ruleId: number) =>
+    request<{ message: string }>(`/context-rules/${ruleId}`, {
+      method: "DELETE",
+    }),
+  getMealTypes: (activeOnly: boolean = true) =>
+    request<Array<{ id: number; code: string; name: string }>>(`/meal-types?active_only=${activeOnly}`),
   // --- INGREDIENTS ---
   getIngredients: (params?: {
     skip?: number;

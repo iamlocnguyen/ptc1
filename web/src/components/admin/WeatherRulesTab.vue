@@ -9,6 +9,7 @@ import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
 import RowActionMenu from '../common/RowActionMenu.vue';
+import ContextRulesPanel from './ContextRulesPanel.vue';
 import {
   Plus,
   Search,
@@ -86,8 +87,8 @@ function formatHour12h(hour?: number | null): string {
   return `${h12}:00 ${suffix}`;
 }
 
-// View mode: 'labels' (15 nhãn tổng hợp - mặc định) | 'samples' (tra cứu mẫu theo giờ phân trang từ server)
-const viewMode = ref<'labels' | 'samples'>('labels');
+// View mode: 'labels' (15 nhãn tổng hợp - mặc định) | 'samples' (tra cứu mẫu) | 'context_rules' (bảng context_rules)
+const viewMode = ref<'labels' | 'samples' | 'context_rules'>('labels');
 const selectedLabel = ref<WeatherLabelSummary | null>(null);
 const labelSearchQuery = ref('');
 
@@ -549,8 +550,29 @@ async function handleCreateCatSubmit() {
       </template>
     </PageHeader>
 
+    <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+      <button
+        type="button"
+        class="btn btn-sm"
+        :class="viewMode !== 'context_rules' ? 'btn-primary' : 'btn-secondary'"
+        @click="viewMode = viewMode === 'context_rules' ? 'labels' : viewMode"
+      >
+        Nhãn &amp; Mẫu thời tiết
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        :class="viewMode === 'context_rules' ? 'btn-primary' : 'btn-secondary'"
+        @click="viewMode = 'context_rules'"
+      >
+        Luật ngữ cảnh (CARS)
+      </button>
+    </div>
+
+    <ContextRulesPanel v-if="viewMode === 'context_rules'" />
+
     <!-- Master-Detail 2 Column Split Layout -->
-    <div class="split">
+    <div v-else class="split">
       <!-- Cột Trái: 15 nhãn tổng hợp (mặc định) hoặc tra cứu 96,000 mẫu phân trang từ server -->
       <div class="card master-pane">
         <!-- Chuyển chế độ: 15 Nhãn vs Tra cứu mẫu -->

@@ -1004,6 +1004,7 @@ class RecommendationService:
                 weather_label=effective_weather_label,
                 weather_label_name=effective_weather_label_name,
                 season_name=season_name,
+                active_context_tags=active_context_tags,
                 target_calories_display=target_cal_display,
                 unverified_allergies=unverified_allergies,
                 guest_notice=guest_notice,

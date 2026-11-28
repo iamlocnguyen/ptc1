@@ -174,7 +174,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     'Sữa bò',
     'Gluten',
     'Đậu nành',
-    'Động vật có vỏ',
     'Tôm',
     'Cá',
     'Mực',
@@ -338,7 +337,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       final list = await widget.api.getAllergens();
       if (mounted && list.isNotEmpty) {
         setState(() {
-          final Set<String> merged = {..._allergyOptions, ...list, ..._selectedAllergies};
+          final Set<String> merged = {
+            ..._allergyOptions,
+            ...list.where((e) => e != 'Động vật có vỏ' || _selectedAllergies.contains(e)),
+            ..._selectedAllergies,
+          };
           _allergyOptions = merged.toList();
         });
       }

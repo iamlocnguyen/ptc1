@@ -1324,6 +1324,8 @@ class _MapScreenState extends State<MapScreen> {
 
 
   double _getZoomForRadius(double radiusKm) {
+    if (radiusKm <= 0.3) return 17.2;
+    if (radiusKm <= 0.6) return 16.3;
     if (radiusKm <= 1.0) return 15.5;
     if (radiusKm <= 2.0) return 14.5;
     if (radiusKm <= 3.0) return 14.0;
@@ -1331,6 +1333,16 @@ class _MapScreenState extends State<MapScreen> {
     if (radiusKm <= 8.0) return 12.5;
     if (radiusKm <= 12.0) return 11.8;
     return 11.0;
+  }
+
+  String _formatRadiusLabel(double radiusKm) {
+    if (radiusKm < 1.0) {
+      return '${(radiusKm * 1000).round()} m';
+    }
+    if ((radiusKm - radiusKm.roundToDouble()).abs() < 0.05) {
+      return '${radiusKm.round()} km';
+    }
+    return '${radiusKm.toStringAsFixed(1)} km';
   }
 
   void _showRadiusPicker() {
@@ -1358,7 +1370,7 @@ class _MapScreenState extends State<MapScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      '${_radiusKm.toStringAsFixed(0)} km',
+                      _formatRadiusLabel(_radiusKm),
                       style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimaryGreen, fontSize: 16),
                     ),
                   ),
@@ -1368,9 +1380,10 @@ class _MapScreenState extends State<MapScreen> {
               Row(
                 children: [
                   IconButton(
-                    onPressed: _radiusKm > 1.0
+                    onPressed: _radiusKm > 0.2
                         ? () {
-                            final next = (_radiusKm - 1.0).clamp(1.0, 20.0);
+                            final step = _radiusKm <= 1.0 ? 0.2 : 1.0;
+                            final next = double.parse((_radiusKm - step).clamp(0.2, 20.0).toStringAsFixed(1));
                             setSheetState(() => _radiusKm = next);
                             setState(() => _radiusKm = next);
                           }
@@ -1379,27 +1392,29 @@ class _MapScreenState extends State<MapScreen> {
                     color: kBtnPrimaryBg,
                     disabledColor: Colors.grey[300],
                     iconSize: 30,
-                    tooltip: 'Giảm 1 km',
+                    tooltip: 'Giảm bán kính',
                   ),
                   Expanded(
                     child: Slider(
-                      value: _radiusKm,
-                      min: 1.0,
+                      value: _radiusKm.clamp(0.2, 20.0),
+                      min: 0.2,
                       max: 20.0,
-                      divisions: 19,
+                      divisions: 198,
                       activeColor: kBtnPrimaryBg,
                       inactiveColor: const Color(0xFFE2E8F0),
-                      label: '${_radiusKm.toStringAsFixed(0)} km',
+                      label: _formatRadiusLabel(_radiusKm),
                       onChanged: (val) {
-                        setSheetState(() => _radiusKm = val);
-                        setState(() => _radiusKm = val);
+                        final rounded = double.parse(val.toStringAsFixed(1));
+                        setSheetState(() => _radiusKm = rounded);
+                        setState(() => _radiusKm = rounded);
                       },
                     ),
                   ),
                   IconButton(
                     onPressed: _radiusKm < 20.0
                         ? () {
-                            final next = (_radiusKm + 1.0).clamp(1.0, 20.0);
+                            final step = _radiusKm < 1.0 ? 0.2 : 1.0;
+                            final next = double.parse((_radiusKm + step).clamp(0.2, 20.0).toStringAsFixed(1));
                             setSheetState(() => _radiusKm = next);
                             setState(() => _radiusKm = next);
                           }
@@ -1408,7 +1423,7 @@ class _MapScreenState extends State<MapScreen> {
                     color: kBtnPrimaryBg,
                     disabledColor: Colors.grey[300],
                     iconSize: 30,
-                    tooltip: 'Tăng 1 km',
+                    tooltip: 'Tăng bán kính',
                   ),
                 ],
               ),
@@ -1418,14 +1433,14 @@ class _MapScreenState extends State<MapScreen> {
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
-                  children: [1, 2, 3, 5, 10, 15, 20].map((km) {
-                    final isSelected = _radiusKm.round() == km;
+                  children: [0.2, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0].map((km) {
+                    final isSelected = (_radiusKm - km).abs() < 0.05;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: InkWell(
                         onTap: () {
-                          setSheetState(() => _radiusKm = km.toDouble());
-                          setState(() => _radiusKm = km.toDouble());
+                          setSheetState(() => _radiusKm = km);
+                          setState(() => _radiusKm = km);
                         },
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
@@ -1438,7 +1453,7 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                           ),
                           child: Text(
-                            '$km km',
+                            _formatRadiusLabel(km),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,

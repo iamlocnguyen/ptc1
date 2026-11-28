@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 
 from server.app.core.config import settings
 from server.app.models.weather import Weather
+from server.app.utils.cache import FIFOTtlCache
 from server.app.schemas.weather import (
     WeatherCreate,
     WeatherUpdate,
@@ -74,6 +75,7 @@ DEFAULT_WEATHERS = [
 
 class WeatherService:
     _shared_http_client: Optional[httpx.AsyncClient] = None
+    _weather_cache = FIFOTtlCache(maxsize=500, ttl_seconds=1200.0)
 
     @classmethod
     def get_shared_client(cls) -> httpx.AsyncClient:
@@ -614,6 +616,7 @@ class WeatherService:
         lat: Optional[float] = None,
         lon: Optional[float] = None,
         client: Optional[httpx.AsyncClient] = None,
+        use_cache: Optional[bool] = None,
     ) -> CurrentWeatherResponse:
         """
         Lấy thông tin thời tiết thời gian thực từ OpenWeatherMap API theo tọa độ.
@@ -628,25 +631,34 @@ class WeatherService:
         is_live = False
 
         if api_key:
-            url = f"{settings.OPENWEATHERMAP_BASE_URL.rstrip('/')}/weather"
-            params = {
-                "lat": actual_lat,
-                "lon": actual_lon,
-                "appid": api_key,
-                "units": "metric",
-                "lang": "vi",
-            }
-            try:
-                http_client = client or WeatherService.get_shared_client()
-                response = await http_client.get(url, params=params, timeout=5.0)
+            should_use_cache = (client is None) if use_cache is None else use_cache
+            cache_key = (round(actual_lat, 2), round(actual_lon, 2))
+            cached_data = WeatherService._weather_cache.get(cache_key) if should_use_cache else None
+            if cached_data is not None:
+                data = cached_data
+                is_live = True
+            else:
+                url = f"{settings.OPENWEATHERMAP_BASE_URL.rstrip('/')}/weather"
+                params = {
+                    "lat": actual_lat,
+                    "lon": actual_lon,
+                    "appid": api_key,
+                    "units": "metric",
+                    "lang": "vi",
+                }
+                try:
+                    http_client = client or WeatherService.get_shared_client()
+                    response = await http_client.get(url, params=params, timeout=5.0)
 
-                if response.status_code == 200:
-                    data = response.json()
-                    is_live = True
-                else:
-                    logger.warning("OpenWeatherMap trả về mã lỗi %s, dùng fallback mặc định.", response.status_code)
-            except Exception as e:
-                logger.warning("Không thể kết nối tới OpenWeatherMap (%s), kích hoạt fallback dự phòng.", e)
+                    if response.status_code == 200:
+                        data = response.json()
+                        if should_use_cache:
+                            WeatherService._weather_cache.set(cache_key, data)
+                        is_live = True
+                    else:
+                        logger.warning("OpenWeatherMap trả về mã lỗi %s, dùng fallback mặc định.", response.status_code)
+                except Exception as e:
+                    logger.warning("Không thể kết nối tới OpenWeatherMap (%s), kích hoạt fallback dự phòng.", e)
 
         if data and "main" in data:
             temp = float(data["main"]["temp"])
