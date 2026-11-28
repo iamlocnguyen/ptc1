@@ -193,7 +193,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ..showSnackBar(
         SnackBar(
           content: Text(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
-          duration: const Duration(seconds: 1),
+          behavior: SnackBarBehavior.floating,
+          // Nâng SnackBar lên trên thanh CTA cố định đáy (Yêu thích / Chỉ đường) để không che trạng thái nút vừa bấm
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(milliseconds: 1100),
         ),
       );
   }

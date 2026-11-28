@@ -13,13 +13,27 @@ MEAL_PERIOD_CONFIG = [
 
 VALID_ALLERGENS = {
     "Hải sản", "Động vật có vỏ", "Tôm", "Cua đồng", "Mực", "Cá", "Ốc",
-    "Nước mắm", "Mắm tôm", "Sữa", "Bơ (sữa)", "Phô mai", "Gluten", "Trứng"
+    "Nước mắm", "Mắm tôm", "Sữa", "Sữa bò", "Bơ (sữa)", "Bơ", "Phô mai",
+    "Gluten", "Bột mì", "Trứng", "Đậu phộng", "Đậu nành", "Các loại hạt",
+    "Vừng", "Mè (vừng)", "Mì chính", "Bột ngọt (mì chính)",
+    "Thịt bò", "Nấm", "Trái cây", "Đường mía", "Tôm, cua, ốc",
+}
+
+# Ánh xạ các nhãn dị ứng thân thiện trên UI Mobile (OnboardingSurveyDialog / AppStrings)
+# về đúng nhóm/nhãn chuẩn của bộ lọc CARS để không rơi vào unverified hoặc bỏ lọt Lớp 2/Lớp 3.
+ALLERGEN_ALIASES = {
+    "Sữa bò": "Sữa",
+    "Bột mì": "Gluten",
+    "Tôm, cua, ốc": "Động vật có vỏ",
+    "Bơ": "Bơ (sữa)",
+    "Mè (vừng)": "Vừng",
+    "Bột ngọt (mì chính)": "Mì chính",
 }
 
 ALLERGEN_GROUPS = {
     "Hải sản": ["Tôm", "Cua đồng", "Mực", "Cá", "Ốc", "Nước mắm", "Mắm tôm"],
     "Động vật có vỏ": ["Tôm", "Cua đồng", "Ốc", "Mực", "Mắm tôm"],
-    "Sữa": ["Sữa", "Bơ (sữa)", "Phô mai"],
+    "Sữa": ["Sữa", "Sữa bò", "Bơ (sữa)", "Phô mai"],
 }
 
 NAME_ALLERGEN_REGEX = {
@@ -30,10 +44,14 @@ NAME_ALLERGEN_REGEX = {
     "Cá": r"\bcá\b",
     "Mắm tôm": r"\bmắm tôm\b",
     "Nước mắm": r"\bnước mắm\b",
-    "Sữa": r"\b(sữa|trà sữa)\b",
-    "Phô mai": r"\bphô mai\b",
-    "Bơ (sữa)": r"\bbơ\b",
+    # Dùng negative lookahead (?!\s*đậu) để không chặn nhầm sữa đậu nành khi user chỉ dị ứng Sữa bò,
+    # đồng thời bắt cả trà sữa và kem cheese vốn có nền sữa bò/kem sữa.
+    "Sữa": r"\b(sữa(?!\s*đậu)|trà sữa|kem cheese)\b",
+    "Phô mai": r"\b(phô mai|kem cheese)\b",
+    "Bơ (sữa)": r"\bbơ\s+sữa\b",
     "Trứng": r"\btrứng\b",
+    "Đậu phộng": r"\b(đậu phộng|lạc)\b",
+    "Đậu nành": r"\b(đậu nành|đậu phụ|đậu hũ|tàu hũ|tahu)\b",
 }
 
 DISCLAIMER_TEXT = (

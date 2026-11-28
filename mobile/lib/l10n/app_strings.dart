@@ -619,8 +619,8 @@ class AppStrings {
     'safe_session_7d': {'vi': 'Phiên an toàn 7 ngày', 'en': '7-day secure session'},
     'safe_session_30d': {'vi': 'Phiên an toàn 7 ngày', 'en': '7-day secure session'},
     'agree_terms_text': {
-      'vi': 'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của NutriFood PTC1.',
-      'en': 'I agree to NutriFood PTC1 Terms of Service & Nutrition Privacy Policy.',
+      'vi': 'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của PTC1.',
+      'en': 'I agree to PTC1 Terms of Service & Nutrition Privacy Policy.',
     },
     'must_agree_terms': {
       'vi': 'Vui lòng đồng ý với điều khoản sử dụng để tiếp tục',

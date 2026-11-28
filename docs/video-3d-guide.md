@@ -8,11 +8,12 @@
 
 1. **Pha 1 — Quay màn hình ứng dụng thật (`scripts/capture_demo_clips.py`):**
    - Tự động nhân bản `ptc1_db` → `ptc1_demo` (chỉ đụng DB tạm rồi xóa sạch ở `finally`, không làm rác DB gốc), khởi động Backend FastAPI trên cổng cô lập + bản build Flutter Web release (`mobile/build/web`).
-   - Thực hiện đăng ký mới (`Minh Anh`), để popup `OnboardingSurveyDialog` 3 tab tự bật chọn thể loại yêu thích, thể trạng BMI/mục tiêu và dị ứng `Sữa bò`; cài đặt bộ lọc an toàn ở tầng mạng Playwright (loại bỏ quán nhạy cảm/kaomoji) và làm nóng cache OSRM trước khi ghi 5 phân cảnh thật ở `30fps` CFR vào `docs/demo-captures/`.
-2. **Pha 2 — Sân khấu Điện thoại 3D Studio & Âm thanh (`scripts/build_showcase_video.py`):**
-   - Giữ điện thoại 3D trôi liên tục mượt mà bên phải màn hình từ Cảnh 1 → Cảnh 5 (không nhảy cóc trái-phải) rồi mở quạt 3 máy ở Cảnh 6 Outro, nhãn chú thích đa pha đặt ngoài viền máy (`calc(100% + 22px)`).
+   - Thực hiện đăng ký mới (`Minh Anh`), để popup `OnboardingSurveyDialog` 3 tab tự bật chọn thể loại yêu thích (`Phở · Cơm · Lẩu`), điền chỉ số cơ thể (`170 cm · 70 kg · BMI 24.2 Thừa cân`), mục tiêu `Giảm cân`, dị ứng `Sữa bò` và ngân sách `Vừa phải (40k–80k)`; cuộn 1 chiều êm ái và nối liền mạch xuyên suốt 1 quán thật (`Dan Dan | Hong Kong BBQ Kitchen` — `★ 4.6`, `ATTP · HACCP`, `280 kcal`, `45.000đ`, `486 m`) từ Gacha `Xem menu →` sang `RestaurantDetailScreen` và `MapScreen` OSRM (`5 phút · 886 m`).
+2. **Pha 2 — Sân khấu Điện thoại 3D Studio, Crossfade Kép & Âm thanh Ấm (`scripts/build_showcase_video.py`):**
+   - Giữ màn hình điện thoại sáng trong 100% (`FOCUS_DIM_ALPHA = 0.0`, không dìm tối nền `#FAF9F6`), tích hợp **Crossfade màn hình kép** (`#screen-under` giữ `opacity = 1` + `#screen-img` fade `0 → 1` trong `0.36s` kèm `2× requestAnimationFrame`) và mở quạt 3 máy đồng bộ ở Cảnh 6 Outro.
+   - Tinh gọn **Feature Proof HUD** bên trái (tối đa 2 pha chính mỗi cảnh ở Cảnh 2–5), bỏ toàn bộ các hộp Loupe `1.0×` nhân bản 3 lần dữ liệu (chỉ bật Loupe duy nhất ở nút nhỏ `Xem menu →` `2.1×`, các vùng còn lại dùng viền vàng `#C88A2E` mảnh trên máy + `#floating-callout`).
    - Nhúng font tiếng Việt cục bộ (`BeVietnamPro`, `Nunito`) từ `mobile/assets/fonts/`.
-   - Tổng hợp nhạc nền Lo-fi Ambient stereo + SFX chạm kính + chuông chuyển cảnh êm dịu + fade-out hình & âm đồng bộ (`0.9s`), xuất `docs/ptc1_product_demo_3d.mp4` (`H.264 yuv420p tv/bt709` + `AAC 44100Hz stereo` + `+faststart`).
+   - Tổng hợp nhạc nền Rhodes Lo-fi ấm (bồi âm hài + low-pass FIR `2.5 kHz`) + lọc `select_sfx_tap_times` giữ ~10–13 tiếng tick gỗ nhẹ ấm cho các cú chạm chính + fade-out đồng bộ (`0.9s`), xuất `docs/ptc1_product_demo_3d.mp4` (`H.264 yuv420p tv/bt709` + `AAC 44100Hz stereo` + `+faststart`).
 
 ---
 
@@ -20,12 +21,12 @@
 
 | Cảnh | Thời lượng | Màn hình app thật | Thông điệp hiển thị |
 |---|---|---|---|
-| **01 / 06** | `0:00 – 0:13` (13.0s) | `OnboardingSurveyDialog` → `AccountScreen` | **Chọn gu ăn & lọc dị ứng ngay khi vào app** — đăng ký mới tự bật khảo sát 3 tab (`Thể loại → Thể chất → Dị ứng Sữa bò`), lưu xong cập nhật BMI & lọc dị ứng tức thì. |
-| **02 / 06** | `0:13 – 0:21.5` (8.5s) | `HomeScreen` | **Mở app là thấy quán hợp gu & thời tiết** — thẻ thời tiết thực tế (`Gia Lâm`), quán đang mở, giá từng món & nhãn `Hợp gu`/`Hợp thời tiết`. |
-| **03 / 06** | `0:21.5 – 0:31.5` (10.0s) | `ExploreScreen` + Gacha | **Chuẩn Calo & Lắc chọn quán tức thì** — Top quán & Chuẩn Calo tách biệt không trùng lặp, lắc `"Ăn Gì Cũng Được!"` và chạm `Xem menu`. |
-| **04 / 06** | `0:31.5 – 0:40` (8.5s) | `RestaurantDetailScreen` | **Minh bạch Calo, dinh dưỡng & ATTP** — ảnh chuẩn quán Sushi, chứng nhận ATTP/HACCP, thả tim yêu thích, tỷ lệ `Tinh bột · Đạm · Béo` và nguyên liệu từng món. |
-| **05 / 06** | `0:40 – 0:54.5` (14.5s) | `MapScreen` | **Lọc 2 km quanh bạn, hiện lộ trình tức thì** — chọn bán kính `2 km`, phương tiện `Xe máy` & xem trọn vẹn tuyến đường OSRM màu xanh suốt 7+ giây. |
-| **06 / 06** | `0:54.5 – 1:00` (5.5s) | Hero Outro (3 máy) | **Ăn đúng vị · Hợp thời tiết · Ngay gần bạn** — đóng khung thương hiệu PTC1. |
+| **01 / 06** | `0:00 – 0:13` (13.0s) | `OnboardingSurveyDialog` → `AccountScreen` | **Chọn gu ăn & lọc dị ứng ngay khi vào app** — đăng ký mới tự bật khảo sát 3 tab (`Thể loại → Thể chất 170cm/70kg → Dị ứng Sữa bò & 40k–80k`), lưu xong cập nhật `BMI 24.2` & lọc dị ứng sữa tức thì. |
+| **02 / 06** | `0:13 – 0:21.5` (8.5s) | `HomeScreen` | **Mở app là thấy quán hợp gu & thời tiết** — thẻ thời tiết thực tế (`19°C · Gia Lâm`), quán đang mở `★ 4.5–4.7`, giá từng món `45k–95k` & nhãn `Hợp gu`. |
+| **03 / 06** | `0:21.5 – 0:31.5` (10.0s) | `ExploreScreen` + Gacha | **Chuẩn Calo & Lắc chọn quán tức thì** — Top quán (`★ 4.5–4.7`) & Chuẩn Calo (`420–580 kcal`, sạch 100% món chứa sữa) tách biệt, lắc đúng ngân sách `40k–80k` chốt `Dan Dan (280 kcal · 45.000đ)` và chạm `Xem menu` mở thẳng thực đơn. |
+| **04 / 06** | `0:31.5 – 0:40` (8.5s) | `RestaurantDetailScreen` | **Minh bạch Calo, dinh dưỡng & ATTP** — nối liền mạch trang `Dan Dan`, chứng nhận `ATTP · HACCP`, lưu yêu thích với `SnackBar` nổi không che nút đáy, tỷ lệ `Đạm 57% · Tinh bột 15% · Béo 28%` và nguyên liệu thật. |
+| **05 / 06** | `0:40 – 0:54.5` (14.5s) | `MapScreen` | **Lọc 2 km quanh bạn, hiện lộ trình tức thì** — bao trọn bộ lọc bán kính `2 km`, chọn `Dan Dan (486 m)` bằng `Xe máy` & xem trọn vẹn tuyến đường OSRM `5 phút (886 m)` suốt 8.2+ giây. |
+| **06 / 06** | `0:54.5 – 1:00` (5.5s) | Hero Outro (3 máy) | **Ăn đúng vị · Hợp thời tiết · Ngay gần bạn** — nâng máy chính dứt khoát trước khi mở thẻ thương hiệu đáy, 0% giao cắt khung hình. |
 
 ---
 

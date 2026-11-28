@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -17,25 +19,39 @@ if str(ROOT_DIR) not in sys.path:
 
 from scripts.build_showcase_video import (  # noqa: E402
     DEMO_SCENES,
+    FOCUS_DIM_ALPHA,
     FORBIDDEN_TECH_TERMS,
+    MIN_EFFECTIVE_LOUPE_ZOOM,
     REQUIRED_KEYFRAMES,
     CalloutCue,
     CameraPose,
     DemoSceneSpec,
+    FeatureProofItem,
+    FeatureProofPhase,
+    FocusRegion,
+    _lowpass_fir,
     build_product_demo_html,
+    compute_loupe_layout,
+    rects_intersect,
     render_product_demo,
     render_video,
+    select_sfx_tap_times,
     synthesize_demo_audio,
     synthesize_lofi_audio,
     validate_demo_scene,
+    validate_focus_region,
     validate_keyframes,
+    validate_proof_phase,
 )
 from scripts.capture_demo_clips import (  # noqa: E402
     DEFAULT_DEMO_DB_NAME,
     VALID_SCENE_KEYS,
+    _install_demo_safety_routes,
+    assert_isolated_demo_db_connection,
     clone_demo_db,
     drop_demo_db,
     filter_demo_api_payload,
+    is_budget_fit_lucky_pick,
     is_demo_safe_restaurant,
     is_lucky_pick_safe,
     resample_frames_to_cfr,
@@ -528,3 +544,579 @@ def test_demo_db_isolation_guards_and_clone_s1_s5_s9() -> None:
         with pytest.raises(RuntimeError, match="pg_dump failed"):
             clone_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_demo")
     mock_dump_fail.stdout.close.assert_called_once()
+
+
+EXPECTED_FOCUS_CUES: set[tuple[int, int]] = {
+    (1, 3),
+    (1, 4),
+    (1, 5),
+    (3, 3),
+    (4, 2),
+    (5, 1),
+    (5, 3),
+    (5, 4),
+}
+
+EXPECTED_LOUPE_CUES: set[tuple[int, int]] = {
+    (3, 3),
+}
+
+
+def test_focus_region_spotlight_and_loupe_validation_s1_s2_s6_s11(tmp_path: Path) -> None:
+    """Validate selective FocusRegion curation, non-dimming ring, bounds/types (S1/S2/S6) and HTML markup (S11)."""
+    assert FOCUS_DIM_ALPHA == pytest.approx(0.0)
+    assert MIN_EFFECTIVE_LOUPE_ZOOM == pytest.approx(1.6)
+
+    actual_focus: set[tuple[int, int]] = set()
+    actual_loupe: set[tuple[int, int]] = set()
+    all_cues: list[tuple[int, int, CalloutCue]] = []
+    for sc in DEMO_SCENES[:-1]:
+        assert sc.callouts
+        for cue_idx, cue in enumerate(sc.callouts, start=1):
+            all_cues.append((sc.index, cue_idx, cue))
+            if cue.focus is not None:
+                actual_focus.add((sc.index, cue_idx))
+                validate_focus_region(cue.focus)
+                assert 0.0 < cue.focus.w * cue.focus.h <= 0.35
+                if cue.focus.show_loupe:
+                    actual_loupe.add((sc.index, cue_idx))
+                    assert cue.focus.zoom >= MIN_EFFECTIVE_LOUPE_ZOOM
+            else:
+                assert cue.text.strip()
+                assert 5.0 <= cue.y_pct <= 95.0
+
+    assert len(all_cues) == 17
+    assert actual_focus == EXPECTED_FOCUS_CUES
+    assert actual_loupe == EXPECTED_LOUPE_CUES
+    assert any(cue.focus is None for _, _, cue in all_cues)
+    assert any(cue.focus is not None for _, _, cue in all_cues)
+
+    # Scrolling home scene (index 2) must stay clean without static spotlight/loupe
+    home_scene = next(sc for sc in DEMO_SCENES if sc.index == 2)
+    assert all(cue.focus is None for cue in home_scene.callouts)
+
+    # Scene 4 macro sheet focus must frame both the macro bar and ingredient chips without 1.0x loupe clutter
+    macro_focus = next(cue.focus for sc_idx, cue_idx, cue in all_cues if (sc_idx, cue_idx) == (4, 2))
+    assert macro_focus is not None
+    assert macro_focus.show_loupe is False
+    # Đã cập nhật ở TASK-082 (theo duyệt Phương án A) xuống y=0.848, h=0.136 để bao gọn thanh Macro + nguyên liệu dưới dòng mô tả, không cắt ngang chữ
+    assert macro_focus.y == pytest.approx(0.848)
+    assert macro_focus.h == pytest.approx(0.136)
+    assert macro_focus.y + macro_focus.h <= 1.0
+
+    # Boundary valid values (x=0, y=0, x+w=1, y+h=1, zoom=1.0 when show_loupe=False, zoom=1.6 when show_loupe=True)
+    for shape in ("rect", "pill", "circle"):
+        for side in ("left", "right", "auto"):
+            validate_focus_region(FocusRegion(0.0, 0.0, 1.0, 1.0, shape=shape, zoom=1.0, loupe_side=side, show_loupe=False))
+            validate_focus_region(FocusRegion(0.1, 0.1, 0.3, 0.1, shape=shape, zoom=1.6, loupe_side=side, show_loupe=True))
+
+    # S1: wrong type / empty shape / bool / non-bool show_loupe
+    with pytest.raises(TypeError):
+        validate_focus_region("not-a-focus")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        validate_focus_region(FocusRegion(0.1, 0.1, 0.5, 0.2, shape=""))
+    with pytest.raises(ValueError):
+        validate_focus_region(FocusRegion(True, 0.1, 0.5, 0.2))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="show_loupe"):
+        validate_focus_region(FocusRegion(0.1, 0.1, 0.5, 0.2, zoom=2.0, show_loupe="yes"))  # type: ignore[arg-type]
+
+    # S2 & S6: out of bounds, zero/negative size, NaN/Inf, invalid zoom, show_loupe with fake zoom < 1.6
+    bad_regions = (
+        FocusRegion(-0.01, 0.1, 0.3, 0.2),
+        FocusRegion(0.1, -0.01, 0.3, 0.2),
+        FocusRegion(0.1, 0.1, 0.0, 0.2),
+        FocusRegion(0.1, 0.1, 0.3, -0.1),
+        FocusRegion(0.8, 0.1, 0.25, 0.2),
+        FocusRegion(0.1, 0.85, 0.2, 0.2),
+        FocusRegion(0.1, 0.1, 0.2, 0.2, zoom=0.95),
+        FocusRegion(0.1, 0.1, 0.2, 0.2, zoom=4.0),
+        FocusRegion(0.1, 0.1, 0.2, 0.2, zoom=1.25, show_loupe=True),
+        FocusRegion(0.1, 0.1, 0.2, 0.2, shape="triangle"),
+        FocusRegion(0.1, 0.1, 0.2, 0.2, loupe_side="top"),
+        FocusRegion(float("nan"), 0.1, 0.2, 0.2),
+        FocusRegion(0.1, 0.1, float("inf"), 0.2),
+    )
+    for bad in bad_regions:
+        with pytest.raises(ValueError):
+            validate_focus_region(bad)
+
+    # S6: validate_demo_scene rejects invalid FocusRegion before any HTML/render side-effect
+    bad_scene = DemoSceneSpec(
+        index=1,
+        duration_s=5.0,
+        capture_key="scene_2_home",
+        eyebrow="01",
+        title="T",
+        subtitle="S",
+        badge="B",
+        chips=(),
+        mode="home",
+        camera_path=(CameraPose(0.0, 0, 0, 0, 0, 0, 0, 1.0),),
+        callouts=(CalloutCue(0.5, 3.0, "Highlight", 30.0, focus=FocusRegion(0.9, 0.1, 0.2, 0.2)),),
+    )
+    with pytest.raises(ValueError, match="exceeds viewport"):
+        validate_demo_scene(bad_scene)
+
+    # S11: generated HTML includes Spotlight mask, ring, Magnifier Loupe, SVG connector, clean reset & zero tech terms
+    cap_dir = tmp_path / "captures"
+    _create_dummy_captures(cap_dir)
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+    for marker in (
+        'id="focus-overlay"',
+        'id="spotlight-mask"',
+        'id="spotlight-cutout"',
+        'id="focus-ring"',
+        'id="magnifier-loupe"',
+        'id="loupe-img"',
+        'id="connector-overlay"',
+        'id="connector-path"',
+        'loupe.style.transform = "none"',
+        'connPath.setAttribute("d", "")',
+    ):
+        assert marker in html_doc
+    for term in FORBIDDEN_TECH_TERMS:
+        assert term not in html_doc.lower()
+
+
+def test_feature_proof_phases_validation_xss_and_layout_s1_s2_s5_s6_s8_s11(tmp_path: Path) -> None:
+    """Validate FeatureProofPhase coverage across Scenes 1..5, bounds/overlap (S1/S2/S6), XSS (S8), and layout (S11)."""
+    # Happy path: Scenes 1..5 all define non-overlapping proof_phases covering [0, duration_s]
+    for sc in DEMO_SCENES[:-1]:
+        assert sc.proof_phases, f"Scene {sc.index} must define FeatureProofPhase items"
+        assert sc.proof_phases[0].start_s == pytest.approx(0.0)
+        assert sc.proof_phases[-1].end_s == pytest.approx(sc.duration_s)
+        for ph in sc.proof_phases:
+            validate_proof_phase(ph, sc.duration_s)
+            assert ph.chip_index < len(sc.chips)
+        # Camera choreography settles into low-distortion reading angle (|rot_y| <= 6 deg)
+        assert any(abs(pose.rot_y) <= 6.0 for pose in sc.camera_path)
+
+    cap_dir = tmp_path / "captures"
+    _create_dummy_captures(cap_dir)
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+    for sc in DEMO_SCENES[:-1]:
+        assert f'id="proof-stage-{sc.index}"' in html_doc
+        assert f'id="badge-{sc.index}"' in html_doc
+    assert "verticallyClearOfHud" in html_doc
+    for term in FORBIDDEN_TECH_TERMS:
+        assert term not in html_doc.lower()
+
+    # S1: empty kicker/headline/items/label/value & wrong types
+    with pytest.raises(TypeError):
+        validate_proof_phase("bad", 5.0)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="kicker"):
+        validate_proof_phase(
+            FeatureProofPhase(0.0, 2.0, "  ", "Tiêu đề", (FeatureProofItem("A", "1"),)),
+            5.0,
+        )
+    with pytest.raises(ValueError, match="headline"):
+        validate_proof_phase(
+            FeatureProofPhase(0.0, 2.0, "KICKER", "", (FeatureProofItem("A", "1"),)),
+            5.0,
+        )
+    with pytest.raises(ValueError, match="items must not be empty"):
+        validate_proof_phase(
+            FeatureProofPhase(0.0, 2.0, "KICKER", "Tiêu đề", ()),
+            5.0,
+        )
+    with pytest.raises(ValueError, match="label"):
+        validate_proof_phase(
+            FeatureProofPhase(0.0, 2.0, "KICKER", "Tiêu đề", (FeatureProofItem("", "1"),)),
+            5.0,
+        )
+    with pytest.raises(ValueError, match="value"):
+        validate_proof_phase(
+            FeatureProofPhase(0.0, 2.0, "KICKER", "Tiêu đề", (FeatureProofItem("A", "  "),)),
+            5.0,
+        )
+
+    # S2: invalid time range, NaN, bad kind/accent/chip_index
+    for bad_phase in (
+        FeatureProofPhase(-0.1, 2.0, "K", "H", (FeatureProofItem("A", "1"),)),
+        FeatureProofPhase(2.0, 2.0, "K", "H", (FeatureProofItem("A", "1"),)),
+        FeatureProofPhase(1.0, 6.0, "K", "H", (FeatureProofItem("A", "1"),)),
+        FeatureProofPhase(float("nan"), 2.0, "K", "H", (FeatureProofItem("A", "1"),)),
+        FeatureProofPhase(0.0, 2.0, "K", "H", (FeatureProofItem("A", "1"),), kind="unknown"),
+        FeatureProofPhase(0.0, 2.0, "K", "H", (FeatureProofItem("A", "1", accent="neon"),)),
+        FeatureProofPhase(0.0, 2.0, "K", "H", (FeatureProofItem("A", "1"),), chip_index=-1),
+    ):
+        with pytest.raises(ValueError):
+            validate_proof_phase(bad_phase, 5.0)
+
+    # S6: overlapping proof_phases rejected before rendering
+    base_cam = (CameraPose(0.0, 0, 0, 0, 0, 0, 0, 1.0),)
+    overlap_scene = DemoSceneSpec(
+        index=1,
+        duration_s=5.0,
+        capture_key="scene_2_home",
+        eyebrow="01",
+        title="T",
+        subtitle="S",
+        badge="B",
+        chips=("C1",),
+        mode="home",
+        camera_path=base_cam,
+        proof_phases=(
+            FeatureProofPhase(0.0, 3.0, "K1", "H1", (FeatureProofItem("A", "1"),)),
+            FeatureProofPhase(2.5, 5.0, "K2", "H2", (FeatureProofItem("B", "2"),)),
+        ),
+    )
+    with pytest.raises(ValueError, match="overlapping proof phases"):
+        validate_demo_scene(overlap_scene)
+
+    # S8: XSS & </script> breakout inside proof_phases is safely escaped
+    xss_scene = DemoSceneSpec(
+        index=1,
+        duration_s=4.0,
+        capture_key="scene_2_home",
+        eyebrow="01",
+        title="Món ngon",
+        subtitle="Mô tả",
+        badge="Hợp gu",
+        chips=("C1",),
+        mode="home",
+        camera_path=base_cam,
+        proof_phases=(
+            FeatureProofPhase(
+                0.0,
+                4.0,
+                "</script><script>alert(1)</script>",
+                "Tiêu đề <img src=x onerror=alert(1)>",
+                (FeatureProofItem("<b>Nhãn</b>", "Giá trị \u2028 OK"),),
+            ),
+        ),
+    )
+    xss_html, _, _ = build_product_demo_html(cap_dir, scenes=(xss_scene,))
+    assert "<script>alert(1)</script>" not in xss_html
+    assert "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;" in xss_html
+    assert "\u2028" not in xss_html
+
+
+def test_loupe_layout_invariants_never_overlap_hud_or_phone_s1_s2_s6_s11(tmp_path: Path) -> None:
+    """Verify Magnifier Loupe mathematical non-overlap invariants across all scenes & error cases (S1/S2/S6/S11)."""
+    hud_rect = (64.0, 248.0, 714.0, 788.0)
+    rig_rect = (1120.0, 92.0, 1536.0, 982.0)
+
+    # Happy path: verify every active FocusRegion in DEMO_SCENES separates cleanly from HUD and Phone
+    for sc in DEMO_SCENES[:-1]:
+        for cue in sc.callouts:
+            if cue.focus is None:
+                continue
+            fw = cue.focus.w * 390.0
+            fh = cue.focus.h * 844.0
+            anchor_y = 92.0 + 38.0 + (cue.focus.y + cue.focus.h * 0.5) * 844.0 * 0.97
+            layout = compute_loupe_layout(
+                focus_w_px=fw,
+                focus_h_px=fh,
+                zoom=cue.focus.zoom,
+                anchor_y=anchor_y,
+                rig_rect=rig_rect,
+                hud_rect=hud_rect,
+                side="right" if cue.focus.loupe_side == "right" else "left",
+            )
+            loupe_box = (
+                float(layout["left"]),
+                float(layout["top"]),
+                float(layout["right"]),
+                float(layout["bottom"]),
+            )
+            assert not rects_intersect(loupe_box, hud_rect, gap=12.0), (
+                f"Scene {sc.index} cue {cue.text!r} loupe {loupe_box} overlapped HUD {hud_rect}"
+            )
+            assert not rects_intersect(loupe_box, rig_rect, gap=16.0), (
+                f"Scene {sc.index} cue {cue.text!r} loupe {loupe_box} overlapped Phone {rig_rect}"
+            )
+            assert loupe_box[0] >= 48.0 and loupe_box[2] <= 1872.0
+            assert loupe_box[1] >= 100.0 and loupe_box[3] <= 1052.0
+
+    # Right-side loupe happy path
+    right_layout = compute_loupe_layout(
+        focus_w_px=120.0,
+        focus_h_px=80.0,
+        zoom=1.8,
+        anchor_y=520.0,
+        rig_rect=(620.0, 92.0, 1036.0, 982.0),
+        hud_rect=None,
+        side="right",
+    )
+    right_box = (
+        float(right_layout["left"]),
+        float(right_layout["top"]),
+        float(right_layout["right"]),
+        float(right_layout["bottom"]),
+    )
+    assert not rects_intersect(right_box, (620.0, 92.0, 1036.0, 982.0), gap=16.0)
+
+    # S1/S2/S6: invalid types, booleans, NaN/Inf, inverted rects, negative gap, narrow corridor
+    with pytest.raises(TypeError):
+        rects_intersect((0.0, 0.0, 10.0), (20.0, 20.0, 30.0, 30.0))  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        rects_intersect((10.0, 0.0, 5.0, 10.0), (20.0, 20.0, 30.0, 30.0))
+    with pytest.raises(ValueError):
+        rects_intersect((0.0, 0.0, 10.0, 10.0), (20.0, 20.0, 30.0, 30.0), gap=-1.0)
+    with pytest.raises(ValueError):
+        compute_loupe_layout(0.0, 80.0, 1.5, 500.0, rig_rect, hud_rect)
+    with pytest.raises(ValueError):
+        compute_loupe_layout(100.0, 80.0, float("nan"), 500.0, rig_rect, hud_rect)
+    with pytest.raises(ValueError):
+        compute_loupe_layout(True, 80.0, 1.5, 500.0, rig_rect, hud_rect)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="narrow"):
+        compute_loupe_layout(
+            180.0,
+            120.0,
+            1.5,
+            500.0,
+            rig_rect=(850.0, 92.0, 1266.0, 982.0),
+            hud_rect=hud_rect,
+            side="left",
+        )
+
+    # S11: HTML CSS enforces --loupe-max-w & ellipsis so long captions never expand #magnifier-loupe
+    cap_dir = tmp_path / "captures"
+    _create_dummy_captures(cap_dir)
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+    assert "--loupe-max-w" in html_doc
+    assert "text-overflow: ellipsis" in html_doc
+    assert "__layoutViolations" in html_doc
+
+
+def test_assert_isolated_demo_db_connection_and_gacha_tokens_s1_s5_s9_s11() -> None:
+    """Verify live DB isolation check blocks ptc1_db (S1/S5/S9) and Explore Gacha uses REQ-075 tokens (S11)."""
+    # S1 / S5: empty URL, protected DB in URL, or URL DB mismatch rejected BEFORE opening socket
+    with pytest.raises(ValueError):
+        assert_isolated_demo_db_connection("")
+    for bad_db in ("ptc1_db", "ptc1_test_db", "postgres"):
+        with pytest.raises(ValueError):
+            assert_isolated_demo_db_connection(
+                f"postgresql+psycopg://postgres:2005@localhost:5432/{bad_db}",
+                expected_db_name=bad_db,
+            )
+    with pytest.raises(ValueError, match="does not match"):
+        assert_isolated_demo_db_connection(
+            "postgresql+psycopg://postgres:2005@localhost:5432/other_demo",
+            expected_db_name="ptc1_demo",
+        )
+
+    # Happy path: live SELECT current_database() returns expected isolated 'ptc1_demo'
+    mock_cur = MagicMock()
+    mock_cur.fetchone.return_value = ("ptc1_demo",)
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+
+    with patch("scripts.capture_demo_clips.psycopg.connect", return_value=mock_conn) as mock_connect:
+        verified = assert_isolated_demo_db_connection(
+            "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo",
+            expected_db_name="ptc1_demo",
+        )
+        assert verified == "ptc1_demo"
+        called_dsn = mock_connect.call_args[0][0]
+        assert called_dsn.startswith("postgresql://")
+        assert "2005" in called_dsn
+
+    # S5/S9: if PostgreSQL somehow resolves to 'ptc1_db', fail immediately without side effects
+    mock_cur_bad = MagicMock()
+    mock_cur_bad.fetchone.return_value = ("ptc1_db",)
+    mock_conn_bad = MagicMock()
+    mock_conn_bad.__enter__.return_value = mock_conn_bad
+    mock_conn_bad.cursor.return_value.__enter__.return_value = mock_cur_bad
+    with patch("scripts.capture_demo_clips.psycopg.connect", return_value=mock_conn_bad):
+        with pytest.raises(ValueError, match="unexpected database"):
+            assert_isolated_demo_db_connection(
+                "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo",
+                expected_db_name="ptc1_demo",
+            )
+
+    # S11: ExploreScreen Gacha dialog no longer contains legacy 0xFF0F766E teal literal
+    explore_src = (ROOT_DIR / "mobile" / "lib" / "screens" / "explore_screen.dart").read_text(encoding="utf-8")
+    assert "0xFF0F766E" not in explore_src
+
+    # S6/S8: Playwright LIFO route registration must register generic port-rewrite BEFORE safety filters
+    mock_page = MagicMock()
+    registered_patterns: list[str] = []
+    mock_page.route.side_effect = lambda pattern, _handler: registered_patterns.append(pattern)
+    _install_demo_safety_routes(mock_page, backend_base_url="http://127.0.0.1:59999")
+    last_generic_idx = max(i for i, p in enumerate(registered_patterns) if "localhost" in p or "127.0.0.1" in p)
+    first_safety_idx = min(i for i, p in enumerate(registered_patterns) if p.startswith("**/api/v1/"))
+    assert last_generic_idx < first_safety_idx, (
+        f"Generic routes must be registered BEFORE safety filters for Playwright LIFO: {registered_patterns}"
+    )
+
+
+def test_dual_screen_crossfade_continuity_and_sfx_filter_s1_s2_s6_s7_s11(tmp_path: Path) -> None:
+    """Verify non-dimming screen, dual-layer crossfade, 1-restaurant continuity, rating guard, and SFX filtering."""
+    cap_dir = tmp_path / "captures"
+    _create_dummy_captures(cap_dir)
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+
+    # S11: Bright screen (0.00 dim alpha), dual-layer crossfade (#screen-under + #screen-img), paint flush & valid <script> JS syntax
+    assert 'rgba(17, 24, 22, 0.00)' in html_doc
+    assert 'rgba(17, 24, 22, 0.40)' not in html_doc
+    assert 'id="screen-under"' in html_doc
+    assert 'id="screen-img"' in html_doc
+    assert "smoothstep(" in html_doc
+    assert "requestAnimationFrame" in html_doc
+
+    script_body = html_doc.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+    declared_consts = [
+        line.strip().split()[1]
+        for line in script_body.splitlines()
+        if line.startswith("  const ")
+    ]
+    assert len(declared_consts) == len(set(declared_consts)), f"Duplicate top-level renderAtTime consts: {declared_consts}"
+    node_bin = shutil.which("node")
+    if node_bin:
+        js_check = subprocess.run(
+            [node_bin, "--check"],
+            input=script_body,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+        assert js_check.returncode == 0, f"Inline <script> syntax error: {js_check.stderr}"
+
+    assert DEMO_SCENES[0].crossfade_s == pytest.approx(0.0)
+    for sc in DEMO_SCENES[1:]:
+        assert 0.2 <= sc.crossfade_s <= sc.duration_s * 0.45
+
+    # S6/S11: Seamless story continuity across Scenes 3 -> 4 -> 5 on Dan Dan (no sudden jump to Mi sushi / Guu Chicken)
+    for idx in (3, 4, 5):
+        scene_obj = next(sc for sc in DEMO_SCENES if sc.index == idx)
+        combined = " ".join([scene_obj.subtitle, *(ph.headline for ph in scene_obj.proof_phases)])
+        assert "Dan Dan" in combined
+        assert "Mi sushi" not in combined
+        assert "Guu Chicken" not in combined
+
+    # Happy path + Edge + S7 (duplicate timestamp idempotency): select_sfx_tap_times filters typing/zoom & dense taps
+    dense_onboarding_taps = [
+        {"t": 0.67, "kind": "submit"},
+        {"t": 0.67, "kind": "submit"},  # duplicate timestamp (S7)
+        {"t": 1.90, "kind": "select"},
+        {"t": 2.45, "kind": "select"},
+        {"t": 3.00, "kind": "select"},
+        {"t": 4.15, "kind": "typing"},
+        {"t": 4.75, "kind": "typing"},
+        {"t": 5.55, "kind": "select"},
+        {"t": 7.35, "kind": "zoom"},
+        {"t": 9.55, "kind": "submit"},
+    ]
+    kept = select_sfx_tap_times(dense_onboarding_taps, scene_start_s=10.0, scene_duration_s=13.0, min_gap_s=1.40, max_per_scene=4)
+    assert kept == [10.67, 12.45, 15.55, 19.55]
+    assert select_sfx_tap_times([], scene_start_s=0.0, scene_duration_s=5.0) == []
+    assert select_sfx_tap_times(dense_onboarding_taps, scene_start_s=0.0, scene_duration_s=13.0, max_per_scene=0) == []
+
+    # S1 / S2: invalid types, missing 't', booleans, negative bounds, NaN
+    with pytest.raises(TypeError):
+        select_sfx_tap_times(["bad"], 0.0, 5.0)  # type: ignore[list-item]
+    with pytest.raises(TypeError):
+        select_sfx_tap_times([{"kind": "cta"}], 0.0, 5.0)
+    for bad_kwargs in (
+        {"tap_events": [{"t": True}], "scene_start_s": 0.0, "scene_duration_s": 5.0},
+        {"tap_events": [{"t": float("nan")}], "scene_start_s": 0.0, "scene_duration_s": 5.0},
+        {"tap_events": [], "scene_start_s": -0.5, "scene_duration_s": 5.0},
+        {"tap_events": [], "scene_start_s": 0.0, "scene_duration_s": 0.0},
+        {"tap_events": [], "scene_start_s": 0.0, "scene_duration_s": 5.0, "min_gap_s": -0.1},
+        {"tap_events": [], "scene_start_s": 0.0, "scene_duration_s": 5.0, "max_per_scene": -1},
+        {"tap_events": [], "scene_start_s": 0.0, "scene_duration_s": 5.0, "max_per_scene": True},
+    ):
+        with pytest.raises(ValueError):
+            select_sfx_tap_times(**bad_kwargs)  # type: ignore[arg-type]
+
+    # S2: crossfade_s bounds validation on DemoSceneSpec
+    base_cam = (CameraPose(0.0, 0, 0, 0, 0, 0, 0, 1.0),)
+    for bad_xf in (-0.1, 2.5, float("nan"), True):
+        with pytest.raises(ValueError, match="crossfade_s"):
+            validate_demo_scene(
+                DemoSceneSpec(
+                    index=2,
+                    duration_s=5.0,
+                    capture_key="scene_2_home",
+                    eyebrow="02",
+                    title="T",
+                    subtitle="S",
+                    badge="B",
+                    chips=(),
+                    mode="home",
+                    camera_path=base_cam,
+                    crossfade_s=bad_xf,  # type: ignore[arg-type]
+                )
+            )
+
+    # DEC-014 & S2/S6: filter_demo_api_payload drops rating < 4.2 outliers without mutating valid records
+    feed = [
+        {"id": 194, "name": "Nem nướng nông nghiệp Hải Anh", "latitude": 21.0, "rating": 3.0},
+        {"id": 164, "name": "Dan Dan | Hong Kong BBQ Kitchen", "latitude": 21.0, "rating": 4.6},
+        {"id": 295, "name": "Cơm Bình Dân Cơm Mẹ Nấu Minh Trang", "latitude": 21.0, "rating": 5.0},
+    ]
+    cleaned_feed = filter_demo_api_payload(feed)
+    assert [r["id"] for r in cleaned_feed] == [164, 295]
+    assert cleaned_feed[0]["rating"] == 4.6
+    with pytest.raises(ValueError):
+        filter_demo_api_payload(feed, min_rating=5.5)
+    with pytest.raises(ValueError):
+        filter_demo_api_payload(feed, min_rating=True)  # type: ignore[arg-type]
+
+    # S2: _lowpass_fir parameter bounds
+    dummy_sig = np.ones(128, dtype=np.float64)
+    assert len(_lowpass_fir(dummy_sig, cutoff_hz=2500.0, sample_rate=44100, taps=65)) == 128
+    with pytest.raises(ValueError):
+        _lowpass_fir(dummy_sig, cutoff_hz=2500.0, sample_rate=0, taps=65)
+    with pytest.raises(ValueError):
+        _lowpass_fir(dummy_sig, cutoff_hz=2500.0, sample_rate=44100, taps=2)
+
+
+def test_budget_fit_gacha_and_hud_outro_invariants_s1_s2_s6_s11(tmp_path: Path) -> None:
+    """Kiểm tra lọc ngân sách Gacha 40k-80k (S1/S2/S6), khớp số liệu HUD, Loupe né chữ và bất biến Outro (S11)."""
+    def _lucky_payload(price: object, name: str = "Mỳ cay korea", dish: str = "Mì cay hải sản") -> dict:
+        return {
+            "restaurant": {
+                "id": 210,
+                "name": name,
+                "recommendation": {
+                    "featured_dish": {
+                        "id": 901,
+                        "name": dish,
+                        "price": price,
+                    }
+                },
+            }
+        }
+
+    # Happy path + biên S2 chính xác tại 40.000đ và 80.000đ
+    assert is_budget_fit_lucky_pick(_lucky_payload(40000.0), 40000.0, 80000.0) is True
+    assert is_budget_fit_lucky_pick(_lucky_payload(55000), 40000.0, 80000.0) is True
+    assert is_budget_fit_lucky_pick(_lucky_payload(80000.0), 40000.0, 80000.0) is True
+
+    # S2 & S6: sát biên ngoài khoảng [40k, 80k] (39.999đ, 80.001đ, 120.000đ) hoặc tên nhạy cảm phải bị từ chối
+    assert is_budget_fit_lucky_pick(_lucky_payload(39999.0), 40000.0, 80000.0) is False
+    assert is_budget_fit_lucky_pick(_lucky_payload(80001.0), 40000.0, 80000.0) is False
+    assert is_budget_fit_lucky_pick(_lucky_payload(120000.0), 40000.0, 80000.0) is False
+    assert is_budget_fit_lucky_pick(_lucky_payload(50000.0, name="THỊT CHÓ ANH BÉO"), 40000.0, 80000.0) is False
+
+    # S1: payload thiếu trường, rỗng, kiểu sai hoặc price dạng bool/chuỗi trả False an toàn không crash
+    for malformed in ({}, {"restaurant": None}, _lucky_payload(None), _lucky_payload(True), _lucky_payload("50000")):
+        assert is_budget_fit_lucky_pick(malformed, 40000.0, 80000.0) is False  # type: ignore[arg-type]
+
+    # S1/S2: min_price / max_price sai kiểu bool, âm, NaN/Inf hoặc đảo biên phải ném ValueError
+    for bad_lo, bad_hi in ((True, 80000.0), (40000.0, False), (-1.0, 80000.0), (90000.0, 40000.0), (float("nan"), 80000.0), (40000.0, float("inf"))):
+        with pytest.raises(ValueError):
+            is_budget_fit_lucky_pick(_lucky_payload(50000.0), bad_lo, bad_hi)  # type: ignore[arg-type]
+
+    # S6/S11: ProofPhase kết quả Gacha ở Cảnh 3 không được bật trước 6.4s (lúc hộp thoại còn đang xoay)
+    scene3 = next(sc for sc in DEMO_SCENES if sc.index == 3)
+    assert scene3.proof_phases[1].start_s >= 6.45
+    # Cảnh 1 có pha mở đầu tại form Đăng ký trước khi hiện lựa chọn Phở · Cơm · Lẩu
+    scene1 = next(sc for sc in DEMO_SCENES if sc.index == 1)
+    assert "Phở · Cơm · Lẩu" not in " ".join(it.value for it in scene1.proof_phases[0].items)
+
+    # S11: HTML dựng ra kiểm tra bất biến hud-6 trên mọi frame opacity > 0.01 (không còn lỗ hổng localT >= 1.2)
+    # và đường nối Loupe neo cạnh dưới nút (fy + fh) để không gạch ngang chữ bên trái nút Xem menu
+    cap_dir = tmp_path / "captures"
+    _create_dummy_captures(cap_dir)
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+    assert "localT >= 1.2" not in html_doc
+    assert 'parseFloat(bottomHud.style.opacity || "0") > 0.01' in html_doc
+    assert "proof_item_ellipsis_overflow" in html_doc
+    assert "const anchorY = fy + fh;" in html_doc
+

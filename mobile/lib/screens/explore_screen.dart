@@ -1445,12 +1445,12 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                             style: GoogleFonts.nunito(
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
-                              color: const Color(0xFF0F766E),
+                              color: kPrimary,
                             ),
                           ),
                           const SizedBox(width: 10),
                         ],
-                        const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFF0F766E)),
+                        const Icon(Icons.location_on_rounded, size: 14, color: kPrimary),
                         const SizedBox(width: 2),
                         Text(
                           dist,
@@ -1492,7 +1492,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           ),
                         ),
                         Material(
-                          color: const Color(0xFF0F766E),
+                          color: kBtnPrimaryBg,
                           borderRadius: BorderRadius.circular(10),
                           child: InkWell(
                             onTap: () => widget.onViewMenu(r),

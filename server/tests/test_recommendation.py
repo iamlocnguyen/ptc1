@@ -369,4 +369,89 @@ def test_pick_diverse_curated_edge_pools_s1_s2():
     assert [x.id for x in picked] == [3, 4]
 
 
+def test_expand_allergies_milk_alias_nfd_idempotency_and_errors_s1_s2_s6_s7():
+    """Kiểm tra expand_allergies đồng bộ nhãn UI 'Sữa bò'/'Bột mì', NFC/NFD, idempotency và bắt lỗi kiểu (S1/S2/S6/S7)."""
+    import unicodedata
+    from server.app.services.recommendation_constants import NAME_ALLERGEN_REGEX
+    from server.app.services.recommendation_service import expand_allergies
+
+    # Happy path: chọn "Sữa bò" trên OnboardingSurveyDialog bung đầy đủ nhóm Sữa và không bị liệt vào unverified
+    expanded, unverified = expand_allergies(["Sữa bò"])
+    assert set(expanded) == {"Sữa", "Sữa bò", "Bơ (sữa)", "Phô mai"}
+    assert unverified == []
+
+    # Alias "Bột mì" -> "Gluten"
+    exp_wheat, unv_wheat = expand_allergies(["Bột mì"])
+    assert "Gluten" in exp_wheat and "Bột mì" in exp_wheat
+    assert unv_wheat == []
+
+    # Edge & S2: NFD tổ hợp dấu, khoảng trắng thừa, chuỗi rỗng, None
+    nfd_milk = unicodedata.normalize("NFD", "  Sữa bò  ")
+    exp_nfd, unv_nfd = expand_allergies([nfd_milk, "", "   ", None])  # type: ignore[list-item]
+    assert set(exp_nfd) == {"Sữa", "Sữa bò", "Bơ (sữa)", "Phô mai"}
+    assert unv_nfd == []
+    assert expand_allergies(None) == ([], [])
+    assert expand_allergies([]) == ([], [])
+
+    # S7: Idempotency & chống lặp phần tử
+    exp_dup, _ = expand_allergies(["Sữa", "Sữa bò", "Sữa bò"])
+    assert len(exp_dup) == len(set(exp_dup))
+    exp_twice, _ = expand_allergies(exp_dup)
+    assert exp_twice == exp_dup
+
+    # S6: Chỉ chọn nhãn con "Phô mai" chỉ kéo nhãn cha "Sữa" (Pha 2), và regex "Sữa" chặn Trà sữa/kem cheese nhưng KHÔNG chặn nhầm sữa đậu nành
+    milk_regex = re.compile(NAME_ALLERGEN_REGEX["Sữa"], re.IGNORECASE)
+    assert milk_regex.search("Trà sữa trân châu hoàng gia đậm vị")
+    assert milk_regex.search("Trà ô long sen vàng kem cheese béo ngậy")
+    assert milk_regex.search("Sữa tươi trân châu đường đen")
+    assert not milk_regex.search("Sữa đậu nành nguyên chất")
+    assert not milk_regex.search("Há cảo tôm tươi hấp xửng tre")
+
+    # Nhãn lạ chưa kiểm định vẫn được bóc riêng vào unverified
+    exp_unknown, unv_unknown = expand_allergies(["Kiwi rừng"])
+    assert "Kiwi rừng" in exp_unknown
+    assert unv_unknown == ["Kiwi rừng"]
+
+    # S1: Truyền chuỗi thô hoặc phần tử sai kiểu phải ném TypeError rõ ràng, không im lặng tách từng ký tự
+    with pytest.raises(TypeError, match="list, tuple, set"):
+        expand_allergies("Sữa bò")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="Allergy entry must be str"):
+        expand_allergies(["Sữa bò", 123])  # type: ignore[list-item]
+
+
+def test_curated_hub_blocks_milk_tea_when_user_allergic_to_sua_bo_s6(client):
+    """Kiểm tra tích hợp /curated-hub: user dị ứng 'Sữa bò' không bao giờ nhận món Trà sữa/kem cheese ở mọi dải gợi ý."""
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "test_allergy@ptc1.vn").first()
+        assert user is not None
+        old_allergies = list(user.allergies or [])
+        user.allergies = ["Sữa bò"]
+        db.commit()
+        uid = user.id
+    finally:
+        db.close()
+
+    try:
+        res = client.get(f"/api/v1/recommendations/curated-hub?lat=21.006256&lon=105.932365&user_id={uid}&temp=19.0")
+        assert res.status_code == 200
+        hub = res.json()
+        for bucket in ("top3_quick_picks", "nutrition_picks", "critic_picks", "budget_picks"):
+            for rest_item in hub[bucket]:
+                d_name = rest_item["recommendation"]["featured_dish"]["name"]
+                assert not re.search(r"\b(trà sữa|kem cheese|phô mai|sữa(?!\s*đậu))\b", d_name, re.IGNORECASE), (
+                    f"Rò rỉ món chứa sữa bò trong {bucket}: {d_name} ({rest_item['name']})"
+                )
+    finally:
+        db2 = SessionLocal()
+        try:
+            u2 = db2.query(User).filter(User.id == uid).first()
+            if u2 is not None:
+                u2.allergies = old_allergies
+                db2.commit()
+        finally:
+            db2.close()
+
+
+
 

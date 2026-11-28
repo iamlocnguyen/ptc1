@@ -5,7 +5,9 @@ import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/explore_screen.dart';
 import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/screens/map_screen.dart';
+import 'package:mobile/screens/restaurant_detail_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,8 +88,30 @@ class _DemoUiMockApi extends Fake implements ApiService {
   @override
   Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async => [];
 
-  @override
   Future<List<int>> getFavoriteRestaurantIds(int userId) async => [];
+
+  @override
+  Future<List<FavouriteDish>> getUserFavourites(int userId) async => [];
+
+  @override
+  Future<List<Restaurant>> getUserFavouriteRestaurants(int userId) async => [];
+
+  @override
+  Future<void> addFavouriteRestaurant(int userId, int restaurantId) async {}
+
+  @override
+  Future<void> removeFavouriteRestaurant(int userId, int restaurantId) async {}
+
+  @override
+  Future<void> recordUserHistory({
+    required int userId,
+    required int restaurantId,
+    required String actionType,
+  }) async {}
+
+  @override
+  Future<RestaurantReviewsData> getRestaurantReviews(int restaurantId, {int skip = 0, int limit = 20}) async =>
+      RestaurantReviewsData(restaurantId: restaurantId);
 
   @override
   Future<String> reverseMap(double lat, double lon) async => 'Gia Lâm, Hà Nội';
@@ -304,5 +328,63 @@ void main() {
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('Chuỗi điều khoản chuẩn PTC1 & SnackBar Yêu thích ở RestaurantDetailScreen nổi trên nút đáy (S11)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      FavoriteDishesService().clearCache();
+    });
+
+    // Không còn sót thương hiệu cũ 'NutriFood PTC1' trong chuỗi điều khoản
+    final termsVi = tr('agree_terms_text');
+    expect(termsVi.contains('NutriFood'), isFalse);
+    expect(termsVi.contains('PTC1'), isTrue);
+
+    final r = _sampleRestaurant();
+    final api = _DemoUiMockApi(
+      restaurants: [r],
+      routeData: RestaurantRouteData(
+        restaurantId: r.id,
+        restaurantName: r.name,
+        distanceMeters: 486,
+        durationSeconds: 300,
+        rawCoordinates: const [],
+        isFallback: false,
+      ),
+    );
+    final user = RoleLoginResponse(
+      role: 'user',
+      id: 99,
+      email: 'minhanh@ptc1.vn',
+      fullName: 'Minh Anh',
+      sessionId: 'sess-demo',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RestaurantDetailScreen(
+          api: api,
+          restaurant: r,
+          currentUser: user,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Yêu thích'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(snackBar.behavior, SnackBarBehavior.floating);
+    final margin = snackBar.margin as EdgeInsets?;
+    expect(margin, isNotNull);
+    expect(margin!.bottom, greaterThanOrEqualTo(80.0));
+    expect(find.text('Đã thích'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

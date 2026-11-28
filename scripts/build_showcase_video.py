@@ -70,14 +70,61 @@ class CameraPose:
     scale: float
 
 
+VALID_FOCUS_SHAPES: tuple[str, ...] = ("rect", "pill", "circle")
+VALID_LOUPE_SIDES: tuple[str, ...] = ("left", "right", "auto")
+VALID_PROOF_KINDS: tuple[str, ...] = ("stepper", "context", "metric_pair", "macro", "route")
+VALID_PROOF_ACCENTS: tuple[str, ...] = ("neutral", "amber", "green", "strike", "dark")
+FOCUS_DIM_ALPHA: float = 0.0
+MIN_EFFECTIVE_LOUPE_ZOOM: float = 1.6
+SFX_ALLOWED_TAP_KINDS: tuple[str, ...] = ("cta", "select", "submit", "navigate")
+
+
+@dataclass(frozen=True)
+class FeatureProofItem:
+    """Single key-value evidence pill/metric displayed in the dynamic HUD proof stage."""
+
+    label: str
+    value: str
+    accent: str = "neutral"
+
+
+@dataclass(frozen=True)
+class FeatureProofPhase:
+    """Timed dynamic feature-proof panel synchronized with scene-local seconds."""
+
+    start_s: float
+    end_s: float
+    kicker: str
+    headline: str
+    items: tuple[FeatureProofItem, ...]
+    kind: str = "metric_pair"
+    chip_index: int = 0
+    show_badge: bool = False
+
+
+@dataclass(frozen=True)
+class FocusRegion:
+    """Normalized [0..1] viewport highlight & optional 2D magnifier crop region inside 390x844."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+    shape: str = "pill"
+    zoom: float = 1.6
+    loupe_side: str = "left"
+    show_loupe: bool = False
+
+
 @dataclass(frozen=True)
 class CalloutCue:
-    """Timed floating callout cue in local scene seconds (half-open [start_s, end_s))."""
+    """Timed floating callout & optional focus spotlight/loupe cue in local scene seconds."""
 
     start_s: float
     end_s: float
     text: str
     y_pct: float = 28.0
+    focus: FocusRegion | None = None
 
 
 @dataclass(frozen=True)
@@ -98,7 +145,9 @@ class DemoSceneSpec:
     callout_text: str = ""
     callout_y_pct: float = 28.0
     callouts: tuple[CalloutCue, ...] = ()
+    proof_phases: tuple[FeatureProofPhase, ...] = ()
     fade_out_s: float = 0.0
+    crossfade_s: float = 0.36
     freeze_frame: int | None = None
 
     @property
@@ -112,12 +161,87 @@ class DemoSceneSpec:
         return ()
 
 
+def validate_focus_region(focus: FocusRegion, context_label: str = "") -> None:
+    """Validate normalized viewport focus bounds, shape, zoom, loupe side, and show_loupe rules."""
+    prefix = f"{context_label} " if context_label else ""
+    if not isinstance(focus, FocusRegion):
+        raise TypeError(f"{prefix}focus must be a FocusRegion")
+    if not isinstance(focus.show_loupe, bool):
+        raise ValueError(f"{prefix}focus.show_loupe={focus.show_loupe!r} must be a bool")
+    for fname, val in (("x", focus.x), ("y", focus.y), ("w", focus.w), ("h", focus.h), ("zoom", focus.zoom)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+            raise ValueError(f"{prefix}focus.{fname}={val!r} must be a finite number")
+    if not (0.0 <= focus.x <= 1.0) or not (0.0 <= focus.y <= 1.0):
+        raise ValueError(f"{prefix}focus origin ({focus.x}, {focus.y}) out of [0, 1]")
+    if not (0.0 < focus.w <= 1.0) or not (0.0 < focus.h <= 1.0):
+        raise ValueError(f"{prefix}focus size ({focus.w}, {focus.h}) must be in (0, 1]")
+    if focus.x + focus.w > 1.0 + 1e-9 or focus.y + focus.h > 1.0 + 1e-9:
+        raise ValueError(
+            f"{prefix}focus region exceeds viewport [0, 1]: x+w={focus.x + focus.w}, y+h={focus.y + focus.h}"
+        )
+    if focus.zoom < 1.0 or focus.zoom > 3.5:
+        raise ValueError(f"{prefix}focus.zoom={focus.zoom} must be in [1.0, 3.5]")
+    if focus.show_loupe and focus.zoom < MIN_EFFECTIVE_LOUPE_ZOOM:
+        raise ValueError(
+            f"{prefix}focus.show_loupe=True requires zoom >= {MIN_EFFECTIVE_LOUPE_ZOOM} (got {focus.zoom})"
+        )
+    if focus.shape not in VALID_FOCUS_SHAPES:
+        raise ValueError(f"{prefix}focus.shape={focus.shape!r} must be one of {VALID_FOCUS_SHAPES}")
+    if focus.loupe_side not in VALID_LOUPE_SIDES:
+        raise ValueError(f"{prefix}focus.loupe_side={focus.loupe_side!r} must be one of {VALID_LOUPE_SIDES}")
+
+
+def validate_proof_phase(
+    phase: FeatureProofPhase,
+    duration_s: float,
+    context_label: str = "",
+) -> None:
+    """Validate one dynamic FeatureProofPhase bounds, text, items, and styling tokens."""
+    prefix = f"{context_label} " if context_label else ""
+    if not isinstance(phase, FeatureProofPhase):
+        raise TypeError(f"{prefix}proof_phase must be a FeatureProofPhase")
+    for fname, val in (("start_s", phase.start_s), ("end_s", phase.end_s)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+            raise ValueError(f"{prefix}proof_phase.{fname}={val!r} must be a finite number")
+    if phase.start_s < 0 or phase.end_s > duration_s or phase.start_s >= phase.end_s:
+        raise ValueError(
+            f"{prefix}proof_phase invalid range [{phase.start_s}, {phase.end_s}] for duration {duration_s}"
+        )
+    if not phase.kicker or not phase.kicker.strip():
+        raise ValueError(f"{prefix}proof_phase kicker must not be empty")
+    if not phase.headline or not phase.headline.strip():
+        raise ValueError(f"{prefix}proof_phase headline must not be empty")
+    if phase.kind not in VALID_PROOF_KINDS:
+        raise ValueError(f"{prefix}proof_phase.kind={phase.kind!r} must be one of {VALID_PROOF_KINDS}")
+    if isinstance(phase.chip_index, bool) or not isinstance(phase.chip_index, int) or phase.chip_index < 0:
+        raise ValueError(f"{prefix}proof_phase.chip_index={phase.chip_index!r} must be >= 0")
+    if not phase.items:
+        raise ValueError(f"{prefix}proof_phase items must not be empty")
+    for idx, item in enumerate(phase.items):
+        if not isinstance(item, FeatureProofItem):
+            raise TypeError(f"{prefix}proof_phase item #{idx} must be a FeatureProofItem")
+        if not item.label or not item.label.strip():
+            raise ValueError(f"{prefix}proof_phase item #{idx} label must not be empty")
+        if not item.value or not item.value.strip():
+            raise ValueError(f"{prefix}proof_phase item #{idx} value must not be empty")
+        if item.accent not in VALID_PROOF_ACCENTS:
+            raise ValueError(
+                f"{prefix}proof_phase item #{idx} accent={item.accent!r} must be one of {VALID_PROOF_ACCENTS}"
+            )
+
+
 def validate_demo_scene(scene: DemoSceneSpec) -> None:
-    """Validate scene duration, fade_out_s, camera_path, and non-overlapping CalloutCues."""
+    """Validate scene duration, fade_out_s, crossfade_s, camera_path, CalloutCues and ProofPhases."""
     if scene.duration_s <= 0:
         raise ValueError(f"Scene {scene.index} duration_s must be positive")
+    if isinstance(scene.fade_out_s, bool) or not isinstance(scene.fade_out_s, (int, float)) or not math.isfinite(float(scene.fade_out_s)):
+        raise ValueError(f"Scene {scene.index} fade_out_s must be a finite number")
     if scene.fade_out_s < 0 or scene.fade_out_s >= scene.duration_s:
         raise ValueError(f"Scene {scene.index} fade_out_s must be in [0, duration_s)")
+    if isinstance(scene.crossfade_s, bool) or not isinstance(scene.crossfade_s, (int, float)) or not math.isfinite(float(scene.crossfade_s)):
+        raise ValueError(f"Scene {scene.index} crossfade_s must be a finite number")
+    if scene.crossfade_s < 0 or scene.crossfade_s > scene.duration_s * 0.45:
+        raise ValueError(f"Scene {scene.index} crossfade_s={scene.crossfade_s} must be in [0, 0.45 * duration_s]")
     if not scene.camera_path:
         raise ValueError(f"Scene {scene.index} camera_path must not be empty")
 
@@ -132,11 +256,196 @@ def validate_demo_scene(scene: DemoSceneSpec) -> None:
             )
         if not (0.0 <= cue.y_pct <= 100.0):
             raise ValueError(f"Scene {scene.index} callout cue #{i} y_pct={cue.y_pct} out of [0, 100]")
+        if cue.focus is not None:
+            validate_focus_region(cue.focus, context_label=f"Scene {scene.index} callout cue #{i}")
         if i > 0 and cue.start_s < cues[i - 1].end_s:
             raise ValueError(
                 f"Scene {scene.index} overlapping callout cues: "
                 f"[{cues[i - 1].start_s}, {cues[i - 1].end_s}] and [{cue.start_s}, {cue.end_s}]"
             )
+
+    phases = sorted(scene.proof_phases, key=lambda p: p.start_s)
+    for i, phase in enumerate(phases):
+        validate_proof_phase(phase, scene.duration_s, context_label=f"Scene {scene.index} proof #{i}")
+        if i > 0 and phase.start_s < phases[i - 1].end_s:
+            raise ValueError(
+                f"Scene {scene.index} overlapping proof phases: "
+                f"[{phases[i - 1].start_s}, {phases[i - 1].end_s}] and [{phase.start_s}, {phase.end_s}]"
+            )
+
+
+def _validate_rect4(rect: tuple[float, float, float, float], name: str) -> tuple[float, float, float, float]:
+    """Validate an axis-aligned (left, top, right, bottom) rectangle tuple."""
+    if not isinstance(rect, tuple) or len(rect) != 4:
+        raise TypeError(f"{name} must be a 4-tuple (left, top, right, bottom)")
+    vals: list[float] = []
+    for idx, v in enumerate(rect):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+            raise ValueError(f"{name}[{idx}]={v!r} must be a finite number")
+        vals.append(float(v))
+    l_val, t_val, r_val, b_val = vals
+    if l_val > r_val or t_val > b_val:
+        raise ValueError(f"{name}={rect!r} has inverted bounds")
+    return l_val, t_val, r_val, b_val
+
+
+def rects_intersect(
+    a: tuple[float, float, float, float],
+    b: tuple[float, float, float, float],
+    gap: float = 0.0,
+) -> bool:
+    """Return True if two (left, top, right, bottom) rectangles overlap within `gap` pixels.
+
+    Purpose:
+        Enforce strict non-overlapping studio layout invariants between `#magnifier-loupe`,
+        `.hud-card`, and `.phone-rig`.
+    Args:
+        a: First AABB `(left, top, right, bottom)`.
+        b: Second AABB `(left, top, right, bottom)`.
+        gap: Minimum required separation margin (>= 0).
+    Returns:
+        True when the expanded boxes intersect, False when separated by at least `gap`.
+    Raises:
+        TypeError / ValueError: On non-tuple, non-finite, boolean, inverted bounds, or negative gap.
+    """
+    if isinstance(gap, bool) or not isinstance(gap, (int, float)) or not math.isfinite(float(gap)) or gap < 0:
+        raise ValueError(f"gap={gap!r} must be a finite non-negative number")
+    al, at, ar, ab = _validate_rect4(a, "rect_a")
+    bl, bt, br, bb = _validate_rect4(b, "rect_b")
+    g = float(gap)
+    return (al - g) < br and (ar + g) > bl and (at - g) < bb and (ab + g) > bt
+
+
+def compute_loupe_layout(
+    focus_w_px: float,
+    focus_h_px: float,
+    zoom: float,
+    anchor_y: float,
+    rig_rect: tuple[float, float, float, float],
+    hud_rect: tuple[float, float, float, float] | None = None,
+    side: str = "left",
+) -> dict[str, float | bool]:
+    """Compute provably non-overlapping Magnifier Loupe bounds in 1920x1080 studio coordinates.
+
+    Purpose:
+        Guarantee `lo <= hi` before clamping so `#magnifier-loupe` never overlaps `.hud-card`
+        or `.phone-rig` regardless of caption length or `FocusRegion` aspect ratio.
+    Args:
+        focus_w_px: Width of focus cutout in 390x844 viewport pixels (> 0).
+        focus_h_px: Height of focus cutout in 390x844 viewport pixels (> 0).
+        zoom: Requested magnification factor in [1.0, 3.5].
+        anchor_y: Stage Y coordinate of the focus anchor on the 3D phone screen.
+        rig_rect: Stage bounding box `(left, top, right, bottom)` of `.phone-rig`.
+        hud_rect: Optional stage bounding box `(left, top, right, bottom)` of active `.hud-card`.
+        side: `"left"` or `"right"`.
+    Returns:
+        Dict with `left`, `top`, `right`, `bottom`, `card_w`, `card_h`, `box_w`, `box_h`,
+        `max_card_w`, `eff_zoom`, and `vertically_clear_of_hud`.
+    Raises:
+        TypeError / ValueError: On invalid dimensions, bounds, side, or insufficient corridor width.
+    """
+    for name, val in (("focus_w_px", focus_w_px), ("focus_h_px", focus_h_px), ("zoom", zoom), ("anchor_y", anchor_y)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+            raise ValueError(f"{name}={val!r} must be a finite number")
+    if focus_w_px <= 0 or focus_h_px <= 0:
+        raise ValueError("focus_w_px and focus_h_px must be positive")
+    if zoom < 1.0 or zoom > 3.5:
+        raise ValueError(f"zoom={zoom} must be in [1.0, 3.5]")
+    if side not in ("left", "right"):
+        raise ValueError(f"side={side!r} must be 'left' or 'right'")
+
+    rl, rt, rr, rb = _validate_rect4(rig_rect, "rig_rect")
+    hl, ht, hr, hb = _validate_rect4(hud_rect, "hud_rect") if hud_rect is not None else (0.0, 0.0, 0.0, 0.0)
+
+    chrome_w = 20.0
+    chrome_h = 56.0
+    edge_top = 104.0
+    edge_bot = 1048.0
+    gap = 20.0
+    min_card_w = 248.0
+
+    raw_w = float(focus_w_px) * float(zoom)
+    raw_h = float(focus_h_px) * float(zoom)
+
+    if side == "right":
+        corridor_l = rr + 22.0
+        corridor_r = 1872.0
+        corridor_w = corridor_r - corridor_l
+        if corridor_w < 180.0:
+            raise ValueError(f"Right corridor too narrow for loupe: {corridor_w:.1f}px")
+        max_loupe_w = min(430.0, corridor_w - chrome_w)
+        max_loupe_h = 360.0
+        fit = min(1.0, max_loupe_w / max(1.0, raw_w), max_loupe_h / max(1.0, raw_h))
+        box_w = float(max(60, round(raw_w * fit)))
+        box_h = float(max(36, round(raw_h * fit)))
+        max_card_w = min(450.0, corridor_w)
+        card_w = min(max_card_w, max(box_w + chrome_w, min(min_card_w, max_card_w)))
+        card_h = box_h + chrome_h
+        card_top = max(edge_top, min(edge_bot - card_h, float(anchor_y) - card_h * 0.5))
+        card_left = corridor_l
+        vertically_clear = True
+    else:
+        # Check if Loupe fits cleanly in the wide band below or above the left HUD card
+        avail_below = (edge_bot - (hb + 18.0)) if hud_rect is not None else 0.0
+        avail_above = ((ht - 18.0) - edge_top) if hud_rect is not None else 0.0
+        can_place_below = hud_rect is not None and anchor_y >= (hb - 48.0) and avail_below >= (chrome_h + 96.0)
+        can_place_above = hud_rect is not None and anchor_y <= (ht + 36.0) and avail_above >= (chrome_h + 96.0)
+
+        if can_place_below or can_place_above:
+            vertically_clear = True
+            corridor_l = 64.0
+            corridor_r = rl - 22.0
+            corridor_w = corridor_r - corridor_l
+            if corridor_w < 180.0:
+                raise ValueError(f"Wide corridor too narrow for loupe: {corridor_w:.1f}px")
+            band_h = avail_below if can_place_below else avail_above
+            max_loupe_w = min(430.0, corridor_w - chrome_w)
+            max_loupe_h = min(340.0, band_h - chrome_h)
+            fit = min(1.0, max_loupe_w / max(1.0, raw_w), max_loupe_h / max(1.0, raw_h))
+            box_w = float(max(60, round(raw_w * fit)))
+            box_h = float(max(36, round(raw_h * fit)))
+            max_card_w = min(450.0, corridor_w)
+            card_w = min(max_card_w, max(box_w + chrome_w, min(min_card_w, max_card_w)))
+            card_h = box_h + chrome_h
+            if can_place_below:
+                lo_t, hi_t = hb + 18.0, edge_bot - card_h
+            else:
+                lo_t, hi_t = edge_top, ht - 18.0 - card_h
+            card_top = max(lo_t, min(hi_t, float(anchor_y) - card_h * 0.5))
+            card_left = max(corridor_l, min(corridor_r - card_w, rl - 22.0 - card_w))
+        else:
+            vertically_clear = False
+            corridor_l = (hr + gap) if hud_rect is not None else 64.0
+            corridor_r = rl - gap
+            corridor_w = corridor_r - corridor_l
+            if corridor_w < 180.0:
+                raise ValueError(f"Middle corridor too narrow for loupe: {corridor_w:.1f}px")
+            max_loupe_w = min(342.0, corridor_w - chrome_w)
+            max_loupe_h = 350.0
+            fit = min(1.0, max_loupe_w / max(1.0, raw_w), max_loupe_h / max(1.0, raw_h))
+            box_w = float(max(60, round(raw_w * fit)))
+            box_h = float(max(36, round(raw_h * fit)))
+            max_card_w = min(362.0, corridor_w)
+            card_w = min(max_card_w, max(box_w + chrome_w, min(min_card_w, max_card_w)))
+            card_h = box_h + chrome_h
+            card_top = max(edge_top, min(edge_bot - card_h, float(anchor_y) - card_h * 0.5))
+            # Because card_w <= corridor_w, corridor_l <= corridor_r - card_w always holds
+            card_left = max(corridor_l, min(corridor_r - card_w, rl - gap - card_w))
+
+    eff_zoom = box_w / max(1.0, float(focus_w_px))
+    return {
+        "left": card_left,
+        "top": card_top,
+        "right": card_left + card_w,
+        "bottom": card_top + card_h,
+        "card_w": card_w,
+        "card_h": card_h,
+        "box_w": box_w,
+        "box_h": box_h,
+        "max_card_w": max_card_w,
+        "eff_zoom": eff_zoom,
+        "vertically_clear_of_hud": vertically_clear,
+    }
 
 
 SCENES: tuple[SceneSpec, ...] = (
@@ -216,21 +525,101 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         capture_key="scene_1_onboarding",
         eyebrow="01 / 06 · CÁ NHÂN HÓA NGAY TỪ ĐẦU",
         title="Chọn gu ăn & lọc dị ứng ngay khi vào app",
-        subtitle="Vừa đăng ký xong, chỉ vài chạm để thiết lập thể loại yêu thích, chỉ số BMI, mục tiêu và món cần tránh.",
-        badge="Thiết lập gu trong 10 giây",
-        chips=("Chọn thể loại yêu thích", "Tính BMI & mục tiêu", "Tự lọc dị ứng"),
+        subtitle="Thiết lập khẩu vị, thể trạng và món cần tránh chỉ trong 10 giây đầu.",
+        badge="Hồ sơ dinh dưỡng sẵn sàng",
+        chips=("1. Gu ăn yêu thích", "2. Thể trạng & mục tiêu", "3. Lọc Sữa bò"),
         mode="onboarding",
         hud_side="left",
+        crossfade_s=0.0,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=1.45,
+                kicker="TẠO TÀI KHOẢN MỚI",
+                headline="Đăng ký nhanh để mở thiết lập cá nhân hóa",
+                kind="stepper",
+                chip_index=0,
+                items=(
+                    FeatureProofItem("Khách hàng", "Minh Anh", "dark"),
+                    FeatureProofItem("Khảo sát đầu", "Tự mở ngay", "amber"),
+                    FeatureProofItem("Phiên bảo mật", "7 ngày", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=1.45,
+                end_s=3.6,
+                kicker="BƯỚC 1 / 3 · GU ĂN UỐNG",
+                headline="Ưu tiên đúng nhóm món bạn thích",
+                kind="stepper",
+                chip_index=0,
+                items=(
+                    FeatureProofItem("Tài khoản", "Minh Anh", "dark"),
+                    FeatureProofItem("Nhóm món", "Phở · Cơm · Lẩu", "amber"),
+                    FeatureProofItem("Ưu tiên gợi ý", "Bật tự động", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=3.6,
+                end_s=6.6,
+                kicker="BƯỚC 2 / 3 · THỂ TRẠNG & BMI",
+                headline="Cân chỉnh gợi ý theo chỉ số cơ thể & mục tiêu",
+                kind="stepper",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Chỉ số BMI", "24.2 · Thừa cân", "dark"),
+                    FeatureProofItem("Mục tiêu", "Giảm cân", "amber"),
+                    FeatureProofItem("Chiều cao · Nặng", "170cm · 70kg", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=6.6,
+                end_s=9.85,
+                kicker="BƯỚC 3 / 3 · AN TOÀN DỊ ỨNG",
+                headline="Tự động loại trừ món chứa thành phần dị ứng",
+                kind="stepper",
+                chip_index=2,
+                items=(
+                    FeatureProofItem("Sữa bò", "Đã loại trừ", "strike"),
+                    FeatureProofItem("Ngân sách", "40k – 80k/bữa", "amber"),
+                    FeatureProofItem("Bộ lọc", "Đang kích hoạt", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=9.85,
+                end_s=13.0,
+                kicker="HOÀN TẤT THIẾT LẬP",
+                headline="Chỉ số BMI, mục tiêu & lọc dị ứng đã sẵn sàng",
+                kind="context",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Chỉ số BMI", "24.2 · Thừa cân", "amber"),
+                    FeatureProofItem("Mục tiêu", "Giảm cân", "dark"),
+                    FeatureProofItem("Dị ứng", "Sữa bò · Đã lọc", "green"),
+                ),
+            ),
+        ),
         callouts=(
-            CalloutCue(start_s=0.4, end_s=3.8, text="Chọn thể loại yêu thích của bạn", y_pct=42.0),
-            CalloutCue(start_s=3.9, end_s=6.5, text="Thiết lập thể trạng & mục tiêu", y_pct=36.0),
-            CalloutCue(start_s=6.6, end_s=9.9, text="Tick dị ứng Sữa bò & ngân sách", y_pct=50.0),
-            CalloutCue(start_s=10.0, end_s=12.8, text="Hồ sơ BMI & lọc dị ứng sẵn sàng", y_pct=34.0),
+            CalloutCue(start_s=0.20, end_s=1.25, text="Đăng ký tài khoản trong 1 chạm", y_pct=90.5),
+            CalloutCue(start_s=1.45, end_s=3.45, text="Chọn Phở, Cơm & Lẩu yêu thích", y_pct=65.0),
+            CalloutCue(
+                start_s=4.85, end_s=6.45, text="170cm · 70kg · Mục tiêu Giảm cân", y_pct=66.0,
+                focus=FocusRegion(x=0.06, y=0.490, w=0.88, h=0.348, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=7.25, end_s=9.45, text="Chặn Sữa bò · Ngân sách 40k–80k", y_pct=72.0,
+                focus=FocusRegion(x=0.07, y=0.625, w=0.86, h=0.214, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=10.05, end_s=12.75, text="BMI 24.2 · Giảm cân · Đã lọc Sữa bò", y_pct=28.0,
+                focus=FocusRegion(x=0.045, y=0.220, w=0.91, h=0.114, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
         ),
         camera_path=(
-            CameraPose(0.0, 340.0, 38.0, -40.0, 7.0, -16.0, 1.2, 0.90),
-            CameraPose(0.32, 368.0, 18.0, 6.0, 2.8, -11.0, 0.2, 0.94),
-            CameraPose(1.0, 366.0, 16.0, 10.0, 2.2, -9.5, 0.0, 0.95),
+            CameraPose(0.0, 344.0, 22.0, -18.0, 4.0, -10.5, 0.5, 0.95),
+            CameraPose(0.28, 354.0, 12.0, 14.0, 1.5, -4.2, 0.0, 0.99),
+            CameraPose(0.76, 354.0, 10.0, 18.0, 1.0, -3.0, 0.0, 1.00),
+            CameraPose(1.0, 354.0, 12.0, 14.0, 1.5, -4.5, 0.0, 0.98),
         ),
     ),
     DemoSceneSpec(
@@ -239,41 +628,105 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         capture_key="scene_2_home",
         eyebrow="02 / 06 · GỢI Ý THEO NGỮ CẢNH",
         title="Mở app là thấy quán hợp gu & thời tiết",
-        subtitle="Cập nhật thời tiết tại Gia Lâm cùng loạt quán đang mở cửa, giá từng món và nhãn phù hợp.",
+        subtitle="Đọc thời tiết thực tế tại Gia Lâm để đề xuất quán đang mở, điểm cao và đúng gu vừa chọn.",
         badge="Thời tiết thực tế · Đúng gu",
-        chips=("Thời tiết Gia Lâm", "Nhãn Hợp gu & Thời tiết", "Giá từng món"),
+        chips=("Gia Lâm thực tế", "Hợp gu & Bữa ăn", "Đang mở · Điểm cao"),
         mode="home",
         hud_side="left",
+        crossfade_s=0.36,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=3.8,
+                kicker="NGỮ CẢNH THỜI TIẾT THỰC TẾ",
+                headline="Tự đọc vị trí & thời tiết ngay khi mở app",
+                kind="context",
+                chip_index=0,
+                items=(
+                    FeatureProofItem("Khu vực", "Gia Lâm, Hà Nội", "dark"),
+                    FeatureProofItem("Thời tiết", "Thực tế trực tiếp", "amber"),
+                    FeatureProofItem("Bộ lọc", "Đang mở · Sạch", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=3.8,
+                end_s=8.5,
+                kicker="GỢI Ý KHỚP GU & NGÂN SÁCH",
+                headline="Ưu tiên quán đang mở kèm nhãn khớp ngữ cảnh",
+                kind="metric_pair",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Nhãn nổi bật", "Hợp gu · Hợp bữa", "amber"),
+                    FeatureProofItem("Đánh giá", "★ 4.5 – 4.7", "dark"),
+                    FeatureProofItem("Món gợi ý", "45k – 95k", "green"),
+                ),
+            ),
+        ),
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.6, text="Thẻ thời tiết động tại vị trí", y_pct=19.0),
-            CalloutCue(start_s=3.8, end_s=8.1, text="Quán đang mở · Chuẩn gu vừa chọn", y_pct=45.0),
+            CalloutCue(start_s=0.55, end_s=3.65, text="Thẻ thời tiết động 19°C tại Gia Lâm", y_pct=17.5),
+            CalloutCue(start_s=3.85, end_s=8.10, text="Quán đang mở ★ 4.5–4.7 · Nhãn Hợp gu", y_pct=41.0),
         ),
         camera_path=(
-            CameraPose(0.0, 366.0, 16.0, 10.0, 2.2, -9.5, 0.0, 0.95),
-            CameraPose(0.42, 370.0, 14.0, 16.0, 1.8, -8.0, -0.2, 0.96),
-            CameraPose(1.0, 366.0, 18.0, 8.0, 2.4, -10.0, 0.2, 0.94),
+            CameraPose(0.0, 354.0, 12.0, 14.0, 1.5, -4.5, 0.0, 0.98),
+            CameraPose(0.48, 356.0, 10.0, 18.0, 1.1, -3.5, 0.0, 1.00),
+            CameraPose(1.0, 354.0, 12.0, 14.0, 1.6, -5.0, 0.0, 0.98),
         ),
     ),
     DemoSceneSpec(
         index=3,
         duration_s=10.0,
         capture_key="scene_3_explore",
-        eyebrow="03 / 06 · KHÁM PHÁ CALO & GACHA",
+        eyebrow="03 / 06 · KHÁM PHÁ CALO & LẮC QUÁN",
         title="Chuẩn Calo & Lắc chọn quán tức thì",
-        subtitle="Tách biệt Top yêu thích và món chuẩn thể trạng; bí ý tưởng chỉ cần lắc “Ăn Gì Cũng Được!” là xem menu ngay.",
+        subtitle="Tách riêng Top quán và món chuẩn Calo; bí ý tưởng chỉ cần lắc để chốt quán sạch đúng ngân sách.",
         badge="Ăn Gì Cũng Được!",
-        chips=("Không lặp gợi ý", "Chuẩn thể trạng & Calo", "Lắc & mở menu ngay"),
+        chips=("Không lặp gợi ý", "Chuẩn 420–580 kcal", "Lắc chốt món 1 chạm"),
         mode="explore",
         hud_side="left",
+        crossfade_s=0.36,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=6.55,
+                kicker="KHÁM PHÁ & LẮC NGẪU NHIÊN",
+                headline="Tách biệt Top yêu thích, Chuẩn Calo & Gacha",
+                kind="metric_pair",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Top quán", "★ 4.5–4.7 · 679m", "dark"),
+                    FeatureProofItem("Chuẩn Calo", "420 – 580 kcal", "amber"),
+                    FeatureProofItem("Bộ lọc ngầm", "Đúng gu · Lọc sữa", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=6.55,
+                end_s=10.0,
+                kicker="CHỐT QUÁN CHUẨN MỤC TIÊU GIẢM CÂN",
+                headline="Dan Dan · Há cảo tôm tươi hấp xửng tre",
+                kind="metric_pair",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Năng lượng", "280 kcal", "amber"),
+                    FeatureProofItem("Khoảng cách", "487 m", "dark"),
+                    FeatureProofItem("Giá món", "45.000đ", "green"),
+                ),
+            ),
+        ),
         callouts=(
-            CalloutCue(start_s=0.5, end_s=2.9, text="Top quán & Chuẩn Calo đa dạng", y_pct=58.0),
-            CalloutCue(start_s=3.1, end_s=7.7, text="Lắc chọn quán sạch chuẩn gu", y_pct=46.0),
-            CalloutCue(start_s=7.9, end_s=9.8, text="Chạm Xem menu mở chi tiết", y_pct=69.0),
+            CalloutCue(start_s=0.50, end_s=2.80, text="Top quán & Chuẩn Calo 420–580 kcal tách biệt", y_pct=59.5),
+            CalloutCue(start_s=3.05, end_s=6.40, text="Lắc chọn quán sạch đúng ngân sách 40k–80k", y_pct=53.0),
+            CalloutCue(
+                start_s=6.60, end_s=7.80, text="Chạm Xem menu mở thực đơn ngay", y_pct=73.5,
+                focus=FocusRegion(x=0.582, y=0.618, w=0.272, h=0.049, shape="pill", zoom=2.15, loupe_side="left", show_loupe=True),
+            ),
+            CalloutCue(start_s=8.05, end_s=9.80, text="Mở liền mạch thực đơn Dan Dan", y_pct=44.0),
         ),
         camera_path=(
-            CameraPose(0.0, 366.0, 18.0, 8.0, 2.4, -10.0, 0.2, 0.94),
-            CameraPose(0.38, 372.0, 14.0, 18.0, 1.4, -7.0, 0.0, 0.96),
-            CameraPose(1.0, 366.0, 16.0, 10.0, 2.0, -9.0, 0.0, 0.95),
+            CameraPose(0.0, 354.0, 12.0, 14.0, 1.6, -5.0, 0.0, 0.98),
+            CameraPose(0.55, 366.0, 10.0, 20.0, 1.0, -3.2, 0.0, 0.99),
+            CameraPose(1.0, 354.0, 12.0, 14.0, 1.4, -4.2, 0.0, 0.98),
         ),
     ),
     DemoSceneSpec(
@@ -282,19 +735,53 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         capture_key="scene_4_detail",
         eyebrow="04 / 06 · THỰC ĐƠN & DINH DƯỠNG",
         title="Minh bạch Calo, dinh dưỡng & ATTP",
-        subtitle="Ảnh thực tế chuẩn quán, chứng nhận ATTP/HACCP, lưu yêu thích và xem Tinh bột · Đạm · Béo từng món.",
+        subtitle="Nối tiếp ngay thực đơn Dan Dan: xem chứng nhận ATTP/HACCP, lưu yêu thích và tỷ lệ Đạm · Tinh bột · Béo.",
         badge="Dinh dưỡng minh bạch",
-        chips=("Chứng nhận ATTP", "Lưu quán yêu thích", "Tinh bột · Đạm · Béo"),
+        chips=("Chứng nhận ATTP · HACCP", "Lưu quán yêu thích", "Đạm · Tinh bột · Béo"),
         mode="detail",
         hud_side="left",
+        crossfade_s=0.36,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=4.0,
+                kicker="XÁC THỰC & ĐỒNG BỘ YÊU THÍCH",
+                headline="Dan Dan · Đạt chuẩn ATTP, HACCP & Lưu 1 chạm",
+                kind="context",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Đánh giá", "★ 4.6 · Tài trợ", "amber"),
+                    FeatureProofItem("Chứng nhận", "ATTP · HACCP", "green"),
+                    FeatureProofItem("Yêu thích", "Đã lưu quán", "dark"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=4.0,
+                end_s=8.5,
+                kicker="DINH DƯỠNG & NGUYÊN LIỆU MÓN",
+                headline="Há cảo tôm tươi hấp · 280 kcal · Giàu đạm",
+                kind="macro",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Đạm", "40g (57%)", "green"),
+                    FeatureProofItem("Tinh bột", "10g (15%)", "amber"),
+                    FeatureProofItem("Béo", "9g (28%)", "dark"),
+                ),
+            ),
+        ),
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.8, text="Ảnh chuẩn quán · ATTP & Yêu thích", y_pct=38.0),
-            CalloutCue(start_s=4.0, end_s=8.1, text="Tinh bột · Đạm · Béo & Nguyên liệu", y_pct=78.0),
+            CalloutCue(start_s=0.50, end_s=3.85, text="Dan Dan · ATTP, HACCP & Lưu Yêu thích", y_pct=41.0),
+            CalloutCue(
+                start_s=4.10, end_s=8.20, text="280 kcal · Đạm 57% · Tôm sú tươi", y_pct=88.0,
+                # Bắt đầu ở khoảng trắng y=0.848 dưới dòng mô tả món ăn để không cắt ngang chữ
+                focus=FocusRegion(x=0.045, y=0.848, w=0.91, h=0.136, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
         ),
         camera_path=(
-            CameraPose(0.0, 366.0, 16.0, 10.0, 2.0, -9.0, 0.0, 0.95),
-            CameraPose(0.45, 370.0, 14.0, 18.0, 1.2, -6.5, -0.2, 0.97),
-            CameraPose(1.0, 366.0, 18.0, 10.0, 2.2, -9.5, 0.0, 0.95),
+            CameraPose(0.0, 354.0, 12.0, 14.0, 1.4, -4.2, 0.0, 0.98),
+            CameraPose(0.50, 356.0, 10.0, 20.0, 0.8, -2.5, 0.0, 1.00),
+            CameraPose(1.0, 354.0, 11.0, 16.0, 1.0, -3.5, 0.0, 0.98),
         ),
     ),
     DemoSceneSpec(
@@ -303,20 +790,63 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         capture_key="scene_5_map",
         eyebrow="05 / 06 · BẢN ĐỒ & DẪN ĐƯỜNG TẬN NƠI",
         title="Lọc 2 km quanh bạn, hiện lộ trình tức thì",
-        subtitle="Quét bán kính 1–20 km quanh bạn, chọn Đi bộ, Xe máy hay Ô tô và theo dõi lộ trình trực tiếp trên bản đồ.",
-        badge="Chỉ đường đa phương tiện",
-        chips=("Lọc bán kính 2 km", "Đi bộ · Xe máy · Ô tô", "Lộ trình trực tiếp"),
+        subtitle="Quét quán trong 2 km, chọn Đi bộ, Xe máy hay Ô tô và xem tuyến đường thực tế dẫn thẳng tới Dan Dan.",
+        badge="5 phút · 886 m bằng Xe máy",
+        chips=("1. Lọc bán kính 2 km", "2. Chọn Xe máy", "3. Vẽ lộ trình thực tế"),
         mode="map",
         hud_side="left",
+        # Rút gọn crossfade 04->05 xuống 0.20s để giảm hiện tượng bóng chữ trắng-đen đè lên nền bản đồ
+        crossfade_s=0.20,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=6.05,
+                kicker="QUÉT BÁN KÍNH & PHƯƠNG TIỆN",
+                headline="Lọc quán trong 2 km, chọn Dan Dan (486 m)",
+                kind="route",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Bán kính lọc", "2 km", "amber"),
+                    FeatureProofItem("Điểm đến", "Dan Dan · 486 m", "dark"),
+                    FeatureProofItem("Phương tiện", "Xe máy", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=6.05,
+                end_s=14.5,
+                kicker="LỘ TRÌNH THỰC TẾ ĐẾN QUÁN",
+                headline="Dẫn đường trực tiếp tới Dan Dan",
+                kind="route",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Thời gian", "5 phút", "amber"),
+                    FeatureProofItem("Quãng đường", "886 m", "dark"),
+                    FeatureProofItem("Phương tiện", "Xe máy · Phẳng", "green"),
+                ),
+            ),
+        ),
         callouts=(
-            CalloutCue(start_s=0.5, end_s=3.8, text="Lọc bán kính 2 km quanh bạn", y_pct=84.0),
-            CalloutCue(start_s=4.0, end_s=6.4, text="Chọn Mi sushi & Xe máy", y_pct=78.0),
-            CalloutCue(start_s=6.6, end_s=14.1, text="Tuyến đường & thời gian thực tế", y_pct=50.0),
+            CalloutCue(
+                start_s=0.85, end_s=2.45, text="Chọn lọc bán kính 2 km", y_pct=86.5,
+                # Bao trọn toàn bộ sheet bán kính từ khoảng trắng đầu thẻ (y=0.746) đến chân nút Áp dụng (0.984)
+                focus=FocusRegion(x=0.04, y=0.746, w=0.92, h=0.238, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(start_s=2.65, end_s=4.65, text="Ghim quán Dan Dan · Cách 486 m", y_pct=46.0),
+            CalloutCue(
+                start_s=4.80, end_s=5.95, text="Đã chọn phương tiện Xe máy", y_pct=81.0,
+                # Đặt trong dải trắng y=0.768..0.858 bao quanh khối chọn phương tiện, không cắt dòng địa chỉ phía trên
+                focus=FocusRegion(x=0.05, y=0.768, w=0.90, h=0.090, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=6.25, end_s=14.15, text="5 phút (886 m) · Lộ trình Xe máy", y_pct=78.0,
+                focus=FocusRegion(x=0.04, y=0.736, w=0.86, h=0.092, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
         ),
         camera_path=(
-            CameraPose(0.0, 366.0, 18.0, 10.0, 2.2, -9.5, 0.0, 0.95),
-            CameraPose(0.45, 370.0, 14.0, 18.0, 1.4, -7.0, 0.2, 0.97),
-            CameraPose(1.0, 352.0, 12.0, 8.0, 2.4, -10.5, 0.0, 0.93),
+            CameraPose(0.0, 354.0, 11.0, 16.0, 1.0, -3.5, 0.0, 0.98),
+            CameraPose(0.45, 356.0, 10.0, 20.0, 0.8, -2.5, 0.0, 0.99),
+            CameraPose(1.0, 352.0, 12.0, 12.0, 1.4, -4.5, 0.0, 0.96),
         ),
     ),
     DemoSceneSpec(
@@ -332,19 +862,22 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         hud_side="bottom",
         callout_text="",
         fade_out_s=0.9,
+        crossfade_s=0.36,
         freeze_frame=0,
         camera_path=(
-            CameraPose(0.0, 352.0, 12.0, 8.0, 2.4, -10.5, 0.0, 0.93),
-            CameraPose(0.45, 0.0, -84.0, 4.0, 2.0, 0.0, 0.0, 0.74),
-            CameraPose(1.0, 0.0, -86.0, 12.0, 1.2, 0.0, 0.0, 0.75),
+            CameraPose(0.0, 352.0, 12.0, 12.0, 1.4, -4.5, 0.0, 0.96),
+            # Đưa điện thoại chính thu nhỏ & nâng lên tâm trên trong 0.95s đầu trước khi HUD đáy xuất hiện
+            CameraPose(0.18, 0.0, -112.0, 4.0, 1.8, 0.0, 0.0, 0.69),
+            CameraPose(1.0, 0.0, -112.0, 10.0, 1.0, 0.0, 0.0, 0.70),
         ),
     ),
 )
 
 
 def _nfc(text: str) -> str:
-    """Normalize Vietnamese text to NFC and escape for safe HTML embedding."""
-    return html.escape(unicodedata.normalize("NFC", text), quote=True)
+    """Normalize Vietnamese text to NFC, strip JS line separators, and escape for safe HTML."""
+    cleaned = unicodedata.normalize("NFC", text).replace("\u2028", " ").replace("\u2029", " ")
+    return html.escape(cleaned, quote=True)
 
 
 def validate_keyframes(
@@ -366,8 +899,94 @@ def validate_keyframes(
     return resolved
 
 
+def _lowpass_fir(signal: np.ndarray, cutoff_hz: float, sample_rate: int, taps: int = 65) -> np.ndarray:
+    """Apply symmetric windowed-sinc FIR low-pass filter to warm harsh digital harmonics.
+
+    Purpose:
+        Attenuate upper-frequency metallic ringing (> cutoff_hz) on synthesized chord voices
+        without introducing phase distortion, producing a warm Rhodes-like electric piano bed.
+    Args:
+        signal: 1D float64 PCM audio array.
+        cutoff_hz: Desired -6 dB cutoff frequency in Hz (clamped safely to [80 Hz, 0.45 * sample_rate]).
+        sample_rate: Audio sampling rate in Hz (> 0).
+        taps: Odd FIR kernel length (>= 3, defaults to 65).
+    Returns:
+        Filtered 1D float64 array of identical length (`mode="same"`).
+    Raises:
+        ValueError: If `sample_rate <= 0` or `taps < 3`.
+    """
+    if sample_rate <= 0 or taps < 3:
+        raise ValueError(f"Invalid FIR parameters: sample_rate={sample_rate}, taps={taps}")
+    fc = max(80.0, min(float(cutoff_hz), sample_rate * 0.45)) / float(sample_rate)
+    n = np.arange(taps, dtype=np.float64) - (taps - 1) * 0.5
+    h = np.sinc(2.0 * fc * n) * np.hamming(taps)
+    h /= float(np.sum(h)) or 1.0
+    return np.convolve(signal, h, mode="same")
+
+
+def select_sfx_tap_times(
+    tap_events: Sequence[dict[str, object]],
+    scene_start_s: float,
+    scene_duration_s: float,
+    min_gap_s: float = 1.15,
+    max_per_scene: int = 3,
+) -> list[float]:
+    """Filter raw UI tap events into sparse, intentional SFX timestamps for one scene.
+
+    Purpose:
+        Eliminate rapid typing/zoom tap spam (e.g. 12 beeps in 9s during onboarding) while
+        preserving crisp audio feedback on primary user actions.
+    Args:
+        tap_events: Sequence of tap event dicts (`{"t": float, "kind": Optional[str], ...}`).
+        scene_start_s: Global scene start offset in seconds (>= 0).
+        scene_duration_s: Scene duration in seconds (> 0).
+        min_gap_s: Minimum gap in seconds between consecutive SFX ticks (>= 0).
+        max_per_scene: Maximum number of SFX ticks allowed in this scene (>= 0).
+    Returns:
+        Sorted list of global timestamps `[scene_start_s + t_local, ...]` in `[0, scene_start_s + scene_duration_s]`.
+    Raises:
+        TypeError / ValueError: If arguments have invalid types, booleans, NaNs, or negative bounds.
+    """
+    for name, val in (("scene_start_s", scene_start_s), ("scene_duration_s", scene_duration_s), ("min_gap_s", min_gap_s)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(float(val)):
+            raise ValueError(f"{name}={val!r} must be a finite number")
+    if scene_start_s < 0 or scene_duration_s <= 0 or min_gap_s < 0:
+        raise ValueError("scene_start_s >= 0, scene_duration_s > 0, and min_gap_s >= 0 are required")
+    if isinstance(max_per_scene, bool) or not isinstance(max_per_scene, int) or max_per_scene < 0:
+        raise ValueError(f"max_per_scene={max_per_scene!r} must be a non-negative integer")
+    if max_per_scene == 0 or not tap_events:
+        return []
+
+    parsed_locals: list[float] = []
+    for idx, ev in enumerate(tap_events):
+        if not isinstance(ev, dict) or "t" not in ev:
+            raise TypeError(f"tap_events[{idx}] must be a dict containing 't'")
+        t_raw = ev["t"]
+        if isinstance(t_raw, bool) or not isinstance(t_raw, (int, float)) or not math.isfinite(float(t_raw)):
+            raise ValueError(f"tap_events[{idx}]['t']={t_raw!r} must be a finite number")
+        t_local = float(t_raw)
+        if t_local < 0.0 or t_local > float(scene_duration_s):
+            continue
+        kind = str(ev.get("kind") or "cta").strip().lower()
+        if kind not in SFX_ALLOWED_TAP_KINDS:
+            continue
+        parsed_locals.append(t_local)
+
+    kept_global: list[float] = []
+    last_local = -1e9
+    for t_local in sorted(parsed_locals):
+        # Idempotent guard: duplicate or overly close taps within min_gap_s emit at most one tick
+        if (t_local - last_local) < max(1e-6, float(min_gap_s)):
+            continue
+        kept_global.append(round(float(scene_start_s) + t_local, 4))
+        last_local = t_local
+        if len(kept_global) >= max_per_scene:
+            break
+    return kept_global
+
+
 def _synthesize_lofi_bed(duration_s: float, sample_rate: int) -> tuple[np.ndarray, np.ndarray]:
-    """Generate stereo Lo-fi ambient musical bed in float64."""
+    """Generate warm stereo Rhodes-style Lo-fi electric piano bed in float64."""
     total_samples = int(round(duration_s * sample_rate))
     t = np.arange(total_samples, dtype=np.float64) / float(sample_rate)
 
@@ -378,11 +997,15 @@ def _synthesize_lofi_bed(duration_s: float, sample_rate: int) -> tuple[np.ndarra
         (130.81, 164.81, 196.00, 246.94),  # Cmaj7
     )
     bass_hz = (87.31, 82.41, 73.42, 65.41)
-    chord_len = 3.0
+    chord_len = 3.75
 
     chord_idx = (np.floor(t / chord_len).astype(np.int64)) % len(chords_hz)
     local_t = np.mod(t, chord_len)
-    pad_env = np.minimum(local_t / 0.16, 1.0) * np.exp(-local_t * 0.42)
+    # Soft cosine attack (55ms) + warm electric-piano sustain decay + gentle release before chord change
+    attack = 0.5 - 0.5 * np.cos(math.pi * np.minimum(local_t / 0.055, 1.0))
+    release = 0.5 - 0.5 * np.cos(math.pi * np.minimum((chord_len - local_t) / 0.14, 1.0))
+    pad_env = attack * np.exp(-local_t * 0.34) * release
+    wow = 1.0 + 0.0007 * np.sin(2.0 * math.pi * 0.38 * t)
 
     left = np.zeros(total_samples, dtype=np.float64)
     right = np.zeros(total_samples, dtype=np.float64)
@@ -391,35 +1014,56 @@ def _synthesize_lofi_bed(duration_s: float, sample_rate: int) -> tuple[np.ndarra
         mask = chord_idx == idx
         if not np.any(mask):
             continue
-        tm = t[mask]
+        tm = t[mask] * wow[mask]
+        lt = local_t[mask]
         env = pad_env[mask]
         sig_l = np.zeros_like(tm)
         sig_r = np.zeros_like(tm)
         for v_i, f in enumerate(freqs):
-            detune = 1.0 + (0.0018 if v_i % 2 == 0 else -0.0018)
-            tone_l = np.sin(2.0 * math.pi * f * tm) + 0.22 * np.sin(4.0 * math.pi * f * tm)
-            tone_r = np.sin(2.0 * math.pi * f * detune * tm) + 0.22 * np.sin(4.0 * math.pi * f * detune * tm)
-            sig_l += tone_l * 0.15
-            sig_r += tone_r * 0.15
+            # Staggered arpeggio micro-strum (18ms per voice) + warm 1/n^2 Rhodes harmonics
+            strum = np.maximum(0.0, lt - v_i * 0.018)
+            v_att = 0.5 - 0.5 * np.cos(math.pi * np.minimum(strum / 0.045, 1.0))
+            detune = 1.0 + (0.0014 if v_i % 2 == 0 else -0.0014)
+            h2_decay = np.exp(-strum * 1.45)
+            h3_decay = np.exp(-strum * 2.80)
+            tone_l = (
+                np.sin(2.0 * math.pi * f * tm)
+                + 0.24 * h2_decay * np.sin(4.0 * math.pi * f * tm)
+                + 0.07 * h3_decay * np.sin(6.0 * math.pi * f * tm)
+            ) * v_att
+            tone_r = (
+                np.sin(2.0 * math.pi * f * detune * tm)
+                + 0.24 * h2_decay * np.sin(4.0 * math.pi * f * detune * tm)
+                + 0.07 * h3_decay * np.sin(6.0 * math.pi * f * detune * tm)
+            ) * v_att
+            pan_l = 0.145 if v_i % 2 == 0 else 0.120
+            pan_r = 0.120 if v_i % 2 == 0 else 0.145
+            sig_l += tone_l * pan_l
+            sig_r += tone_r * pan_r
 
         bf = bass_hz[idx]
-        bass_env = np.minimum(local_t[mask] / 0.08, 1.0) * np.exp(-local_t[mask] * 0.7)
-        bass = np.sin(2.0 * math.pi * bf * tm) * 0.25 * bass_env
+        bass_env = (0.5 - 0.5 * np.cos(math.pi * np.minimum(lt / 0.06, 1.0))) * np.exp(-lt * 0.58) * release[mask]
+        bass = (np.sin(2.0 * math.pi * bf * tm) + 0.12 * np.sin(4.0 * math.pi * bf * tm)) * 0.23 * bass_env
         left[mask] += sig_l * env + bass
         right[mask] += sig_r * env + bass
 
-    beat_t = np.mod(t, 0.75)
-    kick_env = np.exp(-beat_t * 22.0) * (np.mod(np.floor(t / 0.75), 2) == 0)
-    kick_freq = 55.0 + 60.0 * np.exp(-beat_t * 35.0)
-    kick = np.sin(2.0 * math.pi * kick_freq * beat_t) * kick_env * 0.21
+    # Warm FIR low-pass filter (~2.5 kHz) removes digital harshness before gentle percussion
+    if total_samples > 65:
+        left = _lowpass_fir(left, cutoff_hz=2500.0, sample_rate=sample_rate, taps=65)
+        right = _lowpass_fir(right, cutoff_hz=2500.0, sample_rate=sample_rate, taps=65)
+
+    beat_t = np.mod(t, 0.9375)
+    kick_env = np.exp(-beat_t * 24.0) * (np.mod(np.floor(t / 0.9375), 2) == 0)
+    kick_freq = 50.0 + 42.0 * np.exp(-beat_t * 38.0)
+    kick = np.sin(2.0 * math.pi * kick_freq * beat_t) * kick_env * 0.15
 
     rng = np.random.default_rng(seed=42)
-    hat_noise = rng.normal(0.0, 1.0, total_samples)
-    hat_env = np.exp(-np.mod(t + 0.375, 0.75) * 45.0) * 0.032
-    vinyl = rng.normal(0.0, 0.0035, total_samples)
+    shaker_noise = rng.normal(0.0, 1.0, total_samples)
+    shaker_env = np.exp(-np.mod(t + 0.46875, 0.9375) * 52.0) * 0.016
+    vinyl = rng.normal(0.0, 0.0018, total_samples)
 
-    left += kick + hat_noise * hat_env + vinyl
-    right += kick + hat_noise * hat_env * 0.9 + vinyl
+    left += kick + shaker_noise * shaker_env + vinyl
+    right += kick + shaker_noise * shaker_env * 0.88 + vinyl
     return left, right
 
 
@@ -497,13 +1141,13 @@ def synthesize_demo_audio(
     left, right = _synthesize_lofi_bed(duration_s, sample_rate)
     total_samples = len(left)
 
-    # Subtle glass tap SFX (920Hz -> 420Hz sine drop, 75ms)
-    tap_len = int(0.08 * sample_rate)
+    # Warm marimba/wood tick SFX (520Hz -> 330Hz damped body, 46ms, soft -21dB blend)
+    tap_len = int(0.046 * sample_rate)
     if tap_len > 0:
         dt = np.arange(tap_len, dtype=np.float64) / float(sample_rate)
-        tap_freq = 420.0 + 500.0 * np.exp(-dt * 55.0)
+        tap_freq = 330.0 + 190.0 * np.exp(-dt * 72.0)
         tap_wave = np.sin(2.0 * math.pi * np.cumsum(tap_freq) / float(sample_rate))
-        tap_env = np.minimum(dt / 0.004, 1.0) * np.exp(-dt * 48.0) * 0.22
+        tap_env = np.sin(0.5 * math.pi * np.minimum(dt / 0.003, 1.0)) * np.exp(-dt * 68.0) * 0.115
         tap_sig = tap_wave * tap_env
         for t_tap in tap_times_s:
             idx = int(round(t_tap * sample_rate))
@@ -836,6 +1480,12 @@ window.renderAtTime = function(t) {{
 """
 
 
+def _safe_json_for_script(payload: object) -> str:
+    """Serialize JSON safely for inline <script> blocks without closing tag or line-sep injection."""
+    raw = json.dumps(payload, ensure_ascii=False)
+    return raw.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
 def build_product_demo_html(
     captures_dir: Path,
     scenes: Sequence[DemoSceneSpec] = DEMO_SCENES,
@@ -866,7 +1516,7 @@ def build_product_demo_html(
         idx = min(cnt - 1, max(0, preferred_idx))
         return (captures_dir / scene_key / f"frame_{idx:04d}.jpg").resolve().as_uri()
 
-    wing_left_uri = _safe_scene_frame_uri("scene_3_explore", 225) or _safe_scene_frame_uri(
+    wing_left_uri = _safe_scene_frame_uri("scene_3_explore", 15) or _safe_scene_frame_uri(
         next((k for k in manifest_scenes if "explore" in k), ""), 0
     )
     wing_right_uri = _safe_scene_frame_uri("scene_5_map", 380) or _safe_scene_frame_uri("scene_4_map", 300)
@@ -880,15 +1530,42 @@ def build_product_demo_html(
         frame_count = int(capture_info["frame_count"]) if capture_info else 1
         frame_base_uri = (captures_dir / s.capture_key).resolve().as_uri() if s.capture_key else ""
         taps = [] if s.freeze_frame is not None else (list(capture_info.get("tap_events", [])) if capture_info else [])
-        for te in taps:
-            t_local = float(te["t"])
-            if 0.0 <= t_local <= s.duration_s:
-                tap_times_global.append(cursor + t_local)
+        tap_times_global.extend(
+            select_sfx_tap_times(
+                taps,
+                scene_start_s=cursor,
+                scene_duration_s=s.duration_s,
+                min_gap_s=1.40,
+                max_per_scene=4,
+            )
+        )
 
         chips_html = "".join(
             f'<span class="chip" data-chip-idx="{ci}">{_nfc(chip)}</span>'
             for ci, chip in enumerate(s.chips)
         )
+        proof_stage_html = ""
+        if s.proof_phases:
+            phase_blocks: list[str] = []
+            for pi, phase in enumerate(s.proof_phases):
+                items_html = "".join(
+                    f'<div class="proof-item proof-accent-{_nfc(item.accent)}">'
+                    f'<span class="proof-item-label">{_nfc(item.label)}</span>'
+                    f'<span class="proof-item-value">{_nfc(item.value)}</span>'
+                    f'</div>'
+                    for item in phase.items
+                )
+                active_cls = " is-active" if pi == 0 else ""
+                phase_blocks.append(
+                    f'<div class="proof-phase proof-kind-{_nfc(phase.kind)}{active_cls}" '
+                    f'id="proof-{s.index}-{pi}" data-phase-idx="{pi}">'
+                    f'<div class="proof-kicker">{_nfc(phase.kicker)}</div>'
+                    f'<div class="proof-headline">{_nfc(phase.headline)}</div>'
+                    f'<div class="proof-items">{items_html}</div>'
+                    f'</div>'
+                )
+            proof_stage_html = f'<div class="proof-stage" id="proof-stage-{s.index}">{"".join(phase_blocks)}</div>'
+
         side_class = f"hud-side-{s.hud_side}"
         if s.hud_side == "bottom":
             hud_blocks.append(f"""
@@ -911,9 +1588,10 @@ def build_product_demo_html(
               <div class="eyebrow">{_nfc(s.eyebrow)}</div>
               <h1 class="title">{_nfc(s.title)}</h1>
               <p class="subtitle">{_nfc(s.subtitle)}</p>
+              {proof_stage_html}
               <div class="chips">{chips_html}</div>
               <div class="badge-row">
-                <span class="amber-badge"><span class="badge-dot"></span>{_nfc(s.badge)}</span>
+                <span class="amber-badge" id="badge-{s.index}"><span class="badge-dot"></span>{_nfc(s.badge)}</span>
               </div>
             </div>
             """)
@@ -927,16 +1605,41 @@ def build_product_demo_html(
             "hudSide": s.hud_side,
             "calloutText": unicodedata.normalize("NFC", s.callout_text),
             "calloutYPct": s.callout_y_pct,
+            "proofPhases": [
+                {
+                    "idx": pi,
+                    "start": phase.start_s,
+                    "end": phase.end_s,
+                    "chipIndex": phase.chip_index,
+                    "showBadge": phase.show_badge,
+                }
+                for pi, phase in enumerate(s.proof_phases)
+            ],
             "callouts": [
                 {
                     "start": cue.start_s,
                     "end": cue.end_s,
                     "text": unicodedata.normalize("NFC", cue.text),
                     "yPct": cue.y_pct,
+                    "focus": (
+                        {
+                            "x": cue.focus.x,
+                            "y": cue.focus.y,
+                            "w": cue.focus.w,
+                            "h": cue.focus.h,
+                            "shape": cue.focus.shape,
+                            "zoom": cue.focus.zoom,
+                            "loupeSide": cue.focus.loupe_side,
+                            "showLoupe": cue.focus.show_loupe,
+                        }
+                        if cue.focus is not None
+                        else None
+                    ),
                 }
                 for cue in s.effective_callouts
             ],
             "fadeOutS": s.fade_out_s,
+            "crossfadeS": s.crossfade_s,
             "freezeFrame": s.freeze_frame,
             "frameCount": frame_count,
             "frameBaseUri": frame_base_uri,
@@ -958,7 +1661,7 @@ def build_product_demo_html(
         cursor += s.duration_s
 
     total_duration = cursor
-    meta_json = json.dumps(timeline_meta, ensure_ascii=False)
+    meta_json = _safe_json_for_script(timeline_meta)
 
     status_bar_html = """
           <div class="ios-status-bar">
@@ -1053,19 +1756,19 @@ def build_product_demo_html(
   }}
   .hud-card {{
     position: absolute; opacity: 0;
-    background: rgba(255, 255, 255, 0.90);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(20px);
     border: 1px solid rgba(221, 216, 206, 0.95);
-    border-radius: 30px;
-    padding: 42px 44px;
+    border-radius: 28px;
+    padding: 32px 38px;
     box-shadow: 0 32px 70px rgba(17, 24, 22, 0.08);
     will-change: transform, opacity;
   }}
   .hud-side-left {{
-    left: 72px; top: 50%; width: 660px; margin-top: -220px;
+    left: 64px; top: 50%; width: 650px; margin-top: -292px;
   }}
   .hud-side-right {{
-    right: 72px; top: 50%; width: 660px; margin-top: -220px;
+    right: 64px; top: 50%; width: 650px; margin-top: -292px;
   }}
   .hud-side-bottom {{
     left: 50%; bottom: 44px; width: 1220px; margin-left: -610px;
@@ -1081,25 +1784,123 @@ def build_product_demo_html(
     font-size: 18px !important; margin-bottom: 0 !important;
   }}
   .eyebrow {{
-    font-size: 14.5px; font-weight: 700; letter-spacing: 0.12em;
-    color: #8A6420; margin-bottom: 14px;
+    font-size: 13.5px; font-weight: 700; letter-spacing: 0.12em;
+    color: #8A6420; margin-bottom: 10px;
   }}
   .title {{
     font-family: 'Nunito', 'BeVietnamPro', sans-serif;
-    font-size: 44px; line-height: 1.16; font-weight: 800;
-    color: #111816; margin-bottom: 16px; letter-spacing: -0.02em;
+    font-size: 40px; line-height: 1.15; font-weight: 800;
+    color: #111816; margin-bottom: 12px; letter-spacing: -0.02em;
   }}
   .subtitle {{
-    font-size: 20px; line-height: 1.52; font-weight: 500;
-    color: #374151; margin-bottom: 24px;
+    font-size: 18px; line-height: 1.46; font-weight: 500;
+    color: #374151; margin-bottom: 18px;
+  }}
+  .proof-stage {{
+    position: relative;
+    height: 162px;
+    margin-bottom: 18px;
+    border-radius: 20px;
+    background: #F6F4EE;
+    border: 1px solid #E3DED3;
+    overflow: hidden;
+  }}
+  .proof-phase {{
+    position: absolute;
+    inset: 0;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    will-change: transform, opacity;
+  }}
+  .proof-kicker {{
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.10em;
+    color: #8A6420;
+  }}
+  .proof-headline {{
+    font-family: 'Nunito', 'BeVietnamPro', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #111816;
+  }}
+  .proof-items {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 10px;
+  }}
+  .proof-item {{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: #FFFFFF;
+    border: 1px solid #E4DFD4;
+  }}
+  .proof-item-label {{
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #6B7280;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }}
+  .proof-item-value {{
+    font-family: 'Nunito', 'BeVietnamPro', sans-serif;
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #111816;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .proof-accent-amber {{
+    background: #FFF8EC;
+    border-color: rgba(200, 138, 46, 0.55);
+  }}
+  .proof-accent-amber .proof-item-value {{
+    color: #8A5A10;
+  }}
+  .proof-accent-green {{
+    background: #F0F7F2;
+    border-color: rgba(63, 91, 69, 0.35);
+  }}
+  .proof-accent-green .proof-item-value {{
+    color: #254D32;
+  }}
+  .proof-accent-dark {{
+    background: #111816;
+    border-color: #111816;
+  }}
+  .proof-accent-dark .proof-item-label {{
+    color: rgba(250, 249, 246, 0.72);
+  }}
+  .proof-accent-dark .proof-item-value {{
+    color: #FAF9F6;
+  }}
+  .proof-accent-strike {{
+    background: #FEF2F2;
+    border-color: rgba(140, 47, 57, 0.38);
+  }}
+  .proof-accent-strike .proof-item-label {{
+    text-decoration: line-through;
+    color: #8C2F39;
+  }}
+  .proof-accent-strike .proof-item-value {{
+    color: #8C2F39;
   }}
   .chips {{
-    display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px;
+    display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 18px;
   }}
   .chip {{
-    padding: 8px 16px; border-radius: 999px;
+    padding: 7px 14px; border-radius: 999px;
     background: #F3F1EC; border: 1px solid #DFDBD2;
-    font-size: 14.5px; font-weight: 600; color: #111816;
+    font-size: 14px; font-weight: 600; color: #111816;
   }}
   .chip.active {{
     background: #111816; color: #FAF9F6; border-color: #111816;
@@ -1108,11 +1909,21 @@ def build_product_demo_html(
   .badge-row {{ display: flex; align-items: center; }}
   .amber-badge {{
     display: inline-flex; align-items: center; gap: 10px;
-    padding: 13px 22px; border-radius: 15px;
+    padding: 11px 20px; border-radius: 14px;
     background: #C88A2E; color: #FFFFFF;
-    font-size: 16.5px; font-weight: 700; letter-spacing: 0.01em;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.01em;
     box-shadow: 0 12px 26px rgba(200, 138, 46, 0.28);
     white-space: nowrap;
+    transform-origin: left center;
+  }}
+  .amber-badge.payoff {{
+    background: #111816;
+    color: #FAF9F6;
+    border: 1.5px solid #C88A2E;
+    box-shadow: 0 14px 28px rgba(17, 24, 22, 0.22);
+  }}
+  .amber-badge.payoff .badge-dot {{
+    background: #C88A2E;
   }}
   .badge-dot {{
     width: 8px; height: 8px; border-radius: 50%; background: #FFFFFF;
@@ -1215,6 +2026,15 @@ def build_product_demo_html(
   .app-viewport img {{
     width: 390px; height: 844px; display: block; object-fit: cover;
   }}
+  .app-viewport img.screen-layer {{
+    position: absolute; left: 0; top: 0;
+  }}
+  #screen-under {{
+    z-index: 1; opacity: 0;
+  }}
+  #screen-img {{
+    position: relative; z-index: 2; opacity: 1;
+  }}
   .touch-indicator {{
     position: absolute; width: 52px; height: 52px;
     margin-left: -26px; margin-top: -26px;
@@ -1252,7 +2072,7 @@ def build_product_demo_html(
     font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em;
     box-shadow: 0 18px 36px rgba(17, 24, 22, 0.20);
     white-space: nowrap;
-    transform: translateZ(36px);
+    transform: translateY(-50%) translateZ(36px);
   }}
   .floating-callout.callout-left::after {{
     content: "";
@@ -1267,7 +2087,68 @@ def build_product_demo_html(
     background: linear-gradient(270deg, rgba(200, 138, 46, 0.95), rgba(200, 138, 46, 0.25));
   }}
   .callout-dot {{
-    width: 9px; height: 9px; border-radius: 50%; background: #C88A2E;
+    width: 9px; height: 9px; border-radius: 50%; background: #C88A2E; flex-shrink: 0;
+  }}
+  .focus-overlay {{
+    position: absolute; inset: 0; width: 390px; height: 844px;
+    pointer-events: none; z-index: 16; opacity: 0;
+  }}
+  .connector-overlay {{
+    position: absolute; inset: 0; width: 1920px; height: 1080px;
+    pointer-events: none; z-index: 34; opacity: 0;
+  }}
+  .magnifier-loupe {{
+    position: absolute; z-index: 36; opacity: 0; pointer-events: none;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: var(--loupe-max-w, 450px);
+    min-width: 0;
+    border-radius: 20px; overflow: hidden;
+    background: #FAF9F6;
+    border: 2px solid #C88A2E;
+    box-shadow: 0 26px 60px rgba(17, 24, 22, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.72) inset;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }}
+  .loupe-header {{
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px;
+    min-width: 0;
+    background: #111816; color: #FAF9F6;
+    border-bottom: 1.5px solid rgba(200, 138, 46, 0.45);
+  }}
+  .loupe-title-wrap {{
+    display: flex; align-items: center; gap: 8px;
+    min-width: 0; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis;
+    font-size: 13.5px; font-weight: 700; letter-spacing: 0.01em;
+    white-space: nowrap;
+  }}
+  #loupe-label {{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }}
+  .loupe-zoom-tag {{
+    padding: 2px 8px; border-radius: 999px;
+    background: rgba(200, 138, 46, 0.22); color: #F5C26B;
+    border: 1px solid rgba(200, 138, 46, 0.48);
+    font-size: 11.5px; font-weight: 800; flex-shrink: 0;
+  }}
+  .loupe-body {{
+    padding: 8px; background: #FAF9F6;
+    display: flex; align-items: center; justify-content: center;
+  }}
+  .loupe-viewport {{
+    position: relative; overflow: hidden;
+    border-radius: 12px; background: #FFFFFF;
+    border: 1px solid rgba(17, 24, 22, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(200, 138, 46, 0.22);
+  }}
+  #loupe-img {{
+    position: absolute; left: 0; top: 0; max-width: none;
+    transform-origin: 0 0; display: block;
   }}
   .fade-veil {{
     position: absolute; inset: 0; z-index: 60; pointer-events: none;
@@ -1334,7 +2215,20 @@ def build_product_demo_html(
         <div class="phone-screen">
           {status_bar_html}
           <div class="app-viewport">
-            <img id="screen-img" alt="PTC1 App Screen" />
+            <img id="screen-under" class="screen-layer" alt="" />
+            <img id="screen-img" class="screen-layer" alt="PTC1 App Screen" />
+            <svg class="focus-overlay" id="focus-overlay" viewBox="0 0 390 844">
+              <defs>
+                <mask id="spotlight-mask">
+                  <rect x="0" y="0" width="390" height="844" fill="white" />
+                  <rect id="spotlight-cutout" x="0" y="0" width="0" height="0" rx="0" ry="0" fill="black" />
+                </mask>
+              </defs>
+              <rect x="0" y="0" width="390" height="844" fill="rgba(17, 24, 22, {FOCUS_DIM_ALPHA:.2f})" mask="url(#spotlight-mask)" />
+              <rect id="focus-ring-halo" x="0" y="0" width="0" height="0" rx="0" ry="0" fill="none" stroke="rgba(200, 138, 46, 0.34)" stroke-width="7" />
+              <rect id="focus-ring" x="0" y="0" width="0" height="0" rx="0" ry="0" fill="rgba(200, 138, 46, 0.04)" stroke="#C88A2E" stroke-width="2.6" />
+            </svg>
+            <div id="focus-anchor" style="position:absolute; width:0; height:0; pointer-events:none;"></div>
             <div class="touch-indicator" id="touch-indicator">
               <div class="touch-ring"></div>
               <div class="touch-core"></div>
@@ -1346,6 +2240,25 @@ def build_product_demo_html(
       <div class="floating-callout" id="floating-callout">
         <span class="callout-dot"></span>
         <span id="callout-label"></span>
+      </div>
+    </div>
+  </div>
+  <svg class="connector-overlay" id="connector-overlay" viewBox="0 0 1920 1080">
+    <path id="connector-glow" d="" fill="none" stroke="rgba(200, 138, 46, 0.25)" stroke-width="6" stroke-linecap="round" />
+    <path id="connector-path" d="" fill="none" stroke="#C88A2E" stroke-width="2.4" stroke-linecap="round" />
+    <circle id="connector-dot" cx="0" cy="0" r="5" fill="#C88A2E" stroke="#FAF9F6" stroke-width="2" />
+  </svg>
+  <div class="magnifier-loupe" id="magnifier-loupe">
+    <div class="loupe-header">
+      <div class="loupe-title-wrap">
+        <span class="callout-dot"></span>
+        <span id="loupe-label"></span>
+      </div>
+      <span class="loupe-zoom-tag" id="loupe-zoom-tag"></span>
+    </div>
+    <div class="loupe-body">
+      <div class="loupe-viewport" id="loupe-viewport">
+        <img id="loupe-img" alt="Zoomed detail" />
       </div>
     </div>
   </div>
@@ -1364,6 +2277,10 @@ function easeInOutCubic(x) {{
 }}
 function easeOutCubic(x) {{
   return 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+}}
+function smoothstep(x) {{
+  const u = clamp(x, 0, 1);
+  return u * u * (3 - 2 * u);
 }}
 
 function sampleCamera(path, p) {{
@@ -1391,41 +2308,89 @@ function sampleCamera(path, p) {{
 function pad4(n) {{ return String(n).padStart(4, "0"); }}
 
 let lastSrc = "";
+let lastUnderSrc = "";
 
 window.renderAtTime = async function(t) {{
   const safeT = clamp(t, 0, TOTAL);
   document.getElementById("global-progress").style.width = ((safeT / TOTAL) * 100).toFixed(2) + "%";
 
-  let activeScene = SCENES[0];
-  for (const s of SCENES) {{
+  let activeSceneIdx = 0;
+  for (let i = 0; i < SCENES.length; i++) {{
+    const s = SCENES[i];
     if (safeT >= s.start && safeT <= s.end) {{
-      activeScene = s;
+      activeSceneIdx = i;
       break;
     }}
   }}
+  const activeScene = SCENES[activeSceneIdx];
 
   document.getElementById("step-label").textContent = String(activeScene.index).padStart(2, "0") + " / " + String(SCENES.length).padStart(2, "0");
 
   for (const s of SCENES) {{
     const hud = document.getElementById("hud-" + s.index);
     const fade = 0.50;
+    // Ở Cảnh 6 Outro (hudSide === "bottom"), chờ 0.95s cho máy chính nâng cao lên trên rồi mới mở HUD đáy
+    const inDelay = s.hudSide === "bottom" ? 0.95 : 0.0;
     let alpha = 0;
-    if (safeT >= s.start && safeT <= s.end) {{
-      const inA = clamp((safeT - s.start) / fade, 0, 1);
+    if (safeT >= s.start + inDelay && safeT <= s.end) {{
+      const inA = clamp((safeT - (s.start + inDelay)) / fade, 0, 1);
       const outA = s.index === SCENES.length ? 1 : clamp((s.end - safeT) / fade, 0, 1);
       alpha = Math.min(inA, outA);
     }}
     hud.style.opacity = alpha.toFixed(4);
     if (alpha > 0.001) {{
-      const p = clamp((safeT - s.start) / s.duration, 0, 1);
-      const enter = easeOutCubic(clamp((safeT - s.start) / 0.75, 0, 1));
+      const sLocal = clamp(safeT - s.start, 0, s.duration);
+      const p = clamp(sLocal / s.duration, 0, 1);
+      const enter = easeOutCubic(clamp((safeT - (s.start + inDelay)) / 0.65, 0, 1));
       const slideX = s.hudSide === "left" ? -(1 - enter) * 24 : (s.hudSide === "right" ? (1 - enter) * 24 : 0);
       const slideY = s.hudSide === "bottom" ? (1 - enter) * 24 : (1 - enter) * 12;
       hud.style.transform = `translate3d(${{slideX.toFixed(1)}}px, ${{slideY.toFixed(1)}}px, 0)`;
+
+      const proofs = s.proofPhases || [];
+      let activeProof = null;
+      for (const ph of proofs) {{
+        if (sLocal >= ph.start && (sLocal < ph.end || ph.idx === proofs.length - 1)) {{
+          activeProof = ph;
+          break;
+        }}
+      }}
+      const phaseEls = hud.querySelectorAll(".proof-phase");
+      phaseEls.forEach((el, pi) => {{
+        const ph = proofs[pi];
+        if (!ph || !activeProof || ph.idx !== activeProof.idx) {{
+          el.style.opacity = "0";
+          el.style.transform = "translate3d(0, 8px, 0)";
+        }} else {{
+          const phIn = easeOutCubic(clamp((sLocal - ph.start) / 0.24, 0, 1));
+          el.style.opacity = phIn.toFixed(3);
+          el.style.transform = `translate3d(0, ${{(1 - phIn) * 8}}px, 0)`;
+          // Khóa chặt không cho bất kỳ ô giá trị .proof-item-value nào bị cắt "..." trên khung 1080p
+          if (phIn > 0.95) {{
+            el.querySelectorAll(".proof-item-value").forEach((valEl) => {{
+              if (valEl.scrollWidth > valEl.clientWidth + 1) {{
+                window.__layoutViolations = window.__layoutViolations || [];
+                window.__layoutViolations.push({{
+                  t: Number(safeT.toFixed(3)),
+                  scene: s.index,
+                  cue: "proof_item_ellipsis_overflow",
+                  text: valEl.textContent,
+                  scrollW: valEl.scrollWidth,
+                  clientW: valEl.clientWidth,
+                }});
+              }}
+            }});
+          }}
+        }}
+      }});
+
       const chips = hud.querySelectorAll(".chip");
       if (chips.length > 0) {{
-        const activeIdx = Math.min(chips.length - 1, Math.floor(p * chips.length));
+        const activeIdx = activeProof ? Math.min(chips.length - 1, activeProof.chipIndex) : Math.min(chips.length - 1, Math.floor(p * chips.length));
         chips.forEach((c, idx) => c.classList.toggle("active", idx <= activeIdx));
+      }}
+      const badgeEl = document.getElementById("badge-" + s.index);
+      if (badgeEl) {{
+        badgeEl.classList.toggle("payoff", Boolean(activeProof && activeProof.showBadge));
       }}
     }}
   }}
@@ -1433,24 +2398,95 @@ window.renderAtTime = async function(t) {{
   const localT = clamp(safeT - activeScene.start, 0, activeScene.duration);
   const p = clamp(localT / activeScene.duration, 0, 1);
   const cam = sampleCamera(activeScene.camera, p);
-  const floatY = Math.sin(safeT * 1.45) * 4.0;
+  const floatY = Math.sin(safeT * 1.45) * 3.5;
+  const xfDur = activeScene.crossfadeS || 0;
+  const inCrossfade = activeSceneIdx > 0 && xfDur > 0 && localT < xfDur;
+  const turnBump = (inCrossfade && activeScene.mode !== "outro")
+    ? Math.sin(Math.PI * clamp(localT / xfDur, 0, 1)) * -1.8
+    : 0.0;
+  const effRy = cam.ry + turnBump;
 
   const rig = document.getElementById("phone-rig");
   rig.style.transform =
     `translate3d(${{cam.x.toFixed(2)}}px, ${{(cam.y + floatY).toFixed(2)}}px, ${{cam.z.toFixed(2)}}px) ` +
-    `rotateX(${{cam.rx.toFixed(2)}}deg) rotateY(${{cam.ry.toFixed(2)}}deg) rotateZ(${{cam.rz.toFixed(2)}}deg) ` +
+    `rotateX(${{cam.rx.toFixed(2)}}deg) rotateY(${{effRy.toFixed(2)}}deg) rotateZ(${{cam.rz.toFixed(2)}}deg) ` +
     `scale(${{cam.s.toFixed(4)}})`;
 
   const shadow = document.getElementById("phone-shadow");
   shadow.style.transform = `translate3d(${{(cam.x * 0.92).toFixed(1)}}px, 0, 0) scale(${{(0.92 + (1 - cam.s) * 0.45).toFixed(3)}})`;
 
   const glare = document.getElementById("glass-glare");
-  const glareShift = cam.ry * 1.5;
+  const glareShift = effRy * 1.5;
   glare.style.background = `linear-gradient(${{(122 + glareShift).toFixed(1)}}deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 26%, transparent 48%, rgba(255,255,255,0.03) 85%)`;
 
-  // Multi-phase Floating 3D Callout badge beside the phone
+  // Dual-layer screen crossfade: keep #screen-under at opacity=1 during crossfade so #FAFAF8 never bleeds through
+  const img = document.getElementById("screen-img");
+  const underImg = document.getElementById("screen-under");
+  const loupeImg = document.getElementById("loupe-img");
+  const decodes = [];
+  let needPaintFlush = false;
+
+  if (inCrossfade) {{
+    const prevScene = SCENES[activeSceneIdx - 1];
+    if (prevScene && prevScene.frameBaseUri) {{
+      const prevIdx = prevScene.freezeFrame !== null && prevScene.freezeFrame !== undefined
+        ? Math.min(prevScene.frameCount - 1, Math.max(0, prevScene.freezeFrame))
+        : Math.max(0, prevScene.frameCount - 1);
+      const nextUnderSrc = prevScene.frameBaseUri + "/frame_" + pad4(prevIdx) + ".jpg";
+      if (nextUnderSrc !== lastUnderSrc) {{
+        underImg.src = nextUnderSrc;
+        lastUnderSrc = nextUnderSrc;
+        needPaintFlush = true;
+        if (underImg.decode) decodes.push(underImg.decode().catch(() => {{}}));
+      }}
+      underImg.style.opacity = "1";
+    }} else {{
+      underImg.style.opacity = "0";
+    }}
+  }} else {{
+    underImg.style.opacity = "0";
+  }}
+
+  if (activeScene.frameBaseUri) {{
+    const frameIdx = activeScene.freezeFrame !== null && activeScene.freezeFrame !== undefined
+      ? Math.min(activeScene.frameCount - 1, Math.max(0, activeScene.freezeFrame))
+      : Math.min(activeScene.frameCount - 1, Math.max(0, Math.floor(p * (activeScene.frameCount - 1))));
+    const nextSrc = activeScene.frameBaseUri + "/frame_" + pad4(frameIdx) + ".jpg";
+    if (nextSrc !== lastSrc) {{
+      img.src = nextSrc;
+      loupeImg.src = nextSrc;
+      lastSrc = nextSrc;
+      needPaintFlush = true;
+      if (img.decode) decodes.push(img.decode().catch(() => {{}}));
+      if (loupeImg.decode) decodes.push(loupeImg.decode().catch(() => {{}}));
+    }}
+    img.style.opacity = inCrossfade
+      ? (activeScene.mode === "map" ? easeOutCubic(localT / xfDur) : smoothstep(localT / xfDur)).toFixed(4)
+      : "1";
+  }}
+
+  if (decodes.length > 0) await Promise.all(decodes);
+  if (needPaintFlush && typeof requestAnimationFrame === "function") {{
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }}
+
+  // Multi-phase Spotlight + 2D Magnifier Loupe + fallback Floating 3D Callout
   const callout = document.getElementById("floating-callout");
   const calloutLabel = document.getElementById("callout-label");
+  const focusOverlay = document.getElementById("focus-overlay");
+  const spotlightCutout = document.getElementById("spotlight-cutout");
+  const focusRing = document.getElementById("focus-ring");
+  const focusHalo = document.getElementById("focus-ring-halo");
+  const focusAnchor = document.getElementById("focus-anchor");
+  const loupe = document.getElementById("magnifier-loupe");
+  const loupeLabel = document.getElementById("loupe-label");
+  const loupeZoomTag = document.getElementById("loupe-zoom-tag");
+  const loupeViewport = document.getElementById("loupe-viewport");
+  const connSvg = document.getElementById("connector-overlay");
+  const connGlow = document.getElementById("connector-glow");
+  const connPath = document.getElementById("connector-path");
+  const connDot = document.getElementById("connector-dot");
+
   let activeCue = null;
   for (const cue of activeScene.callouts || []) {{
     if (localT >= cue.start && localT < cue.end) {{
@@ -1460,68 +2496,258 @@ window.renderAtTime = async function(t) {{
   }}
   if (activeCue) {{
     const span = Math.max(0.05, activeCue.end - activeCue.start);
-    const fadeEdge = Math.min(0.28, span * 0.45);
+    const fadeEdge = Math.min(0.26, span * 0.40);
     const callIn = easeOutCubic(clamp((localT - activeCue.start) / fadeEdge, 0, 1));
     const callOut = clamp((activeCue.end - localT) / fadeEdge, 0, 1);
-    callout.style.opacity = Math.min(callIn, callOut).toFixed(3);
-    calloutLabel.textContent = activeCue.text;
-    callout.style.top = activeCue.yPct + "%";
-    if (activeScene.hudSide === "left") {{
-      callout.style.right = "calc(100% + 22px)";
-      callout.style.left = "auto";
-      callout.classList.add("callout-left");
-      callout.classList.remove("callout-right");
+    const cueAlpha = Math.min(callIn, callOut);
+
+    if (activeCue.focus) {{
+      const f = activeCue.focus;
+      const fx = f.x * 390.0;
+      const fy = f.y * 844.0;
+      const fw = f.w * 390.0;
+      const fh = f.h * 844.0;
+      const rx = f.shape === "circle" ? fw * 0.5 : (f.shape === "pill" ? Math.min(26.0, Math.min(fw, fh) * 0.5) : 14.0);
+      const ry = f.shape === "circle" ? fh * 0.5 : rx;
+      const pulse = 0.5 + 0.5 * Math.sin((localT - activeCue.start) * Math.PI * 2.2);
+      const haloPad = 2.5 + pulse * 3.5;
+
+      for (const el of [spotlightCutout, focusRing]) {{
+        el.setAttribute("x", fx.toFixed(2));
+        el.setAttribute("y", fy.toFixed(2));
+        el.setAttribute("width", fw.toFixed(2));
+        el.setAttribute("height", fh.toFixed(2));
+        el.setAttribute("rx", rx.toFixed(2));
+        el.setAttribute("ry", ry.toFixed(2));
+      }}
+      focusHalo.setAttribute("x", (fx - haloPad).toFixed(2));
+      focusHalo.setAttribute("y", (fy - haloPad).toFixed(2));
+      focusHalo.setAttribute("width", (fw + haloPad * 2).toFixed(2));
+      focusHalo.setAttribute("height", (fh + haloPad * 2).toFixed(2));
+      focusHalo.setAttribute("rx", (rx + haloPad).toFixed(2));
+      focusHalo.setAttribute("ry", (ry + haloPad).toFixed(2));
+      focusHalo.setAttribute("stroke-opacity", (0.42 - pulse * 0.20).toFixed(3));
+      focusOverlay.style.opacity = cueAlpha.toFixed(3);
+
+      if (f.showLoupe) {{
+        callout.style.opacity = "0";
+        const side = f.loupeSide === "right" ? "right" : "left";
+        // Neo điểm bắt đầu ở cạnh dưới của nút nhỏ để đường chỉ vòng xuống khoảng trắng, không bao giờ gạch ngang chữ bên trái nút
+        const anchorX = side === "right" ? (fx + fw * 0.75) : (fx + fw * 0.25);
+        const anchorY = fy + fh;
+        focusAnchor.style.left = anchorX.toFixed(2) + "px";
+        focusAnchor.style.top = anchorY.toFixed(2) + "px";
+
+        const ar = focusAnchor.getBoundingClientRect();
+        const rigRect = rig.getBoundingClientRect();
+        const activeHudEl = activeScene.hudSide !== "bottom"
+          ? document.getElementById("hud-" + activeScene.index)
+          : null;
+        const hudRect = activeHudEl ? activeHudEl.getBoundingClientRect() : null;
+        const chromeW = 20.0;
+        const chromeH = 56.0;
+        const edgeTop = 104.0;
+        const edgeBot = 1048.0;
+        const gap = 20.0;
+        const rawW = fw * f.zoom;
+        const rawH = fh * f.zoom;
+
+        let corridorL, corridorR, maxLoupeW, maxLoupeH, maxCardW, loTop, hiTop, verticallyClearOfHud;
+        if (side === "right") {{
+          verticallyClearOfHud = true;
+          corridorL = rigRect.right + 22.0;
+          corridorR = 1872.0;
+          maxLoupeW = Math.min(430.0, (corridorR - corridorL) - chromeW);
+          maxLoupeH = 360.0;
+          maxCardW = Math.min(450.0, corridorR - corridorL);
+          loTop = edgeTop;
+          hiTop = edgeBot;
+        }} else {{
+          const availBelow = hudRect ? (edgeBot - (hudRect.bottom + 18.0)) : 0.0;
+          const availAbove = hudRect ? ((hudRect.top - 18.0) - edgeTop) : 0.0;
+          const canPlaceBelow = Boolean(hudRect && ar.top >= (hudRect.bottom - 48.0) && availBelow >= (chromeH + 96.0));
+          const canPlaceAbove = Boolean(hudRect && ar.top <= (hudRect.top + 36.0) && availAbove >= (chromeH + 96.0));
+          if (canPlaceBelow || canPlaceAbove) {{
+            verticallyClearOfHud = true;
+            corridorL = 64.0;
+            corridorR = rigRect.left - 22.0;
+            const bandH = canPlaceBelow ? availBelow : availAbove;
+            maxLoupeW = Math.min(430.0, (corridorR - corridorL) - chromeW);
+            maxLoupeH = Math.min(340.0, bandH - chromeH);
+            maxCardW = Math.min(450.0, corridorR - corridorL);
+            loTop = canPlaceBelow ? (hudRect.bottom + 18.0) : edgeTop;
+            hiTop = canPlaceBelow ? edgeBot : (hudRect.top - 18.0);
+          }} else {{
+            verticallyClearOfHud = false;
+            corridorL = hudRect ? (hudRect.right + gap) : 64.0;
+            corridorR = rigRect.left - gap;
+            maxLoupeW = Math.min(342.0, (corridorR - corridorL) - chromeW);
+            maxLoupeH = 350.0;
+            maxCardW = Math.min(362.0, Math.max(180.0, corridorR - corridorL));
+            loTop = edgeTop;
+            hiTop = edgeBot;
+          }}
+        }}
+
+        const fit = Math.min(1.0, maxLoupeW / Math.max(1.0, rawW), maxLoupeH / Math.max(1.0, rawH));
+        const boxW = Math.max(60, Math.round(rawW * fit));
+        const boxH = Math.max(36, Math.round(rawH * fit));
+        const effZoom = boxW / Math.max(1.0, fw);
+
+        loupe.style.transform = "none";
+        loupe.style.setProperty("--loupe-max-w", Math.round(maxCardW) + "px");
+        loupeLabel.textContent = activeCue.text;
+        loupeZoomTag.textContent = effZoom.toFixed(1) + "×";
+        loupeViewport.style.width = boxW + "px";
+        loupeViewport.style.height = boxH + "px";
+        loupeImg.style.width = (390.0 * effZoom).toFixed(2) + "px";
+        loupeImg.style.height = (844.0 * effZoom).toFixed(2) + "px";
+        loupeImg.style.transform = `translate3d(${{(-fx * effZoom).toFixed(2)}}px, ${{(-fy * effZoom).toFixed(2)}}px, 0)`;
+
+        const cardW = Math.min(maxCardW, Math.max(loupe.offsetWidth || 0, boxW + chromeW));
+        const cardH = Math.max(loupe.offsetHeight || 0, boxH + chromeH);
+        const safeHiTop = Math.max(loTop, hiTop - cardH);
+        const cardTop = clamp(ar.top - cardH * 0.5, loTop, safeHiTop);
+        const safeHiLeft = Math.max(corridorL, corridorR - cardW);
+        const targetLeft = side === "right" ? corridorL : (rigRect.left - 22.0 - cardW);
+        const cardLeft = clamp(targetLeft, corridorL, safeHiLeft);
+
+        loupe.style.left = cardLeft.toFixed(1) + "px";
+        loupe.style.top = cardTop.toFixed(1) + "px";
+        const meRect = loupe.getBoundingClientRect();
+        window.__layoutViolations = window.__layoutViolations || [];
+        const hitsHud = Boolean(
+          hudRect && !verticallyClearOfHud &&
+          meRect.left < hudRect.right + 4 && meRect.right > hudRect.left - 4 &&
+          meRect.top < hudRect.bottom + 4 && meRect.bottom > hudRect.top - 4
+        );
+        const hitsRig = (
+          meRect.left < rigRect.right + 4 && meRect.right > rigRect.left - 4 &&
+          meRect.top < rigRect.bottom + 4 && meRect.bottom > rigRect.top - 4
+        );
+        if (hitsHud || hitsRig) {{
+          window.__layoutViolations.push({{
+            t: Number(safeT.toFixed(3)),
+            scene: activeScene.index,
+            cue: activeCue.text,
+            hitsHud,
+            hitsRig,
+            loupe: [meRect.left, meRect.top, meRect.right, meRect.bottom],
+            rig: [rigRect.left, rigRect.top, rigRect.right, rigRect.bottom],
+          }});
+        }}
+
+        const popScale = 0.93 + 0.07 * easeOutCubic(clamp((localT - activeCue.start) / 0.25, 0, 1));
+        loupe.style.transform = `scale(${{popScale.toFixed(4)}})`;
+        loupe.style.opacity = cueAlpha.toFixed(3);
+
+        const sx = side === "right" ? cardLeft : (cardLeft + cardW);
+        const sy = clamp(ar.top + 16.0, cardTop + 26.0, cardTop + cardH - 22.0);
+        const tx = ar.left;
+        const ty = ar.top;
+        const dipY = Math.max(sy, ty + 18.0);
+        const midX = lerp(sx, tx, 0.52);
+        const pathD = `M ${{sx.toFixed(1)}} ${{sy.toFixed(1)}} C ${{midX.toFixed(1)}} ${{dipY.toFixed(1)}}, ${{(tx - (side === "right" ? -18.0 : 18.0)).toFixed(1)}} ${{dipY.toFixed(1)}}, ${{tx.toFixed(1)}} ${{ty.toFixed(1)}}`;
+        connGlow.setAttribute("d", pathD);
+        connPath.setAttribute("d", pathD);
+        connDot.setAttribute("cx", tx.toFixed(1));
+        connDot.setAttribute("cy", ty.toFixed(1));
+        connSvg.style.opacity = cueAlpha.toFixed(3);
+      }} else {{
+        loupe.style.opacity = "0";
+        loupe.style.transform = "none";
+        connSvg.style.opacity = "0";
+        connGlow.setAttribute("d", "");
+        connPath.setAttribute("d", "");
+        callout.style.opacity = cueAlpha.toFixed(3);
+        calloutLabel.textContent = activeCue.text;
+        callout.style.top = activeCue.yPct + "%";
+        if (activeScene.hudSide === "left") {{
+          callout.style.right = "calc(100% + 22px)";
+          callout.style.left = "auto";
+          callout.classList.add("callout-left");
+          callout.classList.remove("callout-right");
+        }} else {{
+          callout.style.left = "calc(100% + 22px)";
+          callout.style.right = "auto";
+          callout.classList.add("callout-right");
+          callout.classList.remove("callout-left");
+        }}
+      }}
     }} else {{
-      callout.style.left = "calc(100% + 22px)";
-      callout.style.right = "auto";
-      callout.classList.add("callout-right");
-      callout.classList.remove("callout-left");
+      focusOverlay.style.opacity = "0";
+      loupe.style.opacity = "0";
+      loupe.style.transform = "none";
+      connSvg.style.opacity = "0";
+      connGlow.setAttribute("d", "");
+      connPath.setAttribute("d", "");
+      callout.style.opacity = cueAlpha.toFixed(3);
+      calloutLabel.textContent = activeCue.text;
+      callout.style.top = activeCue.yPct + "%";
+      if (activeScene.hudSide === "left") {{
+        callout.style.right = "calc(100% + 22px)";
+        callout.style.left = "auto";
+        callout.classList.add("callout-left");
+        callout.classList.remove("callout-right");
+      }} else {{
+        callout.style.left = "calc(100% + 22px)";
+        callout.style.right = "auto";
+        callout.classList.add("callout-right");
+        callout.classList.remove("callout-left");
+      }}
     }}
   }} else {{
     callout.style.opacity = "0";
+    focusOverlay.style.opacity = "0";
+    loupe.style.opacity = "0";
+    loupe.style.transform = "none";
+    connSvg.style.opacity = "0";
+    connGlow.setAttribute("d", "");
+    connPath.setAttribute("d", "");
   }}
 
-  // Outro fade-out veil synchronized with audio fade-out
+  // Outro fade-out veil synchronized with audio fade-out (reaches 1.0 on final frame)
   const fadeVeil = document.getElementById("fade-veil");
-  if (activeScene.fadeOutS > 0 && localT >= activeScene.duration - activeScene.fadeOutS) {{
-    const uFade = clamp((localT - (activeScene.duration - activeScene.fadeOutS)) / activeScene.fadeOutS, 0, 1);
+  const effectiveEnd = Math.max(0.05, activeScene.duration - (1.0 / 30.0));
+  if (activeScene.fadeOutS > 0 && localT >= effectiveEnd - activeScene.fadeOutS) {{
+    const uFade = clamp((localT - (effectiveEnd - activeScene.fadeOutS)) / activeScene.fadeOutS, 0, 1);
     fadeVeil.style.opacity = easeInOutCubic(uFade).toFixed(4);
   }} else {{
     fadeVeil.style.opacity = "0";
   }}
 
-  // Outro 3-Phone Fan-out wings
+  // Outro 3-Phone Fan-out wings anchored around cam.x so wings never peek on wrong side
   const wingL = document.getElementById("wing-left");
   const wingR = document.getElementById("wing-right");
   if (activeScene.mode === "outro") {{
-    const fan = easeOutCubic(clamp((localT - 0.35) / 1.35, 0, 1));
+    const fan = easeOutCubic(clamp((localT - 1.15) / 1.25, 0, 1));
     wingL.style.opacity = (fan * 0.96).toFixed(3);
     wingR.style.opacity = (fan * 0.96).toFixed(3);
     wingL.style.transform =
-      `translate3d(${{(-315 * fan).toFixed(1)}}px, ${{( -64 + floatY * 0.6).toFixed(1)}}px, -110px) ` +
-      `rotateX(4deg) rotateY(${{(24 * fan).toFixed(1)}}deg) scale(${{(0.58 + 0.04 * fan).toFixed(3)}})`;
+      `translate3d(${{(cam.x - 325 * fan).toFixed(1)}}px, ${{(-88 + floatY * 0.6).toFixed(1)}}px, -110px) ` +
+      `rotateX(3deg) rotateY(${{(22 * fan).toFixed(1)}}deg) scale(${{(0.56 + 0.04 * fan).toFixed(3)}})`;
     wingR.style.transform =
-      `translate3d(${{(315 * fan).toFixed(1)}}px, ${{( -64 + floatY * 0.6).toFixed(1)}}px, -110px) ` +
-      `rotateX(4deg) rotateY(${{(-24 * fan).toFixed(1)}}deg) scale(${{(0.58 + 0.04 * fan).toFixed(3)}})`;
+      `translate3d(${{(cam.x + 325 * fan).toFixed(1)}}px, ${{(-88 + floatY * 0.6).toFixed(1)}}px, -110px) ` +
+      `rotateX(3deg) rotateY(${{(-22 * fan).toFixed(1)}}deg) scale(${{(0.56 + 0.04 * fan).toFixed(3)}})`;
+    const bottomHud = document.getElementById("hud-" + activeScene.index);
+    // Kiểm tra bất biến không giao cắt trên TOÀN BỘ thời gian hud-6 đang hiển thị (opacity > 0.01)
+    if (bottomHud && parseFloat(bottomHud.style.opacity || "0") > 0.01) {{
+      const rigNow = rig.getBoundingClientRect();
+      const bHudRect = bottomHud.getBoundingClientRect();
+      if (rigNow.bottom > bHudRect.top - 8) {{
+        window.__layoutViolations = window.__layoutViolations || [];
+        window.__layoutViolations.push({{
+          t: Number(safeT.toFixed(3)),
+          scene: activeScene.index,
+          cue: "outro_bottom_clearance",
+          rigBottom: rigNow.bottom,
+          hudTop: bHudRect.top,
+        }});
+      }}
+    }}
   }} else {{
     wingL.style.opacity = "0";
     wingR.style.opacity = "0";
-  }}
-
-  // Deterministic screen frame update via <img> + decode()
-  if (activeScene.frameBaseUri) {{
-    const frameIdx = activeScene.freezeFrame !== null && activeScene.freezeFrame !== undefined
-      ? Math.min(activeScene.frameCount - 1, Math.max(0, activeScene.freezeFrame))
-      : Math.min(activeScene.frameCount - 1, Math.max(0, Math.floor(p * (activeScene.frameCount - 1))));
-    const nextSrc = activeScene.frameBaseUri + "/frame_" + pad4(frameIdx) + ".jpg";
-    if (nextSrc !== lastSrc) {{
-      const img = document.getElementById("screen-img");
-      img.src = nextSrc;
-      lastSrc = nextSrc;
-      if (img.decode) {{
-        try {{ await img.decode(); }} catch (_) {{}}
-      }}
-    }}
   }}
 
   // Crisp 0.35s touch ripple overlay synchronized with real tap_events
@@ -1607,6 +2833,8 @@ def _render_html_frames_to_mp4(
         "-color_primaries", "bt709",
         "-colorspace", "bt709",
         "-color_trc", "bt709",
+        "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0",
+        "-map_metadata", "-1",
         "-r", str(fps),
         "-c:a", "aac",
         "-b:a", "192k",
@@ -1650,6 +2878,10 @@ def _render_html_frames_to_mp4(
                     proc.stdin.write(jpg_bytes)
                     if frame_idx > 0 and frame_idx % 300 == 0:
                         print(f"Rendered {frame_idx}/{total_frames} frames...", flush=True)
+                if await_async_render:
+                    violations = page.evaluate("() => window.__layoutViolations || []")
+                    if isinstance(violations, list) and violations:
+                        raise RuntimeError(f"Studio layout overlap violation detected: {violations[0]}")
             finally:
                 browser.close()
     except Exception:

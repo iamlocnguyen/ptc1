@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Callable, Sequence
 
 from dotenv import load_dotenv
+import psycopg
 from playwright.sync_api import Page, Route, sync_playwright
 from sqlalchemy.engine import make_url
 
@@ -54,6 +55,12 @@ FORBIDDEN_DEMO_RESTAURANT_KEYWORDS: tuple[str, ...] = (
     "thịt mèo",
     "thit meo",
 )
+
+HERO_CONTINUITY_RESTAURANT_ID = 164
+HERO_CONTINUITY_RESTAURANT_NAME = "Dan Dan"
+DEMO_MIN_FEED_RATING = 4.2
+DEMO_CAPTURE_ISO_TIME = "2026-11-28T19:30:00+07:00"
+VALID_TAP_KINDS: tuple[str, ...] = ("cta", "select", "submit", "navigate", "typing", "zoom")
 
 # Chỉ cho phép chữ (kể cả tiếng Việt), số, khoảng trắng và dấu câu phổ thông; loại bỏ kaomoji/ký hiệu lạ
 _SAFE_NAME_RE = re.compile(r"^[\w\s\.,\-\(\)&\|'/!:+#*\u00C0-\u024F\u1E00-\u1EFF]+$", re.UNICODE)
@@ -144,6 +151,43 @@ def drop_demo_db(src_url: str, demo_db_name: str = DEFAULT_DEMO_DB_NAME) -> None
     subprocess.run([dropdb_bin, *conn, "--if-exists", "--force", demo_db_name], env=env, check=True)
 
 
+def assert_isolated_demo_db_connection(
+    demo_db_url: str,
+    expected_db_name: str = DEFAULT_DEMO_DB_NAME,
+) -> str:
+    """Verify via live SELECT current_database() that demo_db_url connects to the isolated DB.
+
+    Purpose:
+        Prevent accidental writes to `ptc1_db` or `ptc1_test_db` before launching uvicorn.
+    Args:
+        demo_db_url: SQLAlchemy or libpq PostgreSQL connection URL for the cloned demo DB.
+        expected_db_name: Expected isolated database name (defaults to `ptc1_demo`).
+    Returns:
+        The verified `current_database()` string returned by PostgreSQL.
+    Raises:
+        ValueError: If URL/expected name is empty, points to a protected DB, or mismatches.
+    """
+    if not demo_db_url or not demo_db_url.strip():
+        raise ValueError("demo_db_url must not be empty")
+    parsed = make_url(demo_db_url.strip())
+    url_db = (parsed.database or "").strip()
+    validate_demo_db_target("ptc1_db", expected_db_name)
+    if url_db != expected_db_name:
+        raise ValueError(f"demo_db_url database {url_db!r} does not match expected {expected_db_name!r}")
+
+    pg_dsn = parsed.set(drivername="postgresql").render_as_string(hide_password=False)
+    with psycopg.connect(pg_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_database()")
+            row = cur.fetchone()
+            actual_db = str(row[0]) if row and row[0] else ""
+    if actual_db.casefold() in PROTECTED_DB_NAMES or actual_db != expected_db_name:
+        raise ValueError(
+            f"Refusing to run capture on unexpected database {actual_db!r} (expected {expected_db_name!r})"
+        )
+    return actual_db
+
+
 def is_demo_safe_restaurant(name: str, dish_name: str = "") -> bool:
     """Return True if restaurant/dish names are clean, respectful, and free of kaomoji."""
     clean_name = unicodedata.normalize("NFC", (name or "").strip())
@@ -183,25 +227,91 @@ def is_lucky_pick_safe(payload: dict) -> bool:
     return is_demo_safe_restaurant(name, dish_name)
 
 
-def filter_demo_api_payload(payload: object) -> object:
-    """Filter unsafe/kaomoji restaurants out of real API list/section/hero responses."""
+def is_budget_fit_lucky_pick(
+    payload: dict,
+    min_price: float = 40000.0,
+    max_price: float = 80000.0,
+) -> bool:
+    """Verify a lucky-pick response is demo-safe AND its featured dish fits [min_price, max_price].
+
+    Purpose:
+        Ensure Gacha spin #1 in Scene 3 respects the user's onboarding budget (`Vừa phải: 40k–80k`)
+        without mutating any genuine database field (DEC-014).
+    Args:
+        payload: Parsed `/api/v1/recommendations/lucky-pick` JSON dictionary.
+        min_price: Lower inclusive price bound in VND (>= 0).
+        max_price: Upper inclusive price bound in VND (>= min_price).
+    Returns:
+        True when the restaurant & dish pass safety checks and `min_price <= price <= max_price`.
+    Raises:
+        ValueError: On boolean, NaN/infinite, negative, or inverted price bounds.
+    """
+    for b_name, b_val in (("min_price", min_price), ("max_price", max_price)):
+        if isinstance(b_val, bool) or not isinstance(b_val, (int, float)) or not (0.0 <= float(b_val) < float("inf")):
+            raise ValueError(f"{b_name}={b_val!r} must be a finite non-negative number")
+    if float(min_price) > float(max_price):
+        raise ValueError(f"min_price ({min_price}) must not exceed max_price ({max_price})")
+    if not is_lucky_pick_safe(payload):
+        return False
+    res = payload.get("restaurant")
+    if not isinstance(res, dict):
+        return False
+    rec = res.get("recommendation")
+    if not isinstance(rec, dict):
+        return False
+    fd = rec.get("featured_dish")
+    if not isinstance(fd, dict):
+        return False
+    price = fd.get("price")
+    if isinstance(price, bool) or not isinstance(price, (int, float)):
+        return False
+    return float(min_price) <= float(price) <= float(max_price)
+
+
+def filter_demo_api_payload(payload: object, min_rating: float = DEMO_MIN_FEED_RATING) -> object:
+    """Filter unsafe/kaomoji or low-rated (< min_rating) items out of demo feed responses.
+
+    Purpose:
+        Keep 100% genuine database records (DEC-014) without mutating any field values,
+        while preventing kaomoji, sensitive keywords, or 3.0-star outliers from appearing
+        in flagship Home/Explore showcase frames. Items without a numeric `rating` field
+        pass the rating check unchanged.
+    Args:
+        payload: Parsed JSON list/dict/primitive returned by backend API.
+        min_rating: Minimum allowed numeric rating when `rating` is present on a restaurant item.
+    Returns:
+        Filtered JSON-compatible structure with original field values intact.
+    Raises:
+        ValueError: If `min_rating` is boolean or non-finite.
+    """
+    if isinstance(min_rating, bool) or not isinstance(min_rating, (int, float)) or not (0.0 <= float(min_rating) <= 5.0):
+        raise ValueError(f"min_rating={min_rating!r} must be a number in [0.0, 5.0]")
+
+    def _passes_item(item: dict) -> bool:
+        name, dish_name = _extract_restaurant_names(item)
+        if not is_demo_safe_restaurant(name, dish_name):
+            return False
+        rating_val = item.get("rating")
+        if isinstance(rating_val, (int, float)) and not isinstance(rating_val, bool):
+            if float(rating_val) < float(min_rating):
+                return False
+        return True
+
     if isinstance(payload, list):
         filtered = []
         for item in payload:
             if isinstance(item, dict) and "latitude" in item and "name" in item:
-                name, dish_name = _extract_restaurant_names(item)
-                if not is_demo_safe_restaurant(name, dish_name):
+                if not _passes_item(item):
                     continue
-            filtered.append(filter_demo_api_payload(item))
+            filtered.append(filter_demo_api_payload(item, min_rating=min_rating))
         return filtered
     if isinstance(payload, dict):
         out: dict = {}
         for k, v in payload.items():
-            out[k] = filter_demo_api_payload(v)
+            out[k] = filter_demo_api_payload(v, min_rating=min_rating)
         hero = out.get("hero_restaurant")
         if isinstance(hero, dict) and "name" in hero:
-            h_name, h_dish = _extract_restaurant_names(hero)
-            if not is_demo_safe_restaurant(h_name, h_dish):
+            if not _passes_item(hero):
                 recs = out.get("recommended_restaurants")
                 if isinstance(recs, list) and recs:
                     out["hero_restaurant"] = recs.pop(0)
@@ -232,6 +342,7 @@ class CaptureTapEvent:
     x_norm: float
     y_norm: float
     label: str = ""
+    kind: str = "cta"
 
 
 @dataclass(frozen=True)
@@ -320,6 +431,7 @@ def _start_isolated_backend(root_dir: Path, port: int, database_url: str) -> sub
         **os.environ,
         "DATABASE_URL": database_url,
         "AUTO_SEED_INITIAL_DATA": "false",
+        "PTC1_DEMO_ISO_NOW": DEMO_CAPTURE_ISO_TIME,
     }
     proc = subprocess.Popen(
         [py_exe, "-m", "uvicorn", "server.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -340,18 +452,22 @@ def _start_isolated_backend(root_dir: Path, port: int, database_url: str) -> sub
     raise RuntimeError(f"Demo backend did not become healthy on port {port} within 25s")
 
 
-def _prewarm_demo_routes(backend_base_url: str, restaurant_id: int = 338) -> None:
+def _prewarm_demo_routes(
+    backend_base_url: str,
+    restaurant_ids: Sequence[int] = (HERO_CONTINUITY_RESTAURANT_ID, 338),
+) -> None:
     """Pre-warm OSRM route cache for walk & motorbike so MapScene renders routes immediately."""
-    for mode in ("motorbike", "walk"):
-        url = (
-            f"{backend_base_url}/api/v1/restaurants/{restaurant_id}/route"
-            f"?user_lat=21.006256&user_lon=105.932365&mode={mode}"
-        )
-        try:
-            with urllib.request.urlopen(url, timeout=8.0):
+    for rid in restaurant_ids:
+        for mode in ("motorbike", "walk"):
+            url = (
+                f"{backend_base_url}/api/v1/restaurants/{rid}/route"
+                f"?user_lat=21.006256&user_lon=105.932365&mode={mode}"
+            )
+            try:
+                with urllib.request.urlopen(url, timeout=8.0):
+                    pass
+            except Exception:
                 pass
-        except Exception:
-            pass
 
 
 def _launch_browser(playwright_obj):
@@ -387,11 +503,12 @@ def _click_norm(
     t_local: float,
     taps: list[CaptureTapEvent],
     label: str = "",
+    kind: str = "cta",
 ) -> None:
     x = round(x_norm * 390.0)
     y = round(y_norm * 844.0)
     page.mouse.click(x, y)
-    taps.append(CaptureTapEvent(t=round(t_local, 3), x_norm=x_norm, y_norm=y_norm, label=label))
+    taps.append(CaptureTapEvent(t=round(t_local, 3), x_norm=x_norm, y_norm=y_norm, label=label, kind=kind))
 
 
 def resample_frames_to_cfr(
@@ -430,13 +547,17 @@ def _schedule_smooth_scroll(
     x: int,
     y: int,
     total_dy: int,
-    steps: int = 18,
-    step_interval_s: float = 0.032,
+    steps: int = 24,
+    step_interval_s: float = 0.035,
 ) -> None:
-    """Schedule non-blocking micro wheel ticks so CDP screencast captures smooth scroll."""
-    dy_step = total_dy / float(max(1, steps))
-    for i in range(steps):
+    """Schedule eased one-way wheel ticks (smooth bell-curve velocity) for natural human scrolling."""
+    n = max(1, steps)
+    # Sử dụng phân bố vận tốc hình chuông sin^2 để bắt đầu êm, lướt mượt và giảm tốc tự nhiên khi dừng
+    weights = [1.0 - abs(2.0 * ((i + 0.5) / n) - 1.0) + 0.18 for i in range(n)]
+    w_sum = sum(weights) or 1.0
+    for i, w in enumerate(weights):
         t_tick = start_t + i * step_interval_s
+        dy_step = total_dy * (w / w_sum)
 
         def _tick(_t: float, _taps: list[CaptureTapEvent], _dy: float = dy_step, _first: bool = (i == 0)) -> None:
             if _first:
@@ -572,14 +693,17 @@ def _try_click_aria(
     label: str,
     exact: bool = False,
     y_frac: float = 0.5,
+    min_cy: float = 0.0,
     max_cy: float = 844.0,
+    kind: str = "cta",
 ) -> bool:
+    """Click a visible Flutter semantics/button node matching text within [min_cy, max_cy]."""
     _enable_semantics(page)
     for text in text_candidates:
         try:
             target = unicodedata.normalize("NFC", text).strip()
             coords = page.evaluate(
-                """([target, exact, yFrac, maxCy]) => {
+                """([target, exact, yFrac, minCy, maxCy]) => {
                     const els = Array.from(document.querySelectorAll('flt-semantics, button, [role="button"], [role="tab"]'));
                     const matches = [];
                     for (const el of els) {
@@ -593,13 +717,13 @@ def _try_click_aria(
                         if (r.width <= 2 || r.height <= 2) continue;
                         const cx = r.left + r.width / 2;
                         const cy = r.top + r.height * yFrac;
-                        if (cx < 0 || cx > 390 || cy < 0 || cy > maxCy) continue;
+                        if (cx < 0 || cx > 390 || cy < minCy || cy > maxCy) continue;
                         matches.push({ cx, cy, area: r.width * r.height });
                     }
                     matches.sort((a, b) => a.area - b.area);
                     return matches.length > 0 ? matches[0] : null;
                 }""",
-                [target, exact, y_frac, max_cy],
+                [target, exact, y_frac, min_cy, max_cy],
             )
             if coords:
                 cx = float(coords["cx"])
@@ -611,15 +735,76 @@ def _try_click_aria(
                         x_norm=round(cx / 390.0, 4),
                         y_norm=round(cy / 844.0, 4),
                         label=label,
+                        kind=kind,
                     )
                 )
                 return True
         except Exception:
             continue
     if fallback_norm is not None:
-        _click_norm(page, fallback_norm[0], fallback_norm[1], t_local, taps, label=label)
+        _click_norm(page, fallback_norm[0], fallback_norm[1], t_local, taps, label=label, kind=kind)
         return True
     return False
+
+
+def _fill_tab2_body_input_by_index(
+    page: Page,
+    input_index: int,
+    value: str,
+    t_local: float,
+    taps: list[CaptureTapEvent],
+    tap_label: str = "",
+) -> bool:
+    """Focus and type into the N-th visible `<input>` inside OnboardingSurveyDialog Tab 2.
+
+    Purpose:
+        Tab 2 (`Thể chất`) mounts three borderless numeric `TextField`s in visual reading order:
+        0 -> `Chiều cao (cm)`, 1 -> `Cân nặng (kg)`, 2 -> `Năm sinh`. Targeting visible `<input>`
+        elements sorted by `(row, left)` guarantees Flutter Web's text editing host receives keystrokes.
+    """
+    _enable_semantics(page)
+    coords = page.evaluate(
+        """(idx) => {
+            const raw = Array.from(document.querySelectorAll('flt-semantics[role="textbox"], input:not([type="checkbox"]):not([type="radio"])'));
+            const visible = [];
+            for (const el of raw) {
+                const r = el.getBoundingClientRect();
+                if (r.width > 24 && r.height > 14 && r.top > 380 && r.bottom < 640 && r.left >= 10 && r.right <= 380) {
+                    visible.push({ cx: r.left + r.width / 2, cy: r.top + r.height / 2, row: Math.round(r.top / 32), left: r.left });
+                }
+            }
+            visible.sort((a, b) => (a.row - b.row) || (a.left - b.left));
+            return idx >= 0 && idx < visible.length ? visible[idx] : null;
+        }""",
+        input_index,
+    )
+    if coords is None:
+        # Fallback: exact measured centers of Tab 2 TextFields in 390x844 viewport
+        fallback_pts = ((112.0, 461.0), (278.0, 461.0), (112.0, 551.0))
+        if 0 <= input_index < len(fallback_pts):
+            cx, cy = fallback_pts[input_index]
+        else:
+            return False
+    else:
+        cx = float(coords["cx"])
+        cy = float(coords["cy"])
+
+    page.mouse.click(cx, cy)
+    page.wait_for_timeout(110)
+    page.keyboard.press("Control+A")
+    page.keyboard.type(value, delay=16)
+    page.wait_for_timeout(80)
+    if tap_label:
+        taps.append(
+            CaptureTapEvent(
+                t=round(t_local, 3),
+                x_norm=round(cx / 390.0, 4),
+                y_norm=round(cy / 844.0, 4),
+                label=tap_label,
+                kind="typing",
+            )
+        )
+    return True
 
 
 def _fill_register_input(page: Page, placeholder: str, value: str) -> None:
@@ -686,9 +871,15 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
         qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
         base_seed = int(qs["seed"][0]) if "seed" in qs and qs["seed"][0].isdigit() else 101
 
-        for attempt in range(14):
+        # Lần quay 1: trả quán sạch khác HERO_CONTINUITY_RESTAURANT_ID để minh họa nút "Lắc Quán Khác".
+        # Lần quay 2+: ưu tiên chốt đúng HERO_CONTINUITY_RESTAURANT_ID (Dan Dan, 45k, 280 kcal) từ API thật
+        # để nối liền mạch Cảnh 3 (Xem menu) -> Cảnh 4 (Chi tiết & Macro) -> Cảnh 5 (Chỉ đường Bản đồ).
+        want_hero = len(seen_lucky_ids) >= 1
+        fallback_safe_data: tuple[object, dict] | None = None
+
+        for attempt in range(48):
             qs_try = dict(qs)
-            qs_try["seed"] = [str(base_seed + attempt * 17)]
+            qs_try["seed"] = [str(attempt if want_hero else (base_seed + attempt * 17))]
             if seen_lucky_ids and "exclude_restaurant_id" not in qs_try:
                 qs_try["exclude_restaurant_id"] = [str(seen_lucky_ids[-1])]
             try_url = urllib.parse.urlunsplit(
@@ -703,8 +894,20 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
                 continue
             if not is_lucky_pick_safe(data):
                 continue
-            rid = data.get("restaurant", {}).get("id")
-            if isinstance(rid, int) and rid in seen_lucky_ids and attempt < 10:
+            if not want_hero and not is_budget_fit_lucky_pick(data, 40000.0, 80000.0):
+                continue
+            res_obj = data.get("restaurant") or {}
+            rid = res_obj.get("id")
+            rating_v = res_obj.get("rating")
+            if isinstance(rating_v, (int, float)) and float(rating_v) < DEMO_MIN_FEED_RATING:
+                continue
+            if not want_hero and rid == HERO_CONTINUITY_RESTAURANT_ID and attempt < 16:
+                continue
+            if fallback_safe_data is None and (not isinstance(rid, int) or rid not in seen_lucky_ids):
+                fallback_safe_data = (resp, data)
+            if want_hero and rid != HERO_CONTINUITY_RESTAURANT_ID:
+                continue
+            if not want_hero and isinstance(rid, int) and rid in seen_lucky_ids and attempt < 12:
                 continue
             if isinstance(rid, int):
                 seen_lucky_ids.append(rid)
@@ -714,6 +917,20 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
                 status=200,
                 headers=headers,
                 body=json.dumps(data, ensure_ascii=False),
+            )
+            return
+
+        if fallback_safe_data is not None:
+            fb_resp, fb_data = fallback_safe_data
+            fb_rid = (fb_data.get("restaurant") or {}).get("id")
+            if isinstance(fb_rid, int):
+                seen_lucky_ids.append(fb_rid)
+            headers = _forward_headers(fb_resp)
+            headers["content-type"] = "application/json; charset=utf-8"
+            route.fulfill(
+                status=200,
+                headers=headers,
+                body=json.dumps(fb_data, ensure_ascii=False),
             )
             return
 
@@ -759,15 +976,17 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
         headers = _forward_headers(resp)
         route.fulfill(status=resp.status, headers=headers, body=resp.body())
 
-    page.route("**/api/v1/recommendations/lucky-pick*", _handle_lucky_pick)
-    page.route("**/api/v1/recommendations/contextual*", _handle_restaurant_feeds)
-    page.route("**/api/v1/recommendations/curated-hub*", _handle_restaurant_feeds)
-    page.route("**/api/v1/restaurants*", _handle_restaurant_feeds)
+    # IMPORTANT: Playwright evaluates page.route handlers in LIFO order (last registered wins).
+    # Register generic port-rewrite routes FIRST so specific safety/filter handlers below take priority.
     if backend_base_url:
         page.route("http://localhost:8001/api/**", _handle_generic_api)
         page.route("http://127.0.0.1:8001/api/**", _handle_generic_api)
         page.route("http://localhost:8000/api/**", _handle_generic_api)
         page.route("http://127.0.0.1:8000/api/**", _handle_generic_api)
+    page.route("**/api/v1/restaurants**", _handle_restaurant_feeds)
+    page.route("**/api/v1/recommendations/curated-hub**", _handle_restaurant_feeds)
+    page.route("**/api/v1/recommendations/contextual**", _handle_restaurant_feeds)
+    page.route("**/api/v1/recommendations/lucky-pick**", _handle_lucky_pick)
 
 
 def capture_all_demo_scenes(
@@ -804,6 +1023,25 @@ def capture_all_demo_scenes(
         except Exception:
             pass
 
+    def _flush_manifest() -> Path:
+        head_commit_local = ""
+        try:
+            head_commit_local = (
+                subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(root_dir), text=True).strip()
+            )
+        except Exception:
+            head_commit_local = ""
+        cur_manifest = {
+            "fps": fps,
+            "build_commit": head_commit_local,
+            "viewport": {"width": 390, "height": 844, "device_scale_factor": 2},
+            "scenes": results,
+        }
+        part_m = output_dir / "manifest.json.part"
+        part_m.write_text(json.dumps(cur_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(part_m, manifest_path)
+        return manifest_path
+
     demo_db_url = clone_demo_db(src_db_url, DEFAULT_DEMO_DB_NAME)
     demo_port = _find_free_port()
     backend_base_url = f"http://127.0.0.1:{demo_port}"
@@ -811,8 +1049,9 @@ def capture_all_demo_scenes(
     web_server: _ThreadingTCPServer | None = None
 
     try:
+        assert_isolated_demo_db_connection(demo_db_url, DEFAULT_DEMO_DB_NAME)
         backend_proc = _start_isolated_backend(root_dir, demo_port, demo_db_url)
-        _prewarm_demo_routes(backend_base_url, restaurant_id=338)
+        _prewarm_demo_routes(backend_base_url, restaurant_ids=(HERO_CONTINUITY_RESTAURANT_ID, 338))
         web_server, web_port = _start_static_server(web_dir)
         app_url = f"http://127.0.0.1:{web_port}/"
 
@@ -829,6 +1068,27 @@ def capture_all_demo_scenes(
                     is_mobile=True,
                     has_touch=True,
                     service_workers="block",
+                )
+                context.add_init_script(
+                    f"""(() => {{
+                        const OrigDate = Date;
+                        const targetStart = new OrigDate({json.dumps(DEMO_CAPTURE_ISO_TIME)}).getTime();
+                        const realStart = OrigDate.now();
+                        const delta = targetStart - realStart;
+                        function ShiftedDate(...args) {{
+                            if (new.target) {{
+                                if (args.length === 0) return new OrigDate(OrigDate.now() + delta);
+                                return new OrigDate(...args);
+                            }}
+                            return new OrigDate(OrigDate.now() + delta).toString();
+                        }}
+                        ShiftedDate.prototype = OrigDate.prototype;
+                        Object.setPrototypeOf(ShiftedDate, OrigDate);
+                        ShiftedDate.now = () => OrigDate.now() + delta;
+                        ShiftedDate.parse = OrigDate.parse.bind(OrigDate);
+                        ShiftedDate.UTC = OrigDate.UTC.bind(OrigDate);
+                        window.Date = ShiftedDate;
+                    }})();"""
                 )
                 page = context.new_page()
                 _install_demo_safety_routes(page, backend_base_url=backend_base_url)
@@ -892,40 +1152,43 @@ def capture_all_demo_scenes(
                         def _act(fn):
                             return lambda t_now, taps: fn(t_now, taps)
 
-                        onboarding_actions.append((0.7, _act(lambda t, taps: _try_click_aria(
-                            page, ("Đăng ký ngay",), t, taps, fallback_norm=(0.50, 0.91), label="submit_register"
+                        onboarding_actions.append((0.65, _act(lambda t, taps: _try_click_aria(
+                            page, ("Đăng ký ngay",), t, taps, fallback_norm=(0.50, 0.91), label="submit_register", kind="submit"
                         ))))
-                        onboarding_actions.append((2.0, _act(lambda t, taps: _try_click_aria(
-                            page, ("Phở, Bún & Món nước",), t, taps, fallback_norm=None, label="pick_cat_pho", max_cy=685.0
+                        onboarding_actions.append((1.90, _act(lambda t, taps: _try_click_aria(
+                            page, ("Phở, Bún & Món nước",), t, taps, fallback_norm=None, label="pick_cat_pho", max_cy=685.0, kind="select"
                         ))))
-                        onboarding_actions.append((2.6, _act(lambda t, taps: _try_click_aria(
-                            page, ("Cơm & Xôi",), t, taps, fallback_norm=None, label="pick_cat_com", max_cy=685.0
+                        onboarding_actions.append((2.45, _act(lambda t, taps: _try_click_aria(
+                            page, ("Cơm & Xôi",), t, taps, fallback_norm=None, label="pick_cat_com", max_cy=685.0, kind="select"
                         ))))
-                        onboarding_actions.append((3.2, _act(lambda t, taps: _try_click_aria(
-                            page, ("Lẩu & Nướng",), t, taps, fallback_norm=None, label="pick_cat_lau", max_cy=685.0
+                        onboarding_actions.append((3.00, _act(lambda t, taps: _try_click_aria(
+                            page, ("Lẩu & Nướng",), t, taps, fallback_norm=None, label="pick_cat_lau", max_cy=685.0, kind="select"
                         ))))
-                        onboarding_actions.append((3.9, _act(lambda t, taps: _try_click_aria(
-                            page, ("2. Thể Chất", "Thể chất"), t, taps, fallback_norm=None, label="tab_body", max_cy=685.0
+                        onboarding_actions.append((3.60, _act(lambda t, taps: _try_click_aria(
+                            page, ("2. Thể Chất", "Thể chất"), t, taps, fallback_norm=None, label="tab_body", max_cy=685.0, kind="navigate"
                         ))))
-                        onboarding_actions.append((4.7, _act(lambda t, taps: _try_click_aria(
-                            page, ("Giảm cân / Đốt mỡ",), t, taps, fallback_norm=None, label="pick_goal", max_cy=685.0
+                        onboarding_actions.append((4.15, _act(lambda t, taps: _fill_tab2_body_input_by_index(
+                            page, 0, "170", t, taps, tap_label="fill_height"
                         ))))
-                        _schedule_smooth_scroll(onboarding_actions, page, start_t=5.15, x=195, y=540, total_dy=180, steps=10, step_interval_s=0.03)
-                        onboarding_actions.append((5.9, _act(lambda t, taps: _try_click_aria(
-                            page, ("Thừa cân",), t, taps, fallback_norm=None, label="pick_bmi_overweight", max_cy=685.0
+                        onboarding_actions.append((4.75, _act(lambda t, taps: (
+                            _fill_tab2_body_input_by_index(page, 1, "70", t, taps, tap_label="fill_weight"),
+                            _fill_tab2_body_input_by_index(page, 2, "2003", t, taps, tap_label=""),
                         ))))
-                        onboarding_actions.append((6.6, _act(lambda t, taps: _try_click_aria(
-                            page, ("3. Khẩu Vị", "Khẩu vị"), t, taps, fallback_norm=None, label="tab_taste", max_cy=685.0
+                        onboarding_actions.append((5.55, _act(lambda t, taps: _try_click_aria(
+                            page, ("Giảm cân / Đốt mỡ",), t, taps, fallback_norm=None, label="pick_goal", max_cy=720.0, kind="select"
                         ))))
-                        onboarding_actions.append((7.4, _act(lambda t, taps: _try_click_aria(
-                            page, ("Sữa bò",), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=685.0
+                        onboarding_actions.append((6.60, _act(lambda t, taps: _try_click_aria(
+                            page, ("3. Khẩu Vị", "Khẩu vị"), t, taps, fallback_norm=None, label="tab_taste", max_cy=685.0, kind="navigate"
                         ))))
-                        _schedule_smooth_scroll(onboarding_actions, page, start_t=7.85, x=195, y=540, total_dy=170, steps=10, step_interval_s=0.03)
-                        onboarding_actions.append((8.6, _act(lambda t, taps: _try_click_aria(
-                            page, ("Tiết kiệm",), t, taps, fallback_norm=None, label="pick_budget_saving", max_cy=685.0
+                        _schedule_smooth_scroll(onboarding_actions, page, start_t=6.82, x=195, y=540, total_dy=85, steps=6, step_interval_s=0.025)
+                        onboarding_actions.append((7.35, _act(lambda t, taps: _try_click_aria(
+                            page, ("Sữa bò",), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=685.0, kind="select"
                         ))))
-                        onboarding_actions.append((9.6, _act(lambda t, taps: _try_click_aria(
-                            page, ("Lưu & Hoàn tất",), t, taps, fallback_norm=None, label="save_onboarding"
+                        onboarding_actions.append((8.45, _act(lambda t, taps: _try_click_aria(
+                            page, ("Vừa phải",), t, taps, fallback_norm=None, label="pick_budget_moderate", max_cy=700.0, kind="select"
+                        ))))
+                        onboarding_actions.append((9.55, _act(lambda t, taps: _try_click_aria(
+                            page, ("Lưu & Hoàn tất",), t, taps, fallback_norm=None, label="save_onboarding", kind="submit"
                         ))))
 
                         res_onb = _record_timed_segment(
@@ -935,26 +1198,30 @@ def capture_all_demo_scenes(
                             fps=fps,
                             scheduled_actions=onboarding_actions,
                         )
-                        recorded_labels = {te.label for te in res_onb.tap_events}
+                        recorded_labels = {te.label for te in res_onb.tap_events if te.label}
                         missing_labels = {
                             "submit_register",
                             "pick_cat_pho",
                             "pick_cat_com",
                             "pick_cat_lau",
                             "tab_body",
+                            "fill_height",
+                            "fill_weight",
                             "pick_goal",
-                            "pick_bmi_overweight",
                             "tab_taste",
                             "pick_allergy_milk",
-                            "pick_budget_saving",
+                            "pick_budget_moderate",
                             "save_onboarding",
                         } - recorded_labels
                         if missing_labels:
                             raise RuntimeError(f"scene_1_onboarding missed expected UI clicks: {sorted(missing_labels)}")
+                        if _has_aria_text(page, "Chưa khảo sát"):
+                            raise RuntimeError("scene_1_onboarding AccountScreen still shows 'Chưa khảo sát' for BMI")
                         results[res_onb.key] = {
                             **asdict(res_onb),
                             "tap_events": [asdict(te) for te in res_onb.tap_events],
                         }
+                        _flush_manifest()
                     else:
                         # Khi chạy quay lẻ scene khác, hoàn tất đăng ký & lưu profile qua UI trước
                         _try_click_aria(page, ("Đăng ký ngay",), 0.0, [], fallback_norm=(0.50, 0.91), label="submit_register")
@@ -963,19 +1230,18 @@ def capture_all_demo_scenes(
                         _try_click_aria(page, ("Cơm & Xôi",), 0.0, [], fallback_norm=None, label="pick_cat_com", max_cy=685.0)
                         _try_click_aria(page, ("Lẩu & Nướng",), 0.0, [], fallback_norm=None, label="pick_cat_lau", max_cy=685.0)
                         _try_click_aria(page, ("2. Thể Chất", "Thể chất"), 0.0, [], fallback_norm=None, label="tab_body", max_cy=685.0)
-                        page.wait_for_timeout(500)
-                        _try_click_aria(page, ("Giảm cân / Đốt mỡ",), 0.0, [], fallback_norm=None, label="pick_goal", max_cy=685.0)
-                        page.mouse.move(195, 540)
-                        page.mouse.wheel(0, 180)
-                        page.wait_for_timeout(300)
-                        _try_click_aria(page, ("Thừa cân",), 0.0, [], fallback_norm=None, label="pick_bmi_overweight", max_cy=685.0)
+                        page.wait_for_timeout(450)
+                        _fill_tab2_body_input_by_index(page, 0, "170", 0.0, [])
+                        _fill_tab2_body_input_by_index(page, 1, "70", 0.0, [])
+                        _fill_tab2_body_input_by_index(page, 2, "2003", 0.0, [])
+                        _try_click_aria(page, ("Giảm cân / Đốt mỡ",), 0.0, [], fallback_norm=None, label="pick_goal", max_cy=720.0)
                         _try_click_aria(page, ("3. Khẩu Vị", "Khẩu vị"), 0.0, [], fallback_norm=None, label="tab_taste", max_cy=685.0)
-                        page.wait_for_timeout(500)
-                        _try_click_aria(page, ("Sữa bò",), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=685.0)
+                        page.wait_for_timeout(450)
                         page.mouse.move(195, 540)
-                        page.mouse.wheel(0, 170)
-                        page.wait_for_timeout(300)
-                        _try_click_aria(page, ("Tiết kiệm",), 0.0, [], fallback_norm=None, label="pick_budget_saving", max_cy=685.0)
+                        page.mouse.wheel(0, 85)
+                        page.wait_for_timeout(250)
+                        _try_click_aria(page, ("Sữa bò",), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=685.0)
+                        _try_click_aria(page, ("Vừa phải",), 0.0, [], fallback_norm=None, label="pick_budget_moderate", max_cy=700.0)
                         _try_click_aria(page, ("Lưu & Hoàn tất",), 0.0, [], fallback_norm=None, label="save_onboarding")
                         page.wait_for_timeout(1500)
                 finally:
@@ -992,19 +1258,21 @@ def capture_all_demo_scenes(
                 if saved_prof and (
                     not saved_prof.get("target_goal")
                     or not saved_prof.get("allergies")
+                    or not saved_prof.get("height_cm")
+                    or not saved_prof.get("weight_kg")
                 ):
                     raise RuntimeError(f"Onboarding profile incomplete: {saved_prof}")
 
                 if "scene_2_home" in selected_keys:
-                    # Scene 2: HomeScreen (Thẻ thời tiết động + Gợi ý quán chuẩn gu vừa thiết lập)
+                    # Scene 2: HomeScreen (Thẻ thời tiết động + Gợi ý quán chuẩn gu vừa thiết lập, chỉ cuộn 1 chiều mượt rồi dừng đọc)
                     page.goto(app_url, wait_until="networkidle", timeout=45000)
                     page.wait_for_timeout(3000)
                     _enable_semantics(page)
                     page.wait_for_timeout(400)
 
                     home_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
-                    _schedule_smooth_scroll(home_actions, page, start_t=1.8, x=195, y=520, total_dy=480, steps=26, step_interval_s=0.032)
-                    _schedule_smooth_scroll(home_actions, page, start_t=5.4, x=195, y=520, total_dy=-480, steps=26, step_interval_s=0.032)
+                    # Cuộn dứt khoát qua hẳn dòng header vị trí trên cùng nhưng giữ nguyên thẻ thời tiết ở trên cùng không bị cắt chữ
+                    _schedule_smooth_scroll(home_actions, page, start_t=3.3, x=195, y=520, total_dy=278, steps=26, step_interval_s=0.036)
 
                     res_home = _record_timed_segment(
                         page,
@@ -1017,9 +1285,11 @@ def capture_all_demo_scenes(
                         **asdict(res_home),
                         "tap_events": [asdict(te) for te in res_home.tap_events],
                     }
+                    _flush_manifest()
 
+                opened_hero_from_gacha = False
                 if "scene_3_explore" in selected_keys:
-                    # Scene 3: ExploreScreen (Top quán & Chuẩn Calo không lặp + Gacha -> Xem menu)
+                    # Scene 3: ExploreScreen (Top quán & Chuẩn Calo 280 kcal hiển thị trọn khung, không cuộn ngược máy móc + Gacha chốt Dan Dan -> Xem menu)
                     page.goto(app_url, wait_until="networkidle", timeout=45000)
                     page.wait_for_timeout(2400)
                     _enable_semantics(page)
@@ -1030,22 +1300,20 @@ def capture_all_demo_scenes(
                     page.wait_for_timeout(400)
 
                     explore_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
-                    _schedule_smooth_scroll(explore_actions, page, start_t=0.6, x=195, y=520, total_dy=360, steps=16, step_interval_s=0.03)
-                    _schedule_smooth_scroll(explore_actions, page, start_t=2.0, x=195, y=520, total_dy=-360, steps=16, step_interval_s=0.03)
 
                     def _tap_gacha(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        _try_click_aria(page, ("Lắc ngay",), t_now, taps, fallback_norm=(0.79, 0.174), label="open_gacha")
+                        _try_click_aria(page, ("Lắc ngay",), t_now, taps, fallback_norm=(0.79, 0.174), label="open_gacha", kind="cta")
 
                     def _tap_respin(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        _try_click_aria(page, ("Lắc Quán Khác",), t_now, taps, fallback_norm=(0.50, 0.715), label="respin_gacha")
+                        _try_click_aria(page, ("Lắc Quán Khác",), t_now, taps, fallback_norm=(0.50, 0.715), label="respin_gacha", kind="select")
 
                     def _tap_view_menu(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        _try_click_aria(page, ("Xem menu",), t_now, taps, fallback_norm=(0.74, 0.64), label="view_menu_gacha")
+                        _try_click_aria(page, ("Xem menu",), t_now, taps, fallback_norm=(0.74, 0.64), label="view_menu_gacha", kind="navigate")
 
                     explore_actions.extend([
-                        (3.1, _tap_gacha),
-                        (5.0, _tap_respin),
-                        (7.9, _tap_view_menu),
+                        (2.95, _tap_gacha),
+                        (4.95, _tap_respin),
+                        (7.85, _tap_view_menu),
                     ])
 
                     res_explore = _record_timed_segment(
@@ -1055,73 +1323,81 @@ def capture_all_demo_scenes(
                         fps=fps,
                         scheduled_actions=explore_actions,
                     )
+                    _enable_semantics(page)
+                    opened_hero_from_gacha = _has_aria_text(page, HERO_CONTINUITY_RESTAURANT_NAME)
                     results[res_explore.key] = {
                         **asdict(res_explore),
                         "tap_events": [asdict(te) for te in res_explore.tap_events],
                     }
+                    _flush_manifest()
 
                 if "scene_4_detail" in selected_keys:
-                    # Scene 4: Bản đồ lọc 2km -> chọn Mi sushi (đủ ảnh thật từ /nearby) -> Chi tiết + Yêu thích + Macro
-                    detail_opened = [False]
+                    # Scene 4: Nối liền mạch ngay trên trang RestaurantDetailScreen của Dan Dan vừa mở từ Gacha Cảnh 3!
+                    # (Chỉ fallback mở từ Bản đồ nếu chạy quay lẻ riêng scene_4_detail mà không chạy scene_3_explore)
+                    if not opened_hero_from_gacha:
+                        detail_opened = [False]
 
-                    def _on_detail_resp(resp) -> None:
+                        def _on_detail_resp(resp) -> None:
+                            try:
+                                if resp.status == 200 and "/restaurants/" in resp.url and "/dishes" in resp.url:
+                                    detail_opened[0] = True
+                            except Exception:
+                                pass
+
+                        page.on("response", _on_detail_resp)
                         try:
-                            if resp.status == 200 and "/restaurants/" in resp.url and "/dishes" in resp.url:
-                                detail_opened[0] = True
-                        except Exception:
-                            pass
-
-                    page.on("response", _on_detail_resp)
-                    try:
-                        page.goto(app_url, wait_until="networkidle", timeout=45000)
-                        page.wait_for_timeout(2400)
-                        _enable_semantics(page)
-                        page.wait_for_timeout(400)
-                        _click_norm(page, 0.625, 0.968, 0.0, [], label="tab_map_for_detail")
-                        page.wait_for_timeout(3200)
-
-                        _click_norm(page, 0.903, 0.045, 0.0, [], label="open_radius_detail")
-                        page.wait_for_timeout(900)
-                        _click_norm(page, 0.295, 0.896, 0.0, [], label="pick_2km_detail")
-                        page.wait_for_timeout(700)
-                        _click_norm(page, 0.50, 0.954, 0.0, [], label="apply_radius_detail")
-                        page.wait_for_timeout(1500)
-
-                        _try_click_aria(page, ("Phóng to",), 0.0, [], fallback_norm=(0.903, 0.25), label="zoom_in_detail")
-                        page.wait_for_timeout(500)
-                        _try_click_aria(page, ("Mi sushi",), 0.0, [], fallback_norm=(0.645, 0.525), label="tap_mi_sushi_pin", y_frac=0.28)
-                        page.wait_for_timeout(1200)
-                        if not _has_aria_text(page, "Mi sushi", min_cy=420.0):
-                            _try_click_aria(page, ("Mi sushi",), 0.0, [], fallback_norm=None, label="tap_mi_sushi_pin_retry", y_frac=0.28)
+                            page.goto(app_url, wait_until="networkidle", timeout=45000)
+                            page.wait_for_timeout(2400)
+                            _enable_semantics(page)
+                            page.wait_for_timeout(400)
+                            _click_norm(page, 0.625, 0.968, 0.0, [], label="tab_map_for_detail")
+                            page.wait_for_timeout(3200)
+                            _try_click_aria(page, ("Phóng to",), 0.0, [], fallback_norm=(0.903, 0.25), label="zoom_in_detail")
+                            page.wait_for_timeout(700)
+                            _try_click_aria(
+                                page,
+                                (HERO_CONTINUITY_RESTAURANT_NAME,),
+                                0.0,
+                                [],
+                                fallback_norm=(0.64, 0.48),
+                                label="tap_hero_pin_detail",
+                                y_frac=0.28,
+                            )
                             page.wait_for_timeout(1200)
-                        _try_click_aria(page, ("Xem thực đơn",), 0.0, [], fallback_norm=(0.31, 0.895), label="open_mi_sushi_detail")
-                        page.wait_for_timeout(2200)
-                    finally:
-                        try:
-                            page.remove_listener("response", _on_detail_resp)
-                        except Exception:
-                            pass
+                            _try_click_aria(page, ("Xem thực đơn",), 0.0, [], fallback_norm=(0.31, 0.895), label="open_hero_detail")
+                            page.wait_for_timeout(2200)
+                        finally:
+                            try:
+                                page.remove_listener("response", _on_detail_resp)
+                            except Exception:
+                                pass
+                        if not detail_opened[0]:
+                            raise RuntimeError("scene_4_detail failed to open Dan Dan RestaurantDetailScreen")
+                    else:
+                        page.wait_for_timeout(350)
+                        _enable_semantics(page)
 
-                    if not detail_opened[0]:
-                        raise RuntimeError("scene_4_detail failed to open Mi sushi RestaurantDetailScreen")
+                    if not _has_aria_text(page, HERO_CONTINUITY_RESTAURANT_NAME):
+                        raise RuntimeError("scene_4_detail expected Dan Dan RestaurantDetailScreen for continuity")
 
                     def _tap_fav_restaurant(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        _try_click_aria(page, ("Yêu thích",), t_now, taps, fallback_norm=(0.27, 0.945), label="save_fav_restaurant")
+                        _try_click_aria(page, ("Yêu thích",), t_now, taps, fallback_norm=(0.27, 0.945), label="save_fav_restaurant", kind="cta")
 
                     def _detail_tap_dish(t_now: float, taps: list[CaptureTapEvent]) -> None:
                         _try_click_aria(
                             page,
-                            ("Set Nigiri cá hồi",),
+                            ("Há cảo tôm tươi",),
                             t_now,
                             taps,
                             fallback_norm=(0.45, 0.62),
                             label="open_dish_macro",
+                            kind="cta",
                         )
 
                     detail_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = [
                         (1.4, _tap_fav_restaurant),
                     ]
-                    _schedule_smooth_scroll(detail_actions, page, start_t=2.5, x=195, y=520, total_dy=240, steps=15, step_interval_s=0.028)
+                    _schedule_smooth_scroll(detail_actions, page, start_t=2.55, x=195, y=520, total_dy=165, steps=18, step_interval_s=0.032)
                     detail_actions.append((4.0, _detail_tap_dish))
 
                     res_detail = _record_timed_segment(
@@ -1135,9 +1411,11 @@ def capture_all_demo_scenes(
                         **asdict(res_detail),
                         "tap_events": [asdict(te) for te in res_detail.tap_events],
                     }
+                    _flush_manifest()
 
                 if "scene_5_map" in selected_keys:
-                    # Scene 5: Tab Bản đồ -> Lọc 2 km -> Chọn Mi sushi -> Xe máy -> Bấm Chỉ đường sớm -> Giữ lộ trình >=7.5s
+                    # Scene 5: Áp sẵn bán kính 2 km & neo ghim đỏ Dan Dan vào chính giữa MapScreen qua ô tìm kiếm trước khi bấm máy,
+                    # sau đó mở xác nhận bán kính 2 km -> cuộn mở rộng sheet Dan Dan -> chọn Xe máy -> Chỉ đường OSRM >=8.5s.
                     route_ok = [False]
 
                     def _on_route_resp(resp) -> None:
@@ -1147,51 +1425,87 @@ def capture_all_demo_scenes(
                         except Exception:
                             pass
 
+                    page.goto(app_url, wait_until="networkidle", timeout=45000)
+                    page.wait_for_timeout(2400)
+                    _enable_semantics(page)
+                    page.wait_for_timeout(400)
+                    _click_norm(page, 0.625, 0.968, 0.0, [], label="tab_map_setup")
+                    page.wait_for_timeout(3000)
+
+                    # 1. Áp dụng sẵn bán kính 2 km để vòng tròn 2 km hiển thị chuẩn
+                    _click_norm(page, 0.903, 0.045, 0.0, [], label="setup_open_radius")
+                    page.wait_for_timeout(650)
+                    _try_click_aria(page, ("2 km",), 0.0, [], fallback_norm=(0.70, 0.896), label="setup_2km", exact=True, min_cy=725.0, max_cy=790.0)
+                    page.wait_for_timeout(400)
+                    _try_click_aria(page, ("Áp dụng",), 0.0, [], fallback_norm=(0.50, 0.954), label="setup_apply_2km", min_cy=780.0)
+                    page.wait_for_timeout(1400)
+
+                    # 2. Tìm gõ "Dan Dan" trên thanh tìm kiếm MapScreen -> mở chi tiết -> Chỉ đường -> Back về MapScreen
+                    #    giúp _selectedRestaurant = Dan Dan luôn được ghim đỏ chính giữa ở zoom 16.0 không bao giờ kẹt cụm ghim!
+                    _click_norm(page, 0.42, 0.045, 0.0, [], label="setup_open_search")
+                    page.wait_for_timeout(700)
+                    page.keyboard.type(HERO_CONTINUITY_RESTAURANT_NAME, delay=18)
+                    page.wait_for_timeout(650)
+                    _try_click_aria(
+                        page,
+                        (HERO_CONTINUITY_RESTAURANT_NAME,),
+                        0.0,
+                        [],
+                        fallback_norm=(0.50, 0.24),
+                        label="setup_pick_dandan_result",
+                        min_cy=120.0,
+                    )
+                    page.wait_for_timeout(1200)
+                    _try_click_aria(
+                        page,
+                        ("Chỉ đường",),
+                        0.0,
+                        [],
+                        fallback_norm=(0.73, 0.945),
+                        label="setup_nav_dandan_to_map",
+                    )
+                    page.wait_for_timeout(800)
+                    # Đóng SearchScreen (nút Back góc trái trên) để lộ MapScreen đã chọn sẵn Dan Dan
+                    page.mouse.click(32, 42)
+                    page.wait_for_timeout(1200)
+                    _enable_semantics(page)
+                    # Nếu đang hiện sẵn thẻ lộ trình đi bộ thì đóng thẻ lộ trình để giữ nguyên sheet thông tin Dan Dan
+                    if _has_aria_text(page, "Chỉ đường ·", min_cy=500.0) or _has_aria_text(page, "Bắt đầu", min_cy=500.0):
+                        page.mouse.click(65, 220)
+                        page.wait_for_timeout(650)
+                    _enable_semantics(page)
+                    if not _has_aria_text(page, HERO_CONTINUITY_RESTAURANT_NAME, min_cy=480.0):
+                        raise RuntimeError("scene_5_map pre-setup failed to anchor Dan Dan bottom sheet on MapScreen")
+
                     page.on("response", _on_route_resp)
                     try:
-                        page.goto(app_url, wait_until="networkidle", timeout=45000)
-                        page.wait_for_timeout(2400)
-                        _enable_semantics(page)
-                        page.wait_for_timeout(400)
-                        _click_norm(page, 0.625, 0.968, 0.0, [], label="tab_map")
-                        page.wait_for_timeout(3400)
-
                         def _open_radius(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                            _click_norm(page, 0.903, 0.045, t_now, taps, label="open_radius")
+                            _click_norm(page, 0.903, 0.045, t_now, taps, label="open_radius", kind="cta")
 
-                        def _select_2km(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                            _click_norm(page, 0.295, 0.896, t_now, taps, label="pick_2km")
-
-                        def _apply_radius(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                            _click_norm(page, 0.50, 0.954, t_now, taps, label="apply_radius")
-
-                        def _zoom_in_map(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                            _try_click_aria(page, ("Phóng to",), t_now, taps, fallback_norm=None, label="zoom_in_map")
-
-                        def _tap_pin(t_now: float, taps: list[CaptureTapEvent]) -> None:
+                        def _confirm_2km_and_close_modal(t_now: float, taps: list[CaptureTapEvent]) -> None:
+                            # Chạm vào chip 2 km đang active rồi chạm vùng mờ phía trên để đóng sheet bán kính
+                            # mà KHÔNG reset _selectedRestaurant = Dan Dan!
                             _try_click_aria(
                                 page,
-                                ("Mi sushi",),
+                                ("2 km",),
                                 t_now,
                                 taps,
-                                fallback_norm=(0.645, 0.525),
-                                label="tap_marker",
-                                y_frac=0.28,
+                                fallback_norm=(0.70, 0.896),
+                                label="pick_2km",
+                                exact=True,
+                                min_cy=725.0,
+                                max_cy=790.0,
+                                kind="select",
                             )
-                            page.wait_for_timeout(350)
-                            if not _has_aria_text(page, "Mi sushi", min_cy=420.0):
-                                _try_click_aria(
-                                    page,
-                                    ("Mi sushi",),
-                                    t_now + 0.35,
-                                    taps,
-                                    fallback_norm=None,
-                                    label="tap_marker_retry",
-                                    y_frac=0.28,
-                                )
-                                page.wait_for_timeout(350)
-                            if not _has_aria_text(page, "Mi sushi", min_cy=420.0):
-                                raise RuntimeError("scene_5_map failed to open Mi sushi bottom sheet")
+                            page.wait_for_timeout(450)
+                            page.mouse.click(195, 240)
+
+                        def _scroll_hero_sheet(t_now: float, taps: list[CaptureTapEvent]) -> None:
+                            # Cuộn nhẹ SingleChildScrollView của sheet Dan Dan để hàng nút Xe máy & Chỉ đường nổi trọn vẹn
+                            page.mouse.move(195, 695)
+                            for _ in range(5):
+                                page.mouse.wheel(0, 32)
+                                page.wait_for_timeout(28)
 
                         def _tap_motorbike(t_now: float, taps: list[CaptureTapEvent]) -> None:
                             _try_click_aria(
@@ -1199,8 +1513,10 @@ def capture_all_demo_scenes(
                                 ("Xe máy",),
                                 t_now,
                                 taps,
-                                fallback_norm=(0.50, 0.835),
+                                fallback_norm=(0.50, 0.78),
                                 label="pick_motorbike",
+                                min_cy=480.0,
+                                kind="select",
                             )
 
                         def _tap_directions(t_now: float, taps: list[CaptureTapEvent]) -> None:
@@ -1209,8 +1525,10 @@ def capture_all_demo_scenes(
                                 ("Chỉ đường",),
                                 t_now,
                                 taps,
-                                fallback_norm=(0.76, 0.912),
+                                fallback_norm=(0.74, 0.88),
                                 label="tap_directions",
+                                min_cy=520.0,
+                                kind="cta",
                             )
 
                         res_map = _record_timed_segment(
@@ -1220,18 +1538,17 @@ def capture_all_demo_scenes(
                             fps=fps,
                             scheduled_actions=[
                                 (0.8, _open_radius),
-                                (1.6, _select_2km),
-                                (2.5, _apply_radius),
-                                (3.3, _zoom_in_map),
-                                (4.1, _tap_pin),
-                                (5.5, _tap_motorbike),
-                                (6.5, _tap_directions),
+                                (1.75, _confirm_2km_and_close_modal),
+                                (3.15, _scroll_hero_sheet),
+                                (4.65, _tap_motorbike),
+                                (5.85, _tap_directions),
                             ],
                         )
                         results[res_map.key] = {
                             **asdict(res_map),
                             "tap_events": [asdict(te) for te in res_map.tap_events],
                         }
+                        _flush_manifest()
                     finally:
                         try:
                             page.remove_listener("response", _on_route_resp)
@@ -1260,15 +1577,7 @@ def capture_all_demo_scenes(
         except Exception:
             pass
 
-    manifest = {
-        "fps": fps,
-        "viewport": {"width": 390, "height": 844, "device_scale_factor": 2},
-        "scenes": results,
-    }
-    part_manifest = output_dir / "manifest.json.part"
-    part_manifest.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(part_manifest, manifest_path)
-    return manifest_path
+    return _flush_manifest()
 
 
 if __name__ == "__main__":

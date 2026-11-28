@@ -1,10 +1,11 @@
+import os
 import re
 import random
 import math
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, time
-from typing import List, Optional, Tuple, Dict, Any, Set
+from typing import List, Optional, Tuple, Dict, Any, Set, Sequence
 from zoneinfo import ZoneInfo
 from sqlalchemy import text, select, and_
 from sqlalchemy.orm import Session
@@ -34,6 +35,7 @@ from server.app.schemas.recommendation import (
 from server.app.services.recommendation_constants import (
     MEAL_PERIOD_CONFIG,
     VALID_ALLERGENS,
+    ALLERGEN_ALIASES,
     ALLERGEN_GROUPS,
     NAME_ALLERGEN_REGEX,
     DISCLAIMER_TEXT,
@@ -46,21 +48,57 @@ def normalize_text(text_val: Optional[str]) -> str:
     return unicodedata.normalize("NFC", str(text_val)).strip()
 
 
-def expand_allergies(user_allergies: List[str]) -> Tuple[List[str], List[str]]:
-    """Bung dị ứng 2 pha không lặp và trích xuất nhãn lạ chưa kiểm định."""
-    declared = {normalize_text(a) for a in user_allergies if a and str(a).strip()}
-    out = set(declared)
-    # Pha 1: Nhãn cha trong declared -> bung toàn bộ nhãn con của nhóm
+def expand_allergies(user_allergies: Optional[Sequence[str]]) -> Tuple[List[str], List[str]]:
+    """Chuẩn hóa NFC, ánh xạ alias UI và bung dị ứng 2 pha không lặp.
+
+    Mục đích:
+        Đồng bộ các nhãn dị ứng người dùng chọn từ UI Mobile (vd `"Sữa bò"`, `"Bột mì"`)
+        sang nhãn chuẩn của CARS (`"Sữa"`, `"Gluten"`) trước khi bung nhóm cha-con, đảm bảo
+        cả 3 lớp lọc (SQL `allergens`, `NAME_ALLERGEN_REGEX`, `dish_ingredients`) đều kích hoạt.
+    Tham số:
+        user_allergies: Danh sách chuỗi dị ứng của người dùng (cho phép `None` hoặc rỗng).
+    Trả về:
+        Tuple `(expanded_allergies, unverified_allergies)` đã loại trùng và sắp xếp ổn định.
+    Lỗi:
+        TypeError: Khi `user_allergies` không phải chuỗi danh sách hợp lệ (vd truyền `str`/`int`)
+                   hoặc chứa phần tử không phải chuỗi (`int`, `bool`, `dict`...).
+    """
+    if user_allergies is None:
+        return [], []
+    if isinstance(user_allergies, (str, bytes)) or not isinstance(user_allergies, (list, tuple, set)):
+        raise TypeError("user_allergies must be a list, tuple, set of strings, or None")
+
+    declared: Set[str] = set()
+    for raw in user_allergies:
+        if raw is None:
+            continue
+        if not isinstance(raw, str):
+            raise TypeError(f"Allergy entry must be str, got {type(raw).__name__}")
+        cleaned = normalize_text(raw)
+        if cleaned:
+            declared.add(cleaned)
+
+    # Giữ cả nhãn gốc (vd "Sữa bò") lẫn nhãn chuẩn sau alias (vd "Sữa") để khớp mọi bản ghi DB cũ/mới
+    canonical_roots: Set[str] = set(declared)
+    for item in declared:
+        if item in ALLERGEN_ALIASES:
+            canonical_roots.add(ALLERGEN_ALIASES[item])
+
+    out: Set[str] = set(canonical_roots)
+    # Pha 1: Nhãn cha (kể cả qua alias như "Sữa bò" -> "Sữa") bung toàn bộ nhãn con của nhóm
     for group, members in ALLERGEN_GROUPS.items():
-        if group in declared:
+        if group in canonical_roots:
             out.update(members)
-    # Pha 2: Nhãn con trong out -> chỉ thêm nhãn cha trực tiếp (không lặp lại)
+    # Pha 2: Nhãn con riêng lẻ (vd chỉ chọn "Phô mai") chỉ kéo thêm nhãn cha trực tiếp, tránh chặn lan sang anh em khác
     for group, members in ALLERGEN_GROUPS.items():
         if out & set(members):
             out.add(group)
 
-    unverified = [a for a in declared if a not in VALID_ALLERGENS]
-    return list(out), unverified
+    unverified = sorted(
+        a for a in declared
+        if a not in VALID_ALLERGENS and ALLERGEN_ALIASES.get(a, a) not in VALID_ALLERGENS
+    )
+    return sorted(out), unverified
 
 
 def get_current_period_info(now_time: time) -> dict:
@@ -84,12 +122,25 @@ def get_current_period_info(now_time: time) -> dict:
     }
 
 
+def _current_vn_datetime() -> datetime:
+    """Trả về thời gian thực tại Việt Nam; hỗ trợ neo mốc giờ xác định khi chạy môi trường demo/test cô lập."""
+    fixed_iso = os.environ.get("PTC1_DEMO_ISO_NOW", "").strip()
+    if fixed_iso:
+        try:
+            dt = datetime.fromisoformat(fixed_iso)
+            vn_tz = ZoneInfo("Asia/Ho_Chi_Minh")
+            return dt.astimezone(vn_tz) if dt.tzinfo is not None else dt.replace(tzinfo=vn_tz)
+        except ValueError:
+            pass
+    return datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
+
+
 def is_valid_profile(user: Optional[User]) -> bool:
     if not user:
         return False
     if not (user.height_cm and user.weight_kg and user.birth_year and user.gender):
         return False
-    now_year = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).year
+    now_year = _current_vn_datetime().year
     age = now_year - user.birth_year
     if not (100.0 <= user.height_cm <= 230.0):
         return False
@@ -104,7 +155,7 @@ def is_valid_profile(user: Optional[User]) -> bool:
 
 
 def calculate_tdee(user: User) -> float:
-    now_year = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).year
+    now_year = _current_vn_datetime().year
     age = now_year - user.birth_year
     gender_norm = normalize_text(user.gender).casefold()
 
@@ -253,7 +304,7 @@ class RecommendationService:
         seed: Optional[int] = None,
     ) -> ContextualRecommendationResponse:
         # Thời gian địa phương Việt Nam
-        now_local = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
+        now_local = _current_vn_datetime()
         now_time = now_local.time()
         period_info = get_current_period_info(now_time)
 
