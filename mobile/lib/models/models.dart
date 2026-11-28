@@ -1120,3 +1120,63 @@ class RestaurantReviewsData {
     );
   }
 }
+
+class UserHistoryItem {
+  final int id;
+  final int userId;
+  final int restaurantId;
+  final String actionType;
+  final String createdAt;
+  final String restaurantName;
+  final String restaurantAddress;
+  final String? restaurantImageUrl;
+  final double? restaurantRating;
+  final int restaurantReviewsCount;
+  final double? latitude;
+  final double? longitude;
+
+  const UserHistoryItem({
+    required this.id,
+    required this.userId,
+    required this.restaurantId,
+    required this.actionType,
+    required this.createdAt,
+    required this.restaurantName,
+    this.restaurantAddress = '',
+    this.restaurantImageUrl,
+    this.restaurantRating,
+    this.restaurantReviewsCount = 0,
+    this.latitude,
+    this.longitude,
+  });
+
+  factory UserHistoryItem.fromJson(Map<String, dynamic> json) {
+    return UserHistoryItem(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      userId: (json['user_id'] as num?)?.toInt() ?? 0,
+      restaurantId: (json['restaurant_id'] as num?)?.toInt() ?? 0,
+      actionType: json['action_type'] as String? ?? 'view',
+      createdAt: json['created_at'] as String? ?? '',
+      restaurantName: json['restaurant_name'] as String? ?? '',
+      restaurantAddress: json['restaurant_address'] as String? ?? '',
+      restaurantImageUrl: json['restaurant_image_url'] as String?,
+      restaurantRating: (json['restaurant_rating'] as num?)?.toDouble(),
+      restaurantReviewsCount: (json['restaurant_reviews_count'] as num?)?.toInt() ?? 0,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+    );
+  }
+
+  Restaurant toRestaurant() {
+    return Restaurant(
+      id: restaurantId,
+      name: restaurantName,
+      address: restaurantAddress,
+      rawImageUrl: restaurantImageUrl,
+      rating: restaurantRating,
+      reviewsCount: restaurantReviewsCount,
+      latitude: latitude ?? 21.0285,
+      longitude: longitude ?? 105.8542,
+    );
+  }
+}

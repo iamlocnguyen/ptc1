@@ -117,6 +117,17 @@ class AdminService:
         db.commit()
         return True
 
+    @staticmethod
+    def update_user_status(db: Session, user_id: int, status_val: str) -> Optional[User]:
+        """Khóa hoặc mở khóa tài khoản người dùng (active | banned)."""
+        user = db.get(User, user_id)
+        if not user:
+            return None
+        user.status = status_val
+        db.commit()
+        db.refresh(user)
+        return user
+
     # Bật hoặc tắt trạng thái kích hoạt của quán ăn theo quyền quản trị viên
     @staticmethod
     def update_restaurant_status(db: Session, restaurant_id: int, is_active: bool) -> Optional[Restaurant]:

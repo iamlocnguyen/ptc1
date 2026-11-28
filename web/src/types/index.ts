@@ -270,6 +270,7 @@ export interface AdminUser {
   full_name?: string | null;
   phone?: string | null;
   avatar_url?: string | null;
+  status?: 'active' | 'banned' | string;
   created_at: string;
   is_onboarded?: boolean;
   target_goal?: 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy' | string | null;
@@ -283,6 +284,24 @@ export interface AdminUser {
   budget_range?: 'budget' | 'moderate' | 'premium' | string | null;
   spicy_tolerance?: 'none' | 'mild' | 'medium' | 'hot' | string | null;
   favorite_category_ids?: number[];
+}
+
+export interface AdminReviewItem {
+  id: number;
+  user_id: number;
+  user_name: string;
+  user_email?: string | null;
+  restaurant_id: number;
+  restaurant_name: string;
+  rating: number;
+  comment?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminReviewsResponse {
+  total: number;
+  reviews: AdminReviewItem[];
 }
 
 export interface UserProfile {

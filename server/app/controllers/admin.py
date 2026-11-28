@@ -8,6 +8,7 @@ from server.app.schemas.admin import (
     SystemStatsResponse,
     AdminUserItem,
     RestaurantStatusUpdate,
+    UserStatusUpdate,
     AdminActionResponse,
 )
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
@@ -142,6 +143,26 @@ def delete_user_as_admin(
             detail=f"Không tìm thấy người dùng với ID {user_id}.",
         )
     return AdminActionResponse(message="Đã xóa người dùng thành công.", user_id=user_id)
+
+
+@router.patch(
+    "/users/{user_id}/status",
+    response_model=AdminUserItem,
+    status_code=status.HTTP_200_OK,
+    summary="Khóa hoặc mở khóa tài khoản người dùng (active | banned)",
+)
+def update_user_status(
+    user_id: int = Path(..., description="ID người dùng"),
+    status_in: UserStatusUpdate = ...,
+    db: Session = Depends(get_db),
+) -> AdminUserItem:
+    user = AdminService.update_user_status(db=db, user_id=user_id, status_val=status_in.status)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy người dùng với ID {user_id}.",
+        )
+    return user
 
 
 # [POSTMAN GUIDE]

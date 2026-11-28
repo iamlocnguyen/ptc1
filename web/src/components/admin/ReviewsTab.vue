@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import type { AdminReviewItem } from '../../types';
+import { api } from '../../services/api';
+import { useToast } from '../../composables/useToast';
+import PageHeader from '../common/PageHeader.vue';
+import Chip from '../common/Chip.vue';
+import ConfirmDialog from '../common/ConfirmDialog.vue';
+import { Search, RefreshCw, Trash2, Star } from 'lucide-vue-next';
+
+const { showToast } = useToast();
+
+const reviews = ref<AdminReviewItem[]>([]);
+const total = ref(0);
+const loading = ref(false);
+const error = ref<string | null>(null);
+const searchQuery = ref('');
+const ratingFilter = ref<string>('');
+
+const showDeleteConfirm = ref(false);
+const deletingReview = ref<AdminReviewItem | null>(null);
+const deleteLoading = ref(false);
+
+async function loadReviews() {
+  loading.value = true;
+  error.value = null;
+  try {
+    const res = await api.getAdminReviews({
+      limit: 100,
+      search: searchQuery.value.trim() || undefined,
+      rating: ratingFilter.value ? Number(ratingFilter.value) : undefined,
+    });
+    reviews.value = res.reviews || [];
+    total.value = res.total || 0;
+  } catch (err: any) {
+    error.value = err?.message || 'Không thể tải danh sách đánh giá';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function formatLocalDateTime(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function confirmDelete(r: AdminReviewItem) {
+  deletingReview.value = r;
+  showDeleteConfirm.value = true;
+}
+
+async function handleDelete() {
+  if (!deletingReview.value) return;
+  deleteLoading.value = true;
+  const target = deletingReview.value;
+  try {
+    await api.deleteAdminReview(target.id);
+    reviews.value = reviews.value.filter((item) => item.id !== target.id);
+    total.value = Math.max(0, total.value - 1);
+    showDeleteConfirm.value = false;
+    showToast('Đã xóa đánh giá vi phạm thành công');
+  } catch (err: any) {
+    showToast(err?.message || 'Không thể xóa đánh giá');
+  } finally {
+    deleteLoading.value = false;
+  }
+}
+
+onMounted(() => {
+  loadReviews();
+});
+</script>
+
+<template>
+  <div class="reviews-tab">
+    <PageHeader
+      title="Kiểm duyệt Đánh giá"
+      subtitle="Theo dõi bình luận mới nhất trên toàn hệ thống và xóa đánh giá rác hoặc vi phạm"
+    >
+      <template #actions>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="loading"
+          @click="loadReviews"
+        >
+          <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
+          <span>Làm mới</span>
+        </button>
+      </template>
+    </PageHeader>
+
+    <div class="card" style="padding: 16px;">
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; align-items: center;">
+        <label class="srch" style="flex: 1; min-width: 240px;">
+          <Search class="srch-icon" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Tìm theo nội dung bình luận, quán ăn, người dùng..."
+            @keyup.enter="loadReviews"
+          />
+        </label>
+
+        <select v-model="ratingFilter" class="filter-select" style="width: 160px;" @change="loadReviews">
+          <option value="">Tất cả số sao</option>
+          <option value="5">5 sao</option>
+          <option value="4">4 sao</option>
+          <option value="3">3 sao</option>
+          <option value="2">2 sao</option>
+          <option value="1">1 sao</option>
+        </select>
+
+        <button type="button" class="btn btn-primary" @click="loadReviews">
+          Tìm kiếm
+        </button>
+      </div>
+
+      <div v-if="loading && reviews.length === 0" class="master-empty">
+        Đang tải danh sách đánh giá...
+      </div>
+      <div v-else-if="error" class="master-empty">
+        <p class="text-bad">{{ error }}</p>
+        <button type="button" class="btn btn-secondary btn-sm" @click="loadReviews">Thử lại</button>
+      </div>
+      <div v-else-if="reviews.length === 0" class="master-empty">
+        Chưa có đánh giá nào phù hợp.
+      </div>
+
+      <div v-else style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+          <thead>
+            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 13px;">
+              <th style="padding: 10px 12px;">Quán ăn</th>
+              <th style="padding: 10px 12px;">Người dùng</th>
+              <th style="padding: 10px 12px;">Đánh giá</th>
+              <th style="padding: 10px 12px;">Nội dung</th>
+              <th style="padding: 10px 12px;">Thời gian</th>
+              <th style="padding: 10px 12px; text-align: right;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="r in reviews"
+              :key="r.id"
+              style="border-bottom: 1px solid #f1f5f9; font-size: 14px;"
+            >
+              <td style="padding: 12px; font-weight: 600;">{{ r.restaurant_name }}</td>
+              <td style="padding: 12px;">
+                <div>{{ r.user_name }}</div>
+                <small v-if="r.user_email" style="color: #64748b;">{{ r.user_email }}</small>
+              </td>
+              <td style="padding: 12px;">
+                <Chip :variant="r.rating >= 4 ? 'ok' : r.rating <= 2 ? 'bad' : 'default'">
+                  <Star style="width: 12px; height: 12px; display: inline; margin-right: 4px;" />
+                  {{ r.rating }}/5
+                </Chip>
+              </td>
+              <td style="padding: 12px; max-width: 340px;">
+                {{ r.comment || '—' }}
+              </td>
+              <td style="padding: 12px; color: #64748b; white-space: nowrap;">
+                {{ formatLocalDateTime(r.created_at) }}
+              </td>
+              <td style="padding: 12px; text-align: right;">
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  title="Xóa đánh giá này"
+                  @click="confirmDelete(r)"
+                >
+                  <Trash2 class="btn-icon" />
+                  <span>Xóa</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <ConfirmDialog
+      v-model="showDeleteConfirm"
+      title="Xác nhận xóa đánh giá"
+      :message="`Bạn có chắc muốn xóa đánh giá của ${deletingReview?.user_name || 'người dùng'} tại quán ${deletingReview?.restaurant_name || ''}? Điểm trung bình quán sẽ được tự động cập nhật lại.`"
+      confirm-text="Xóa đánh giá"
+      :danger="true"
+      :loading="deleteLoading"
+      @confirm="handleDelete"
+    />
+  </div>
+</template>

@@ -99,6 +99,11 @@ def login_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    if getattr(user, "status", "active") == "banned":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản của bạn đã bị khóa bởi quản trị viên.",
+        )
     # 3. Đóng gói dữ liệu hồ sơ người dùng
     user_dict = {
         "id": user.id,

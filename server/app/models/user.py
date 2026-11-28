@@ -34,6 +34,16 @@ class User(AccountMixin, Base, table=True):
             "weight_kg IS NULL OR (weight_kg >= 10 AND weight_kg <= 500)",
             name="ck_users_weight",
         ),
+        CheckConstraint(
+            "status IN ('active', 'banned')",
+            name="ck_users_status",
+        ),
+    )
+
+    # Trạng thái tài khoản: active | banned
+    status: str = Field(
+        default="active",
+        sa_column=Column(String(20), nullable=False, server_default=text("'active'")),
     )
 
     # Thông tin liên hệ & Ảnh đại diện

@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -59,6 +59,7 @@ class AdminUserItem(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
+    status: str = "active"
     created_at: datetime
     # Thông tin thể chất và hồ sơ dinh dưỡng của người dùng phục vụ hiển thị trực tiếp cho Admin
     is_onboarded: bool = False
@@ -79,6 +80,10 @@ class AdminUserItem(BaseModel):
 
 class RestaurantStatusUpdate(BaseModel):
     is_active: bool = Field(..., description="Trạng thái hoạt động mới")
+
+
+class UserStatusUpdate(BaseModel):
+    status: Literal["active", "banned"] = Field(..., description="Trạng thái tài khoản (active | banned)")
 
 
 class AdminActionResponse(BaseModel):

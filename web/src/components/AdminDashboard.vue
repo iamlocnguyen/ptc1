@@ -19,6 +19,7 @@ import UsersTab from './admin/UsersTab.vue';
 import WeatherRulesTab from './admin/WeatherRulesTab.vue';
 import IngredientsTab from './admin/IngredientsTab.vue';
 import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
+import ReviewsTab from './admin/ReviewsTab.vue';
 import NotificationsTab from './admin/NotificationsTab.vue';
 import { useToast } from '../composables/useToast';
 
@@ -31,7 +32,7 @@ const emit = defineEmits<{
 }>();
 
 // --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports' | 'notifications';
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports' | 'reviews' | 'notifications';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
 const reportCount = ref<number>(0);
@@ -495,6 +496,11 @@ onMounted(() => {
         v-else-if="currentTab === 'reports'"
         @stats-updated="() => { loadReportStats(); loadRestaurants(); }"
       />
+
+      <!-- ============================================== -->
+      <!-- TAB: KIỂM DUYỆT ĐÁNH GIÁ (REVIEWS)            -->
+      <!-- ============================================== -->
+      <ReviewsTab v-else-if="currentTab === 'reviews'" />
 
       <!-- ============================================== -->
       <!-- TAB 7: QUẢN LÝ THÔNG BÁO TOÀN HỆ THỐNG         -->

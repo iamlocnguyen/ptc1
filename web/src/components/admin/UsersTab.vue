@@ -16,6 +16,8 @@ import {
   UtensilsCrossed,
   Edit,
   Trash2,
+  Lock,
+  Unlock,
 } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -708,6 +710,30 @@ async function handleDeleteUserSubmit() {
   }
 }
 
+const statusUpdating = ref(false);
+
+async function handleToggleUserStatus(u: AdminUser) {
+  if (statusUpdating.value) return;
+  const nextStatus: 'active' | 'banned' = u.status === 'banned' ? 'active' : 'banned';
+  statusUpdating.value = true;
+  try {
+    const updated = await api.updateUserStatus(u.id, nextStatus);
+    u.status = updated.status;
+    if (selectedUser.value?.id === u.id) {
+      selectedUser.value = { ...selectedUser.value, status: updated.status };
+    }
+    showToast(
+      nextStatus === 'banned'
+        ? `Đã khóa tài khoản "${u.email}"`
+        : `Đã mở khóa tài khoản "${u.email}"`,
+    );
+  } catch (err: any) {
+    showToast(err?.message || 'Không thể cập nhật trạng thái tài khoản');
+  } finally {
+    statusUpdating.value = false;
+  }
+}
+
 function getInitialLetter(name?: string | null, email?: string): string {
   if (name && name.trim()) return name.trim().charAt(0).toUpperCase();
   if (email && email.trim()) return email.trim().charAt(0).toUpperCase();
@@ -801,7 +827,10 @@ function getInitialLetter(name?: string | null, email?: string): string {
             </div>
 
             <div class="master-li-info">
-              <b :title="u.full_name || 'Chưa đặt họ tên'">{{ u.full_name || 'Chưa đặt họ tên' }}</b>
+              <b :title="u.full_name || 'Chưa đặt họ tên'">
+                {{ u.full_name || 'Chưa đặt họ tên' }}
+                <span v-if="u.status === 'banned'" style="color: #dc2626; font-size: 11px; margin-left: 4px;">(Đã khóa)</span>
+              </b>
               <small :title="u.email">{{ u.email }}</small>
             </div>
           </button>
@@ -856,6 +885,20 @@ function getInitialLetter(name?: string | null, email?: string): string {
 
             <div class="detail-actions">
               <template v-if="!isEditingUser">
+                <Chip :variant="selectedUser.status === 'banned' ? 'bad' : 'ok'">
+                  {{ selectedUser.status === 'banned' ? 'Đã khóa' : 'Hoạt động' }}
+                </Chip>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  :disabled="statusUpdating"
+                  :title="selectedUser.status === 'banned' ? 'Mở khóa tài khoản' : 'Khóa tài khoản'"
+                  @click="handleToggleUserStatus(selectedUser)"
+                >
+                  <Unlock v-if="selectedUser.status === 'banned'" class="btn-icon" />
+                  <Lock v-else class="btn-icon" />
+                  <span>{{ selectedUser.status === 'banned' ? 'Mở khóa' : 'Khóa' }}</span>
+                </button>
                 <button
                   type="button"
                   class="btn btn-primary"

@@ -1,8 +1,10 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
 from server.app.schemas.review import (
+    AdminReviewsResponse,
     RestaurantReviewsResponse,
     ReviewCreate,
     ReviewMutationResponse,
@@ -110,6 +112,24 @@ def delete_user_restaurant_review(
         reviews_count=count,
         message="Đã xóa đánh giá thành công.",
     )
+
+
+@router.get(
+    "/admin/reviews",
+    response_model=AdminReviewsResponse,
+    summary="Admin lấy danh sách bình luận mới nhất toàn hệ thống",
+)
+def admin_list_reviews(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    search: Optional[str] = Query(default=None),
+    rating: Optional[int] = Query(default=None, ge=1, le=5),
+    db: Session = Depends(get_db),
+) -> AdminReviewsResponse:
+    result = ReviewService.list_all_reviews_for_admin(
+        db=db, skip=skip, limit=limit, search=search, rating=rating
+    )
+    return AdminReviewsResponse(**result)
 
 
 # [POSTMAN GUIDE]

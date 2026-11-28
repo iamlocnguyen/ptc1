@@ -901,4 +901,54 @@ class ApiService {
     }
     _throwError(res);
   }
+
+  Future<void> recordUserHistory({
+    required int userId,
+    required int restaurantId,
+    required String actionType,
+  }) async {
+    try {
+      await _requestWithFallback((base) {
+        final uri = Uri.parse('$base/history');
+        return _client.post(
+          uri,
+          headers: _headers(),
+          body: jsonEncode({
+            'user_id': userId,
+            'restaurant_id': restaurantId,
+            'action_type': actionType,
+          }),
+        ).timeout(const Duration(seconds: 6));
+      });
+    } catch (_) {
+      // Ghi lịch sử ngầm: không làm gián đoạn trải nghiệm người dùng nếu mạng chập chờn
+    }
+  }
+
+  Future<List<UserHistoryItem>> getUserHistory({
+    required int userId,
+    String? actionType,
+    int skip = 0,
+    int limit = 50,
+  }) async {
+    final query = <String, String>{
+      'user_id': '$userId',
+      'skip': '$skip',
+      'limit': '$limit',
+      if (actionType != null && actionType.isNotEmpty) 'action_type': actionType,
+    };
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/me/history').replace(queryParameters: query);
+      return _client.get(uri).timeout(const Duration(seconds: 10));
+    });
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final rawItems = data['items'] as List? ?? [];
+      return rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(UserHistoryItem.fromJson)
+          .toList();
+    }
+    _throwError(res);
+  }
 }

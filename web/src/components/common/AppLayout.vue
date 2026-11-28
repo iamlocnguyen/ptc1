@@ -10,6 +10,7 @@ import {
   Users,
   CloudSun,
   AlertTriangle,
+  MessageSquare,
   Bell,
   LogOut,
 } from 'lucide-vue-next';
@@ -147,6 +148,16 @@ function onTabClick(tab: string) {
           <AlertTriangle class="nav-icon" :class="{ 'text-danger': (flaggedReportCount ?? 0) > 0 }" />
           <span>Báo cáo</span>
           <em v-if="reportCount != null && reportCount > 0" :class="{ 'badge-flagged': (flaggedReportCount ?? 0) > 0 }">{{ reportCount }}</em>
+        </button>
+
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ on: currentTab === 'reviews' }"
+          @click="onTabClick('reviews')"
+        >
+          <MessageSquare class="nav-icon" />
+          <span>Đánh giá</span>
         </button>
 
         <button

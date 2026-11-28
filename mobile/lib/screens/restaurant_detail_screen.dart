@@ -74,6 +74,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         if (mounted) setState(() => _isSaved = val);
       });
       _loadFavDishes();
+      widget.api.recordUserHistory(
+        userId: widget.currentUser!.id,
+        restaurantId: _res.id,
+        actionType: 'view',
+      );
     }
     _loadDishes();
   }
@@ -104,6 +109,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   void _onFavDishesChanged() {
     if (widget.currentUser != null && mounted) {
       _loadFavDishes();
+      widget.api.recordUserHistory(
+        userId: widget.currentUser!.id,
+        restaurantId: _res.id,
+        actionType: 'view',
+      );
     }
   }
 
@@ -598,6 +608,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           borderRadius: BorderRadius.circular(24),
                           child: InkWell(
                             onTap: () {
+                              if (widget.currentUser != null) {
+                                widget.api.recordUserHistory(
+                                  userId: widget.currentUser!.id,
+                                  restaurantId: _res.id,
+                                  actionType: 'click_route',
+                                );
+                              }
                               if (widget.onNavigateToMap != null) {
                                 widget.onNavigateToMap!(_res.lat, _res.lon, _res);
                               } else {

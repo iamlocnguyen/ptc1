@@ -1,13 +1,13 @@
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from server.app.models.restaurant import Restaurant
 from server.app.models.review import Review
 from server.app.models.user import User
-from server.app.schemas.review import ReviewCreate, ReviewResponse
+from server.app.schemas.review import AdminReviewItem, ReviewCreate, ReviewResponse
 
 
 class ReviewService:
@@ -198,3 +198,57 @@ class ReviewService:
             new_rating, new_count = ReviewService._recompute_restaurant_rating(db, restaurant)
         db.commit()
         return restaurant_id, new_rating, new_count
+
+    @staticmethod
+    def list_all_reviews_for_admin(
+        db: Session,
+        skip: int = 0,
+        limit: int = 50,
+        search: Optional[str] = None,
+        rating: Optional[int] = None,
+    ) -> dict:
+        """Lấy danh sách đánh giá mới nhất toàn hệ thống cho Web Admin kiểm duyệt."""
+        stmt = (
+            select(Review)
+            .join(Review.restaurant)
+            .join(Review.user)
+            .options(joinedload(Review.user), joinedload(Review.restaurant))
+        )
+        count_stmt = select(func.count(Review.id)).join(Review.restaurant).join(Review.user)
+
+        if rating is not None:
+            stmt = stmt.where(Review.rating == rating)
+            count_stmt = count_stmt.where(Review.rating == rating)
+
+        if search and search.strip():
+            kw = f"%{search.strip()}%"
+            cond = or_(
+                Review.comment.ilike(kw),
+                Restaurant.name.ilike(kw),
+                User.full_name.ilike(kw),
+                User.email.ilike(kw),
+            )
+            stmt = stmt.where(cond)
+            count_stmt = count_stmt.where(cond)
+
+        total = int(db.scalar(count_stmt) or 0)
+        rows = list(
+            db.scalars(
+                stmt.order_by(Review.created_at.desc(), Review.id.desc())
+                .offset(skip)
+                .limit(limit)
+            )
+            .unique()
+            .all()
+        )
+        items = []
+        for r in rows:
+            base = ReviewService._to_response(r)
+            items.append(
+                AdminReviewItem(
+                    **base.model_dump(),
+                    restaurant_name=r.restaurant.name if r.restaurant else "",
+                    user_email=r.user.email if r.user else None,
+                )
+            )
+        return {"total": total, "reviews": items}

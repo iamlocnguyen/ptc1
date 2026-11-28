@@ -4,6 +4,7 @@ import type {
   RoleLoginResponse,
   SystemStats,
   AdminUser,
+  AdminReviewsResponse,
   UserProfile,
   RestaurantReportsAdminResponse,
   RestaurantReportsStats,
@@ -119,10 +120,29 @@ export const api = {
 
   getAdminStats: () => request<SystemStats>("/admin/stats"),
   getAdminUsers: () => request<AdminUser[]>("/admin/users"),
+  updateUserStatus: (userId: number, status: 'active' | 'banned') =>
+    request<AdminUser>(`/admin/users/${userId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
   deleteUserAsAdmin: (userId: number) =>
     request<{ message: string; user_id: number }>(`/admin/users/${userId}`, {
       method: "DELETE",
     }),
+  getAdminReviews: (params?: { skip?: number; limit?: number; search?: string; rating?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.skip != null) q.append("skip", String(params.skip));
+    if (params?.limit != null) q.append("limit", String(params.limit));
+    if (params?.search) q.append("search", params.search);
+    if (params?.rating != null) q.append("rating", String(params.rating));
+    const qs = q.toString();
+    return request<AdminReviewsResponse>(`/admin/reviews${qs ? `?${qs}` : ""}`);
+  },
+  deleteAdminReview: (reviewId: number) =>
+    request<{ message: string; restaurant_id: number; average_rating?: number; reviews_count: number }>(
+      `/admin/reviews/${reviewId}`,
+      { method: "DELETE" },
+    ),
   getUserProfile: (userId: number) =>
     request<UserProfile>(`/users/${userId}/profile`),
   updateUserProfile: (userId: number, data: any) =>

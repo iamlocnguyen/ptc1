@@ -16,6 +16,7 @@ import '../widgets/editorial/editorial_surface.dart';
 import '../widgets/onboarding_survey_dialog.dart';
 import 'favourites_screen.dart';
 import 'notification_screen.dart';
+import 'user_history_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   final ApiService api;
@@ -517,6 +518,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   onEditProfile: _openEditProfile,
                   onNutritionSurvey: _openNutritionSurvey,
                   onFavourites: _openFavourites,
+                  onHistory: _openHistory,
                 ),
               ),
               const SizedBox(height: 20),
@@ -669,6 +671,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 onEditProfile: () => _promptLoginForFeature(isVi),
                 onNutritionSurvey: () => _promptLoginForFeature(isVi),
                 onFavourites: () => _promptLoginForFeature(isVi),
+                onHistory: () => _promptLoginForFeature(isVi),
               ),
             ),
           ],
@@ -753,6 +756,7 @@ class _AccountScreenState extends State<AccountScreen> {
     required VoidCallback onEditProfile,
     required VoidCallback onNutritionSurvey,
     required VoidCallback onFavourites,
+    required VoidCallback onHistory,
   }) {
     final guestHint = isVi ? 'Cần đăng nhập' : 'Login required';
     return Column(
@@ -802,6 +806,14 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const Divider(height: 1, indent: 52, color: kBorderSubtle),
               _buildEditorialSettingsTile(
+                key: const ValueKey('account_history_link'),
+                icon: Icons.history_rounded,
+                title: isVi ? 'Lịch sử đã xem / Đã chỉ đường' : 'Viewed & Routed History',
+                trailingText: isGuest ? guestHint : null,
+                onTap: onHistory,
+              ),
+              const Divider(height: 1, indent: 52, color: kBorderSubtle),
+              _buildEditorialSettingsTile(
                 icon: Icons.info_outline_rounded,
                 title: tr('item_app_version'),
                 trailingText: 'v1.0.0',
@@ -828,6 +840,18 @@ class _AccountScreenState extends State<AccountScreen> {
           currentUser: widget.currentUser,
           onRequireLogin: () => _openAuthSheet(false),
           onExplore: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _openHistory() {
+    if (widget.currentUser == null) return;
+    Navigator.of(context).push(
+      AppPageRoutes.fadeSlide(
+        UserHistoryScreen(
+          api: widget.api,
+          currentUser: widget.currentUser!,
         ),
       ),
     );

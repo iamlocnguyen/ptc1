@@ -46,3 +46,13 @@ class ReviewMutationResponse(BaseModel):
     average_rating: Optional[float] = None
     reviews_count: int = 0
     message: str
+
+
+class AdminReviewItem(ReviewResponse):
+    restaurant_name: str = ""
+    user_email: Optional[str] = None
+
+
+class AdminReviewsResponse(BaseModel):
+    total: int = 0
+    reviews: List[AdminReviewItem] = Field(default_factory=list)
