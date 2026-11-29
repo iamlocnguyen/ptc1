@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -202,7 +203,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                item.restaurantName,
+                                                DisplayFormat.restaurantName(item.restaurantName),
                                                 style: GoogleFonts.nunito(
                                                   fontSize: 15,
                                                   fontWeight: FontWeight.w800,

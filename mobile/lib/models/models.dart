@@ -1,4 +1,5 @@
 import '../l10n/app_language.dart';
+import '../utils/display_format.dart';
 
 class Restaurant {
   final int id;
@@ -41,7 +42,7 @@ class Restaurant {
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
   List<String> get specialDiets => serviceLicenses;
-  String get displayName => name;
+  String get displayName => DisplayFormat.restaurantName(name);
   String? get displayDescription => description;
 
   bool matchesQuery(String query) {

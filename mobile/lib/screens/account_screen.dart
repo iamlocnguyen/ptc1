@@ -372,7 +372,6 @@ class _AccountScreenState extends State<AccountScreen> {
                     children: [
                       Text(tr('account_title_member')),
                       if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
-                      const Text('Hồ sơ dinh dưỡng'),
                       const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
                       GestureDetector(
                         onTap: _openFavourites,
@@ -787,7 +786,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 key: const ValueKey('account_nutrition_profile_link'),
                 icon: Icons.assignment_outlined,
                 title: isVi
-                    ? 'Hồ sơ dinh dưỡng & Sở thích'
+                    ? 'Hồ sơ dinh dưỡng'
                     : 'Nutrition & Preferences',
                 trailingText: isGuest
                     ? guestHint
@@ -808,7 +807,7 @@ class _AccountScreenState extends State<AccountScreen> {
               _buildEditorialSettingsTile(
                 key: const ValueKey('account_history_link'),
                 icon: Icons.history_rounded,
-                title: isVi ? 'Lịch sử đã xem / Đã chỉ đường' : 'Viewed & Routed History',
+                title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
                 trailingText: isGuest ? guestHint : null,
                 onTap: onHistory,
               ),

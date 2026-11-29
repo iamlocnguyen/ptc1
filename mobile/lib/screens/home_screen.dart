@@ -345,6 +345,12 @@ class _HomeScreenState extends State<HomeScreen> {
       isVietnamese: AppLanguage.instance.isVietnamese,
     );
     return list.map((r) {
+      // Bảo toàn khoảng cách PostGIS chính tắc từ Backend khi đã có để đồng bộ 100% giữa Home/Explore/Map
+      if (r.distanceKm != null && r.distanceKm!.isFinite && r.distanceKm! > 0) {
+        return r.copyWith(
+          distanceMeters: r.distanceMeters ?? (r.distanceKm! * 1000.0),
+        );
+      }
       if (r.latitude == 0.0 && r.longitude == 0.0) return r;
       final distKm = _calculateDistanceKm(anchor.lat, anchor.lon, r.latitude, r.longitude);
       return r.copyWith(
@@ -465,6 +471,14 @@ class _HomeScreenState extends State<HomeScreen> {
         ? DisplayFormat.weatherDescription(w.description)
         : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
     final IconData bannerIcon = _weatherIcon(w?.condition);
+    final List<String> activeTags = (_contextualRec?.context.activeContextTags ?? const <String>[])
+        .map((t) => DisplayFormat.restaurantName(t))
+        .where((t) => t.isNotEmpty)
+        .take(3)
+        .toList();
+    final String? contextHint = activeTags.isNotEmpty
+        ? '${isVi ? "Ưu tiên" : "Focus"}: ${activeTags.join(" · ")}'
+        : null;
 
     final gradientColors = weatherCardGradientColors(effectiveType);
 
@@ -575,6 +589,37 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Colors.white.withValues(alpha: 0.95),
                             ),
                           ),
+                          if (contextHint != null) ...[
+                            const SizedBox(height: 5),
+                            Container(
+                              key: const ValueKey('home_weather_context_tags'),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.20),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.auto_awesome_rounded, size: 12, color: Colors.white),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      contextHint,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -870,7 +915,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              r.name,
+                              r.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

@@ -453,5 +453,149 @@ def test_curated_hub_blocks_milk_tea_when_user_allergic_to_sua_bo_s6(client):
             db2.close()
 
 
+def test_resolve_budget_ceiling_happy_edge_and_type_errors_s1_s2_s6():
+    """Kiểm tra chuẩn hóa trần ngân sách Onboarding <-> CARS (happy + edge + S1/S2/S6)."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    # Happy path: khớp 100% nhãn khảo sát Mobile (Dưới 40k / 40k-80k / Trên 80k)
+    assert RecommendationService.resolve_budget_ceiling("budget") == 40000.0
+    assert RecommendationService.resolve_budget_ceiling("moderate") == 80000.0
+    assert RecommendationService.resolve_budget_ceiling("premium") == 300000.0
+
+    # Edge & S2: hoa-thường, khoảng trắng thừa, None, rỗng, mã lạ không tồn tại
+    assert RecommendationService.resolve_budget_ceiling("  MODERATE  ") == 80000.0
+    assert RecommendationService.resolve_budget_ceiling(None) is None
+    assert RecommendationService.resolve_budget_ceiling("") is None
+    assert RecommendationService.resolve_budget_ceiling("   ") is None
+    assert RecommendationService.resolve_budget_ceiling("ultra_vip") is None
+
+    # S1: truyền kiểu sai (bool, int, list) phải ném TypeError rõ ràng, không ép kiểu ngầm
+    for bad_input in (True, False, 80000, ["moderate"]):
+        with pytest.raises(TypeError, match="budget_range must be str or None"):
+            RecommendationService.resolve_budget_ceiling(bad_input)  # type: ignore[arg-type]
+
+
+def test_match_dish_context_tags_and_contextual_diversity_s1_s2_s6_s11(client):
+    """Kiểm tra đối chiếu từ khóa ngữ cảnh thời tiết, biên giá 55k và chống trùng món trên Trang chủ (S1/S2/S6/S11)."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    # Happy path: bản ghi món có tags=[] vẫn nhận diện đúng đặc tính từ tên món & mức giá bình dân
+    pho_dish = {"name": "Phở bò tái chín nóng hổi", "tags": [], "dietary_tags": [], "price": 45000.0}
+    matched = RecommendationService.match_dish_context_tags(
+        pho_dish,
+        ["nóng", "nước", "bình dân", "mùa đông"],
+    )
+    assert {"nóng", "nước", "bình dân"}.issubset(matched)
+
+    # S2 biên giá 'bình dân': 55.000đ khớp, 55.001đ / 0đ / price kiểu bool không khớp
+    assert "bình dân" in RecommendationService.match_dish_context_tags(
+        {"name": "Cơm tấm", "price": 55000.0},
+        ["bình dân"],
+    )
+    assert "bình dân" not in RecommendationService.match_dish_context_tags(
+        {"name": "Cơm tấm", "price": 55001.0},
+        ["bình dân"],
+    )
+    assert "bình dân" not in RecommendationService.match_dish_context_tags(
+        {"name": "Cơm tấm", "price": 0.0},
+        ["bình dân"],
+    )
+    assert "bình dân" not in RecommendationService.match_dish_context_tags(
+        {"name": "Cơm tấm", "price": True},
+        ["bình dân"],
+    )
+
+    # Edge & S1: danh sách tag rỗng hoặc toàn khoảng trắng trả set() an toàn; dish không phải dict ném TypeError
+    assert RecommendationService.match_dish_context_tags(pho_dish, []) == set()
+    assert RecommendationService.match_dish_context_tags(pho_dish, ["   ", None]) == set()  # type: ignore[list-item]
+    for bad_dish in (None, "Phở bò", 123, ["Phở"]):
+        with pytest.raises(TypeError, match="dish must be a dict"):
+            RecommendationService.match_dish_context_tags(bad_dish, ["nóng"])  # type: ignore[arg-type]
+
+    # S6 & S11 tích hợp API: có active_context_tags, có nhãn 'Hợp thời tiết', và không trùng tên món đặc trưng
+    res = client.get("/api/v1/recommendations/contextual?lat=21.006256&lon=105.932365&temp=19.0")
+    assert res.status_code == 200
+    payload = res.json()
+    assert len(payload["context"]["active_context_tags"]) >= 1
+    items = ([payload["hero_restaurant"]] if payload.get("hero_restaurant") else []) + payload["recommended_restaurants"]
+    assert any("Hợp thời tiết" in r["recommendation"]["badges"] for r in items)
+    dish_keys = [
+        RecommendationService._normalize_dish_key(r["recommendation"]["featured_dish"]["name"])
+        for r in items
+    ]
+    assert len(dish_keys) == len(set(dish_keys)), f"Trùng món đặc trưng trên feed Trang chủ: {dish_keys}"
+
+
+def test_select_diverse_contextual_items_dedup_and_small_pool_fallback_s2_s6_s11():
+    """Kiểm tra lọc trùng featured_dish giữa các quán cùng mẫu menu và fallback khi ít ứng viên (S2/S6/S11)."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    def _mk(rid: int, cat: int, score: float, dish_name: str) -> dict:
+        return {
+            "restaurant": {"id": rid},
+            "category_id": cat,
+            "score": score,
+            "featured_dish": {"name": dish_name},
+        }
+
+    # Happy path: Quán 1 và Quán 2 trùng món 'Sườn non heo rim mắm tỏi đậm đà' -> chỉ giữ Quán 1 khi đủ ứng viên
+    pool = [
+        _mk(1, 2, 96.0, "Sườn non heo rim mắm tỏi đậm đà"),
+        _mk(2, 2, 95.0, "Sườn non heo rim mắm tỏi đậm đà"),
+        _mk(3, 2, 94.0, "Suất cơm sườn rim chua ngọt đậm vị"),
+        _mk(4, 1, 93.0, "Phở bò tái lăn"),
+        _mk(5, 1, 92.0, "Bún bò Huế đặc biệt"),
+        _mk(6, 5, 91.0, "Há cảo tôm tươi hấp xửng tre"),
+        _mk(7, 7, 90.0, "Bánh xèo miền Trung"),
+    ]
+    selected = RecommendationService._select_diverse_contextual_items(pool, target_min=6)
+    selected_ids = [it["restaurant"]["id"] for it in selected]
+    assert 1 in selected_ids
+    assert 2 not in selected_ids
+    assert len(selected_ids) >= 6
+
+    # Edge & S11: danh sách rỗng trả [], tập nhỏ (< target_min) fallback giữ đủ ứng viên không làm rỗng kết quả
+    assert RecommendationService._select_diverse_contextual_items([], target_min=6) == []
+    tiny_pool = [
+        _mk(10, 2, 90.0, "Sườn non heo rim mắm tỏi đậm đà"),
+        _mk(11, 2, 88.0, "Sườn non heo rim mắm tỏi đậm đà"),
+    ]
+    tiny_selected = RecommendationService._select_diverse_contextual_items(tiny_pool, target_min=6)
+    assert [it["restaurant"]["id"] for it in tiny_selected] == [10, 11]
+
+
+def test_curated_hub_moderate_budget_prioritizes_dishes_within_80k_s2_s6(client):
+    """Kiểm tra dải 'Chuẩn thể trạng & Calo' ưu tiên món <= 80.000đ cho user ngân sách Vừa phải (S2/S6)."""
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "user@example.com").first()
+        assert user is not None
+        old_budget = user.budget_range
+        user.budget_range = "moderate"
+        db.commit()
+        uid = user.id
+    finally:
+        db.close()
+
+    try:
+        res = client.get(f"/api/v1/recommendations/curated-hub?lat=21.006256&lon=105.932365&user_id={uid}&temp=22.0")
+        assert res.status_code == 200
+        nutrition_picks = res.json()["nutrition_picks"]
+        assert len(nutrition_picks) >= 2
+        for item in nutrition_picks[:2]:
+            price = item["recommendation"]["featured_dish"]["price"]
+            assert price <= 80000.0, f"Món vượt trần 80k lọt vào đầu nutrition_picks: {price} ({item['name']})"
+    finally:
+        db2 = SessionLocal()
+        try:
+            u2 = db2.query(User).filter(User.id == uid).first()
+            if u2 is not None:
+                u2.budget_range = old_budget
+                db2.commit()
+        finally:
+            db2.close()
+
+
+
 
 

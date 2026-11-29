@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/l10n/app_language.dart';
@@ -10,15 +11,20 @@ import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
+import 'package:mobile/utils/display_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _DemoUiMockApi extends Fake implements ApiService {
   final List<Restaurant> restaurants;
   final RestaurantRouteData routeData;
+  final ContextualRecommendation? contextualData;
+  final List<Dish> dishes;
 
   _DemoUiMockApi({
     required this.restaurants,
     required this.routeData,
+    this.contextualData,
+    this.dishes = const [],
   });
 
   @override
@@ -66,7 +72,7 @@ class _DemoUiMockApi extends Fake implements ApiService {
     double? precipitation,
     String? condition,
   }) async =>
-      null;
+      contextualData;
 
   @override
   Future<CuratedHubResponse?> getCuratedHub({
@@ -83,7 +89,7 @@ class _DemoUiMockApi extends Fake implements ApiService {
       null;
 
   @override
-  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async => [];
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async => dishes;
 
   @override
   Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async => [];
@@ -101,6 +107,12 @@ class _DemoUiMockApi extends Fake implements ApiService {
 
   @override
   Future<void> removeFavouriteRestaurant(int userId, int restaurantId) async {}
+
+  @override
+  Future<void> addFavouriteDish(int userId, int dishId) async {}
+
+  @override
+  Future<void> removeFavouriteDish(int userId, int dishId) async {}
 
   @override
   Future<void> recordUserHistory({
@@ -386,5 +398,189 @@ void main() {
     expect(margin!.bottom, greaterThanOrEqualTo(80.0));
     expect(find.text('Đã thích'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('DisplayFormat.restaurantName & normalizedMacroShares chuẩn hóa tên quán và tỷ trọng PieChart an toàn (S1/S2/S6/S11)', () {
+    // Happy path: viết hoa chữ cái đầu cho chuỗi viết thường, giữ nguyên tên viết hoa chuẩn tiếng Việt
+    expect(DisplayFormat.restaurantName('nhà hàng Mộc Quán'), 'Nhà hàng Mộc Quán');
+    expect(DisplayFormat.restaurantName('đậu phụ Gia Truyền'), 'Đậu phụ Gia Truyền');
+    expect(DisplayFormat.restaurantName('  ăn vặt Cô Hoa  '), 'Ăn vặt Cô Hoa');
+    expect(DisplayFormat.restaurantName('BÚN ĐẬU KIỀU GIA'), 'BÚN ĐẬU KIỀU GIA');
+
+    // S1 / Edge: null, rỗng, chỉ khoảng trắng trả chuỗi rỗng không crash
+    expect(DisplayFormat.restaurantName(null), '');
+    expect(DisplayFormat.restaurantName(''), '');
+    expect(DisplayFormat.restaurantName('   \t\n '), '');
+
+    // Happy path normalizedMacroShares: Há cảo tôm tươi (15% carbs, 57% protein, 28% fat) -> tổng 100%, đạm lớn nhất
+    final shares = DisplayFormat.normalizedMacroShares(carbsPct: 15, proteinPct: 57, fatPct: 28);
+    expect(shares, isNotNull);
+    expect(shares!.length, 3);
+    expect(shares[0] + shares[1] + shares[2], closeTo(100.0, 0.01));
+    expect(shares[1], greaterThan(shares[2]));
+    expect(shares[2], greaterThan(shares[0]));
+
+    // S1 / S2: null, toàn số 0, âm, NaN hoặc Infinity phải trả null để không làm vỡ PieChart
+    expect(DisplayFormat.normalizedMacroShares(carbsPct: null, proteinPct: 57, fatPct: 28), isNull);
+    expect(DisplayFormat.normalizedMacroShares(carbsPct: 0, proteinPct: 0, fatPct: 0), isNull);
+    expect(DisplayFormat.normalizedMacroShares(carbsPct: -4, proteinPct: 0, fatPct: 0), isNull);
+    expect(DisplayFormat.normalizedMacroShares(carbsPct: double.nan, proteinPct: 57, fatPct: 28), isNull);
+    expect(DisplayFormat.normalizedMacroShares(carbsPct: double.infinity, proteinPct: 57, fatPct: 28), isNull);
+  });
+
+  testWidgets('HomeScreen hiển thị dải tag ngữ cảnh thời tiết & viết hoa tên quán thường không lỗi tràn (S6/S11)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final rLower = Restaurant(
+      id: 401,
+      name: 'nhà hàng Mộc Quán',
+      address: 'Gia Lâm, Hà Nội',
+      latitude: 21.0100,
+      longitude: 105.9400,
+      openTime: '07:00',
+      closeTime: '22:00',
+      rating: 4.6,
+      distanceKm: 0.487,
+      isSponsor: true,
+      recommendation: RestaurantRecommendation(
+        score: 91.0,
+        badges: const ['Hợp thời tiết'],
+        featuredDish: FeaturedDish(
+          id: 77,
+          name: 'Canh ngao nấu chua',
+          price: 45000,
+          calories: 260,
+          bestSeller: true,
+        ),
+      ),
+    );
+
+    final ctx = ContextualRecommendation(
+      context: RecommendationContext(
+        mealPeriod: 'Bữa tối',
+        mealTimeRange: '17:00 - 21:00',
+        weatherDesc: 'Trời mát dịu 21°C',
+        activeContextTags: const ['nóng', 'nước', 'thanh đạm'],
+        targetCaloriesDisplay: '500 - 650 kcal',
+        disclaimer: 'Gợi ý tham khảo',
+      ),
+      heroRestaurant: rLower,
+      recommendedRestaurants: const [],
+    );
+
+    final api = _DemoUiMockApi(
+      restaurants: [rLower],
+      contextualData: ctx,
+      routeData: RestaurantRouteData(
+        restaurantId: rLower.id,
+        restaurantName: rLower.name,
+        distanceMeters: 487,
+        durationSeconds: 240,
+        rawCoordinates: const [],
+        isFallback: false,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: api,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home_weather_context_tags')), findsOneWidget);
+    expect(find.textContaining('Ưu tiên: Nóng · Nước · Thanh đạm'), findsOneWidget);
+    expect(find.text('Nhà hàng Mộc Quán'), findsOneWidget);
+    expect(find.text('nhà hàng Mộc Quán'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('RestaurantDetailScreen hiển thị biểu đồ Donut PieChart Macro & 280 kcal không tràn ở màn 360px & 390px (S11)', (tester) async {
+    for (final size in const [Size(360, 780), Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      final r = _sampleRestaurant();
+      final dish = Dish.fromJson({
+        'id': 565,
+        'restaurant_id': r.id,
+        'name': 'Há cảo tôm tươi hấp xửng tre',
+        'description': 'Há cảo tôm tươi hấp xửng tre vỏ mỏng trong, nhân tôm sú ngọt tự nhiên.',
+        'price': 45000.0,
+        'calories': 280,
+        'ingredients': const ['Tôm sú tươi', 'Nước tương đậu nành'],
+        'allergens': const ['Hải sản có vỏ'],
+        'macro_estimate': const {
+          'protein_g': 40,
+          'carbs_g': 10,
+          'fat_g': 9,
+          'protein_pct': 57,
+          'carbs_pct': 15,
+          'fat_pct': 28,
+          'source': 'ingredients',
+        },
+      });
+      final api = _DemoUiMockApi(
+        restaurants: [r],
+        dishes: [dish],
+        routeData: RestaurantRouteData(
+          restaurantId: r.id,
+          restaurantName: r.name,
+          distanceMeters: 487,
+          durationSeconds: 300,
+          rawCoordinates: const [],
+          isFallback: false,
+        ),
+      );
+      final user = RoleLoginResponse(
+        role: 'user',
+        id: 99,
+        email: 'minhanh@ptc1.vn',
+        fullName: 'Minh Anh',
+        sessionId: 'sess-demo',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RestaurantDetailScreen(
+            api: api,
+            restaurant: r,
+            currentUser: user,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Há cảo tôm tươi hấp xửng tre'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Há cảo tôm tươi hấp xửng tre'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('detail_dish_calories_badge')), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_dish_macro_donut_card')), findsOneWidget);
+      expect(find.byType(PieChart), findsOneWidget);
+      expect(find.text('280 kcal'), findsWidgets);
+      expect(find.byKey(const ValueKey('sheet_fav_dish_565')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('sheet_fav_dish_565')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    FavoriteDishesService().clearCache();
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }

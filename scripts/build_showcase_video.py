@@ -521,247 +521,301 @@ SCENES: tuple[SceneSpec, ...] = (
 DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
     DemoSceneSpec(
         index=1,
-        duration_s=13.0,
+        duration_s=13.5,
         capture_key="scene_1_onboarding",
-        eyebrow="01 / 06 · CÁ NHÂN HÓA NGAY TỪ ĐẦU",
-        title="Chọn gu ăn & lọc dị ứng ngay khi vào app",
-        subtitle="Thiết lập khẩu vị, thể trạng và món cần tránh chỉ trong 10 giây đầu.",
-        badge="Hồ sơ dinh dưỡng sẵn sàng",
-        chips=("1. Gu ăn yêu thích", "2. Thể trạng & mục tiêu", "3. Lọc Sữa bò"),
+        eyebrow="01 / 08 · THIẾT LẬP HỒ SƠ CÁ NHÂN",
+        title="Hiểu thể trạng & gu ăn ngay lần đầu",
+        subtitle="Mỗi lựa chọn ở bước khảo sát sẽ trở thành bộ lọc tự động cho toàn bộ thực đơn về sau.",
+        badge="Hồ sơ dinh dưỡng đã kích hoạt",
+        chips=("1. Nhóm món thích", "2. Thể trạng & mục tiêu", "3. Dị ứng & ngân sách"),
         mode="onboarding",
         hud_side="left",
         crossfade_s=0.0,
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=1.45,
-                kicker="TẠO TÀI KHOẢN MỚI",
-                headline="Đăng ký nhanh để mở thiết lập cá nhân hóa",
+                end_s=1.55,
+                kicker="KHỞI TẠO TÀI KHOẢN",
+                headline="Mở khảo sát cá nhân hóa ngay sau khi đăng ký",
                 kind="stepper",
                 chip_index=0,
                 items=(
-                    FeatureProofItem("Khách hàng", "Minh Anh", "dark"),
-                    FeatureProofItem("Khảo sát đầu", "Tự mở ngay", "amber"),
-                    FeatureProofItem("Phiên bảo mật", "7 ngày", "green"),
+                    FeatureProofItem("Thực khách", "Minh Anh", "dark"),
+                    FeatureProofItem("Khảo sát", "3 bước nhanh", "amber"),
+                    FeatureProofItem("Đồng bộ", "Tự động lưu", "green"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=1.45,
-                end_s=3.6,
-                kicker="BƯỚC 1 / 3 · GU ĂN UỐNG",
-                headline="Ưu tiên đúng nhóm món bạn thích",
+                start_s=1.55,
+                end_s=3.80,
+                kicker="BƯỚC 1 / 3 · GU ẨM THỰC",
+                headline="Ghi nhận nhóm món quen thuộc để ưu tiên xếp hạng",
                 kind="stepper",
                 chip_index=0,
                 items=(
-                    FeatureProofItem("Tài khoản", "Minh Anh", "dark"),
-                    FeatureProofItem("Nhóm món", "Phở · Cơm · Lẩu", "amber"),
-                    FeatureProofItem("Ưu tiên gợi ý", "Bật tự động", "green"),
+                    FeatureProofItem("Lựa chọn", "Phở · Cơm · Lẩu", "amber"),
+                    FeatureProofItem("Số nhóm", "3 danh mục", "dark"),
+                    FeatureProofItem("Trạng thái", "Ưu tiên cao", "green"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=3.6,
-                end_s=6.6,
-                kicker="BƯỚC 2 / 3 · THỂ TRẠNG & BMI",
-                headline="Cân chỉnh gợi ý theo chỉ số cơ thể & mục tiêu",
+                start_s=3.80,
+                end_s=6.70,
+                kicker="BƯỚC 2 / 3 · THỂ TRẠNG & MỤC TIÊU",
+                headline="Tính chỉ số cơ thể tức thì để cân đối mức năng lượng",
                 kind="stepper",
                 chip_index=1,
                 items=(
-                    FeatureProofItem("Chỉ số BMI", "24.2 · Thừa cân", "dark"),
-                    FeatureProofItem("Mục tiêu", "Giảm cân", "amber"),
-                    FeatureProofItem("Chiều cao · Nặng", "170cm · 70kg", "green"),
+                    FeatureProofItem("Chiều cao · Nặng", "170cm · 70kg", "dark"),
+                    FeatureProofItem("Chỉ số BMI", "24.2 · Thừa cân", "amber"),
+                    FeatureProofItem("Mục tiêu", "Giảm cân", "green"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=6.6,
+                start_s=6.70,
                 end_s=9.85,
-                kicker="BƯỚC 3 / 3 · AN TOÀN DỊ ỨNG",
-                headline="Tự động loại trừ món chứa thành phần dị ứng",
+                kicker="BƯỚC 3 / 3 · AN TOÀN & CHI TIÊU",
+                headline="Khóa cứng thành phần dị ứng & trần giá mỗi bữa",
                 kind="stepper",
                 chip_index=2,
                 items=(
-                    FeatureProofItem("Sữa bò", "Đã loại trừ", "strike"),
-                    FeatureProofItem("Ngân sách", "40k – 80k/bữa", "amber"),
-                    FeatureProofItem("Bộ lọc", "Đang kích hoạt", "green"),
+                    FeatureProofItem("Sữa bò", "Loại trừ cứng", "strike"),
+                    FeatureProofItem("Ngân sách", "40k – 80k", "amber"),
+                    FeatureProofItem("Áp dụng", "Mọi màn hình", "green"),
                 ),
             ),
             FeatureProofPhase(
                 start_s=9.85,
-                end_s=13.0,
-                kicker="HOÀN TẤT THIẾT LẬP",
-                headline="Chỉ số BMI, mục tiêu & lọc dị ứng đã sẵn sàng",
+                end_s=13.5,
+                kicker="HỒ SƠ CÁ NHÂN HOÀN TẤT",
+                headline="Lưu trọn vẹn thể trạng, dị ứng & lối tắt sổ tay",
                 kind="context",
                 chip_index=2,
                 show_badge=True,
                 items=(
-                    FeatureProofItem("Chỉ số BMI", "24.2 · Thừa cân", "amber"),
-                    FeatureProofItem("Mục tiêu", "Giảm cân", "dark"),
-                    FeatureProofItem("Dị ứng", "Sữa bò · Đã lọc", "green"),
+                    FeatureProofItem("Hồ sơ", "Đã thiết lập", "green"),
+                    FeatureProofItem("Chỉ số BMI", "24.2 · Giảm cân", "dark"),
+                    FeatureProofItem("Bảo vệ", "Đã lọc Sữa bò", "amber"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.20, end_s=1.25, text="Đăng ký tài khoản trong 1 chạm", y_pct=90.5),
-            CalloutCue(start_s=1.45, end_s=3.45, text="Chọn Phở, Cơm & Lẩu yêu thích", y_pct=65.0),
+            CalloutCue(start_s=0.20, end_s=1.30, text="Đăng ký tài khoản trong 1 chạm", y_pct=91.0),
+            CalloutCue(start_s=1.85, end_s=3.65, text="Chọn 3 nhóm món yêu thích", y_pct=65.0),
             CalloutCue(
-                start_s=4.85, end_s=6.45, text="170cm · 70kg · Mục tiêu Giảm cân", y_pct=66.0,
+                start_s=4.90, end_s=6.55, text="Tự tính BMI 24.2 · Chọn Giảm cân", y_pct=66.0,
                 focus=FocusRegion(x=0.06, y=0.490, w=0.88, h=0.348, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=7.25, end_s=9.45, text="Chặn Sữa bò · Ngân sách 40k–80k", y_pct=72.0,
+                start_s=7.45, end_s=9.55, text="Chặn Sữa bò · Trần 40k–80k/bữa", y_pct=72.0,
                 focus=FocusRegion(x=0.07, y=0.625, w=0.86, h=0.214, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=10.05, end_s=12.75, text="BMI 24.2 · Giảm cân · Đã lọc Sữa bò", y_pct=28.0,
+                start_s=10.15, end_s=13.25, text="Đồng bộ BMI · Giảm cân · Lọc Sữa bò", y_pct=28.0,
                 focus=FocusRegion(x=0.045, y=0.220, w=0.91, h=0.114, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
         ),
         camera_path=(
-            CameraPose(0.0, 344.0, 22.0, -18.0, 4.0, -10.5, 0.5, 0.95),
-            CameraPose(0.28, 354.0, 12.0, 14.0, 1.5, -4.2, 0.0, 0.99),
-            CameraPose(0.76, 354.0, 10.0, 18.0, 1.0, -3.0, 0.0, 1.00),
-            CameraPose(1.0, 354.0, 12.0, 14.0, 1.5, -4.5, 0.0, 0.98),
+            CameraPose(0.0, 336.0, 14.0, -10.0, 2.6, -7.5, 0.3, 1.01),
+            CameraPose(0.26, 344.0, 8.0, 16.0, 1.0, -3.2, 0.0, 1.04),
+            CameraPose(0.76, 346.0, 7.0, 20.0, 0.8, -2.4, 0.0, 1.05),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
         ),
     ),
     DemoSceneSpec(
         index=2,
-        duration_s=8.5,
+        duration_s=9.5,
         capture_key="scene_2_home",
-        eyebrow="02 / 06 · GỢI Ý THEO NGỮ CẢNH",
-        title="Mở app là thấy quán hợp gu & thời tiết",
-        subtitle="Đọc thời tiết thực tế tại Gia Lâm để đề xuất quán đang mở, điểm cao và đúng gu vừa chọn.",
-        badge="Thời tiết thực tế · Đúng gu",
-        chips=("Gia Lâm thực tế", "Hợp gu & Bữa ăn", "Đang mở · Điểm cao"),
+        eyebrow="02 / 08 · TRANG CHỦ NGỮ CẢNH ĐỘNG",
+        title="Đọc thời tiết thực tế để chọn món hợp tiết trời",
+        subtitle="Kết hợp nhiệt độ trực tiếp tại Gia Lâm với khẩu vị cá nhân, loại bỏ các quán trùng thực đơn.",
+        badge="Đa dạng thực đơn · Khớp thời tiết",
+        chips=("Thời tiết trực tiếp", "Nhãn Hợp thời tiết", "Không lặp thực đơn"),
         mode="home",
         hud_side="left",
-        crossfade_s=0.36,
+        crossfade_s=0.0,
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=3.8,
-                kicker="NGỮ CẢNH THỜI TIẾT THỰC TẾ",
-                headline="Tự đọc vị trí & thời tiết ngay khi mở app",
+                end_s=3.95,
+                kicker="BỐI CẢNH TẠI GIA LÂM",
+                headline="Tự động suy luận đặc tính món ăn hợp thời tiết hiện tại",
                 kind="context",
                 chip_index=0,
                 items=(
-                    FeatureProofItem("Khu vực", "Gia Lâm, Hà Nội", "dark"),
-                    FeatureProofItem("Thời tiết", "Thực tế trực tiếp", "amber"),
-                    FeatureProofItem("Bộ lọc", "Đang mở · Sạch", "green"),
+                    FeatureProofItem("Thời tiết", "25°C · Mây cụm", "dark"),
+                    FeatureProofItem("Ưu tiên vị", "Nóng · Nước", "amber"),
+                    FeatureProofItem("Trạng thái", "Đang mở cửa", "green"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=3.8,
-                end_s=8.5,
-                kicker="GỢI Ý KHỚP GU & NGÂN SÁCH",
-                headline="Ưu tiên quán đang mở kèm nhãn khớp ngữ cảnh",
+                start_s=3.95,
+                end_s=9.5,
+                kicker="ĐA DẠNG HÓA ĐỀ XUẤT",
+                headline="Mỗi thẻ quán mang một nhóm món chủ lực riêng biệt",
                 kind="metric_pair",
                 chip_index=2,
                 show_badge=True,
                 items=(
-                    FeatureProofItem("Nhãn nổi bật", "Hợp gu · Hợp bữa", "amber"),
-                    FeatureProofItem("Đánh giá", "★ 4.5 – 4.7", "dark"),
-                    FeatureProofItem("Món gợi ý", "45k – 95k", "green"),
+                    FeatureProofItem("Nhãn ngữ cảnh", "Hợp thời tiết", "amber"),
+                    FeatureProofItem("Điểm cộng đồng", "★ 4.6 – 5.0", "dark"),
+                    FeatureProofItem("Khử trùng lặp", "100% khác món", "green"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.55, end_s=3.65, text="Thẻ thời tiết động 19°C tại Gia Lâm", y_pct=17.5),
-            CalloutCue(start_s=3.85, end_s=8.10, text="Quán đang mở ★ 4.5–4.7 · Nhãn Hợp gu", y_pct=41.0),
+            CalloutCue(start_s=0.45, end_s=3.35, text="25°C · Ưu tiên Nóng · Thanh đạm", y_pct=16.5),
+            CalloutCue(start_s=4.55, end_s=9.20, text="Nhãn Hợp thời tiết · Không lặp món", y_pct=44.0),
         ),
         camera_path=(
-            CameraPose(0.0, 354.0, 12.0, 14.0, 1.5, -4.5, 0.0, 0.98),
-            CameraPose(0.48, 356.0, 10.0, 18.0, 1.1, -3.5, 0.0, 1.00),
-            CameraPose(1.0, 354.0, 12.0, 14.0, 1.6, -5.0, 0.0, 0.98),
+            CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
+            CameraPose(0.50, 346.0, 7.0, 20.0, 0.8, -2.3, 0.0, 1.05),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 1.0, -3.2, 0.0, 1.04),
         ),
     ),
     DemoSceneSpec(
         index=3,
-        duration_s=10.0,
-        capture_key="scene_3_explore",
-        eyebrow="03 / 06 · KHÁM PHÁ CALO & LẮC QUÁN",
-        title="Chuẩn Calo & Lắc chọn quán tức thì",
-        subtitle="Tách riêng Top quán và món chuẩn Calo; bí ý tưởng chỉ cần lắc để chốt quán sạch đúng ngân sách.",
-        badge="Ăn Gì Cũng Được!",
-        chips=("Không lặp gợi ý", "Chuẩn 420–580 kcal", "Lắc chốt món 1 chạm"),
-        mode="explore",
+        duration_s=8.5,
+        capture_key="scene_3_search",
+        eyebrow="03 / 08 · TÌM KIẾM & QUÁN TÀI TRỢ",
+        title="Tra cứu tức thì, nổi bật Top 5 tài trợ",
+        subtitle="Hiển thị ngay các địa điểm uy tín điểm cao khi mở ô tìm kiếm và lọc nhanh theo từ khóa món ăn.",
+        badge="Tìm nhanh không dấu & có dấu",
+        chips=("Top 5 quán tài trợ", "Gõ từ khóa trực tiếp", "Trạng thái mở cửa"),
+        mode="search",
         hud_side="left",
-        crossfade_s=0.36,
+        crossfade_s=0.0,
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=6.55,
-                kicker="KHÁM PHÁ & LẮC NGẪU NHIÊN",
-                headline="Tách biệt Top yêu thích, Chuẩn Calo & Gacha",
-                kind="metric_pair",
-                chip_index=1,
+                end_s=3.95,
+                kicker="ĐỊA ĐIỂM TÀI TRỢ UY TÍN",
+                headline="Gợi ý sẵn 5 quán tài trợ dẫn đầu điểm đánh giá",
+                kind="context",
+                chip_index=0,
                 items=(
-                    FeatureProofItem("Top quán", "★ 4.5–4.7 · 679m", "dark"),
-                    FeatureProofItem("Chuẩn Calo", "420 – 580 kcal", "amber"),
-                    FeatureProofItem("Bộ lọc ngầm", "Đúng gu · Lọc sữa", "green"),
+                    FeatureProofItem("Bảng xếp hạng", "Top 5 tài trợ", "amber"),
+                    FeatureProofItem("Điểm uy tín", "★ 4.8 – 5.0", "dark"),
+                    FeatureProofItem("Kiểm duyệt", "Đang hoạt động", "green"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=6.55,
-                end_s=10.0,
-                kicker="CHỐT QUÁN CHUẨN MỤC TIÊU GIẢM CÂN",
-                headline="Dan Dan · Há cảo tôm tươi hấp xửng tre",
+                start_s=3.95,
+                end_s=8.5,
+                kicker="LỌC TỨC THÌ THEO TỪ KHÓA",
+                headline="Đối chiếu tên quán, nhóm món & từ đồng nghĩa",
                 kind="metric_pair",
                 chip_index=2,
                 show_badge=True,
                 items=(
-                    FeatureProofItem("Năng lượng", "280 kcal", "amber"),
-                    FeatureProofItem("Khoảng cách", "487 m", "dark"),
-                    FeatureProofItem("Giá món", "45.000đ", "green"),
+                    FeatureProofItem("Từ khóa", "Bún", "dark"),
+                    FeatureProofItem("Kết quả khớp", "18 quán khớp", "amber"),
+                    FeatureProofItem("Phản hồi", "Tức thì 200ms", "green"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.50, end_s=2.80, text="Top quán & Chuẩn Calo 420–580 kcal tách biệt", y_pct=59.5),
-            CalloutCue(start_s=3.05, end_s=6.40, text="Lắc chọn quán sạch đúng ngân sách 40k–80k", y_pct=53.0),
             CalloutCue(
-                start_s=6.60, end_s=7.80, text="Chạm Xem menu mở thực đơn ngay", y_pct=73.5,
-                focus=FocusRegion(x=0.582, y=0.618, w=0.272, h=0.049, shape="pill", zoom=2.15, loupe_side="left", show_loupe=True),
+                start_s=1.05, end_s=3.65, text="Top 5 quán tài trợ ★ 4.8–5.0", y_pct=26.5,
+                focus=FocusRegion(x=0.035, y=0.125, w=0.885, h=0.265, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
-            CalloutCue(start_s=8.05, end_s=9.80, text="Mở liền mạch thực đơn Dan Dan", y_pct=44.0),
+            CalloutCue(start_s=4.25, end_s=8.20, text="Gõ 'Bún' lọc ngay 18 quán phù hợp", y_pct=24.0),
         ),
         camera_path=(
-            CameraPose(0.0, 354.0, 12.0, 14.0, 1.6, -5.0, 0.0, 0.98),
-            CameraPose(0.55, 366.0, 10.0, 20.0, 1.0, -3.2, 0.0, 0.99),
-            CameraPose(1.0, 354.0, 12.0, 14.0, 1.4, -4.2, 0.0, 0.98),
+            CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.2, 0.0, 1.04),
+            CameraPose(0.50, 346.0, 7.0, 20.0, 0.7, -2.2, 0.0, 1.05),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
         ),
     ),
     DemoSceneSpec(
         index=4,
-        duration_s=8.5,
-        capture_key="scene_4_detail",
-        eyebrow="04 / 06 · THỰC ĐƠN & DINH DƯỠNG",
-        title="Minh bạch Calo, dinh dưỡng & ATTP",
-        subtitle="Nối tiếp ngay thực đơn Dan Dan: xem chứng nhận ATTP/HACCP, lưu yêu thích và tỷ lệ Đạm · Tinh bột · Béo.",
-        badge="Dinh dưỡng minh bạch",
-        chips=("Chứng nhận ATTP · HACCP", "Lưu quán yêu thích", "Đạm · Tinh bột · Béo"),
-        mode="detail",
+        duration_s=10.5,
+        capture_key="scene_4_explore",
+        eyebrow="04 / 08 · KHÁM PHÁ CALO & LẮC CHỌN QUÁN",
+        title="Bí ý tưởng? Lắc chọn quán đúng tầm ví",
+        subtitle="Tách bạch dải món chuẩn Calo dưới 80.000đ và vòng quay ngẫu nhiên tuân thủ chặt chẽ hồ sơ dị ứng.",
+        badge="Ăn Gì Cũng Được · Đúng ngân sách",
+        chips=("Chuẩn Calo <= 80k", "Lắc đổi quán 1 chạm", "Chốt Dan Dan"),
+        mode="explore",
         hud_side="left",
-        crossfade_s=0.36,
+        crossfade_s=0.0,
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=4.0,
-                kicker="XÁC THỰC & ĐỒNG BỘ YÊU THÍCH",
-                headline="Dan Dan · Đạt chuẩn ATTP, HACCP & Lưu 1 chạm",
-                kind="context",
-                chip_index=1,
+                end_s=6.75,
+                kicker="PHÂN TẦNG KHÁM PHÁ THÔNG MINH",
+                headline="Giữ toàn bộ món gợi ý nằm gọn trong trần 40k–80k",
+                kind="metric_pair",
+                chip_index=0,
                 items=(
-                    FeatureProofItem("Đánh giá", "★ 4.6 · Tài trợ", "amber"),
-                    FeatureProofItem("Chứng nhận", "ATTP · HACCP", "green"),
-                    FeatureProofItem("Yêu thích", "Đã lưu quán", "dark"),
+                    FeatureProofItem("Chuẩn Calo", "480 – 580 kcal", "amber"),
+                    FeatureProofItem("Mức giá", "45k – 75k", "green"),
+                    FeatureProofItem("An toàn", "Đã lọc Sữa bò", "dark"),
                 ),
             ),
             FeatureProofPhase(
-                start_s=4.0,
-                end_s=8.5,
-                kicker="DINH DƯỠNG & NGUYÊN LIỆU MÓN",
-                headline="Há cảo tôm tươi hấp · 280 kcal · Giàu đạm",
-                kind="macro",
+                start_s=6.75,
+                end_s=10.5,
+                kicker="CHỐT QUÁN TỪ VÒNG QUAY NGẪU NHIÊN",
+                headline="Dan Dan · Mì vằn thắn sủi cảo xá xíu tôm tươi",
+                kind="metric_pair",
                 chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Năng lượng", "490 kcal", "amber"),
+                    FeatureProofItem("Khoảng cách", "487 m", "dark"),
+                    FeatureProofItem("Đơn giá", "50.000đ", "green"),
+                ),
+            ),
+        ),
+        callouts=(
+            CalloutCue(start_s=0.45, end_s=2.95, text="Chuẩn Calo nằm gọn trong 40k–80k", y_pct=69.0),
+            CalloutCue(start_s=3.20, end_s=6.65, text="Lắc đổi quán mới vẫn giữ lọc Sữa bò", y_pct=52.0),
+            CalloutCue(
+                start_s=6.85, end_s=8.45, text="Chốt Dan Dan · Chạm Xem menu", y_pct=73.5,
+                focus=FocusRegion(x=0.585, y=0.620, w=0.265, h=0.046, shape="pill", zoom=2.15, loupe_side="left", show_loupe=True),
+            ),
+            CalloutCue(start_s=8.75, end_s=10.25, text="Mở liền mạch thực đơn Dan Dan", y_pct=42.0),
+        ),
+        camera_path=(
+            CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
+            CameraPose(0.55, 352.0, 7.0, 20.0, 0.8, -2.5, 0.0, 1.04),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 1.0, -2.8, 0.0, 1.04),
+        ),
+    ),
+    DemoSceneSpec(
+        index=5,
+        duration_s=13.0,
+        capture_key="scene_5_detail",
+        eyebrow="05 / 08 · DINH DƯỠNG MÓN & ĐÁNH GIÁ",
+        title="Minh bạch biểu đồ Macro, ATTP & Review",
+        subtitle="Kiểm chứng giấy phép vệ sinh, phân tích tỷ lệ Đạm · Tinh bột · Béo từng món và đọc nhận xét thực tế.",
+        badge="Biểu đồ Donut Macro trực quan",
+        chips=("ATTP · HACCP & Lưu quán", "Donut Macro 280 kcal", "Đánh giá thực khách"),
+        mode="detail",
+        hud_side="left",
+        crossfade_s=0.0,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=3.35,
+                kicker="CHỨNG NHẬN VỆ SINH & YÊU THÍCH",
+                headline="Dan Dan đạt chuẩn ATTP, HACCP — lưu quán 1 chạm",
+                kind="context",
+                chip_index=0,
+                items=(
+                    FeatureProofItem("Chứng nhận", "ATTP · HACCP", "green"),
+                    FeatureProofItem("Điểm quán", "★ 4.6 (95)", "amber"),
+                    FeatureProofItem("Sổ tay", "Đã thích quán", "dark"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=3.35,
+                end_s=8.25,
+                kicker="PHÂN TÍCH DINH DƯỠNG CHI TIẾT",
+                headline="Há cảo tôm tươi hấp · 280 kcal · Tim lưu món riêng",
+                kind="macro",
+                chip_index=1,
                 show_badge=True,
                 items=(
                     FeatureProofItem("Đạm", "40g (57%)", "green"),
@@ -769,104 +823,182 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                     FeatureProofItem("Béo", "9g (28%)", "dark"),
                 ),
             ),
-        ),
-        callouts=(
-            CalloutCue(start_s=0.50, end_s=3.85, text="Dan Dan · ATTP, HACCP & Lưu Yêu thích", y_pct=41.0),
-            CalloutCue(
-                start_s=4.10, end_s=8.20, text="280 kcal · Đạm 57% · Tôm sú tươi", y_pct=88.0,
-                # Bắt đầu ở khoảng trắng y=0.848 dưới dòng mô tả món ăn để không cắt ngang chữ
-                focus=FocusRegion(x=0.045, y=0.848, w=0.91, h=0.136, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
-            ),
-        ),
-        camera_path=(
-            CameraPose(0.0, 354.0, 12.0, 14.0, 1.4, -4.2, 0.0, 0.98),
-            CameraPose(0.50, 356.0, 10.0, 20.0, 0.8, -2.5, 0.0, 1.00),
-            CameraPose(1.0, 354.0, 11.0, 16.0, 1.0, -3.5, 0.0, 0.98),
-        ),
-    ),
-    DemoSceneSpec(
-        index=5,
-        duration_s=14.5,
-        capture_key="scene_5_map",
-        eyebrow="05 / 06 · BẢN ĐỒ & DẪN ĐƯỜNG TẬN NƠI",
-        title="Lọc 2 km quanh bạn, hiện lộ trình tức thì",
-        subtitle="Quét quán trong 2 km, chọn Đi bộ, Xe máy hay Ô tô và xem tuyến đường thực tế dẫn thẳng tới Dan Dan.",
-        badge="5 phút · 886 m bằng Xe máy",
-        chips=("1. Lọc bán kính 2 km", "2. Chọn Xe máy", "3. Vẽ lộ trình thực tế"),
-        mode="map",
-        hud_side="left",
-        # Rút gọn crossfade 04->05 xuống 0.20s để giảm hiện tượng bóng chữ trắng-đen đè lên nền bản đồ
-        crossfade_s=0.20,
-        proof_phases=(
             FeatureProofPhase(
-                start_s=0.0,
-                end_s=6.05,
-                kicker="QUÉT BÁN KÍNH & PHƯƠNG TIỆN",
-                headline="Lọc quán trong 2 km, chọn Dan Dan (486 m)",
-                kind="route",
-                chip_index=1,
-                items=(
-                    FeatureProofItem("Bán kính lọc", "2 km", "amber"),
-                    FeatureProofItem("Điểm đến", "Dan Dan · 486 m", "dark"),
-                    FeatureProofItem("Phương tiện", "Xe máy", "green"),
-                ),
-            ),
-            FeatureProofPhase(
-                start_s=6.05,
-                end_s=14.5,
-                kicker="LỘ TRÌNH THỰC TẾ ĐẾN QUÁN",
-                headline="Dẫn đường trực tiếp tới Dan Dan",
-                kind="route",
+                start_s=8.25,
+                end_s=13.0,
+                kicker="CỘNG ĐỒNG THỰC KHÁCH XÁC THỰC",
+                headline="Chuyển sang tab Đánh giá xem trải nghiệm thực tế",
+                kind="context",
                 chip_index=2,
                 show_badge=True,
                 items=(
-                    FeatureProofItem("Thời gian", "5 phút", "amber"),
-                    FeatureProofItem("Quãng đường", "886 m", "dark"),
-                    FeatureProofItem("Phương tiện", "Xe máy · Phẳng", "green"),
+                    FeatureProofItem("Tổng hợp", "4.6 / 5.0 ★", "amber"),
+                    FeatureProofItem("Nhận xét mới", "5★ khen HACCP", "green"),
+                    FeatureProofItem("Tương tác", "Viết đánh giá", "dark"),
                 ),
             ),
         ),
         callouts=(
+            CalloutCue(start_s=0.45, end_s=3.05, text="Chuẩn ATTP · HACCP & Lưu quán", y_pct=36.0),
             CalloutCue(
-                start_s=0.85, end_s=2.45, text="Chọn lọc bán kính 2 km", y_pct=86.5,
-                # Bao trọn toàn bộ sheet bán kính từ khoảng trắng đầu thẻ (y=0.746) đến chân nút Áp dụng (0.984)
-                focus=FocusRegion(x=0.04, y=0.746, w=0.92, h=0.238, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
-            ),
-            CalloutCue(start_s=2.65, end_s=4.65, text="Ghim quán Dan Dan · Cách 486 m", y_pct=46.0),
-            CalloutCue(
-                start_s=4.80, end_s=5.95, text="Đã chọn phương tiện Xe máy", y_pct=81.0,
-                # Đặt trong dải trắng y=0.768..0.858 bao quanh khối chọn phương tiện, không cắt dòng địa chỉ phía trên
-                focus=FocusRegion(x=0.05, y=0.768, w=0.90, h=0.090, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=3.45, end_s=7.45, text="Donut Macro 280 kcal · Lưu món", y_pct=86.5,
+                focus=FocusRegion(x=0.045, y=0.818, w=0.91, h=0.124, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=6.25, end_s=14.15, text="5 phút (886 m) · Lộ trình Xe máy", y_pct=78.0,
-                focus=FocusRegion(x=0.04, y=0.736, w=0.86, h=0.092, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=9.45, end_s=12.75, text="Nhận xét 5★ thực tế từ thực khách", y_pct=68.0,
+                focus=FocusRegion(x=0.045, y=0.548, w=0.91, h=0.315, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
         ),
         camera_path=(
-            CameraPose(0.0, 354.0, 11.0, 16.0, 1.0, -3.5, 0.0, 0.98),
-            CameraPose(0.45, 356.0, 10.0, 20.0, 0.8, -2.5, 0.0, 0.99),
-            CameraPose(1.0, 352.0, 12.0, 12.0, 1.4, -4.5, 0.0, 0.96),
+            CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -2.8, 0.0, 1.04),
+            CameraPose(0.45, 346.0, 7.0, 22.0, 0.6, -2.0, 0.0, 1.05),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 0.9, -2.8, 0.0, 1.04),
         ),
     ),
     DemoSceneSpec(
         index=6,
+        duration_s=9.5,
+        capture_key="scene_6_memory",
+        eyebrow="06 / 08 · YÊU THÍCH 2 TẦNG & LỊCH SỬ",
+        title="Lưu riêng quán & món, tự nhớ lịch sử xem",
+        subtitle="Mọi địa điểm và món ngon vừa thả tim ở Dan Dan đều được phân ngăn rõ ràng để mở lại bất cứ lúc nào.",
+        badge="Đồng bộ 2 chiều tức thì",
+        chips=("Tab Nhà hàng đã lưu", "Tab Món ăn yêu thích", "Lịch sử Đã xem"),
+        mode="memory",
+        hud_side="left",
+        crossfade_s=0.0,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=5.65,
+                kicker="DANH SÁCH YÊU THÍCH 2 TẦNG",
+                headline="Tách riêng địa điểm Dan Dan và món Há cảo tôm tươi",
+                kind="metric_pair",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Tổng đã lưu", "2 mục đã lưu", "dark"),
+                    FeatureProofItem("Nhà hàng", "Dan Dan · ★ 4.6", "amber"),
+                    FeatureProofItem("Món ăn", "Há cảo · 45k", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=5.65,
+                end_s=9.5,
+                kicker="NHẬT KÝ HOẠT ĐỘNG TỰ ĐỘNG",
+                headline="Ghi lại lịch sử quán đã xem & đã bấm chỉ đường",
+                kind="context",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Ghi nhận", "Dan Dan", "dark"),
+                    FeatureProofItem("Phân loại", "Đã xem quán", "amber"),
+                    FeatureProofItem("Truy cập lại", "Mở lại 1 chạm", "green"),
+                ),
+            ),
+        ),
+        callouts=(
+            CalloutCue(start_s=0.95, end_s=2.85, text="Tab Nhà hàng lưu sẵn Dan Dan", y_pct=26.0),
+            CalloutCue(start_s=3.20, end_s=5.20, text="Tab Món ăn lưu riêng Há cảo 45k", y_pct=31.0),
+            CalloutCue(
+                start_s=6.45, end_s=9.25, text="Tự động lưu nhật ký Đã xem Dan Dan", y_pct=24.0,
+                focus=FocusRegion(x=0.04, y=0.150, w=0.92, h=0.142, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+        ),
+        camera_path=(
+            CameraPose(0.0, 344.0, 8.0, 16.0, 0.9, -2.8, 0.0, 1.04),
+            CameraPose(0.50, 346.0, 7.0, 20.0, 0.7, -2.2, 0.0, 1.05),
+            CameraPose(1.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
+        ),
+    ),
+    DemoSceneSpec(
+        index=7,
+        duration_s=14.0,
+        capture_key="scene_7_map",
+        eyebrow="07 / 08 · BẢN ĐỒ BÁN KÍNH & DẪN ĐƯỜNG VỆ TINH",
+        title="Quét bán kính 2 km, dẫn đường tận cửa quán",
+        subtitle="Tùy chỉnh phạm vi tìm kiếm quanh GPS, chọn phương tiện di chuyển và đối chiếu trực quan trên nền ảnh vệ tinh.",
+        badge="5 phút · 886 m trên nền Vệ tinh",
+        chips=("1. Áp dụng bán kính 2 km", "2. Chọn Xe máy", "3. Lộ trình & Vệ tinh"),
+        mode="map",
+        hud_side="left",
+        crossfade_s=0.0,
+        proof_phases=(
+            FeatureProofPhase(
+                start_s=0.0,
+                end_s=7.15,
+                kicker="QUÉT VÙNG & CHỌN PHƯƠNG TIỆN",
+                headline="Áp dụng vòng quét 2 km, ghim Dan Dan & đổi sang Xe máy",
+                kind="route",
+                chip_index=1,
+                items=(
+                    FeatureProofItem("Phạm vi lọc", "Bán kính 2 km", "amber"),
+                    FeatureProofItem("Điểm hẹn", "Dan Dan · 490m", "dark"),
+                    FeatureProofItem("Di chuyển", "Xe máy", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=7.15,
+                end_s=10.55,
+                kicker="VẼ TUYẾN ĐƯỜNG THỰC TẾ",
+                headline="Tính toán thời gian & địa hình di chuyển tới quán",
+                kind="route",
+                chip_index=2,
+                items=(
+                    FeatureProofItem("Thời gian", "5 phút", "amber"),
+                    FeatureProofItem("Quãng đường", "886 m", "dark"),
+                    FeatureProofItem("Địa hình", "Bằng phẳng", "green"),
+                ),
+            ),
+            FeatureProofPhase(
+                start_s=10.55,
+                end_s=14.0,
+                kicker="TRỰC QUAN HÓA ĐỊA HÌNH THẬT",
+                headline="Chuyển sang lớp ảnh Vệ tinh giữ nguyên đường dẫn xanh",
+                kind="route",
+                chip_index=2,
+                show_badge=True,
+                items=(
+                    FeatureProofItem("Chế độ nền", "Ảnh Vệ tinh", "dark"),
+                    FeatureProofItem("Tuyến đường", "5 phút · 886 m", "amber"),
+                    FeatureProofItem("Định vị", "Trâu Quỳ", "green"),
+                ),
+            ),
+        ),
+        callouts=(
+            CalloutCue(start_s=0.80, end_s=2.10, text="Áp dụng bán kính quét 2 km", y_pct=88.0),
+            CalloutCue(
+                start_s=4.55, end_s=6.95, text="Ghim Dan Dan · Chọn đi Xe máy", y_pct=83.0,
+                focus=FocusRegion(x=0.06, y=0.828, w=0.88, h=0.064, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=7.35, end_s=10.35, text="Vẽ lộ trình thực tế 5 phút (886 m)", y_pct=80.0,
+                focus=FocusRegion(x=0.04, y=0.736, w=0.88, h=0.105, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(start_s=10.70, end_s=13.75, text="Bật lớp bản đồ Vệ tinh trực quan", y_pct=36.0),
+        ),
+        camera_path=(
+            CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
+            CameraPose(0.50, 346.0, 7.0, 20.0, 0.7, -2.2, 0.0, 1.05),
+            CameraPose(1.0, 342.0, 9.0, 14.0, 1.1, -3.4, 0.0, 1.02),
+        ),
+    ),
+    DemoSceneSpec(
+        index=8,
         duration_s=5.5,
         capture_key="scene_2_home",
-        eyebrow="06 / 06 · PTC1",
+        eyebrow="08 / 08 · PTC1 MOBILE",
         title="Ăn đúng vị · Hợp thời tiết · Ngay gần bạn",
-        subtitle="Trợ lý chọn món thông minh mỗi ngày — mở app lên là biết hôm nay ăn gì ngon.",
+        subtitle="Trợ lý ẩm thực cá nhân hóa trọn vòng đời từ khảo sát dinh dưỡng đến dẫn đường tận quán.",
         badge="Trải nghiệm ngay PTC1",
-        chips=("Hiểu thể trạng", "Hợp thời tiết", "Dẫn đường tận nơi"),
+        chips=("Hiểu thể trạng", "Khớp thời tiết", "Dẫn đường vệ tinh"),
         mode="outro",
         hud_side="bottom",
         callout_text="",
         fade_out_s=0.9,
-        crossfade_s=0.36,
-        freeze_frame=0,
+        crossfade_s=0.0,
+        freeze_frame=60,
         camera_path=(
-            CameraPose(0.0, 352.0, 12.0, 12.0, 1.4, -4.5, 0.0, 0.96),
-            # Đưa điện thoại chính thu nhỏ & nâng lên tâm trên trong 0.95s đầu trước khi HUD đáy xuất hiện
+            CameraPose(0.0, 342.0, 9.0, 14.0, 1.1, -3.4, 0.0, 1.02),
             CameraPose(0.18, 0.0, -112.0, 4.0, 1.8, 0.0, 0.0, 0.69),
             CameraPose(1.0, 0.0, -112.0, 10.0, 1.0, 0.0, 0.0, 0.70),
         ),
@@ -1516,10 +1648,17 @@ def build_product_demo_html(
         idx = min(cnt - 1, max(0, preferred_idx))
         return (captures_dir / scene_key / f"frame_{idx:04d}.jpg").resolve().as_uri()
 
-    wing_left_uri = _safe_scene_frame_uri("scene_3_explore", 15) or _safe_scene_frame_uri(
-        next((k for k in manifest_scenes if "explore" in k), ""), 0
+    wing_left_uri = (
+        _safe_scene_frame_uri("scene_5_detail", 195)
+        or _safe_scene_frame_uri("scene_4_explore", 45)
+        or _safe_scene_frame_uri("scene_3_explore", 15)
+        or _safe_scene_frame_uri(next((k for k in manifest_scenes), ""), 0)
     )
-    wing_right_uri = _safe_scene_frame_uri("scene_5_map", 380) or _safe_scene_frame_uri("scene_4_map", 300)
+    wing_right_uri = (
+        _safe_scene_frame_uri("scene_7_map", 375)
+        or _safe_scene_frame_uri("scene_5_map", 380)
+        or _safe_scene_frame_uri(next((k for k in manifest_scenes), ""), 0)
+    )
 
     cursor = 0.0
     for idx, s in enumerate(scenes):
@@ -1760,15 +1899,15 @@ def build_product_demo_html(
     backdrop-filter: blur(20px);
     border: 1px solid rgba(221, 216, 206, 0.95);
     border-radius: 28px;
-    padding: 32px 38px;
+    padding: 28px 32px;
     box-shadow: 0 32px 70px rgba(17, 24, 22, 0.08);
     will-change: transform, opacity;
   }}
   .hud-side-left {{
-    left: 64px; top: 50%; width: 650px; margin-top: -292px;
+    left: 60px; top: 50%; width: 576px; margin-top: -284px;
   }}
   .hud-side-right {{
-    right: 64px; top: 50%; width: 650px; margin-top: -292px;
+    right: 60px; top: 50%; width: 576px; margin-top: -284px;
   }}
   .hud-side-bottom {{
     left: 50%; bottom: 44px; width: 1220px; margin-left: -610px;
@@ -1784,22 +1923,22 @@ def build_product_demo_html(
     font-size: 18px !important; margin-bottom: 0 !important;
   }}
   .eyebrow {{
-    font-size: 13.5px; font-weight: 700; letter-spacing: 0.12em;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.12em;
     color: #8A6420; margin-bottom: 10px;
   }}
   .title {{
     font-family: 'Nunito', 'BeVietnamPro', sans-serif;
-    font-size: 40px; line-height: 1.15; font-weight: 800;
-    color: #111816; margin-bottom: 12px; letter-spacing: -0.02em;
+    font-size: 35px; line-height: 1.16; font-weight: 800;
+    color: #111816; margin-bottom: 11px; letter-spacing: -0.02em;
   }}
   .subtitle {{
-    font-size: 18px; line-height: 1.46; font-weight: 500;
-    color: #374151; margin-bottom: 18px;
+    font-size: 16.5px; line-height: 1.44; font-weight: 500;
+    color: #374151; margin-bottom: 16px;
   }}
   .proof-stage {{
     position: relative;
-    height: 162px;
-    margin-bottom: 18px;
+    height: 156px;
+    margin-bottom: 16px;
     border-radius: 20px;
     background: #F6F4EE;
     border: 1px solid #E3DED3;
@@ -1808,7 +1947,7 @@ def build_product_demo_html(
   .proof-phase {{
     position: absolute;
     inset: 0;
-    padding: 16px 18px;
+    padding: 15px 16px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -1817,34 +1956,35 @@ def build_product_demo_html(
     will-change: transform, opacity;
   }}
   .proof-kicker {{
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: 0.10em;
     color: #8A6420;
   }}
   .proof-headline {{
     font-family: 'Nunito', 'BeVietnamPro', sans-serif;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 800;
-    line-height: 1.25;
+    line-height: 1.24;
     color: #111816;
   }}
   .proof-items {{
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
   }}
   .proof-item {{
     display: flex;
     flex-direction: column;
     gap: 3px;
-    padding: 10px 12px;
+    padding: 9px 9px;
     border-radius: 13px;
     background: #FFFFFF;
     border: 1px solid #E4DFD4;
+    min-width: 0;
   }}
   .proof-item-label {{
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     color: #6B7280;
     text-transform: uppercase;
@@ -1852,7 +1992,7 @@ def build_product_demo_html(
   }}
   .proof-item-value {{
     font-family: 'Nunito', 'BeVietnamPro', sans-serif;
-    font-size: 16.5px;
+    font-size: 14px;
     font-weight: 800;
     color: #111816;
     white-space: nowrap;

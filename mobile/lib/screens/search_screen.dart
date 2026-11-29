@@ -731,7 +731,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              restaurant.name,
+                              restaurant.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.nunito(
@@ -884,7 +884,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    restaurant.name,
+                    restaurant.displayName,
                     style: GoogleFonts.nunito(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,

@@ -271,6 +271,158 @@ class RecommendationService:
     # Điểm thưởng có kiểm soát cho món best_seller sau khi lọc cứng & chấm điểm ngữ cảnh CARS
     BEST_SELLER_BONUS: float = 4.5
 
+    # Trần ngân sách chuẩn hóa khớp 100% với 3 mức trên OnboardingSurveyDialog:
+    # budget ("Dưới 40k"), moderate ("40k - 80k"), premium ("Trên 80k")
+    BUDGET_CEILING_MAP: Dict[str, float] = {
+        "budget": 40000.0,
+        "moderate": 80000.0,
+        "premium": 300000.0,
+    }
+
+    @staticmethod
+    def resolve_budget_ceiling(budget_range: Optional[str]) -> Optional[float]:
+        """Ánh xạ mã ngân sách người dùng sang mức giá trần (VNĐ) chuẩn hóa toàn hệ thống.
+
+        Mục đích:
+            Đảm bảo một nguồn sự thật duy nhất giữa khảo sát Onboarding trên Mobile và cả hai
+            luồng gợi ý (`get_contextual_recommendations`, `get_curated_hub`).
+        Tham số:
+            budget_range: Chuỗi mã ngân sách (`"budget"`, `"moderate"`, `"premium"`) hoặc `None`.
+        Trả về:
+            Giá trần kiểu `float` (VNĐ), hoặc `None` nếu người dùng chưa cấu hình / mã không khớp.
+        Lỗi:
+            TypeError: Khi `budget_range` truyền vào không phải `str` hoặc `None` (ví dụ `bool`, `int`).
+        """
+        if budget_range is None:
+            return None
+        if not isinstance(budget_range, str):
+            raise TypeError(f"budget_range must be str or None, got {type(budget_range).__name__}")
+        key = normalize_text(budget_range).casefold()
+        if not key:
+            return None
+        return RecommendationService.BUDGET_CEILING_MAP.get(key)
+
+    @staticmethod
+    def match_dish_context_tags(dish: Dict[str, Any], active_context_tags: Sequence[str]) -> Set[str]:
+        """Đối chiếu từ khóa ngữ cảnh `active_context_tags` với thẻ `tags`, `dietary_tags` và tên món ăn.
+
+        Mục đích:
+            Kể cả khi bản ghi món ăn trong DB chưa gắn thủ công mảng `dishes.tags`, hệ thống vẫn nhận diện
+            chính xác đặc tính nhiệt/chế biến từ `dietary_tags` và tên món thực tế (ví dụ món nước phở/bún/canh
+            khớp `'nước'`/`'nóng'`, món nướng/lẩu/đậm đà khớp trực tiếp từ khóa luật ngữ cảnh CARS).
+        Tham số:
+            dish: Dict thông tin món ăn ứng viên (`name`, `tags`, `dietary_tags`).
+            active_context_tags: Danh sách từ khóa ngữ cảnh đang kích hoạt từ `context_rules`.
+        Trả về:
+            Tập hợp các từ khóa ngữ cảnh (lowercase NFC) mà món ăn thực sự thỏa mãn.
+        Lỗi:
+            TypeError: Khi `dish` không phải `dict`.
+        """
+        if not isinstance(dish, dict):
+            raise TypeError("dish must be a dict")
+        if not active_context_tags:
+            return set()
+
+        norm_context = {
+            normalize_text(t).lower()
+            for t in active_context_tags
+            if isinstance(t, str) and normalize_text(t)
+        }
+        if not norm_context:
+            return set()
+
+        explicit_tags = {
+            normalize_text(t).lower()
+            for src in (dish.get("tags") or [], dish.get("dietary_tags") or [])
+            for t in src
+            if isinstance(t, str) and normalize_text(t)
+        }
+        matched = explicit_tags.intersection(norm_context)
+
+        dish_name_lower = normalize_text(dish.get("name") or "").lower()
+        price_val = dish.get("price")
+        numeric_price = float(price_val) if isinstance(price_val, (int, float)) and not isinstance(price_val, bool) else None
+
+        soup_indicators = ("phở", "bún", "miến", "mì nước", "mì vằn thắn", "canh", "súp", "cháo", "hủ tiếu", "lẩu")
+        warm_indicators = (*soup_indicators, "nóng", "hấp", "nướng", "rim", "kho", "hầm", "sốt", "chảo")
+        light_indicators = ("hấp", "luộc", "cuốn", "canh", "chay", "thanh mát", "tươi", "salad", "nộm", "gỏi", "bún")
+        filling_indicators = ("cơm", "xôi", "bánh mì", "phở", "bún", "mì", "suất")
+        cool_sweet_indicators = ("chè", "trà", "cà phê", "sinh tố", "nước ép", "sữa chua", "kem", "đá", "mát")
+        snack_indicators = ("ăn vặt", "bánh tráng", "nem", "ốc", "há cảo", "xíu mại", "ram", "khoai", "chéo")
+
+        for ctx_tag in norm_context:
+            if ctx_tag in matched:
+                continue
+            if dish_name_lower and ctx_tag in dish_name_lower:
+                matched.add(ctx_tag)
+            elif ctx_tag == "nước" and dish_name_lower and any(kw in dish_name_lower for kw in soup_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag in ("nóng", "ấm bụng", "ấm") and dish_name_lower and any(kw in dish_name_lower for kw in warm_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag == "thanh đạm" and dish_name_lower and any(kw in dish_name_lower for kw in light_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag == "no lâu" and dish_name_lower and any(kw in dish_name_lower for kw in filling_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag in ("lạnh", "giải nhiệt", "ngọt") and dish_name_lower and any(kw in dish_name_lower for kw in cool_sweet_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag == "ăn vặt" and dish_name_lower and any(kw in dish_name_lower for kw in snack_indicators):
+                matched.add(ctx_tag)
+            elif ctx_tag == "bình dân" and numeric_price is not None and 0 < numeric_price <= 55000.0:
+                matched.add(ctx_tag)
+        return matched
+
+    @staticmethod
+    def _select_diverse_contextual_items(
+        scored_restaurants: List[Dict[str, Any]],
+        target_min: int = 6,
+    ) -> List[Dict[str, Any]]:
+        """Chọn danh sách quán gợi ý đa dạng hóa cả danh mục (`category_id`) lẫn món đặc trưng (`featured_dish`).
+
+        Mục đích:
+            Ngăn chặn hiện tượng 2 quán thuộc cùng chủ đề thực đơn (có cùng tên món chủ lực như
+            `Sườn non heo rim mắm tỏi đậm đà`) xuất hiện sát nhau trên Trang chủ, đồng thời vẫn tự động
+            nới lỏng an toàn nếu tập dữ liệu nhỏ (`< target_min`).
+        Tham số:
+            scored_restaurants: Danh sách dict quán đã sắp xếp giảm dần theo `score`.
+            target_min: Số lượng quán tối thiểu cần đạt trước khi dừng nới lỏng (>= 1).
+        Trả về:
+            Danh sách dict quán đã lọc đa dạng, bảo toàn thứ tự điểm số trong từng pha.
+        """
+        if not scored_restaurants:
+            return []
+        min_needed = max(1, int(target_min))
+        chosen: List[Dict[str, Any]] = []
+        chosen_r_ids: Set[int] = set()
+        seen_dish_keys: Set[str] = set()
+        cat_counts: Dict[int, int] = {}
+
+        # Pha 1: Tối đa 2 quán / danh mục VÀ không trùng tên món đặc trưng
+        # Pha 2: Nới lên 3 quán / danh mục nhưng VẪN giữ không trùng tên món đặc trưng
+        # Pha 3: Fallback thêm các quán còn lại nếu tổng số ứng viên quá ít (< min_needed)
+        for max_cat, require_unique_dish in ((2, True), (3, True), (999, False)):
+            if len(chosen) >= min_needed and max_cat > 2:
+                break
+            for item in scored_restaurants:
+                r_id = int(item["restaurant"]["id"])
+                if r_id in chosen_r_ids:
+                    continue
+                cat_id = int(item.get("category_id") or 0)
+                if cat_counts.get(cat_id, 0) >= max_cat:
+                    continue
+                dish_key = RecommendationService._normalize_dish_key(
+                    (item.get("featured_dish") or {}).get("name")
+                )
+                if require_unique_dish and dish_key and dish_key in seen_dish_keys:
+                    continue
+                chosen.append(item)
+                chosen_r_ids.add(r_id)
+                cat_counts[cat_id] = cat_counts.get(cat_id, 0) + 1
+                if dish_key:
+                    seen_dish_keys.add(dish_key)
+                if not require_unique_dish and len(chosen) >= min_needed:
+                    break
+        return chosen
+
     # Ánh xạ 4 mùa chuẩn khớp 10 danh mục gốc của CategoryService.seed_default_categories:
     # 1=Phở/Bún, 2=Cơm/Xôi, 3=Bánh mì, 4=Bánh truyền thống & Món cuốn, 5=Lẩu & Nướng,
     # 6=Ốc & Quán lai rai, 7=Đồ ăn vặt, 8=Chè & Tráng miệng, 9=Cà phê & Đồ uống, 10=Chay & Thực dưỡng
@@ -730,8 +882,7 @@ class RecommendationService:
         # Chấm điểm chi tiết từng món ăn
         scored_restaurants: List[Dict[str, Any]] = []
 
-        budget_ceiling_map = {"budget": 50000.0, "moderate": 120000.0, "premium": 300000.0}
-        budget_ceiling = budget_ceiling_map.get(normalize_text(user.budget_range if user else "").casefold(), None)
+        budget_ceiling = RecommendationService.resolve_budget_ceiling(user.budget_range if user else None)
         user_budget_type = normalize_text(user.budget_range if user else "").casefold()
 
         match_code = period_info["match_code"]
@@ -816,16 +967,19 @@ class RecommendationService:
                 cat_is_match = (d["category_id"] in weather_category_ids)
                 base_cat_score = 100.0 if cat_is_match else 40.0
 
-                dish_tags_set = {normalize_text(t).lower() for t in (d.get("tags") or []) if t}
-                if active_context_tags and dish_tags_set:
-                    norm_context_tags = {normalize_text(t).lower() for t in active_context_tags if t}
-                    matched_tags = dish_tags_set.intersection(norm_context_tags)
-                    if matched_tags:
+                if active_context_tags:
+                    norm_context_tags = {
+                        normalize_text(t).lower()
+                        for t in active_context_tags
+                        if isinstance(t, str) and normalize_text(t)
+                    }
+                    matched_tags = RecommendationService.match_dish_context_tags(d, active_context_tags)
+                    if matched_tags and norm_context_tags:
                         overlap_ratio = len(matched_tags) / min(3, len(norm_context_tags))
                         overlap_ratio = min(1.0, overlap_ratio)
                         # Điểm kết hợp: 65% Danh mục + 35% Khớp từ khóa ngữ cảnh
                         s_weather = clamp(base_cat_score * 0.65 + (overlap_ratio * 100.0) * 0.35, 10.0, 100.0)
-                        if len(matched_tags) >= 2 and cat_is_match:
+                        if (cat_is_match and len(matched_tags) >= 1) or len(matched_tags) >= 2:
                             d["context_badge"] = "Hợp thời tiết"
                     else:
                         s_weather = base_cat_score
@@ -945,26 +1099,12 @@ class RecommendationService:
                 "category_id": best_dish["category_id"],
             })
 
-        # 9. TẦNG 3: XẾP HẠNG, DIVERSITY & BỐC HERO
-        # Xếp hạng giảm dần
+        # 9. TẦNG 3: XẾP HẠNG, DIVERSITY (DANH MỤC + MÓN ĐẶC TRƯNG) & BỐC HERO
         scored_restaurants.sort(key=lambda x: x["score"], reverse=True)
-
-        # Đa dạng hóa Category (Tối đa 2 quán / category, nới nếu thiếu)
-        def filter_diversity(items: List[Dict[str, Any]], max_per_cat: int) -> List[Dict[str, Any]]:
-            counts: Dict[int, int] = {}
-            res = []
-            for item in items:
-                cat_id = item["category_id"] or 0
-                if counts.get(cat_id, 0) < max_per_cat:
-                    res.append(item)
-                    counts[cat_id] = counts.get(cat_id, 0) + 1
-            return res
-
-        filtered_restaurants = filter_diversity(scored_restaurants, 2)
-        if len(filtered_restaurants) < 5:
-            filtered_restaurants = filter_diversity(scored_restaurants, 3)
-        if len(filtered_restaurants) < 5:
-            filtered_restaurants = scored_restaurants
+        filtered_restaurants = RecommendationService._select_diverse_contextual_items(
+            scored_restaurants,
+            target_min=6,
+        )
 
         # Bốc Hero Restaurant bằng Weighted Random trong Top 3
         hero_item = None
@@ -986,13 +1126,22 @@ class RecommendationService:
             # LOẠI TRỪ HERO HOÀN TOÀN KHỎI DANH SÁCH DƯỚI
             remaining_restaurants.remove(hero_item)
 
-        # Chèn Quán Khám Phá (Exploration) nếu có
+        # Chèn Quán Khám Phá (Exploration) nếu có và không trùng món đặc trưng đã xuất hiện
         known_category_ids = explicit_category_ids | implicit_category_ids
+        existing_dish_keys: Set[str] = {
+            k for k in (
+                RecommendationService._normalize_dish_key((it.get("featured_dish") or {}).get("name"))
+                for it in ([hero_item] if hero_item else []) + remaining_restaurants
+            ) if k
+        }
         exploration_item = None
         for item in scored_restaurants:
             if hero_item and item["restaurant"]["id"] == hero_item["restaurant"]["id"]:
                 continue
             if any(r["restaurant"]["id"] == item["restaurant"]["id"] for r in remaining_restaurants):
+                continue
+            exp_dish_key = RecommendationService._normalize_dish_key((item.get("featured_dish") or {}).get("name"))
+            if exp_dish_key and exp_dish_key in existing_dish_keys:
                 continue
             cat = item["category_id"]
             if cat and cat not in known_category_ids and "ATTP" in item["restaurant"]["service_licenses"]:
@@ -1209,13 +1358,22 @@ class RecommendationService:
         }
         used_d.discard("")
 
-        # 2. Chuẩn Thể Trạng & Calo (ưu tiên tách quán/món với Top 3 khi pool đủ)
+        # 2. Chuẩn Thể Trạng & Calo (ưu tiên khớp trần ngân sách user chọn + tách quán/món với Top 3)
+        hub_user = db.get(User, user_id) if user_id else None
+        hub_budget_ceiling = RecommendationService.resolve_budget_ceiling(
+            hub_user.budget_range if hub_user else None
+        )
         nutrition_candidates = [
             r for r in all_candidates
             if r.recommendation.featured_dish.calories is not None
         ]
+        # Khi người dùng đã cấu hình trần ngân sách (vd Vừa phải <= 80.000đ), ưu tiên các món nằm trong ngân sách lên trước
         nutrition_candidates.sort(
-            key=lambda r: (r.recommendation.score, -r.id),
+            key=lambda r: (
+                1 if (hub_budget_ceiling is None or r.recommendation.featured_dish.price <= hub_budget_ceiling) else 0,
+                r.recommendation.score,
+                -r.id,
+            ),
             reverse=True,
         )
         nutrition_pool = nutrition_candidates if nutrition_candidates else all_candidates

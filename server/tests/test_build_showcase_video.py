@@ -47,6 +47,7 @@ from scripts.capture_demo_clips import (  # noqa: E402
     DEFAULT_DEMO_DB_NAME,
     VALID_SCENE_KEYS,
     _install_demo_safety_routes,
+    _seed_demo_hero_reviews,
     assert_isolated_demo_db_connection,
     clone_demo_db,
     drop_demo_db,
@@ -68,13 +69,7 @@ def _create_dummy_keyframes(folder: Path) -> None:
         (folder / name).write_bytes(b"\xff\xd8\xff\xe0dummy-jpeg")
 
 
-def _create_dummy_captures(folder: Path, scene_keys: tuple[str, ...] = (
-    "scene_1_onboarding",
-    "scene_2_home",
-    "scene_3_explore",
-    "scene_4_detail",
-    "scene_5_map",
-)) -> None:
+def _create_dummy_captures(folder: Path, scene_keys: tuple[str, ...] = VALID_SCENE_KEYS) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     scenes_meta: dict[str, dict] = {}
     for key in scene_keys:
@@ -190,12 +185,12 @@ def test_validate_capture_inputs_and_manifest_s1_s2(tmp_path: Path) -> None:
         validate_capture_manifest(cap_dir, ("scene_1_onboarding",))
 
     _create_dummy_captures(cap_dir)
-    manifest = validate_capture_manifest(cap_dir, ("scene_1_onboarding", "scene_5_map"))
+    manifest = validate_capture_manifest(cap_dir, ("scene_1_onboarding", "scene_7_map"))
     assert manifest["fps"] == 30
 
-    (cap_dir / "scene_5_map" / "frame_0000.jpg").write_bytes(b"")
+    (cap_dir / "scene_7_map" / "frame_0000.jpg").write_bytes(b"")
     with pytest.raises(FileNotFoundError):
-        validate_capture_manifest(cap_dir, ("scene_5_map",))
+        validate_capture_manifest(cap_dir, ("scene_7_map",))
 
 
 def test_synthesize_demo_audio_happy_and_invalid_sfx_s2_s6(tmp_path: Path) -> None:
@@ -322,12 +317,14 @@ def test_build_product_demo_html_callout_outside_phone_bezel_s11(tmp_path: Path)
     assert 'calc(100% + 22px)' in html_doc
     assert '"-150px"' not in html_doc
     assert 'id="fade-veil"' in html_doc
-    assert len(DEMO_SCENES) == 6
+    assert "width: 576px;" in html_doc
+    assert len(DEMO_SCENES) == 8
     assert DEMO_SCENES[0].capture_key == "scene_1_onboarding"
-    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(60.0)
-    # Bảo đảm không nhảy cóc trái-phải giữa các cảnh app (1..5)
+    assert sum(s.duration_s for s in DEMO_SCENES) == pytest.approx(84.0)
+    # Bảo đảm không nhảy cóc trái-phải và phóng lớn điện thoại rõ nét (scale >= 1.03) ở các cảnh app (1..7)
     for sc in DEMO_SCENES[:-1]:
         assert sc.hud_side == "left"
+        assert max(p.scale for p in sc.camera_path) >= 1.04
 
 
 def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
@@ -407,9 +404,9 @@ def test_validate_demo_scene_callouts_and_fade_s1_s2_s6(tmp_path: Path) -> None:
 
 def test_validate_scene_keys_and_audio_fade_bounds_s1_s2(tmp_path: Path) -> None:
     assert validate_scene_keys(None) == VALID_SCENE_KEYS
-    assert validate_scene_keys(["scene_2_home", "scene_3_explore", "scene_2_home"]) == (
+    assert validate_scene_keys(["scene_2_home", "scene_4_explore", "scene_2_home"]) == (
         "scene_2_home",
-        "scene_3_explore",
+        "scene_4_explore",
     )
     with pytest.raises(ValueError):
         validate_scene_keys([])
@@ -550,15 +547,17 @@ EXPECTED_FOCUS_CUES: set[tuple[int, int]] = {
     (1, 3),
     (1, 4),
     (1, 5),
-    (3, 3),
-    (4, 2),
-    (5, 1),
+    (3, 1),
+    (4, 3),
+    (5, 2),
     (5, 3),
-    (5, 4),
+    (6, 3),
+    (7, 2),
+    (7, 3),
 }
 
 EXPECTED_LOUPE_CUES: set[tuple[int, int]] = {
-    (3, 3),
+    (4, 3),
 }
 
 
@@ -585,7 +584,7 @@ def test_focus_region_spotlight_and_loupe_validation_s1_s2_s6_s11(tmp_path: Path
                 assert cue.text.strip()
                 assert 5.0 <= cue.y_pct <= 95.0
 
-    assert len(all_cues) == 17
+    assert len(all_cues) == 23
     assert actual_focus == EXPECTED_FOCUS_CUES
     assert actual_loupe == EXPECTED_LOUPE_CUES
     assert any(cue.focus is None for _, _, cue in all_cues)
@@ -595,13 +594,12 @@ def test_focus_region_spotlight_and_loupe_validation_s1_s2_s6_s11(tmp_path: Path
     home_scene = next(sc for sc in DEMO_SCENES if sc.index == 2)
     assert all(cue.focus is None for cue in home_scene.callouts)
 
-    # Scene 4 macro sheet focus must frame both the macro bar and ingredient chips without 1.0x loupe clutter
-    macro_focus = next(cue.focus for sc_idx, cue_idx, cue in all_cues if (sc_idx, cue_idx) == (4, 2))
+    # Scene 5 Donut Macro sheet focus frames the PieChart Donut Macro card cleanly without 1.0x loupe clutter
+    macro_focus = next(cue.focus for sc_idx, cue_idx, cue in all_cues if (sc_idx, cue_idx) == (5, 2))
     assert macro_focus is not None
     assert macro_focus.show_loupe is False
-    # Đã cập nhật ở TASK-082 (theo duyệt Phương án A) xuống y=0.848, h=0.136 để bao gọn thanh Macro + nguyên liệu dưới dòng mô tả, không cắt ngang chữ
-    assert macro_focus.y == pytest.approx(0.848)
-    assert macro_focus.h == pytest.approx(0.136)
+    assert macro_focus.y == pytest.approx(0.818)
+    assert macro_focus.h == pytest.approx(0.124)
     assert macro_focus.y + macro_focus.h <= 1.0
 
     # Boundary valid values (x=0, y=0, x+w=1, y+h=1, zoom=1.0 when show_loupe=False, zoom=1.6 when show_loupe=True)
@@ -794,8 +792,8 @@ def test_feature_proof_phases_validation_xss_and_layout_s1_s2_s5_s6_s8_s11(tmp_p
 
 def test_loupe_layout_invariants_never_overlap_hud_or_phone_s1_s2_s6_s11(tmp_path: Path) -> None:
     """Verify Magnifier Loupe mathematical non-overlap invariants across all scenes & error cases (S1/S2/S6/S11)."""
-    hud_rect = (64.0, 248.0, 714.0, 788.0)
-    rig_rect = (1120.0, 92.0, 1536.0, 982.0)
+    hud_rect = (60.0, 256.0, 636.0, 824.0)
+    rig_rect = (1080.0, 72.0, 1516.0, 1025.0)
 
     # Happy path: verify every active FocusRegion in DEMO_SCENES separates cleanly from HUD and Phone
     for sc in DEMO_SCENES[:-1]:
@@ -976,14 +974,20 @@ def test_dual_screen_crossfade_continuity_and_sfx_filter_s1_s2_s6_s7_s11(tmp_pat
         )
         assert js_check.returncode == 0, f"Inline <script> syntax error: {js_check.stderr}"
 
-    assert DEMO_SCENES[0].crossfade_s == pytest.approx(0.0)
-    for sc in DEMO_SCENES[1:]:
-        assert 0.2 <= sc.crossfade_s <= sc.duration_s * 0.45
+    # TASK-083 (Phương án A): crossfade_s == 0.0 trên toàn bộ 8 cảnh để triệt tiêu 100% bóng mờ chữ giữa 2 màn hình
+    for sc in DEMO_SCENES:
+        assert sc.crossfade_s == pytest.approx(0.0)
 
-    # S6/S11: Seamless story continuity across Scenes 3 -> 4 -> 5 on Dan Dan (no sudden jump to Mi sushi / Guu Chicken)
-    for idx in (3, 4, 5):
+    # S6/S11: Seamless story continuity across Scenes 4 -> 5 -> 6 -> 7 on Dan Dan (no sudden jump to Mi sushi / Guu Chicken)
+    for idx in (4, 5, 6, 7):
         scene_obj = next(sc for sc in DEMO_SCENES if sc.index == idx)
-        combined = " ".join([scene_obj.subtitle, *(ph.headline for ph in scene_obj.proof_phases)])
+        combined = " ".join(
+            [
+                scene_obj.subtitle,
+                *(ph.headline for ph in scene_obj.proof_phases),
+                *(it.value for ph in scene_obj.proof_phases for it in ph.items),
+            ]
+        )
         assert "Dan Dan" in combined
         assert "Mi sushi" not in combined
         assert "Guu Chicken" not in combined
@@ -1103,14 +1107,18 @@ def test_budget_fit_gacha_and_hud_outro_invariants_s1_s2_s6_s11(tmp_path: Path) 
         with pytest.raises(ValueError):
             is_budget_fit_lucky_pick(_lucky_payload(50000.0), bad_lo, bad_hi)  # type: ignore[arg-type]
 
-    # S6/S11: ProofPhase kết quả Gacha ở Cảnh 3 không được bật trước 6.4s (lúc hộp thoại còn đang xoay)
-    scene3 = next(sc for sc in DEMO_SCENES if sc.index == 3)
-    assert scene3.proof_phases[1].start_s >= 6.45
+    # S6/S11: ProofPhase kết quả Gacha ở Cảnh 4 không được bật trước 6.45s (lúc hộp thoại còn đang xoay)
+    scene4 = next(sc for sc in DEMO_SCENES if sc.index == 4)
+    assert scene4.proof_phases[1].start_s >= 6.45
     # Cảnh 1 có pha mở đầu tại form Đăng ký trước khi hiện lựa chọn Phở · Cơm · Lẩu
     scene1 = next(sc for sc in DEMO_SCENES if sc.index == 1)
     assert "Phở · Cơm · Lẩu" not in " ".join(it.value for it in scene1.proof_phases[0].items)
 
-    # S11: HTML dựng ra kiểm tra bất biến hud-6 trên mọi frame opacity > 0.01 (không còn lỗ hổng localT >= 1.2)
+    # S5/S9: _seed_demo_hero_reviews chặn ngay mọi kết nối trỏ vào ptc1_db trước khi mở transaction ghi dữ liệu
+    with pytest.raises(ValueError):
+        _seed_demo_hero_reviews("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db")
+
+    # S11: HTML dựng ra kiểm tra bất biến hud-8 trên mọi frame opacity > 0.01 (không còn lỗ hổng localT >= 1.2)
     # và đường nối Loupe neo cạnh dưới nút (fy + fh) để không gạch ngang chữ bên trái nút Xem menu
     cap_dir = tmp_path / "captures"
     _create_dummy_captures(cap_dir)

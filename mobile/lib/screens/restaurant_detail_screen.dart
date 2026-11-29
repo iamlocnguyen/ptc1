@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,6 +12,7 @@ import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/editorial/editorial_image.dart';
 import '../widgets/report_restaurant_dialog.dart';
 import '../widgets/restaurant_reviews_section.dart';
 
@@ -188,18 +190,47 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
     if (!mounted) return;
     setState(() => _isSaved = isAdded);
+    _showTopSafeToast(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav'));
+  }
+
+  void _showTopSafeToast(String message) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    // Neo toast ở dải ảnh Hero phía trên (cách đáy >= 84px và không đè lên các dòng món ăn ở giữa màn hình)
+    final double safeBottom = (screenH - 168.0).clamp(84.0, math.max(84.0, screenH - 130.0)).toDouble();
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav')),
+          content: Text(message),
           behavior: SnackBarBehavior.floating,
-          // Nâng SnackBar lên trên thanh CTA cố định đáy (Yêu thích / Chỉ đường) để không che trạng thái nút vừa bấm
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          margin: EdgeInsets.fromLTRB(20, 0, 20, safeBottom),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          duration: const Duration(milliseconds: 1100),
+          duration: const Duration(milliseconds: 950),
         ),
       );
+  }
+
+  Future<bool?> _toggleDishFavourite(Dish dish) async {
+    if (widget.currentUser == null) {
+      widget.onRequireLogin?.call();
+      return null;
+    }
+    final isAdded = await FavoriteDishesService().toggleFavorite(
+      widget.currentUser!.id,
+      dish,
+      api: widget.api,
+    );
+    if (!mounted) return isAdded;
+    setState(() {
+      if (isAdded) {
+        _favDishIds.add(dish.id);
+      } else {
+        _favDishIds.remove(dish.id);
+      }
+    });
+    _showTopSafeToast(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav'));
+    return isAdded;
   }
 
   Future<void> _loadDishes() async {
@@ -364,7 +395,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          res.name,
+                          res.displayName,
                           style: GoogleFonts.nunito(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -865,6 +896,36 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     return content;
   }
 
+  Widget _buildSheetMacroRow(String label, String value, Color color) {
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: GoogleFonts.nunito(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF475569),
+          ),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: GoogleFonts.nunito(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFF0F172A),
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onDishTap(Dish dish) {
     PreferenceTracker.instance.recordDishClick(
       dish,
@@ -880,119 +941,265 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ),
       builder: (ctx) {
         final macro = dish.macroEstimate;
+        final shares = macro == null
+            ? null
+            : DisplayFormat.normalizedMacroShares(
+                carbsPct: macro.carbsPct,
+                proteinPct: macro.proteinPct,
+                fatPct: macro.fatPct,
+              );
+        final calLabel = DisplayFormat.caloriesDisplay(dish.calories);
         final isVi = AppLanguage.instance.isVietnamese;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
+
+        return StatefulBuilder(
+          builder: (sheetCtx, setModalState) {
+            final isFav = _favDishIds.contains(dish.id);
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  dish.displayName,
-                  style: GoogleFonts.nunito(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatCurrency(dish.price),
-                  style: GoogleFonts.nunito(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: kPrimaryTeal,
-                  ),
-                ),
-                if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    dish.displayDescription!,
-                    style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF475569)),
-                  ),
-                ],
-                if (macro != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
+                    const SizedBox(height: 12),
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(
-                            height: 6,
-                            child: Row(
-                              children: [
-                                if (macro.carbsPct > 0)
-                                  Expanded(
-                                    flex: (macro.carbsPct * 10).round().clamp(1, 1000),
-                                    child: Container(color: kMacroCarbs),
+                        EditorialImage(
+                          imageUrl: dish.imageUrl,
+                          width: 64,
+                          height: 64,
+                          borderRadius: BorderRadius.circular(14),
+                          semanticLabel: dish.displayName,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                dish.displayName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF0F172A),
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    _formatCurrency(dish.price),
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: kPrimaryTeal,
+                                    ),
                                   ),
-                                if (macro.proteinPct > 0)
-                                  Expanded(
-                                    flex: (macro.proteinPct * 10).round().clamp(1, 1000),
-                                    child: Container(color: kMacroProtein),
-                                  ),
-                                if (macro.fatPct > 0)
-                                  Expanded(
-                                    flex: (macro.fatPct * 10).round().clamp(1, 1000),
-                                    child: Container(color: kMacroFat),
-                                  ),
-                              ],
-                            ),
+                                  if (calLabel != null)
+                                    Container(
+                                      key: const ValueKey('detail_dish_calories_badge'),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF7ED),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: const Color(0xFFFED7AA)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.local_fire_department_rounded,
+                                            size: 13.5,
+                                            color: Color(0xFFEA580C),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            calLabel,
+                                            style: GoogleFonts.nunito(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: const Color(0xFFC2410C),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            Text('${isVi ? 'Tinh bột' : 'Carbs'}: ${macro.carbsG}g (${macro.carbsPct}%)',
-                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs)),
-                            Text('${isVi ? 'Đạm' : 'Protein'}: ${macro.proteinG}g (${macro.proteinPct}%)',
-                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein)),
-                            Text('${isVi ? 'Béo' : 'Fat'}: ${macro.fatG}g (${macro.fatPct}%)',
-                                style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat)),
-                          ],
-                        ),
+                        if (widget.currentUser != null)
+                          IconButton(
+                            key: ValueKey('sheet_fav_dish_${dish.id}'),
+                            visualDensity: VisualDensity.compact,
+                            icon: AnimatedFavoriteHeart(
+                              isFavorite: isFav,
+                              size: 23,
+                              activeColor: Colors.red,
+                              inactiveColor: const Color(0xFF94A3B8),
+                            ),
+                            onPressed: () async {
+                              await _toggleDishFavourite(dish);
+                              setModalState(() {});
+                            },
+                          ),
                       ],
                     ),
-                  ),
-                ],
-                if (dish.ingredients.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: dish.ingredients
-                        .map((ing) => Chip(
-                              label: Text(DisplayFormat.ingredientLabel(ing), style: const TextStyle(fontSize: 12)),
-                              backgroundColor: const Color(0xFFF0FDF4),
-                              side: const BorderSide(color: Color(0xFFDCFCE7)),
-                            ))
-                        .toList(),
-                  ),
-                ],
-              ],
-            ),
-          ),
+                    if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        dish.displayDescription!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          color: const Color(0xFF475569),
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    if (macro != null && shares != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const ValueKey('detail_dish_macro_donut_card'),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 62,
+                              height: 62,
+                              child: PieChart(
+                                PieChartData(
+                                  sectionsSpace: 2,
+                                  centerSpaceRadius: 16,
+                                  sections: [
+                                    if (shares[1] > 0.01)
+                                      PieChartSectionData(
+                                        value: shares[1],
+                                        color: kMacroProtein,
+                                        radius: 11.5,
+                                        showTitle: false,
+                                      ),
+                                    if (shares[0] > 0.01)
+                                      PieChartSectionData(
+                                        value: shares[0],
+                                        color: kMacroCarbs,
+                                        radius: 11.5,
+                                        showTitle: false,
+                                      ),
+                                    if (shares[2] > 0.01)
+                                      PieChartSectionData(
+                                        value: shares[2],
+                                        color: kMacroFat,
+                                        radius: 11.5,
+                                        showTitle: false,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildSheetMacroRow(
+                                    isVi ? 'Đạm' : 'Protein',
+                                    '${macro.proteinG}g (${macro.proteinPct}%)',
+                                    kMacroProtein,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _buildSheetMacroRow(
+                                    isVi ? 'Tinh bột' : 'Carbs',
+                                    '${macro.carbsG}g (${macro.carbsPct}%)',
+                                    kMacroCarbs,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _buildSheetMacroRow(
+                                    isVi ? 'Béo' : 'Fat',
+                                    '${macro.fatG}g (${macro.fatPct}%)',
+                                    kMacroFat,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (dish.allergens.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFD97706)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${tr("allergy_warning")}: ${dish.allergens.map(DisplayFormat.allergyItemLabel).join(", ")}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (dish.ingredients.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: dish.ingredients
+                            .map((ing) => Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  label: Text(DisplayFormat.ingredientLabel(ing), style: const TextStyle(fontSize: 12)),
+                                  backgroundColor: const Color(0xFFF0FDF4),
+                                  side: const BorderSide(color: Color(0xFFDCFCE7)),
+                                ))
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1078,33 +1285,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   activeColor: Colors.red,
                   inactiveColor: const Color(0xFF94A3B8),
                 ),
-                onPressed: () async {
-                  if (widget.currentUser == null) {
-                    widget.onRequireLogin?.call();
-                    return;
-                  }
-                  final isAdded = await FavoriteDishesService().toggleFavorite(
-                    widget.currentUser!.id,
-                    dish,
-                    api: widget.api,
-                  );
-                  if (mounted) {
-                    setState(() {
-                      if (isAdded) {
-                        _favDishIds.add(dish.id);
-                      } else {
-                        _favDishIds.remove(dish.id);
-                      }
-                    });
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav')),
-                          duration: const Duration(seconds: 1),
-                        ),
-                      );
-                  }
+                onPressed: () {
+                  _toggleDishFavourite(dish);
                 },
               ),
             ],

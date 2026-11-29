@@ -287,6 +287,53 @@ class DisplayFormat {
     return labels.join(', ');
   }
 
+  /// Chuẩn hóa tên nhà hàng/quán ăn để hiển thị: cắt khoảng trắng dư và viết hoa chữ cái đầu tiên
+  /// nếu đang viết thường (vd: `"nhà hàng Mộc Quán"` -> `"Nhà hàng Mộc Quán"`), giữ nguyên các âm tiết sau.
+  ///
+  /// Tham số:
+  ///   - [raw]: Tên quán thô từ Backend hoặc `null`.
+  /// Trả về:
+  ///   - Chuỗi tên quán đã chuẩn hóa, hoặc `''` nếu `raw` là `null`/chỉ toàn khoảng trắng.
+  static String restaurantName(String? raw) {
+    if (raw == null) return '';
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final runes = trimmed.runes.toList();
+    final firstChar = String.fromCharCode(runes.first);
+    final upperFirst = firstChar.toUpperCase();
+    if (firstChar == upperFirst) return trimmed;
+    final rest = runes.length > 1 ? String.fromCharCodes(runes.sublist(1)) : '';
+    return '$upperFirst$rest';
+  }
+
+  /// Chuẩn hóa an toàn tỷ lệ 3 nhóm đa lượng `[carbs, protein, fat]` về tổng `100.0` cho biểu đồ Donut.
+  ///
+  /// Mục đích:
+  ///   Ngăn chặn `NaN`, `Infinity`, số âm hoặc tổng `<= 0` lọt vào `PieChartSectionData` gây lỗi vẽ.
+  /// Tham số:
+  ///   - [carbsPct], [proteinPct], [fatPct]: Phần trăm hoặc khối lượng thô của Tinh bột, Đạm, Béo.
+  /// Trả về:
+  ///   - Danh sách 3 số `double` dương dùng cho 3 lát Donut, hoặc `null` nếu dữ liệu rỗng/không hợp lệ.
+  static List<double>? normalizedMacroShares({
+    required num? carbsPct,
+    required num? proteinPct,
+    required num? fatPct,
+  }) {
+    if (carbsPct == null || proteinPct == null || fatPct == null) return null;
+    final c = carbsPct.toDouble();
+    final p = proteinPct.toDouble();
+    final f = fatPct.toDouble();
+    if (!c.isFinite || !p.isFinite || !f.isFinite) return null;
+    if (c < 0 || p < 0 || f < 0) return null;
+    final sum = c + p + f;
+    if (sum <= 0) return null;
+    return [
+      (c / sum * 100.0).clamp(0.0, 100.0),
+      (p / sum * 100.0).clamp(0.0, 100.0),
+      (f / sum * 100.0).clamp(0.0, 100.0),
+    ];
+  }
+
   /// Format khoảng cách mét / km chính xác
   static String distanceDisplay(double? distanceKm, {double? distanceMeters}) {
     if (distanceMeters != null && distanceMeters > 0) {

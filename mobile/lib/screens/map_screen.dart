@@ -1179,7 +1179,7 @@ class _MapScreenState extends State<MapScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            r.name,
+                            r.displayName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
@@ -1748,7 +1748,7 @@ class _MapScreenState extends State<MapScreen> {
                               child: Divider(height: 1, color: Color(0xFFE2E8F0)),
                             ),
                             Text(
-                              _selectedRestaurant?.name ?? tr('destination'),
+                              _selectedRestaurant?.displayName ?? tr('destination'),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -2379,12 +2379,19 @@ class _MapScreenState extends State<MapScreen> {
     final r = _selectedRestaurant!;
     final isVi = AppLanguage.instance.isVietnamese;
     final refPos = _userLocation ?? _currentCenter;
-    final realDistKm = _calculateDistanceKm(
+    final localDistKm = _calculateDistanceKm(
       refPos.latitude,
       refPos.longitude,
       r.latitude,
       r.longitude,
     );
+    final backendDistKm = (r.distanceMeters != null && r.distanceMeters!.isFinite && r.distanceMeters! > 0)
+        ? (r.distanceMeters! / 1000.0)
+        : r.distanceKm;
+    // Dùng khoảng cách PostGIS chính tắc khi người dùng đứng tại cùng tọa độ truy vấn (chênh < 20m)
+    final realDistKm = (backendDistKm != null && backendDistKm.isFinite && backendDistKm > 0 && (localDistKm - backendDistKm).abs() < 0.02)
+        ? backendDistKm
+        : localDistKm;
     final distKmText = realDistKm < 1.0
         ? '${(realDistKm * 1000).round()} m'
         : '${realDistKm.toStringAsFixed(1)} km';
@@ -2416,7 +2423,7 @@ class _MapScreenState extends State<MapScreen> {
                   onTap: () => _openRestaurantDetail(r),
                   borderRadius: BorderRadius.circular(8),
                   child: Text(
-                    r.name,
+                    r.displayName,
                     style: GoogleFonts.nunito(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
