@@ -34,7 +34,9 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with SingleTickerProviderStateMixin {
+  static const int _kMapTab = 2;
+
   // ============================================================================
   // NHÓM 1: KHỞI TẠO CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
@@ -42,6 +44,20 @@ class _MainShellState extends State<MainShell> {
   RoleLoginResponse? _currentUser;
   bool _surveyOpening = false;
   int _profileVersion = 0;
+
+  late final AnimationController _tabFadeController = AnimationController(
+    vsync: this,
+    duration: AppAnimationConfig.tabSwitchDuration,
+    value: 1.0,
+  );
+  late final Animation<double> _tabOpacity = CurvedAnimation(
+    parent: _tabFadeController,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _tabSlide = Tween<Offset>(
+    begin: const Offset(0.0, 0.015),
+    end: Offset.zero,
+  ).animate(_tabOpacity);
 
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _exploreScrollController = ScrollController();
@@ -119,6 +135,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _tabFadeController.dispose();
     _homeScrollController.dispose();
     _exploreScrollController.dispose();
     _accountScrollController.dispose();
@@ -151,6 +168,13 @@ class _MainShellState extends State<MainShell> {
       setState(() {
         _currentIndex = index;
       });
+      final animate = !AppAnimationConfig.shouldDisableAnimations(context) &&
+          index != _kMapTab;
+      if (animate) {
+        _tabFadeController.forward(from: 0.0);
+      } else {
+        _tabFadeController.value = 1.0;
+      }
     }
   }
 
@@ -373,9 +397,26 @@ class _MainShellState extends State<MainShell> {
             index: _currentIndex,
             children: [
               for (int i = 0; i < tabs.length; i++)
-                TickerMode(
-                  enabled: i == _currentIndex,
-                  child: tabs[i],
+                Builder(
+                  builder: (_) {
+                    final active = i == _currentIndex;
+                    final animateTab = active && i != _kMapTab;
+                    return HeroMode(
+                      enabled: active,
+                      child: TickerMode(
+                        enabled: active,
+                        child: FadeTransition(
+                          opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
+                          child: SlideTransition(
+                            position: animateTab
+                                ? _tabSlide
+                                : const AlwaysStoppedAnimation<Offset>(Offset.zero),
+                            child: tabs[i],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           ),
@@ -413,49 +454,79 @@ class _MainShellState extends State<MainShell> {
           top: false,
           child: SizedBox(
             height: 54,
-            child: Row(
-              children: [
-                for (final (idx, icon, activeIcon, label) in [
-                  (0, Icons.home_outlined, Icons.home_rounded, tr('tab_home')),
-                  (1, Icons.explore_outlined, Icons.explore_rounded, tr('tab_explore')),
-                  (2, Icons.map_outlined, Icons.map_rounded, tr('tab_map')),
-                  (3, Icons.person_outline_rounded, Icons.person_rounded, tr('tab_account')),
-                ])
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _onTabTapped(idx),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.max,
-                        children: [
-                          IconTheme(
-                            data: IconThemeData(
-                              size: 22,
-                              color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
-                            ),
-                            child: AnimatedNavIcon(
-                              icon: _currentIndex == idx ? activeIcon : icon,
-                              isActive: _currentIndex == idx,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              height: 1.15,
-                              letterSpacing: -0.1,
-                              fontWeight: _currentIndex == idx ? FontWeight.w700 : FontWeight.w500,
-                              color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
-                            ),
-                          ),
-                        ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const tabCount = 4;
+                const barWidth = 28.0;
+                final cellWidth = constraints.maxWidth / tabCount;
+                final indicatorDuration = AppAnimationConfig.scaled(
+                  context,
+                  AppAnimationConfig.indicatorDuration,
+                );
+                return Stack(
+                  children: [
+                    AnimatedPositioned(
+                      key: const ValueKey('nav_sliding_indicator'),
+                      duration: indicatorDuration,
+                      curve: Curves.easeOutCubic,
+                      left: cellWidth * _currentIndex + (cellWidth - barWidth) / 2,
+                      top: 0,
+                      width: barWidth,
+                      height: 3.0,
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: kPrimary,
+                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                    Row(
+                      children: [
+                        for (final (idx, icon, activeIcon, label) in [
+                          (0, Icons.home_outlined, Icons.home_rounded, tr('tab_home')),
+                          (1, Icons.explore_outlined, Icons.explore_rounded, tr('tab_explore')),
+                          (2, Icons.map_outlined, Icons.map_rounded, tr('tab_map')),
+                          (3, Icons.person_outline_rounded, Icons.person_rounded, tr('tab_account')),
+                        ])
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => _onTabTapped(idx),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.max,
+                                children: [
+                                  IconTheme(
+                                    data: IconThemeData(
+                                      size: 22,
+                                      color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
+                                    ),
+                                    child: AnimatedNavIcon(
+                                      icon: _currentIndex == idx ? activeIcon : icon,
+                                      isActive: _currentIndex == idx,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      height: 1.15,
+                                      letterSpacing: -0.1,
+                                      fontWeight: _currentIndex == idx ? FontWeight.w700 : FontWeight.w500,
+                                      color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

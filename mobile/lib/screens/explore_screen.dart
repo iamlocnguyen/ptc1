@@ -11,6 +11,7 @@ import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
@@ -48,6 +49,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   CuratedHubResponse? _curatedHub;
   CurrentWeather? _currentWeather;
+  UserProfile? _userProfile;
   bool _loading = false;
   double? _userLat;
   double? _userLon;
@@ -65,6 +67,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void didUpdateWidget(ExploreScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentUser != oldWidget.currentUser) {
+      if (widget.currentUser == null) {
+        _userProfile = null;
+      }
       _loadAllData();
     }
   }
@@ -104,13 +109,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
       final results = await Future.wait([weatherFuture, profileFuture]);
       final w = results[0] as CurrentWeather?;
+      final p = results[1] as UserProfile?;
 
       if (mounted) {
         setState(() {
           if (w != null) _currentWeather = w;
+          _userProfile = widget.currentUser == null ? null : p;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted && widget.currentUser == null) {
+        setState(() => _userProfile = null);
+      }
+    }
 
     CuratedHubResponse? hub;
     try {
@@ -172,17 +183,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   // NHÓM 4: ĐIỀU HƯỚNG & HÀNH ĐỘNG (NAVIGATION & ACTIONS)
   // ============================================================================
-  void _openDetail(Restaurant res) {
+  void _openDetail(Restaurant res, {String? heroTag}) {
+    final detail = RestaurantDetailScreen(
+      api: widget.api,
+      restaurant: res,
+      currentUser: widget.currentUser,
+      heroTag: heroTag,
+      onRequireLogin: widget.onRequireLogin,
+      onNavigateToMap: widget.onNavigateToMap,
+    );
     Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        RestaurantDetailScreen(
-          api: widget.api,
-          restaurant: res,
-          currentUser: widget.currentUser,
-          onRequireLogin: widget.onRequireLogin,
-          onNavigateToMap: widget.onNavigateToMap,
-        ),
-      ),
+      heroTag != null ? AppPageRoutes.hero(detail) : AppPageRoutes.fadeSlide(detail),
     );
   }
 
@@ -327,6 +338,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               hub.top3QuickPicks.first,
                               isVi,
                               isFullWidth: true,
+                              index: 0,
                             ),
                           ),
                         )
@@ -340,7 +352,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             itemBuilder: (context, idx) {
                               return StaggeredFadeSlide(
                                 index: idx,
-                                child: _buildMagazineFeaturedCard(hub.top3QuickPicks[idx], isVi),
+                                child: _buildMagazineFeaturedCard(
+                                  hub.top3QuickPicks[idx],
+                                  isVi,
+                                  index: idx,
+                                ),
                               );
                             },
                           ),
@@ -369,14 +385,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         )
                       else if (hub != null && hub.nutritionPicks.isNotEmpty) ...[
                         hub.nutritionPicks.length == 1
-                            ? _buildFullWidthCuratedCard(hub.nutritionPicks.first)
+                            ? StaggeredFadeSlide(
+                                index: 0,
+                                child: _buildFullWidthCuratedCard(
+                                  hub.nutritionPicks.first,
+                                  scope: HeroScopes.exploreBento,
+                                  index: 0,
+                                ),
+                              )
                             : SizedBox(
                                 height: 206,
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
                                   itemCount: hub.nutritionPicks.length,
                                   separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(hub.nutritionPicks[idx]),
+                                  itemBuilder: (context, idx) => StaggeredFadeSlide(
+                                    index: idx,
+                                    child: _buildHorizontalCuratedCard(
+                                      hub.nutritionPicks[idx],
+                                      scope: HeroScopes.exploreBento,
+                                      index: idx,
+                                    ),
+                                  ),
                                 ),
                               ),
                       ],
@@ -399,9 +429,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         const SizedBox(height: 12),
                         hub.criticPicks.length == 1
-                            ? _buildFullWidthCuratedCard(
-                                hub.criticPicks.first,
-                                badgeOverride: tr('badge_high_score'),
+                            ? StaggeredFadeSlide(
+                                index: 0,
+                                child: _buildFullWidthCuratedCard(
+                                  hub.criticPicks.first,
+                                  badgeOverride: tr('badge_high_score'),
+                                  scope: HeroScopes.exploreQuick,
+                                  index: 0,
+                                ),
                               )
                             : SizedBox(
                                 height: 206,
@@ -409,9 +444,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   scrollDirection: Axis.horizontal,
                                   itemCount: hub.criticPicks.length,
                                   separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
-                                    hub.criticPicks[idx],
-                                    badgeOverride: tr('badge_high_score'),
+                                  itemBuilder: (context, idx) => StaggeredFadeSlide(
+                                    index: idx,
+                                    child: _buildHorizontalCuratedCard(
+                                      hub.criticPicks[idx],
+                                      badgeOverride: tr('badge_high_score'),
+                                      scope: HeroScopes.exploreQuick,
+                                      index: idx,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -421,7 +461,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
 
               // 5. BỮA ĂN TIẾT KIỆM
-              if (hub != null && hub.budgetPicks.isNotEmpty)
+              if (widget.currentUser == null || (hub != null && hub.budgetPicks.isNotEmpty))
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -430,26 +470,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       children: [
                         EditorialSectionHeader(
                           title: tr('budget_section_title'),
-                          subtitle: tr('budget_section_sub'),
+                          subtitle: widget.currentUser == null
+                              ? null
+                              : _resolveBudgetSectionSubtitle(_userProfile?.budgetRange),
                         ),
                         const SizedBox(height: 12),
-                        hub.budgetPicks.length == 1
-                            ? _buildFullWidthCuratedCard(
-                                hub.budgetPicks.first,
-                                isBudget: true,
-                              )
-                            : SizedBox(
-                                height: 206,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: hub.budgetPicks.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                  itemBuilder: (context, idx) => _buildHorizontalCuratedCard(
-                                    hub.budgetPicks[idx],
-                                    isBudget: true,
-                                  ),
+                        if (widget.currentUser == null)
+                          _buildGuestLockedBanner(
+                            title: tr('budget_locked_title'),
+                            desc: tr('budget_locked_desc'),
+                            buttonLabel: tr('budget_locked_btn'),
+                            onTap: widget.onRequireLogin,
+                          )
+                        else if (hub!.budgetPicks.length == 1)
+                          StaggeredFadeSlide(
+                            index: 0,
+                            child: _buildFullWidthCuratedCard(
+                              hub.budgetPicks.first,
+                              isBudget: true,
+                              scope: HeroScopes.exploreBudget,
+                              index: 0,
+                            ),
+                          )
+                        else
+                          SizedBox(
+                            height: 206,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: hub.budgetPicks.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 14),
+                              itemBuilder: (context, idx) => StaggeredFadeSlide(
+                                index: idx,
+                                child: _buildHorizontalCuratedCard(
+                                  hub.budgetPicks[idx],
+                                  isBudget: true,
+                                  scope: HeroScopes.exploreBudget,
+                                  index: idx,
                                 ),
                               ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -612,17 +672,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildMagazineFeaturedCard(Restaurant r, bool isVi, {bool isFullWidth = false}) {
+  Widget _buildMagazineFeaturedCard(
+    Restaurant r,
+    bool isVi, {
+    bool isFullWidth = false,
+    int index = 0,
+  }) {
     final dish = r.recommendation?.featuredDish;
     final ratingVal = DisplayFormat.rating(r.rating);
     final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
     final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final imageUrl = dish?.imageUrl ?? r.imageUrl;
+    final heroTag = HeroTags.restaurantImage(
+      r.id,
+      scope: HeroScopes.exploreFeatured,
+      index: index,
+    );
 
     return PressableScale(
-      scale: 0.975,
       child: GestureDetector(
-        onTap: () => _openDetail(r),
+        onTap: () => _openDetail(r, heroTag: heroTag),
         child: Container(
           width: isFullWidth ? double.infinity : 222,
           decoration: BoxDecoration(
@@ -634,9 +703,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                EditorialImage(
-                  imageUrl: imageUrl,
-                  semanticLabel: r.displayName,
+                Hero(
+                  tag: heroTag,
+                  transitionOnUserGestures: true,
+                  child: EditorialImage(
+                    imageUrl: imageUrl,
+                    semanticLabel: r.displayName,
+                  ),
                 ),
                 // Lớp chuyển sắc tối sâu ở đáy giúp che watermark ảnh món và làm nổi bật chữ trắng
                 DecoratedBox(
@@ -756,28 +829,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
 
 
-  Widget _buildHorizontalCuratedCard(Restaurant r, {String? badgeOverride, bool isBudget = false}) {
+  Widget _buildHorizontalCuratedCard(
+    Restaurant r, {
+    String? badgeOverride,
+    bool isBudget = false,
+    String scope = HeroScopes.exploreQuick,
+    int index = 0,
+  }) {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
 
     return PressableScale(
-      scale: 0.97,
       child: SizedBox(
         width: 172,
         child: EditorialSurface(
           borderRadius: 16,
-          onTap: () => _openDetail(r),
+          onTap: () => _openDetail(r, heroTag: heroTag),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Stack(
                 children: [
-                  EditorialImage(
-                    width: 172,
-                    height: 108,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                    imageUrl: dish?.imageUrl ?? r.imageUrl,
-                    semanticLabel: dish?.displayName ?? r.displayName,
+                  Hero(
+                    tag: heroTag,
+                    transitionOnUserGestures: true,
+                    child: EditorialImage(
+                      width: 172,
+                      height: 108,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                      imageUrl: dish?.imageUrl ?? r.imageUrl,
+                      semanticLabel: dish?.displayName ?? r.displayName,
+                    ),
                   ),
                   if (badgeOverride != null)
                     Positioned(
@@ -880,16 +963,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
     Restaurant r, {
     String? badgeOverride,
     bool isBudget = false,
+    String scope = HeroScopes.exploreQuick,
+    int index = 0,
   }) {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final ratingVal = DisplayFormat.rating(r.rating);
+    final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
 
     return PressableScale(
-      scale: 0.98,
       child: EditorialSurface(
         borderRadius: 16,
-        onTap: () => _openDetail(r),
+        onTap: () => _openDetail(r, heroTag: heroTag),
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
@@ -897,11 +982,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
               borderRadius: BorderRadius.circular(12),
               child: Stack(
                 children: [
-                  EditorialImage(
-                    width: 104,
-                    height: 104,
-                    imageUrl: dish?.imageUrl ?? r.imageUrl,
-                    semanticLabel: dish?.displayName ?? r.displayName,
+                  Hero(
+                    tag: heroTag,
+                    transitionOnUserGestures: true,
+                    child: EditorialImage(
+                      width: 104,
+                      height: 104,
+                      imageUrl: dish?.imageUrl ?? r.imageUrl,
+                      semanticLabel: dish?.displayName ?? r.displayName,
+                    ),
                   ),
                   if (badgeOverride != null)
                     Positioned(
@@ -1014,10 +1103,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  String _resolveBudgetSectionSubtitle(String? budgetRange) {
+    final normalized = (budgetRange ?? '').trim().toLowerCase();
+    switch (normalized) {
+      case 'budget':
+        return tr('budget_section_sub_budget');
+      case 'moderate':
+        return tr('budget_section_sub_moderate');
+      case 'premium':
+        return tr('budget_section_sub_premium');
+      default:
+        return tr('budget_section_sub');
+    }
+  }
+
   Widget _buildGuestLockedBanner({
     required String title,
     required String desc,
     required VoidCallback onTap,
+    String? buttonLabel,
   }) {
     return PressableScale(
       scale: 0.985,
@@ -1097,7 +1201,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    tr('btn_login'),
+                    buttonLabel ?? tr('btn_login'),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -1154,14 +1258,43 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
   bool _isRevealed = false;
   LuckyPickResponse? _pickResponse;
 
+  bool _startedInitialSpin = false;
+  bool _allowLoop = false;
+
   @override
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..repeat();
-    _spinAndPick();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _allowLoop = AppAnimationConfig.shouldLoop(context);
+    if (!_startedInitialSpin) {
+      _startedInitialSpin = true;
+      _syncSpinAnimation();
+      _spinAndPick(skipResetState: true);
+    } else {
+      _syncSpinAnimation();
+    }
+  }
+
+  void _syncSpinAnimation() {
+    if (_isRevealed || AppAnimationConfig.shouldDisableAnimations(context)) {
+      _animCtrl.stop();
+      return;
+    }
+    if (_allowLoop) {
+      if (!_animCtrl.isAnimating) {
+        _animCtrl.repeat();
+      }
+    } else if (_animCtrl.status != AnimationStatus.completed) {
+      _animCtrl.forward(from: 0.0);
+    }
   }
 
   @override
@@ -1170,8 +1303,11 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
     super.dispose();
   }
 
-  Future<void> _spinAndPick() async {
-    setState(() => _isRevealed = false);
+  Future<void> _spinAndPick({bool skipResetState = false}) async {
+    if (!skipResetState && mounted) {
+      setState(() => _isRevealed = false);
+      _syncSpinAnimation();
+    }
     final stopwatch = Stopwatch()..start();
 
     LuckyPickResponse? res;
@@ -1186,12 +1322,14 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
       );
     } catch (_) {}
 
+    final minSpinMs = _allowLoop ? 1200 : 0;
     final elapsed = stopwatch.elapsedMilliseconds;
-    if (elapsed < 1400) {
-      await Future.delayed(Duration(milliseconds: 1400 - elapsed));
+    if (elapsed < minSpinMs) {
+      await Future.delayed(Duration(milliseconds: minSpinMs - elapsed));
     }
 
     if (mounted) {
+      _animCtrl.stop();
       HapticFeedback.heavyImpact();
       setState(() {
         _pickResponse = res;
@@ -1264,13 +1402,36 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
               ),
               const SizedBox(height: 16),
 
-              // Nội dung: Đang quay vs Đã bốc trúng
-              if (!_isRevealed)
-                _buildSpinningState()
-              else if (_pickResponse?.restaurant != null)
-                _buildRevealedRestaurantCard(_pickResponse!.restaurant!)
-              else
-                _buildEmptyState(),
+              // Nội dung: Đang quay vs Đã bốc trúng (AnimatedSwitcher reveal mượt)
+              AnimatedSwitcher(
+                duration: AppAnimationConfig.scaled(
+                  context,
+                  const Duration(milliseconds: 360),
+                ),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  final scale = Tween<double>(begin: 0.86, end: 1.0).animate(animation);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: scale, child: child),
+                  );
+                },
+                child: !_isRevealed
+                    ? KeyedSubtree(
+                        key: const ValueKey('gacha-wheel'),
+                        child: _buildSpinningState(),
+                      )
+                    : _pickResponse?.restaurant != null
+                        ? KeyedSubtree(
+                            key: ValueKey('gacha-result-${_pickResponse!.restaurant!.id}'),
+                            child: _buildRevealedRestaurantCard(_pickResponse!.restaurant!),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey('gacha-empty'),
+                            child: _buildEmptyState(),
+                          ),
+              ),
             ],
           ),
         ),

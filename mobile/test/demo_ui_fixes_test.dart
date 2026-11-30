@@ -223,7 +223,69 @@ void main() {
     expect(find.text('Hợp mùa Thu'), findsNothing);
     expect(find.text('Hợp gu'), findsNothing);
     expect(find.text('Hợp Bữa tối'), findsNothing);
-    expect(find.text('Bán chạy'), findsOneWidget);
+    expect(find.text('Bán chạy'), findsNothing);
+    expect(find.text('Best Seller'), findsNothing);
+    expect(find.text('Nổi bật'), findsNothing);
+    expect(find.text('Featured'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeScreen không hiển thị chữ Nổi bật trên ảnh quán tài trợ khi món không phải bestSeller', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final r = Restaurant(
+      id: 102,
+      name: 'Quán Sponsor Test',
+      address: 'Gia Lâm, Hà Nội',
+      latitude: 21.0062,
+      longitude: 105.9323,
+      rating: 4.8,
+      reviewsCount: 12,
+      distanceKm: 0.4,
+      isSponsor: true,
+      recommendation: RestaurantRecommendation(
+        score: 90.0,
+        featuredDish: FeaturedDish(
+          id: 502,
+          name: 'Bún bò Huế',
+          price: 45000,
+          bestSeller: false,
+        ),
+        badges: const [],
+      ),
+    );
+    final api = _DemoUiMockApi(
+      restaurants: [r],
+      routeData: RestaurantRouteData(
+        restaurantId: r.id,
+        restaurantName: r.name,
+        distanceMeters: 400,
+        durationSeconds: 180,
+        rawCoordinates: const [],
+        isFallback: false,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: api,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quán Sponsor Test'), findsOneWidget);
+    expect(find.text('Nổi bật'), findsNothing);
+    expect(find.text('Featured'), findsNothing);
+    expect(find.text('Bán chạy'), findsNothing);
+    expect(find.text('Best Seller'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

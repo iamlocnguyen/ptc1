@@ -14,6 +14,7 @@ import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/report_restaurant_dialog.dart';
+import '../widgets/restaurant_image.dart';
 import '../widgets/restaurant_reviews_section.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
@@ -22,6 +23,7 @@ class RestaurantDetailScreen extends StatefulWidget {
   final ApiService api;
   final Restaurant? restaurant;
   final RoleLoginResponse? currentUser;
+  final String? heroTag;
   final VoidCallback? onRequireLogin;
   final void Function(double lat, double lon, [Restaurant? restaurant])? onNavigateToMap;
 
@@ -30,6 +32,7 @@ class RestaurantDetailScreen extends StatefulWidget {
     required this.api,
     this.restaurant,
     this.currentUser,
+    this.heroTag,
     this.onRequireLogin,
     this.onNavigateToMap,
   });
@@ -301,47 +304,49 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           Expanded(
             child: CustomScrollView(
               slivers: [
-                // 1. HERO IMAGE (Ảnh món quán + nút Back + Nút Tim/Share + Badge ảnh quán)
-                SliverToBoxAdapter(
-                  child: Stack(
-                    children: [
-                      Container(
-                        height: 230,
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF1E293B),
-                        ),
-                        child: Image.network(
-                          res.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800',
-                          cacheHeight: (230 * MediaQuery.devicePixelRatioOf(context)).round(),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            'assets/images/featured_food.jpg',
-                            fit: BoxFit.cover,
+                // 1. HERO PARALLAX SLIVER APP BAR (Ảnh cửa hàng + Back & Báo cáo luôn ghim trên toolbar)
+                SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 248,
+                  automaticallyImplyLeading: false,
+                  backgroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  leadingWidth: 58,
+                  leading: Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
+                    child: Center(
+                      child: GestureDetector(
+                        key: const ValueKey('detail_back_btn'),
+                        onTap: () => Navigator.of(context).maybePop(),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                            color: Color(0xFF1E293B),
                           ),
                         ),
                       ),
-                      // Nút Back tròn
-                      Positioned(
-                        top: math.max(MediaQuery.of(context).padding.top + 8, 36.0),
-                        left: 16,
-                        child: GestureDetector(
-                          onTap: () => Navigator.of(context).maybePop(),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Color(0xFF1E293B)),
-                          ),
-                        ),
-                      ),
-                      // Nút Báo cáo đóng cửa / sai phạm
-                      Positioned(
-                        top: math.max(MediaQuery.of(context).padding.top + 8, 36.0),
-                        right: 16,
+                    ),
+                  ),
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
+                      child: Center(
                         child: Tooltip(
                           message: tr('report_place_tooltip'),
                           child: GestureDetector(
@@ -356,34 +361,52 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               width: 38,
                               height: 38,
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
+                                color: Colors.white.withValues(alpha: 0.92),
                                 shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.12),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: const Icon(Icons.flag_outlined, size: 19, color: kBadgeRed),
                             ),
                           ),
                         ),
                       ),
-                      // Badge ảnh quán thực tế
-                      Positioned(
-                        bottom: 12,
-                        right: 16,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.camera_alt_outlined, size: 13, color: Colors.white),
-                              const SizedBox(width: 4),
-                              Text(tr('photos'), style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
-                            ],
+                    ),
+                  ],
+                  flexibleSpace: FlexibleSpaceBar(
+                    collapseMode: CollapseMode.parallax,
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RestaurantImage(
+                          restaurant: res,
+                          width: double.infinity,
+                          height: 248,
+                          showSourceBadge: true,
+                          heroTag: widget.heroTag,
+                        ),
+                        // Scrim đỉnh nhẹ giúp nút Back/Report nổi rõ trên mọi nền ảnh
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.center,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.28),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -1078,75 +1101,91 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                     ],
                     if (macro != null && shares != null) ...[
                       const SizedBox(height: 12),
-                      Container(
-                        key: const ValueKey('detail_dish_macro_donut_card'),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 62,
-                              height: 62,
-                              child: PieChart(
-                                PieChartData(
-                                  sectionsSpace: 2,
-                                  centerSpaceRadius: 16,
-                                  sections: [
-                                    if (shares[1] > 0.01)
-                                      PieChartSectionData(
-                                        value: shares[1],
-                                        color: kMacroProtein,
-                                        radius: 11.5,
-                                        showTitle: false,
+                      StaggeredFadeSlide(
+                        index: 0,
+                        child: Container(
+                          key: const ValueKey('detail_dish_macro_donut_card'),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 62,
+                                height: 62,
+                                child: PieChart(
+                                  duration: AppAnimationConfig.scaled(
+                                    context,
+                                    const Duration(milliseconds: 350),
+                                  ),
+                                  PieChartData(
+                                    sectionsSpace: 2,
+                                    centerSpaceRadius: 16,
+                                    sections: [
+                                      if (shares[1] > 0.01)
+                                        PieChartSectionData(
+                                          value: shares[1],
+                                          color: kMacroProtein,
+                                          radius: 11.5,
+                                          showTitle: false,
+                                        ),
+                                      if (shares[0] > 0.01)
+                                        PieChartSectionData(
+                                          value: shares[0],
+                                          color: kMacroCarbs,
+                                          radius: 11.5,
+                                          showTitle: false,
+                                        ),
+                                      if (shares[2] > 0.01)
+                                        PieChartSectionData(
+                                          value: shares[2],
+                                          color: kMacroFat,
+                                          radius: 11.5,
+                                          showTitle: false,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    StaggeredFadeSlide(
+                                      index: 0,
+                                      child: _buildSheetMacroRow(
+                                        isVi ? 'Đạm' : 'Protein',
+                                        '${macro.proteinG}g (${macro.proteinPct}%)',
+                                        kMacroProtein,
                                       ),
-                                    if (shares[0] > 0.01)
-                                      PieChartSectionData(
-                                        value: shares[0],
-                                        color: kMacroCarbs,
-                                        radius: 11.5,
-                                        showTitle: false,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    StaggeredFadeSlide(
+                                      index: 1,
+                                      child: _buildSheetMacroRow(
+                                        isVi ? 'Tinh bột' : 'Carbs',
+                                        '${macro.carbsG}g (${macro.carbsPct}%)',
+                                        kMacroCarbs,
                                       ),
-                                    if (shares[2] > 0.01)
-                                      PieChartSectionData(
-                                        value: shares[2],
-                                        color: kMacroFat,
-                                        radius: 11.5,
-                                        showTitle: false,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    StaggeredFadeSlide(
+                                      index: 2,
+                                      child: _buildSheetMacroRow(
+                                        isVi ? 'Béo' : 'Fat',
+                                        '${macro.fatG}g (${macro.fatPct}%)',
+                                        kMacroFat,
                                       ),
+                                    ),
                                   ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSheetMacroRow(
-                                    isVi ? 'Đạm' : 'Protein',
-                                    '${macro.proteinG}g (${macro.proteinPct}%)',
-                                    kMacroProtein,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  _buildSheetMacroRow(
-                                    isVi ? 'Tinh bột' : 'Carbs',
-                                    '${macro.carbsG}g (${macro.carbsPct}%)',
-                                    kMacroCarbs,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  _buildSheetMacroRow(
-                                    isVi ? 'Béo' : 'Fat',
-                                    '${macro.fatG}g (${macro.fatPct}%)',
-                                    kMacroFat,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],

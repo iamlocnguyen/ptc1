@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/hero_tags.dart';
 import '../widgets/search_history_block.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -334,11 +335,12 @@ class _SearchScreenState extends State<SearchScreen> {
     required double height,
     BorderRadius? borderRadius,
     required Restaurant restaurant,
+    String? heroTag,
   }) {
     final clipRadius = borderRadius ?? BorderRadius.circular(12);
     final url = _resolveRestaurantImageUrl(restaurant);
 
-    return ClipRRect(
+    final image = ClipRRect(
       borderRadius: clipRadius,
       child: Image.network(
         url,
@@ -360,6 +362,13 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ),
+    );
+
+    if (heroTag == null) return image;
+    return Hero(
+      tag: heroTag,
+      transitionOnUserGestures: true,
+      child: image,
     );
   }
 
@@ -400,18 +409,18 @@ class _SearchScreenState extends State<SearchScreen> {
     _focusNode.requestFocus();
   }
 
-  void _openRestaurantDetail(Restaurant restaurant) {
+  void _openRestaurantDetail(Restaurant restaurant, {String? heroTag}) {
     SearchHistoryManager.add(restaurant.name);
+    final detail = RestaurantDetailScreen(
+      api: widget.api,
+      restaurant: restaurant,
+      currentUser: widget.currentUser,
+      heroTag: heroTag,
+      onRequireLogin: widget.onRequireLogin,
+      onNavigateToMap: widget.onNavigateToMap,
+    );
     Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        RestaurantDetailScreen(
-          api: widget.api,
-          restaurant: restaurant,
-          currentUser: widget.currentUser,
-          onRequireLogin: widget.onRequireLogin,
-          onNavigateToMap: widget.onNavigateToMap,
-        ),
-      ),
+      heroTag != null ? AppPageRoutes.hero(detail) : AppPageRoutes.fadeSlide(detail),
     );
   }
 
@@ -834,7 +843,7 @@ class _SearchScreenState extends State<SearchScreen> {
               final restaurant = _filteredRestaurants[index];
               return StaggeredFadeSlide(
                 index: index,
-                child: _buildRestaurantResultCard(restaurant),
+                child: _buildRestaurantResultCard(restaurant, index: index),
               );
             },
           ),
@@ -843,17 +852,22 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildRestaurantResultCard(Restaurant restaurant) {
+  Widget _buildRestaurantResultCard(Restaurant restaurant, {int index = 0}) {
     final open = isOpenNow(restaurant.openTime, restaurant.closeTime);
     final rating = DisplayFormat.rating(restaurant.rating);
     final distanceText = DisplayFormat.distanceDisplay(
       restaurant.distanceKm,
       distanceMeters: restaurant.distanceMeters,
     );
+    final heroTag = HeroTags.restaurantImage(
+      restaurant.id,
+      scope: HeroScopes.searchResult,
+      index: index,
+    );
 
     return PressableScale(
       child: InkWell(
-        onTap: () => _openRestaurantDetail(restaurant),
+        onTap: () => _openRestaurantDetail(restaurant, heroTag: heroTag),
         borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -877,6 +891,7 @@ class _SearchScreenState extends State<SearchScreen> {
               height: 82,
               borderRadius: BorderRadius.circular(12),
               restaurant: restaurant,
+              heroTag: heroTag,
             ),
             const SizedBox(width: 12),
             Expanded(

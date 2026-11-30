@@ -7,13 +7,20 @@ import 'package:flutter/material.dart';
 class AppAnimationConfig {
   AppAnimationConfig._();
 
-  static const Duration entranceDuration = Duration(milliseconds: 320);
-  static const Duration staggerDelay = Duration(milliseconds: 45);
-  static const Duration pressDuration = Duration(milliseconds: 110);
+  /// Cho phép hiệu ứng lặp vô hạn (như shimmer) ở app thật; tự tắt trong widget test.
+  static bool allowInfinite = true;
+
+  static const Duration entranceDuration = Duration(milliseconds: 380);
+  static const Duration staggerDelay = Duration(milliseconds: 55);
+  static const Duration pressDuration = Duration(milliseconds: 120);
+  static const Duration releaseDuration = Duration(milliseconds: 160);
   static const Duration favoriteDuration = Duration(milliseconds: 360);
   static const Duration switchDuration = Duration(milliseconds: 240);
+  static const Duration tabSwitchDuration = Duration(milliseconds: 240);
+  static const Duration indicatorDuration = Duration(milliseconds: 260);
   static const Duration routeDuration = Duration(milliseconds: 260);
-  static const Duration shimmerDuration = Duration(milliseconds: 900);
+  static const Duration heroRouteDuration = Duration(milliseconds: 320);
+  static const Duration shimmerDuration = Duration(milliseconds: 1050);
 
   static const Curve entranceCurve = Curves.easeOutCubic;
   static const Curve switchInCurve = Curves.easeOutCubic;
@@ -21,16 +28,29 @@ class AppAnimationConfig {
   static const Curve favoriteCurve = Curves.elasticOut;
 
   static const int maxStaggerIndex = 6;
-  static const double defaultPressedScale = 0.97;
+  static const double defaultPressedScale = 0.955;
   static const double minAllowedScale = 0.85;
   static const double maxAllowedScale = 1.0;
-  static const double entranceSlideOffsetY = 0.06;
+  static const double entranceSlideOffsetY = 0.08;
+
+  static bool get isTestEnvironment =>
+      WidgetsBinding.instance.runtimeType.toString().contains('TestWidgetsFlutterBinding');
 
   /// Kiểm tra xem thiết bị hoặc môi trường có đang yêu cầu tắt hiệu ứng chuyển động không.
   static bool shouldDisableAnimations(BuildContext context, {bool enabled = true}) {
     if (!enabled) return true;
     return MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   }
+
+  /// Chỉ cho phép lặp vô hạn ở app thật khi không bật Reduce Motion.
+  static bool shouldLoop(BuildContext context, {bool enabled = true}) {
+    if (shouldDisableAnimations(context, enabled: enabled)) return false;
+    if (!allowInfinite || isTestEnvironment) return false;
+    return true;
+  }
+
+  static Duration scaled(BuildContext context, Duration duration, {bool enabled = true}) =>
+      shouldDisableAnimations(context, enabled: enabled) ? Duration.zero : duration;
 }
 
 /// 1. STAGGERED FADE + SLIDE ENTRANCE
@@ -148,8 +168,8 @@ class _PressableScaleState extends State<PressableScale> {
       onPointerCancel: (_) => _updatePressed(false),
       child: AnimatedScale(
         scale: targetScale,
-        duration: widget.duration,
-        curve: Curves.easeOutCubic,
+        duration: _isPressed ? widget.duration : AppAnimationConfig.releaseDuration,
+        curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
         child: widget.child,
       ),
     );
@@ -253,35 +273,93 @@ class AnimatedNavIcon extends StatelessWidget {
   }
 }
 
-/// 5. SHIMMER LOADING WRAPPER (PUMP-AND-SETTLE SAFE)
-/// Bọc widget skeleton với hiệu ứng quét sáng shimmer hữu hạn (1 chu kỳ)
-/// khi `isLoading == true`, giúp giao diện sống động khi tải dữ liệu mà không làm treo
-/// `tester.pumpAndSettle()` như vòng lặp vô hạn.
-class ShimmerLoadingWrapper extends StatelessWidget {
+/// 5. SHIMMER LOADING WRAPPER (LẶP Ở APP THẬT, HỮU HẠN TRONG TEST)
+/// Bọc widget skeleton với hiệu ứng quét sáng shimmer liên tục khi đang tải ngoài app thật,
+/// và tự động chạy hữu hạn 1 chu kỳ trong môi trường widget test để không làm treo `pumpAndSettle()`.
+class ShimmerLoadingWrapper extends StatefulWidget {
   final Widget child;
   final bool isLoading;
   final bool enabled;
+  final bool repeat;
 
   const ShimmerLoadingWrapper({
     super.key,
     required this.child,
     required this.isLoading,
     this.enabled = true,
+    this.repeat = true,
   });
 
   @override
+  State<ShimmerLoadingWrapper> createState() => _ShimmerLoadingWrapperState();
+}
+
+class _ShimmerLoadingWrapperState extends State<ShimmerLoadingWrapper>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppAnimationConfig.shimmerDuration,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant ShimmerLoadingWrapper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isLoading != widget.isLoading ||
+        oldWidget.enabled != widget.enabled ||
+        oldWidget.repeat != widget.repeat) {
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    final disabled = !widget.isLoading ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled);
+    if (disabled) {
+      _controller.stop();
+      return;
+    }
+
+    final shouldRepeat = widget.repeat &&
+        AppAnimationConfig.shouldLoop(context, enabled: widget.enabled);
+    if (shouldRepeat) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      if (_controller.status != AnimationStatus.completed) {
+        _controller.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!isLoading ||
-        AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled)) {
-      return child;
+    if (!widget.isLoading ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      return widget.child;
     }
 
     return RepaintBoundary(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: -1.0, end: 2.0),
-        duration: AppAnimationConfig.shimmerDuration,
-        curve: Curves.easeInOut,
-        builder: (context, shimmerPos, shimmerChild) {
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, shimmerChild) {
+          final shimmerPos = -1.0 + 3.0 * _controller.value;
           return ShaderMask(
             blendMode: BlendMode.srcATop,
             shaderCallback: (bounds) {
@@ -290,7 +368,7 @@ class ShimmerLoadingWrapper extends StatelessWidget {
                 end: Alignment(shimmerPos, 0.2),
                 colors: [
                   Colors.white.withValues(alpha: 0.0),
-                  Colors.white.withValues(alpha: 0.45),
+                  Colors.white.withValues(alpha: 0.52),
                   Colors.white.withValues(alpha: 0.0),
                 ],
                 stops: const [0.0, 0.5, 1.0],
@@ -299,7 +377,6 @@ class ShimmerLoadingWrapper extends StatelessWidget {
             child: shimmerChild,
           );
         },
-        child: child,
       ),
     );
   }
@@ -385,6 +462,34 @@ class AppPageRoutes {
             position: offsetTween.animate(curved),
             child: child,
           ),
+        );
+      },
+    );
+  }
+
+  /// Chuyển trang chuyên dùng khi có `Hero` bay ảnh (chỉ fade mượt để không giật quỹ đạo Hero).
+  static Route<T> hero<T>(
+    Widget page, {
+    RouteSettings? settings,
+    Duration duration = AppAnimationConfig.heroRouteDuration,
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings,
+      transitionDuration: duration,
+      reverseTransitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        if (AppAnimationConfig.shouldDisableAnimations(context)) {
+          return child;
+        }
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: child,
         );
       },
     );

@@ -1,6 +1,8 @@
 import '../l10n/app_language.dart';
 import '../utils/display_format.dart';
 
+enum RestaurantImageSource { store, dish, none }
+
 class Restaurant {
   final int id;
   final String name;
@@ -32,9 +34,22 @@ class Restaurant {
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
+  bool get hasStoreImage => isValidImageUrl(rawImageUrl);
+  String? get storeImageUrl => hasStoreImage ? rawImageUrl!.trim() : null;
+  String? get dishFallbackImageUrl {
+    final dishUrl = recommendation?.featuredDish.imageUrl;
+    return isValidImageUrl(dishUrl) ? dishUrl!.trim() : null;
+  }
+
+  RestaurantImageSource get imageSource {
+    if (hasStoreImage) return RestaurantImageSource.store;
+    if (dishFallbackImageUrl != null) return RestaurantImageSource.dish;
+    return RestaurantImageSource.none;
+  }
+
   String? get imageUrl {
-    if (rawImageUrl != null && rawImageUrl!.trim().isNotEmpty) {
-      return rawImageUrl!.trim();
+    if (storeImageUrl != null) {
+      return storeImageUrl;
     }
     return recommendation?.featuredDish.imageUrl;
   }
@@ -225,7 +240,7 @@ class Restaurant {
   };
 }
 
-bool isValidAvatarUrl(String? raw) {
+bool isValidImageUrl(String? raw) {
   if (raw == null) return false;
   final trimmed = raw.trim();
   if (trimmed.isEmpty || trimmed.length > 1000) return false;
@@ -238,6 +253,8 @@ bool isValidAvatarUrl(String? raw) {
   if (uri.userInfo.isNotEmpty) return false;
   return true;
 }
+
+bool isValidAvatarUrl(String? raw) => isValidImageUrl(raw);
 
 class RoleLoginResponse {
   final String role;

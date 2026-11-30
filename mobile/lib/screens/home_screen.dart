@@ -14,6 +14,7 @@ import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
+import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
@@ -276,17 +277,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openRestaurantDetail(Restaurant restaurant) {
+  void _openRestaurantDetail(Restaurant restaurant, {String? heroTag}) {
+    final detail = RestaurantDetailScreen(
+      api: widget.api,
+      restaurant: restaurant,
+      currentUser: widget.currentUser,
+      heroTag: heroTag,
+      onRequireLogin: widget.onRequireLogin,
+      onNavigateToMap: widget.onNavigateToMap,
+    );
     Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        RestaurantDetailScreen(
-          api: widget.api,
-          restaurant: restaurant,
-          currentUser: widget.currentUser,
-          onRequireLogin: widget.onRequireLogin,
-          onNavigateToMap: widget.onNavigateToMap,
-        ),
-      ),
+      heroTag != null ? AppPageRoutes.hero(detail) : AppPageRoutes.fadeSlide(detail),
     );
   }
 
@@ -768,14 +769,18 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
+  Widget _buildEditorialRestaurantCard(
+    Restaurant r,
+    bool isVi, {
+    int index = 0,
+  }) {
+    final heroTag = HeroTags.restaurantImage(
+      r.id,
+      scope: HeroScopes.homeNearby,
+      index: index,
+    );
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
-    final hasBestSeller = r.recommendation?.featuredDish.bestSeller == true;
-    final badgeLabel = hasBestSeller
-        ? (isVi ? 'Bán chạy' : 'Best Seller')
-        : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
-    final badgeBgColor = kAmberGold.withValues(alpha: 0.95);
     final open = isOpenNow(r.openTime, r.closeTime);
 
     String? priceRangeText;
@@ -798,11 +803,10 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return PressableScale(
-      scale: 0.985,
       child: EditorialSurface(
         borderRadius: 18,
         padding: const EdgeInsets.all(12),
-        onTap: () => _openRestaurantDetail(r),
+        onTap: () => _openRestaurantDetail(r, heroTag: heroTag),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -810,52 +814,17 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  children: [
-                    EditorialImage(
-                      imageUrl: r.imageUrl,
-                      width: 80,
-                      height: 80,
-                      borderRadius: BorderRadius.circular(14),
-                      semanticLabel: r.name,
-                    ),
-                    if (badgeLabel != null)
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 72),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: badgeBgColor,
-                              borderRadius: BorderRadius.circular(6),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                badgeLabel,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  height: 1.1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                Hero(
+                  tag: heroTag,
+                  transitionOnUserGestures: true,
+                  child: EditorialImage(
+                    imageUrl: r.imageUrl,
+                    width: 80,
+                    height: 80,
+                    borderRadius: BorderRadius.circular(14),
+                    fallbackIcon: Icons.storefront_outlined,
+                    semanticLabel: r.name,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1209,7 +1178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       for (int i = 0; i < curatedList.length; i++) ...[
                         StaggeredFadeSlide(
                           index: i + 2,
-                          child: _buildEditorialRestaurantCard(curatedList[i], isVi),
+                          child: _buildEditorialRestaurantCard(curatedList[i], isVi, index: i),
                         ),
                         if (i < curatedList.length - 1) const SizedBox(height: 14),
                       ],

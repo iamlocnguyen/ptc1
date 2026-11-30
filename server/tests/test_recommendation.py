@@ -596,6 +596,204 @@ def test_curated_hub_moderate_budget_prioritizes_dishes_within_80k_s2_s6(client)
             db2.close()
 
 
+def test_resolve_budget_band_and_price_boundaries_s1_s2_s6():
+    """Kiểm tra resolve_budget_band và biên giá 40k/80k/300k cho cụm Bữa Ăn Tiết Kiệm (S1/S2/S6)."""
+    import math
+    from server.app.services.recommendation_service import RecommendationService
+
+    # Happy path
+    assert RecommendationService.resolve_budget_band("budget") == ("budget", (0.0, 40000.0))
+    assert RecommendationService.resolve_budget_band("moderate") == ("moderate", (40000.0, 80000.0))
+    assert RecommendationService.resolve_budget_band("premium") == ("premium", (80000.01, 300000.0))
+
+    # S2: chuẩn hóa hoa-thường, khoảng trắng, None, chuỗi rỗng, mã lạ
+    assert RecommendationService.resolve_budget_band("  MODERATE  ") == ("moderate", (40000.0, 80000.0))
+    assert RecommendationService.resolve_budget_band(None) == ("default", (0.0, 50000.0))
+    assert RecommendationService.resolve_budget_band("") == ("default", (0.0, 50000.0))
+    assert RecommendationService.resolve_budget_band("   ") == ("default", (0.0, 50000.0))
+    assert RecommendationService.resolve_budget_band("vip") == ("default", (0.0, 50000.0))
+
+    # S1: sai kiểu phải ném TypeError
+    for bad in (True, False, 40000, ["budget"]):
+        with pytest.raises(TypeError, match="budget_range must be str or None"):
+            RecommendationService.resolve_budget_band(bad)  # type: ignore[arg-type]
+
+    # S2: Kiểm tra biên giá từng dải
+    assert RecommendationService._price_in_budget_band(40000.0, "budget") is True
+    assert RecommendationService._price_in_budget_band(40001.0, "budget") is False
+    assert RecommendationService._price_in_budget_band(40000.0, "moderate") is True
+    assert RecommendationService._price_in_budget_band(80000.0, "moderate") is True
+    assert RecommendationService._price_in_budget_band(80001.0, "moderate") is False
+    assert RecommendationService._price_in_budget_band(80000.0, "premium") is False
+    assert RecommendationService._price_in_budget_band(80001.0, "premium") is True
+    assert RecommendationService._price_in_budget_band(300000.0, "premium") is True
+    assert RecommendationService._price_in_budget_band(300001.0, "premium") is False
+
+    # S1/S2: Giá không hợp lệ (<= 0, NaN, Inf, bool, None)
+    for bad_price in (None, 0.0, -15000.0, float("nan"), float("inf"), True):
+        assert RecommendationService._is_valid_positive_price(bad_price) is False
+    assert RecommendationService._is_valid_positive_price(35000.0) is True
+    assert math.isfinite(35000.0)
+
+
+def test_select_budget_picks_personal_match_fallback_and_immutability_s1_s2_s6_s8():
+    """Kiểm tra _select_budget_picks ưu tiên gu user, thay món đồng bộ, fallback 3 tầng và không đột biến (S1/S2/S6/S8)."""
+    from types import SimpleNamespace
+    from server.app.services.recommendation_service import RecommendationService
+
+    def _rest(rid: int, name: str, dist: float, dishes_spec: list) -> dict:
+        r_info = {
+            "id": rid,
+            "name": name,
+            "address": "Gia Lâm",
+            "phone": None,
+            "latitude": 21.0,
+            "longitude": 105.9,
+            "open_time": None,
+            "close_time": None,
+            "is_sponsor": True,
+            "rating": 4.7,
+            "overall_rating": 4.7,
+            "admin_rating": 4.8,
+            "service_licenses": ["ATTP"],
+            "distance_km": dist,
+            "distance_display": f"{int(dist * 1000)}m",
+            "image_url": None,
+        }
+        evals = []
+        for idx, (did, dname, price, score, p_match, op_match) in enumerate(dishes_spec):
+            d_dict = {
+                "id": did,
+                "name": dname,
+                "price": price,
+                "calories": 450,
+                "image_url": None,
+                "category_id": 1 if p_match else 7,
+                "dietary_tags": [],
+                "best_seller": idx == 0,
+                "is_opinion_match": op_match,
+            }
+            evals.append({
+                "dish": d_dict,
+                "dish_score": score,
+                "rest_score": score,
+                "personal_match": p_match,
+            })
+        evals.sort(key=lambda e: (-int(e["personal_match"]), -e["rest_score"], float(e["dish"]["price"]), e["dish"]["id"]))
+        return {
+            "restaurant": r_info,
+            "score": evals[0]["rest_score"],
+            "featured_dish": evals[0]["dish"],
+            "badges": [],
+            "explanation": "init",
+            "category_id": evals[0]["dish"]["category_id"],
+            "scored_dishes": evals,
+        }
+
+    period_info = {"name": "Bữa trưa"}
+    pool = [
+        # Quán 1: nằm trong used_r (top3 chọn món 90k), nhưng có món hợp gu 38k trong dải budget -> Tier B phải bốc & đồng bộ score/explanation
+        _rest(1, "Quán Hợp Gu 1", 0.4, [(101, "Lẩu bò 90k", 90000.0, 92.0, True, True), (102, "Phở bò hợp gu 38k", 38000.0, 86.0, True, True)]),
+        # Quán 2: món rẻ 15k nhưng KHÔNG hợp gu (Tier A)
+        _rest(2, "Quán Rẻ Lệch Gu", 0.2, [(201, "Trà đá bánh mì 15k", 15000.0, 68.0, False, False)]),
+        # Quán 3: món tầm trung 55k (ngoài dải budget <= 40k, trong dải moderate)
+        _rest(3, "Quán Tầm Trung", 0.5, [(301, "Cơm tấm sườn 55k", 55000.0, 88.0, True, True)]),
+        # Quán 4: giá xấu 0 phải bị bỏ qua, có món hợp lệ 75k
+        _rest(4, "Quán Giá Lỗi & 75k", 0.6, [(401, "Món lỗi 0đ", 0.0, 99.0, True, True), (402, "Bún chả 75k", 75000.0, 82.0, True, True)]),
+        # Quán 5: món premium 150k
+        _rest(5, "Quán Cao Cấp", 0.8, [(501, "Set nướng 150k", 150000.0, 91.0, True, True)]),
+        # Quán 6: chưa xuất hiện ở cụm trên, món hợp gu 39k (đắt hơn 15k của Quán 2 nhưng hợp gu -> Tier A xếp trước Quán 2)
+        _rest(6, "Quán Hợp Gu Tier A", 0.7, [(601, "Bún bò hợp gu 39k", 39000.0, 84.0, True, True)]),
+    ]
+
+    # S8/S9: Pool rỗng trả [] không crash
+    assert RecommendationService._select_budget_picks(
+        [], SimpleNamespace(budget_range="budget"), set(), set(), period_info, "Hè"
+    ) == []
+
+    # 1. User chọn `budget` (<= 40k): Tier A ưu tiên Quán 6 (39k, hợp gu) TRƯỚC Quán 2 (15k, lệch gu), sau đó Tier B lấy Quán 1 (38k, khác món 90k)
+    picks_budget = RecommendationService._select_budget_picks(
+        pool,
+        SimpleNamespace(budget_range="budget"),
+        used_restaurant_ids={1},
+        used_dish_keys={"lẩu bò 90k"},
+        period_info=period_info,
+        season_name="Hè",
+        limit=5,
+    )
+    assert [p.id for p in picks_budget] == [6, 2, 1]
+    assert picks_budget[2].recommendation.featured_dish.name == "Phở bò hợp gu 38k"
+    assert picks_budget[2].recommendation.score == 86.0
+    assert "Hợp gu" in picks_budget[2].recommendation.badges
+    assert "Phở bò hợp gu 38k" in (picks_budget[2].recommendation.explanation or "")
+    assert all(p.recommendation.featured_dish.price <= 40000.0 for p in picks_budget)
+    # Kiểm tra bất biến: pool[0]["featured_dish"] không bị đột biến
+    assert pool[0]["featured_dish"]["name"] == "Lẩu bò 90k"
+
+    # 2. User chọn `moderate` (40k..80k): ưu tiên 55k & 75k trước, thiếu thì fallback xuống < 40k (Quán 1 38k trước Quán 2 15k), tuyệt đối không lấy 150k
+    picks_mod = RecommendationService._select_budget_picks(
+        pool,
+        SimpleNamespace(budget_range="moderate"),
+        used_restaurant_ids=set(),
+        used_dish_keys=set(),
+        period_info=period_info,
+        season_name="Hè",
+        limit=5,
+    )
+    mod_prices = [p.recommendation.featured_dish.price for p in picks_mod]
+    assert all(0.0 < pr <= 80000.0 for pr in mod_prices)
+    assert mod_prices[:2] == [55000.0, 75000.0]
+
+    # 3. User chọn `premium` (> 80k..300k): ưu tiên món > 80k (90k, 150k) đứng đầu trước fallback <= 80k
+    picks_prem = RecommendationService._select_budget_picks(
+        pool,
+        SimpleNamespace(budget_range="  PREMIUM  "),
+        used_restaurant_ids=set(),
+        used_dish_keys=set(),
+        period_info=period_info,
+        season_name="Hè",
+        limit=5,
+    )
+    prem_prices = [p.recommendation.featured_dish.price for p in picks_prem]
+    assert all(0.0 < pr <= 300000.0 for pr in prem_prices)
+    assert min(prem_prices[:2]) > 80000.0
+
+
+def test_curated_hub_budget_picks_integration_with_user_preferences_s6(client):
+    """Kiểm tra tích hợp /curated-hub: user chọn `budget` chỉ nhận món <= 40k trong budget_picks và sạch dị ứng Sữa bò (S6)."""
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == "user@example.com").first()
+        assert user is not None
+        old_budget = user.budget_range
+        old_allergies = list(user.allergies or [])
+        user.budget_range = "budget"
+        user.allergies = ["Sữa bò"]
+        db.commit()
+        uid = user.id
+    finally:
+        db.close()
+
+    try:
+        res = client.get(f"/api/v1/recommendations/curated-hub?lat=21.006256&lon=105.932365&user_id={uid}&temp=22.0")
+        assert res.status_code == 200
+        budget_picks = res.json()["budget_picks"]
+        for item in budget_picks:
+            dish = item["recommendation"]["featured_dish"]
+            assert 0.0 < dish["price"] <= 40000.0, f"Món vượt ngưỡng 40k trong budget_picks: {dish}"
+            assert not re.search(r"\b(trà sữa|kem cheese|phô mai|sữa(?!\s*đậu))\b", dish["name"], re.IGNORECASE)
+    finally:
+        db2 = SessionLocal()
+        try:
+            u2 = db2.query(User).filter(User.id == uid).first()
+            if u2 is not None:
+                u2.budget_range = old_budget
+                u2.allergies = old_allergies
+                db2.commit()
+        finally:
+            db2.close()
+
+
 
 
 

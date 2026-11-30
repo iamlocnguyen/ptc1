@@ -321,6 +321,7 @@ class AppStrings {
     // CHI TIẾT QUÁN & THỰC ĐƠN (RestaurantDetailScreen & RestaurantMenuWidget)
     // ----------------------------------------------------
     'photos': {'vi': 'Ảnh quán', 'en': 'Photos'},
+    'dish_illustration_photo': {'vi': 'Ảnh minh họa món', 'en': 'Dish photo'},
     'no_menu_updated': {'vi': 'Quán chưa cập nhật thực đơn món ăn', 'en': 'Menu not updated yet'},
     'diner_reviews': {'vi': 'Đánh giá thực khách', 'en': 'Diner Reviews'},
     'review_prompt': {
@@ -534,6 +535,24 @@ class AppStrings {
       'vi': 'Món ngon giá bình dân dưới 50.000đ',
       'en': 'Tasty affordable dishes under 50,000 VND',
     },
+    'budget_section_sub_budget': {
+      'vi': 'Món ngon hợp gu dưới 40.000đ',
+      'en': 'Tasty picks matching your taste under 40,000 VND',
+    },
+    'budget_section_sub_moderate': {
+      'vi': 'Món ngon hợp gu từ 40.000đ - 80.000đ',
+      'en': 'Tasty picks matching your taste from 40,000 - 80,000 VND',
+    },
+    'budget_section_sub_premium': {
+      'vi': 'Món ngon hợp gu trên 80.000đ',
+      'en': 'Premium picks matching your taste over 80,000 VND',
+    },
+    'budget_locked_title': {'vi': 'Gợi ý theo mức chi', 'en': 'Personalized Budget Picks'},
+    'budget_locked_desc': {
+      'vi': 'Đăng nhập để chọn món hợp gu & đúng ngân sách',
+      'en': 'Sign in to match dishes to your budget & taste',
+    },
+    'budget_locked_btn': {'vi': 'Mở khóa ngay', 'en': 'Unlock'},
     'gacha_spinning_title': {'vi': 'Đang chọn quán...', 'en': 'Picking a place...'},
     'gacha_spinning_sub': {'vi': 'Tìm quán phù hợp nhất quanh bạn', 'en': 'Finding the best match near you'},
     'gacha_badge_for_you': {'vi': 'Gợi ý cho bạn', 'en': 'Picked for you'},

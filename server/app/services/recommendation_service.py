@@ -278,6 +278,12 @@ class RecommendationService:
         "moderate": 80000.0,
         "premium": 300000.0,
     }
+    BUDGET_BAND_MAP: Dict[str, Tuple[float, float]] = {
+        "budget": (0.0, 40000.0),
+        "moderate": (40000.0, 80000.0),
+        "premium": (80000.01, 300000.0),
+    }
+    DEFAULT_BUDGET_BAND: Tuple[float, float] = (0.0, 50000.0)
 
     @staticmethod
     def resolve_budget_ceiling(budget_range: Optional[str]) -> Optional[float]:
@@ -301,6 +307,26 @@ class RecommendationService:
         if not key:
             return None
         return RecommendationService.BUDGET_CEILING_MAP.get(key)
+
+    @staticmethod
+    def resolve_budget_band(budget_range: Optional[str]) -> Tuple[str, Tuple[float, float]]:
+        """Chuẩn hóa mã `budget_range` sang `(band_key, (min_price, max_price))` cho cụm Bữa Ăn Tiết Kiệm.
+
+        Mục đích:
+            Dùng chung một bảng biên giá cho luồng cá nhân hóa cụm `budget_picks`:
+            `budget` (`<= 40k`), `moderate` (`40k..80k`), `premium` (`> 80k..300k`),
+            và `default` (`<= 50k`) khi `None`, chuỗi rỗng hoặc mã lạ.
+        Lỗi:
+            TypeError: Khi `budget_range` không phải `str` hoặc `None`.
+        """
+        if budget_range is None:
+            return ("default", RecommendationService.DEFAULT_BUDGET_BAND)
+        if not isinstance(budget_range, str):
+            raise TypeError(f"budget_range must be str or None, got {type(budget_range).__name__}")
+        key = normalize_text(budget_range).casefold()
+        if not key or key not in RecommendationService.BUDGET_BAND_MAP:
+            return ("default", RecommendationService.DEFAULT_BUDGET_BAND)
+        return (key, RecommendationService.BUDGET_BAND_MAP[key])
 
     @staticmethod
     def match_dish_context_tags(dish: Dict[str, Any], active_context_tags: Sequence[str]) -> Set[str]:
@@ -442,7 +468,105 @@ class RecommendationService:
         return set(RecommendationService.SEASON_AFFINITY_MAP.get(normalized, set()))
 
     @staticmethod
-    def get_contextual_recommendations(
+    def _is_valid_positive_price(price: Any) -> bool:
+        """Kiểm tra giá món ăn hợp lệ dương hữu hạn (loại None, bool, NaN/Inf, <= 0)."""
+        return (
+            isinstance(price, (int, float))
+            and not isinstance(price, bool)
+            and math.isfinite(float(price))
+            and float(price) > 0.0
+        )
+
+    @staticmethod
+    def _price_in_budget_band(price: float, band_key: str) -> bool:
+        """Kiểm tra mức giá nằm trong dải ngân sách chuẩn của `band_key`."""
+        if band_key == "budget":
+            return 0.0 < price <= 40000.0
+        if band_key == "moderate":
+            return 40000.0 <= price <= 80000.0
+        if band_key == "premium":
+            return 80000.0 < price <= 300000.0
+        return 0.0 < price <= 50000.0
+
+    @staticmethod
+    def _build_dish_badges_and_explanation(
+        d: Dict[str, Any],
+        r_info: Dict[str, Any],
+        period_info: Dict[str, Any],
+        season_name: Optional[str],
+    ) -> Tuple[List[str], str]:
+        """Sinh huy hiệu và lời giải thích đồng bộ cho một món ăn bất kỳ của quán."""
+        badges: List[str] = []
+        if d.get("best_seller"):
+            badges.append("🔥 Bán chạy")
+        if d.get("context_badge"):
+            badges.append(d["context_badge"])
+        if d.get("is_exact_season") and season_name:
+            badges.append(f"Hợp mùa {season_name}")
+        if d.get("is_opinion_match"):
+            badges.append("Hợp gu")
+        if d.get("calories"):
+            badges.append(f"{d['calories']} kcal")
+        badges.append(f"Cách {r_info['distance_display']}")
+        if "ATTP" in r_info["service_licenses"]:
+            badges.append("Chuẩn ATTP")
+        overall_score = r_info.get("overall_rating")
+        if overall_score is not None and overall_score >= 4.5:
+            badges.append(f"⭐ Đánh giá cao ({overall_score})")
+
+        if d.get("best_seller"):
+            explanation = (
+                f"{d['name']} là món bán chạy của quán, phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
+                f"chỉ cách {r_info['distance_display']}."
+            )
+        else:
+            explanation = (
+                f"{d['name']} phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
+                f"chỉ cách {r_info['distance_display']}."
+            )
+        return badges, explanation
+
+    @staticmethod
+    def _to_recommended_restaurant(item: Dict[str, Any]) -> RecommendedRestaurant:
+        """Chuyển đổi dict ứng viên nội bộ thành bản sao `RecommendedRestaurant` mới."""
+        r = item["restaurant"]
+        d = item["featured_dish"]
+        return RecommendedRestaurant(
+            id=r["id"],
+            name=r["name"],
+            address=r["address"],
+            latitude=r["latitude"],
+            longitude=r["longitude"],
+            phone=r["phone"],
+            open_time=r["open_time"],
+            close_time=r["close_time"],
+            is_sponsor=r["is_sponsor"],
+            rating=r.get("rating"),
+            overall_rating=r.get("overall_rating"),
+            admin_rating=r.get("admin_rating"),
+            service_licenses=r["service_licenses"],
+            distance_km=r["distance_km"],
+            distance_display=r["distance_display"],
+            image_url=r.get("image_url"),
+            recommendation=RecommendationDetail(
+                score=item["score"],
+                featured_dish=FeaturedDishInfo(
+                    id=d["id"],
+                    name=d["name"],
+                    price=d["price"],
+                    calories=d["calories"],
+                    image_url=d["image_url"],
+                    category_id=d["category_id"],
+                    dietary_tags=d["dietary_tags"],
+                    best_seller=bool(d.get("best_seller", False)),
+                ),
+                badges=list(item["badges"]),
+                explanation=item["explanation"],
+            ),
+        )
+
+    @staticmethod
+    def _compute_contextual_bundle(
         db: Session,
         lat: float,
         lon: float,
@@ -454,7 +578,8 @@ class RecommendationService:
         condition: Optional[str] = None,
         weather_label: Optional[int] = None,
         seed: Optional[int] = None,
-    ) -> ContextualRecommendationResponse:
+    ) -> Dict[str, Any]:
+        """Chạy truy vấn không gian & chấm điểm CARS một lần, dùng chung cho `/contextual` và `/curated-hub`."""
         # Thời gian địa phương Việt Nam
         now_local = _current_vn_datetime()
         now_time = now_local.time()
@@ -901,6 +1026,12 @@ class RecommendationService:
         else:
             w_time, w_nutrition, w_distance, w_personal, w_weather = 0.30, 0.25, 0.30, 0.00, 0.15
 
+        norm_context_tags = {
+            normalize_text(t).lower()
+            for t in (active_context_tags or [])
+            if isinstance(t, str) and normalize_text(t)
+        }
+
         for r_id, r_data in restaurant_dishes_map.items():
             r_info = r_data["info"]
             dishes = r_data["dishes"]
@@ -918,6 +1049,7 @@ class RecommendationService:
             best_dish_score = -1.0
             best_badges: List[str] = []
             all_dish_scores: List[float] = []
+            dish_evals: List[Dict[str, Any]] = []
 
             for d in dishes:
                 # 1. S_time (Khớp bữa ăn)
@@ -947,19 +1079,23 @@ class RecommendationService:
 
                 # 4. S_personal (Sở thích cá nhân hóa)
                 s_personal_raw = 0.0
-                if d["id"] in favourite_dish_ids:
+                is_fav_dish = d["id"] in favourite_dish_ids
+                is_explicit_cat = d["category_id"] in explicit_category_ids
+                if is_fav_dish:
                     s_personal_raw += 40.0
-                if d["category_id"] in explicit_category_ids:
+                if is_explicit_cat:
                     s_personal_raw += 30.0
                 elif d["category_id"] in implicit_category_ids:
                     s_personal_raw += 20.0
 
                 # Khớp sở thích mềm
                 dish_tags_clean = [normalize_text(t).casefold() for t in d["dietary_tags"]]
+                matched_dietary_pref = False
                 for u_pref in user_dietary:
                     if u_pref not in ("vegan", "thuần chay", "vegetarian", "ăn chay", "chay"):
                         if u_pref in dish_tags_clean:
                             s_personal_raw += 15.0
+                            matched_dietary_pref = True
                             break
                 s_personal = min(100.0, s_personal_raw)
 
@@ -968,11 +1104,6 @@ class RecommendationService:
                 base_cat_score = 100.0 if cat_is_match else 40.0
 
                 if active_context_tags:
-                    norm_context_tags = {
-                        normalize_text(t).lower()
-                        for t in active_context_tags
-                        if isinstance(t, str) and normalize_text(t)
-                    }
                     matched_tags = RecommendationService.match_dish_context_tags(d, active_context_tags)
                     if matched_tags and norm_context_tags:
                         overlap_ratio = len(matched_tags) / min(3, len(norm_context_tags))
@@ -1029,29 +1160,21 @@ class RecommendationService:
                 )
                 all_dish_scores.append(final_dish_score)
 
+                personal_match = bool(
+                    is_fav_dish or d["is_opinion_match"] or is_explicit_cat or matched_dietary_pref
+                )
+                dish_evals.append({
+                    "dish": d,
+                    "dish_score": final_dish_score,
+                    "personal_match": personal_match,
+                })
+
                 if final_dish_score > best_dish_score:
                     best_dish_score = final_dish_score
                     best_dish = d
-
-                    # Sinh badges
-                    badges = []
-                    if d.get("best_seller"):
-                        badges.append("🔥 Bán chạy")
-                    if d.get("context_badge"):
-                        badges.append(d["context_badge"])
-                    if d.get("is_exact_season") and season_name:
-                        badges.append(f"Hợp mùa {season_name}")
-                    if d.get("is_opinion_match"):
-                        badges.append("Hợp gu")
-                    if d["calories"]:
-                        badges.append(f"{d['calories']} kcal")
-                    badges.append(f"Cách {r_info['distance_display']}")
-                    if "ATTP" in r_info["service_licenses"]:
-                        badges.append("Chuẩn ATTP")
-                    overall_score = r_info.get("overall_rating")
-                    if overall_score is not None and overall_score >= 4.5:
-                        badges.append(f"⭐ Đánh giá cao ({overall_score})")
-                    best_badges = badges
+                    best_badges, _ = RecommendationService._build_dish_badges_and_explanation(
+                        d, r_info, period_info, season_name
+                    )
 
             if not best_dish:
                 continue
@@ -1077,17 +1200,23 @@ class RecommendationService:
                     trust_boost -= 5.0
 
             final_restaurant_score = clamp(restaurant_core_score + trust_boost, 0.0, 100.0)
+            _, explanation = RecommendationService._build_dish_badges_and_explanation(
+                best_dish, r_info, period_info, season_name
+            )
 
-            if best_dish.get("best_seller"):
-                explanation = (
-                    f"{best_dish['name']} là món bán chạy của quán, phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
-                    f"chỉ cách {r_info['distance_display']}."
+            for ev in dish_evals:
+                ev["rest_score"] = round(
+                    clamp(0.75 * ev["dish_score"] + 0.25 * menu_depth_score + trust_boost, 0.0, 100.0),
+                    1,
                 )
-            else:
-                explanation = (
-                    f"{best_dish['name']} phù hợp khẩu vị và mục tiêu {period_info['name']} của bạn, "
-                    f"chỉ cách {r_info['distance_display']}."
+            dish_evals.sort(
+                key=lambda ev: (
+                    -int(ev["personal_match"]),
+                    -ev["rest_score"],
+                    float(ev["dish"]["price"]),
+                    ev["dish"]["id"],
                 )
+            )
 
             scored_restaurants.append({
                 "restaurant": r_info,
@@ -1096,6 +1225,7 @@ class RecommendationService:
                 "badges": best_badges,
                 "explanation": explanation,
                 "category_id": best_dish["category_id"],
+                "scored_dishes": dish_evals,
             })
 
         # 9. TẦNG 3: XẾP HẠNG, DIVERSITY (DANH MỤC + MÓN ĐẶC TRƯNG) & BỐC HERO
@@ -1155,47 +1285,17 @@ class RecommendationService:
                 remaining_restaurants.append(exploration_item)
 
         # 10. CHUYỂN ĐỔI SANG SCHEMA RESPONSE
-        def to_recommended_restaurant(item: Dict[str, Any]) -> RecommendedRestaurant:
-            r = item["restaurant"]
-            d = item["featured_dish"]
-            return RecommendedRestaurant(
-                id=r["id"],
-                name=r["name"],
-                address=r["address"],
-                latitude=r["latitude"],
-                longitude=r["longitude"],
-                phone=r["phone"],
-                open_time=r["open_time"],
-                close_time=r["close_time"],
-                is_sponsor=r["is_sponsor"],
-                rating=r.get("rating"),
-                overall_rating=r.get("overall_rating"),
-                admin_rating=r.get("admin_rating"),
-                service_licenses=r["service_licenses"],
-                distance_km=r["distance_km"],
-                distance_display=r["distance_display"],
-                image_url=r.get("image_url"),
-                recommendation=RecommendationDetail(
-                    score=item["score"],
-                    featured_dish=FeaturedDishInfo(
-                        id=d["id"],
-                        name=d["name"],
-                        price=d["price"],
-                        calories=d["calories"],
-                        image_url=d["image_url"],
-                        category_id=d["category_id"],
-                        dietary_tags=d["dietary_tags"],
-                        best_seller=bool(d.get("best_seller", False)),
-                    ),
-                    badges=item["badges"],
-                    explanation=item["explanation"],
-                ),
-            )
+        hero_model = (
+            RecommendationService._to_recommended_restaurant(hero_item)
+            if hero_item
+            else None
+        )
+        recommended_models = [
+            RecommendationService._to_recommended_restaurant(it)
+            for it in remaining_restaurants
+        ]
 
-        hero_model = to_recommended_restaurant(hero_item) if hero_item else None
-        recommended_models = [to_recommended_restaurant(it) for it in remaining_restaurants]
-
-        return ContextualRecommendationResponse(
+        contextual_response = ContextualRecommendationResponse(
             context=ContextInfo(
                 meal_period=period_info["name"],
                 meal_time_range=period_info["time_range"],
@@ -1212,6 +1312,42 @@ class RecommendationService:
             hero_restaurant=hero_model,
             recommended_restaurants=recommended_models,
         )
+        return {
+            "contextual_response": contextual_response,
+            "user": user,
+            "scored_restaurants": scored_restaurants,
+            "period_info": period_info,
+            "season_name": season_name,
+        }
+
+    @staticmethod
+    def get_contextual_recommendations(
+        db: Session,
+        lat: float,
+        lon: float,
+        user_id: Optional[int] = None,
+        temp: Optional[float] = None,
+        weather_code: Optional[str] = None,
+        humidity: Optional[float] = None,
+        precipitation: Optional[float] = None,
+        condition: Optional[str] = None,
+        weather_label: Optional[int] = None,
+        seed: Optional[int] = None,
+    ) -> ContextualRecommendationResponse:
+        bundle = RecommendationService._compute_contextual_bundle(
+            db=db,
+            lat=lat,
+            lon=lon,
+            user_id=user_id,
+            temp=temp,
+            weather_code=weather_code,
+            humidity=humidity,
+            precipitation=precipitation,
+            condition=condition,
+            weather_label=weather_label,
+            seed=seed,
+        )
+        return bundle["contextual_response"]
 
     @staticmethod
     def _normalize_dish_key(name: Optional[str]) -> str:
@@ -1319,6 +1455,157 @@ class RecommendationService:
         )
 
     @staticmethod
+    def _select_budget_picks(
+        scored_restaurants: List[Dict[str, Any]],
+        user: Optional[User],
+        used_restaurant_ids: Set[int],
+        used_dish_keys: Set[str],
+        period_info: Dict[str, Any],
+        season_name: Optional[str],
+        limit: int = 5,
+    ) -> List[RecommendedRestaurant]:
+        """Chọn tối đa `limit` quán cho cụm Bữa Ăn Tiết Kiệm theo `budget_range` & sở thích user.
+
+        Chiến lược:
+            - Dùng `resolve_budget_band` chuẩn hóa `budget_range` (`budget` <= 40k, `moderate` 40k..80k,
+              `premium` > 80k..300k, `default` <= 50k).
+            - Chỉ chọn từ `scored_dishes` đã qua lọc an toàn 3 lớp (dị ứng/chay/cay).
+            - Ưu tiên `personal_match` (opinion >= 100 / favorite_category / món yêu thích / dietary)
+              và điểm CARS `rest_score`, sau đó mới tới giá và khoảng cách.
+            - Fallback 3 tầng: A (đúng dải, tách quán & món) -> B (đúng dải, nới quán trùng cụm trên)
+              -> C (nới theo chiều rẻ hơn cho `moderate`/`premium`, tuyệt đối không vượt trần).
+        """
+        if limit <= 0 or not scored_restaurants:
+            return []
+
+        band_key, (band_lo, _) = RecommendationService.resolve_budget_band(
+            user.budget_range if user else None
+        )
+        chosen: List[RecommendedRestaurant] = []
+        chosen_r_ids: Set[int] = set()
+        seen_r: Set[int] = set(used_restaurant_ids)
+        seen_d: Set[str] = set(used_dish_keys)
+
+        def run_pass(
+            price_predicate: Any,
+            sort_key_fn: Any,
+            require_unique_r: bool,
+            require_unique_d: bool,
+        ) -> None:
+            if len(chosen) >= limit:
+                return
+            candidates: List[Tuple[Tuple[Any, ...], Dict[str, Any], Dict[str, Any]]] = []
+            for item in scored_restaurants:
+                r_info = item["restaurant"]
+                r_id = r_info["id"]
+                if r_id in chosen_r_ids:
+                    continue
+                if require_unique_r and r_id in seen_r:
+                    continue
+
+                eligible_dishes = []
+                for ev in item.get("scored_dishes", []):
+                    raw_price = ev["dish"].get("price")
+                    if not RecommendationService._is_valid_positive_price(raw_price):
+                        continue
+                    price_val = float(raw_price)
+                    if not price_predicate(price_val):
+                        continue
+                    dish_key = RecommendationService._normalize_dish_key(ev["dish"].get("name"))
+                    if require_unique_d and dish_key and dish_key in seen_d:
+                        continue
+                    eligible_dishes.append(ev)
+
+                if not eligible_dishes:
+                    continue
+
+                best_ev = min(eligible_dishes, key=lambda ev: sort_key_fn(ev, r_info))
+                candidates.append((sort_key_fn(best_ev, r_info), item, best_ev))
+
+            candidates.sort(key=lambda entry: entry[0])
+            for _, item, best_ev in candidates:
+                if len(chosen) >= limit:
+                    break
+                r_info = item["restaurant"]
+                r_id = r_info["id"]
+                dish_key = RecommendationService._normalize_dish_key(best_ev["dish"].get("name"))
+                if r_id in chosen_r_ids:
+                    continue
+                if require_unique_d and dish_key and dish_key in seen_d:
+                    continue
+
+                badges, explanation = RecommendationService._build_dish_badges_and_explanation(
+                    best_ev["dish"], r_info, period_info, season_name
+                )
+                chosen.append(
+                    RecommendationService._to_recommended_restaurant({
+                        "restaurant": r_info,
+                        "score": best_ev["rest_score"],
+                        "featured_dish": best_ev["dish"],
+                        "badges": badges,
+                        "explanation": explanation,
+                    })
+                )
+                chosen_r_ids.add(r_id)
+                seen_r.add(r_id)
+                if dish_key:
+                    seen_d.add(dish_key)
+
+        primary_pred = lambda p: RecommendationService._price_in_budget_band(p, band_key)
+        primary_sort = lambda ev, r_info: (
+            -int(ev["personal_match"]),
+            -ev["rest_score"],
+            float(ev["dish"]["price"]),
+            r_info["distance_km"],
+            r_info["id"],
+            ev["dish"]["id"],
+        )
+        downward_sort = lambda ev, r_info: (
+            -int(ev["personal_match"]),
+            -ev["rest_score"],
+            max(0.0, band_lo - float(ev["dish"]["price"])),
+            r_info["distance_km"],
+            r_info["id"],
+            ev["dish"]["id"],
+        )
+
+        # Tầng A: Đúng dải & tách quán/món với 3 cụm trên
+        run_pass(primary_pred, primary_sort, require_unique_r=True, require_unique_d=True)
+        # Tầng B: Đúng dải & cho phép quán đã xuất hiện ở cụm trên nhưng khác món
+        run_pass(primary_pred, primary_sort, require_unique_r=False, require_unique_d=True)
+
+        # Tầng C: Chỉ nới theo chiều rẻ hơn cho `moderate` và `premium` (tuyệt đối không vượt trần)
+        if len(chosen) < limit:
+            if band_key == "moderate":
+                cheaper_pred = lambda p: 0.0 < p < 40000.0
+                run_pass(cheaper_pred, downward_sort, require_unique_r=True, require_unique_d=True)
+                run_pass(cheaper_pred, downward_sort, require_unique_r=False, require_unique_d=True)
+            elif band_key == "premium":
+                cheaper_pred = lambda p: 0.0 < p <= 80000.0
+                run_pass(cheaper_pred, downward_sort, require_unique_r=True, require_unique_d=True)
+                run_pass(cheaper_pred, downward_sort, require_unique_r=False, require_unique_d=True)
+
+        # Nếu vẫn chưa đủ `limit` ở các dải có trần, nới trùng tên món trong đúng trần cho phép (không vượt trần)
+        if len(chosen) < limit:
+            ceiling_by_band = {
+                "budget": 40000.0,
+                "moderate": 80000.0,
+                "premium": 300000.0,
+                "default": 50000.0,
+            }
+            band_ceiling = ceiling_by_band[band_key]
+            within_ceiling_pred = lambda p: 0.0 < p <= band_ceiling
+            run_pass(primary_pred, primary_sort, require_unique_r=False, require_unique_d=False)
+            if band_key in ("moderate", "premium"):
+                run_pass(within_ceiling_pred, downward_sort, require_unique_r=False, require_unique_d=False)
+
+        # Fallback cuối chỉ cho chế độ mặc định (khách/chưa chọn budget_range) nếu quanh đó hoàn toàn không có món <= 50k
+        if not chosen and band_key == "default":
+            run_pass(lambda p: p > 0.0, primary_sort, require_unique_r=False, require_unique_d=False)
+
+        return chosen
+
+    @staticmethod
     def get_curated_hub(
         db: Session,
         lat: float,
@@ -1331,7 +1618,7 @@ class RecommendationService:
         condition: Optional[str] = None,
         seed: Optional[int] = None,
     ) -> CuratedHubResponse:
-        rec = RecommendationService.get_contextual_recommendations(
+        bundle = RecommendationService._compute_contextual_bundle(
             db=db,
             lat=lat,
             lon=lon,
@@ -1343,6 +1630,10 @@ class RecommendationService:
             condition=condition,
             seed=seed,
         )
+        rec: ContextualRecommendationResponse = bundle["contextual_response"]
+        hub_user: Optional[User] = bundle["user"]
+        full_scored_restaurants: List[Dict[str, Any]] = bundle["scored_restaurants"]
+
         all_candidates: List[RecommendedRestaurant] = []
         if rec.hero_restaurant:
             all_candidates.append(rec.hero_restaurant)
@@ -1358,7 +1649,6 @@ class RecommendationService:
         used_d.discard("")
 
         # 2. Chuẩn Thể Trạng & Calo (ưu tiên khớp trần ngân sách user chọn + tách quán/món với Top 3)
-        hub_user = db.get(User, user_id) if user_id else None
         hub_budget_ceiling = RecommendationService.resolve_budget_ceiling(
             hub_user.budget_range if hub_user else None
         )
@@ -1422,24 +1712,15 @@ class RecommendationService:
             ) if k
         )
 
-        # 4. Bữa Ăn Tiết Kiệm (< 35k - 50k)
-        budget_candidates = [
-            r for r in all_candidates
-            if r.recommendation.featured_dish.price <= 50000.0
-        ]
-        budget_candidates.sort(
-            key=lambda r: (
-                r.recommendation.featured_dish.price,
-                r.distance_km,
-            )
-        )
-        budget_pool = budget_candidates if budget_candidates else all_candidates
-        budget_limit = 5 if budget_candidates else 4
-        budget_picks = RecommendationService._pick_diverse_curated(
-            budget_pool,
-            budget_limit,
+        # 4. Bữa Ăn Tiết Kiệm (cá nhân hóa theo budget_range & lựa chọn gợi ý của user)
+        budget_picks = RecommendationService._select_budget_picks(
+            scored_restaurants=full_scored_restaurants,
+            user=hub_user,
             used_restaurant_ids=used_r,
             used_dish_keys=used_d,
+            period_info=bundle["period_info"],
+            season_name=bundle["season_name"],
+            limit=5,
         )
 
         return CuratedHubResponse(
