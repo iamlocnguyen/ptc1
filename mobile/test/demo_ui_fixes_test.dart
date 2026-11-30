@@ -183,32 +183,7 @@ void main() {
     AppLanguage.instance.setLocale(const Locale('vi'));
   });
 
-  test('HomeScreen.pickPriorityContextBadge ưu tiên Hợp thời tiết -> Hợp mùa -> Hợp gu -> Hợp bữa (S1/S2/S11)', () {
-    expect(
-      HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp thời tiết']),
-      'Hợp thời tiết',
-    );
-    expect(
-      HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp mùa Thu']),
-      'Hợp mùa Thu',
-    );
-    expect(
-      HomeScreen.pickPriorityContextBadge(['Hợp Bữa trưa', 'Hợp gu']),
-      'Hợp gu',
-    );
-    expect(
-      HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối', 'Hợp gu', 'Hợp thời tiết']),
-      'Hợp thời tiết',
-    );
-    expect(
-      HomeScreen.pickPriorityContextBadge(['Hợp Bữa tối']),
-      'Hợp Bữa tối',
-    );
-    expect(HomeScreen.pickPriorityContextBadge(null), isNull);
-    expect(HomeScreen.pickPriorityContextBadge(const ['', '   ']), isNull);
-  });
-
-  testWidgets('HomeScreen ưu tiên hiển thị nhãn Hợp thời tiết thay vì Hợp Bữa tối trên thẻ quán', (tester) async {
+  testWidgets('HomeScreen không hiển thị các nhãn Hợp (Hợp thời tiết, Hợp mùa, Hợp gu, Hợp Bữa tối) trên thẻ quán', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -216,7 +191,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final r = _sampleRestaurant(badges: ['Hợp Bữa tối', 'Hợp thời tiết']);
+    final r = _sampleRestaurant(
+      badges: ['Hợp Bữa tối', 'Hợp thời tiết', 'Hợp mùa Thu', 'Hợp gu'],
+    );
     final api = _DemoUiMockApi(
       restaurants: [r],
       routeData: RestaurantRouteData(
@@ -242,8 +219,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hợp thời tiết'), findsOneWidget);
+    expect(find.text('Hợp thời tiết'), findsNothing);
+    expect(find.text('Hợp mùa Thu'), findsNothing);
+    expect(find.text('Hợp gu'), findsNothing);
     expect(find.text('Hợp Bữa tối'), findsNothing);
+    expect(find.text('Bán chạy'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -496,8 +476,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home_weather_context_tags')), findsOneWidget);
-    expect(find.textContaining('Ưu tiên: Nóng · Nước · Thanh đạm'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_weather_context_tags')), findsNothing);
+    expect(find.textContaining('Ưu tiên:'), findsNothing);
     expect(find.text('Nhà hàng Mộc Quán'), findsOneWidget);
     expect(find.text('nhà hàng Mộc Quán'), findsNothing);
     expect(tester.takeException(), isNull);

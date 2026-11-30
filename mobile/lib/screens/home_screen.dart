@@ -43,32 +43,6 @@ class HomeScreen extends StatefulWidget {
     this.scrollController,
   });
 
-  /// Ưu tiên nhãn ngữ cảnh thời tiết -> mùa -> hợp gu -> bữa ăn để khớp trải nghiệm trang chủ.
-  static String? pickPriorityContextBadge(List<String>? badges) {
-    if (badges == null || badges.isEmpty) return null;
-    String? weatherBadge;
-    String? seasonBadge;
-    String? guBadge;
-    String? otherFitBadge;
-    for (final b in badges) {
-      final lower = b.toLowerCase().trim();
-      if (lower.isEmpty) continue;
-      if (weatherBadge == null &&
-          (lower.contains('thời tiết') || lower.contains('weather'))) {
-        weatherBadge = b;
-      } else if (seasonBadge == null &&
-          (lower.contains('hợp mùa') || lower.contains('season'))) {
-        seasonBadge = b;
-      } else if (guBadge == null &&
-          (lower == 'hợp gu' || lower.contains('hợp gu'))) {
-        guBadge = b;
-      } else if (otherFitBadge == null && lower.startsWith('hợp ')) {
-        otherFitBadge = b;
-      }
-    }
-    return weatherBadge ?? seasonBadge ?? guBadge ?? otherFitBadge;
-  }
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -471,14 +445,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ? DisplayFormat.weatherDescription(w.description)
         : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
     final IconData bannerIcon = _weatherIcon(w?.condition);
-    final List<String> activeTags = (_contextualRec?.context.activeContextTags ?? const <String>[])
-        .map((t) => DisplayFormat.restaurantName(t))
-        .where((t) => t.isNotEmpty)
-        .take(3)
-        .toList();
-    final String? contextHint = activeTags.isNotEmpty
-        ? '${isVi ? "Ưu tiên" : "Focus"}: ${activeTags.join(" · ")}'
-        : null;
 
     final gradientColors = weatherCardGradientColors(effectiveType);
 
@@ -589,37 +555,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Colors.white.withValues(alpha: 0.95),
                             ),
                           ),
-                          if (contextHint != null) ...[
-                            const SizedBox(height: 5),
-                            Container(
-                              key: const ValueKey('home_weather_context_tags'),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.20),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.auto_awesome_rounded, size: 12, color: Colors.white),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      contextHint,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                        height: 1.15,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -813,17 +748,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildEditorialRestaurantCard(Restaurant r, bool isVi) {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
-    final contextBadge = HomeScreen.pickPriorityContextBadge(r.recommendation?.badges);
-    final hasContextBadge = contextBadge != null;
     final hasBestSeller = r.recommendation?.featuredDish.bestSeller == true;
-    final badgeLabel = hasContextBadge
-        ? contextBadge
-        : (hasBestSeller
-            ? (isVi ? 'Bán chạy' : 'Best Seller')
-            : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null));
-    final badgeBgColor = hasContextBadge
-        ? kPrimary.withValues(alpha: 0.94)
-        : kAmberGold.withValues(alpha: 0.95);
+    final badgeLabel = hasBestSeller
+        ? (isVi ? 'Bán chạy' : 'Best Seller')
+        : (r.isSponsor ? (isVi ? 'Nổi bật' : 'Featured') : null);
+    final badgeBgColor = kAmberGold.withValues(alpha: 0.95);
     final open = isOpenNow(r.openTime, r.closeTime);
 
     String? priceRangeText;

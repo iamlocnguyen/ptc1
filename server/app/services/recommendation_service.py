@@ -1037,7 +1037,6 @@ class RecommendationService:
                     badges = []
                     if d.get("best_seller"):
                         badges.append("🔥 Bán chạy")
-                    badges.append(f"Hợp {period_info['name']}")
                     if d.get("context_badge"):
                         badges.append(d["context_badge"])
                     if d.get("is_exact_season") and season_name:
