@@ -375,8 +375,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 2),
-              const Icon(Icons.keyboard_arrow_down_rounded, color: kTextSecondary, size: 18),
             ],
           ),
         ),
@@ -572,6 +570,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required double price,
     required String? imageUrl,
     required Restaurant r,
+    bool bestSeller = false,
+    int? dishId,
   }) {
     final priceStr = price > 0 ? DisplayFormat.priceShort(price) : '';
 
@@ -591,12 +591,41 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-              child: EditorialImage(
-                imageUrl: imageUrl,
-                width: 106,
-                height: 70,
-                fit: BoxFit.cover,
-                semanticLabel: name,
+              child: Stack(
+                children: [
+                  EditorialImage(
+                    imageUrl: imageUrl,
+                    width: 106,
+                    height: 70,
+                    fit: BoxFit.cover,
+                    semanticLabel: name,
+                  ),
+                  if (bestSeller)
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Container(
+                        key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
+                        padding: const EdgeInsets.all(3.5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.local_fire_department_rounded,
+                          size: 14,
+                          color: Color(0xFFEA580C),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -638,27 +667,33 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildFeaturedDishStrip(FeaturedDish featured, Restaurant r) {
+    return SizedBox(
+      height: 120,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          _buildDishChip(
+            name: featured.name,
+            price: featured.price,
+            imageUrl: featured.imageUrl,
+            bestSeller: featured.bestSeller,
+            dishId: featured.id,
+            r: r,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHorizontalDishes(Restaurant r, bool isVi) {
     final dishes = _restaurantDishes[r.id];
 
     if (dishes == null) {
       final featured = r.recommendation?.featuredDish;
       if (featured != null && featured.name.isNotEmpty) {
-        return SizedBox(
-          height: 120,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            children: [
-              _buildDishChip(
-                name: featured.name,
-                price: featured.price,
-                imageUrl: featured.imageUrl,
-                r: r,
-              ),
-            ],
-          ),
-        );
+        return _buildFeaturedDishStrip(featured, r);
       }
       return SizedBox(
         height: 120,
@@ -706,21 +741,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (dishes.isEmpty) {
       final featured = r.recommendation?.featuredDish;
       if (featured != null && featured.name.isNotEmpty) {
-        return SizedBox(
-          height: 120,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            children: [
-              _buildDishChip(
-                name: featured.name,
-                price: featured.price,
-                imageUrl: featured.imageUrl,
-                r: r,
-              ),
-            ],
-          ),
-        );
+        return _buildFeaturedDishStrip(featured, r);
       }
       return const SizedBox.shrink();
     }
@@ -738,6 +759,8 @@ class _HomeScreenState extends State<HomeScreen> {
             name: d.displayName,
             price: d.price,
             imageUrl: d.imageUrl,
+            bestSeller: d.bestSeller,
+            dishId: d.id,
             r: r,
           );
         },

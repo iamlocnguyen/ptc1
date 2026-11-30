@@ -123,7 +123,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _spicyTolerance;
   String? _budgetRange;
   double? _maxBudget;
-  double _searchRadiusKm = 2.0;
 
   static const List<String> availableFoodTags = [
     '#cơm_bình_dân',
@@ -236,9 +235,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     _allergyOptions = List.from(_defaultAllergyOptions);
     _categories = List.from(_defaultCategories);
 
-    StudentPreferencesSheet.getSavedRadius().then((r) {
-      if (mounted) setState(() => _searchRadiusKm = r);
-    });
     StudentPreferencesSheet.getSavedMaxBudget().then((b) {
       if (mounted && b != null) setState(() => _maxBudget = b);
     });
@@ -443,7 +439,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       await widget.api.updateUserProfile(widget.userId, payload);
       try {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setDouble(StudentPreferencesSheet.keySearchRadius, _searchRadiusKm);
         if (_maxBudget != null) {
           await prefs.setDouble(StudentPreferencesSheet.keyMaxBudget, _maxBudget!);
         } else {
@@ -745,54 +740,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 subtitle,
                 style: GoogleFonts.nunito(
                   fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: kTextMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRadiusCard({
-    required double km,
-    required String title,
-    required String subtitle,
-  }) {
-    final selected = (_searchRadiusKm - km).abs() < 0.1;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _searchRadiusKm = km),
-        borderRadius: BorderRadius.circular(16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          decoration: BoxDecoration(
-            color: selected ? kPrimarySoft : kSurfaceWhite,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? kPrimary : kBorderStrong,
-              width: selected ? 1.5 : 1.2,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? kPrimary : kTextDark,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: GoogleFonts.nunito(
-                  fontSize: 10.5,
                   fontWeight: FontWeight.w500,
                   color: kTextMuted,
                 ),
@@ -1636,77 +1583,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           _buildMaxBudgetPill(100000, '100.000đ', 'premium'),
                           _buildMaxBudgetPill(null, AppLanguage.instance.isVietnamese ? 'Không giới hạn' : 'Unlimited', 'moderate'),
                         ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // 4. Bán kính tìm kiếm quanh trường
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            AppLanguage.instance.isVietnamese
-                                ? 'Bán kính tìm kiếm quanh trường'
-                                : 'Search Radius',
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF1E293B),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: kAmberSoftBg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${_searchRadiusKm.toStringAsFixed(1)} km',
-                              style: GoogleFonts.nunito(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF8A6420),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          _buildRadiusCard(
-                            km: 1.0,
-                            title: '1.0 km',
-                            subtitle: AppLanguage.instance.isVietnamese ? 'Gần trường' : 'Near',
-                          ),
-                          const SizedBox(width: 8),
-                          _buildRadiusCard(
-                            km: 2.0,
-                            title: '2.0 km',
-                            subtitle: AppLanguage.instance.isVietnamese ? 'Chuẩn HVNN' : 'Standard',
-                          ),
-                          const SizedBox(width: 8),
-                          _buildRadiusCard(
-                            km: 3.0,
-                            title: '3.0 km',
-                            subtitle: AppLanguage.instance.isVietnamese ? 'Đặng Xá/Ocean' : 'Nearby',
-                          ),
-                          const SizedBox(width: 8),
-                          _buildRadiusCard(
-                            km: 5.0,
-                            title: '5.0 km',
-                            subtitle: AppLanguage.instance.isVietnamese ? 'Gia Lâm' : 'Wide',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Slider(
-                        value: _searchRadiusKm.clamp(1.0, 10.0),
-                        min: 1.0,
-                        max: 10.0,
-                        divisions: 18,
-                        activeColor: kPrimary,
-                        inactiveColor: kBorderStrong,
-                        onChanged: (val) => setState(() => _searchRadiusKm = val),
                       ),
                     ],
                   ),
