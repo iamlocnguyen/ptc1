@@ -122,7 +122,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _bodyStatus;
   String? _spicyTolerance;
   String? _budgetRange;
-  double? _maxBudget;
 
   static const List<String> availableFoodTags = [
     '#cơm_bình_dân',
@@ -235,9 +234,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     _allergyOptions = List.from(_defaultAllergyOptions);
     _categories = List.from(_defaultCategories);
 
-    StudentPreferencesSheet.getSavedMaxBudget().then((b) {
-      if (mounted && b != null) setState(() => _maxBudget = b);
-    });
     StudentPreferencesSheet.getSavedFavoriteTags().then((tags) {
       if (mounted && tags.isNotEmpty) {
         setState(() => _selectedDiets.addAll(tags));
@@ -439,11 +435,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       await widget.api.updateUserProfile(widget.userId, payload);
       try {
         final prefs = await SharedPreferences.getInstance();
-        if (_maxBudget != null) {
-          await prefs.setDouble(StudentPreferencesSheet.keyMaxBudget, _maxBudget!);
-        } else {
-          await prefs.remove(StudentPreferencesSheet.keyMaxBudget);
-        }
         final tags = _selectedDiets.where((d) => d.startsWith('#')).toList();
         if (tags.isNotEmpty) {
           await prefs.setStringList(StudentPreferencesSheet.keyFavoriteTags, tags);
@@ -745,41 +736,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMaxBudgetPill(double? value, String label, String associatedBudgetRange) {
-    final selected = _maxBudget == value;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _maxBudget = value;
-          if (value != null) {
-            _budgetRange = associatedBudgetRange;
-          }
-        });
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? kPrimary : kSurfaceMuted,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? kPrimary : kBorderStrong,
-            width: selected ? 1.4 : 1.0,
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.nunito(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? kBtnPrimaryFg : kTextDark,
           ),
         ),
       ),
@@ -1559,29 +1515,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             title: tr('budget_comfortable_short'),
                             subtitle: tr('sub_over_80k'),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppLanguage.instance.isVietnamese
-                            ? 'Mức ngân sách tối đa mong muốn:'
-                            : 'Maximum budget per meal:',
-                        style: GoogleFonts.nunito(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _buildMaxBudgetPill(30000, '30.000đ', 'budget'),
-                          _buildMaxBudgetPill(50000, '50.000đ', 'moderate'),
-                          _buildMaxBudgetPill(70000, '70.000đ', 'moderate'),
-                          _buildMaxBudgetPill(100000, '100.000đ', 'premium'),
-                          _buildMaxBudgetPill(null, AppLanguage.instance.isVietnamese ? 'Không giới hạn' : 'Unlimited', 'moderate'),
                         ],
                       ),
                     ],

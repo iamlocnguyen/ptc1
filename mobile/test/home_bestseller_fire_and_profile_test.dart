@@ -174,6 +174,8 @@ void main() {
 
       expect(find.text('Bán kính tìm kiếm quanh trường'), findsNothing);
       expect(find.text('Search Radius'), findsNothing);
+      expect(find.text('Mức ngân sách tối đa mong muốn:'), findsNothing);
+      expect(find.text('Không giới hạn'), findsNothing);
       expect(find.byType(Slider), findsNothing);
     },
   );
