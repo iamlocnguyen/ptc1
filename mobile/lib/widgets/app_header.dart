@@ -4,6 +4,7 @@ import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
+import 'app_animations.dart';
 
 // ============================================================================
 // NHÓM 1: APP USER AVATAR WIDGET
@@ -37,41 +38,47 @@ class AppUserAvatar extends StatelessWidget {
       }
     }
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isLoggedIn ? kPrimarySoft : Colors.white.withValues(alpha: 0.9),
-          border: Border.all(
-            color: isLoggedIn ? kPrimary.withValues(alpha: 0.4) : const Color(0xFFCBD5E1),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
+    return PressableScale(
+      scale: 0.93,
+      enabled: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 220)),
+          curve: AppAnimationConfig.entranceCurve,
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isLoggedIn ? kPrimarySoft : Colors.white.withValues(alpha: 0.9),
+            border: Border.all(
+              color: isLoggedIn ? kPrimary.withValues(alpha: 0.4) : const Color(0xFFCBD5E1),
+              width: 1.2,
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: isLoggedIn
-            ? Text(
-                initial,
-                style: GoogleFonts.nunito(
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w800,
-                  color: kPrimary,
-                ),
-              )
-            : Icon(
-                Icons.person_rounded,
-                color: kPrimary,
-                size: size * 0.52,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
               ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: isLoggedIn
+              ? Text(
+                  initial,
+                  style: GoogleFonts.nunito(
+                    fontSize: size * 0.42,
+                    fontWeight: FontWeight.w800,
+                    color: kPrimary,
+                  ),
+                )
+              : Icon(
+                  Icons.person_rounded,
+                  color: kPrimary,
+                  size: size * 0.52,
+                ),
+        ),
       ),
     );
   }
@@ -100,41 +107,48 @@ class AppNotificationBell extends StatelessWidget {
       animation: NotificationService(),
       builder: (context, _) {
         final bool showBadge = hasNotification ?? (NotificationService().unreadCount > 0);
-        return GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
-                if (showBadge)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEA580C),
-                        shape: BoxShape.circle,
+        return PressableScale(
+          scale: 0.93,
+          enabled: onTap != null,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.9),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
+                  if (showBadge)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: PulseBadge(
+                        active: showBadge,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEA580C),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );

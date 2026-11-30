@@ -314,114 +314,130 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 3. NỘI DUNG TỪNG TAB (100% DỮ LIỆU THẬT, KHÔNG HOẠT HÌNH)
-              if (widget.currentUser == null)
-                EditorialEmptyState(
-                  icon: Icons.favorite_border_rounded,
-                  title: tr('login_to_view_fav'),
-                  subtitle: tr('login_to_view_fav_desc'),
-                  actionLabel: tr('btn_login_now'),
-                  onAction: widget.onRequireLogin,
-                )
-              else if (_selectedTabIndex == 1) ...[
-                if (_favRestaurants.isEmpty)
-                  EditorialEmptyState(
-                    icon: Icons.storefront_outlined,
-                    title: tr('empty_fav_restaurants'),
-                    subtitle: tr('empty_fav_restaurants_desc'),
-                    actionLabel: tr('explore_places_now'),
-                    onAction: widget.onExplore,
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _favRestaurants.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) => StaggeredFadeSlide(
-                      index: index,
-                      child: _buildFavRestaurantCard(_favRestaurants[index], isVi),
-                    ),
-                  ),
-              ] else if (_selectedTabIndex == 0) ...[
-                if (_favourites.isEmpty)
-                  EditorialEmptyState(
-                    icon: Icons.restaurant_menu_outlined,
-                    title: tr('empty_favourites'),
-                    subtitle: tr('empty_favourites_desc'),
-                    actionLabel: tr('explore_dishes_now'),
-                    onAction: widget.onExplore,
-                  )
-                else
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 0.78,
-                    ),
-                    itemCount: _favourites.length,
-                    itemBuilder: (context, index) => StaggeredFadeSlide(
-                      index: index,
-                      child: _buildFavDishCard(_favourites[index]),
-                    ),
-                  ),
-              ] else ...[
-                if (_favRestaurants.isEmpty && _favourites.isEmpty)
-                  EditorialEmptyState(
-                    icon: Icons.bookmark_border_rounded,
-                    title: tr('empty_fav_restaurants'),
-                    subtitle: tr('empty_fav_restaurants_desc'),
-                    actionLabel: tr('explore_places_now'),
-                    onAction: widget.onExplore,
-                  )
-                else ...[
-                  if (_favRestaurants.isNotEmpty) ...[
-                    if (_favourites.isNotEmpty) ...[
-                      EditorialSectionHeader(
-                        title: isVi ? 'Nhà hàng đã lưu' : 'Saved Restaurants',
-                      ),
-                      const SizedBox(height: 12),
+              // 3. NỘI DUNG TỪNG TAB (CHUYỂN CẢNH MƯỢT MÀ + GIỚI HẠN STAGGER ≤ 8 ITEM)
+              SmoothContentSwitcher(
+                child: Column(
+                  key: ValueKey('fav_tab_${_selectedTabIndex}_${widget.currentUser != null}'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.currentUser == null)
+                      EditorialEmptyState(
+                        icon: Icons.favorite_border_rounded,
+                        title: tr('login_to_view_fav'),
+                        subtitle: tr('login_to_view_fav_desc'),
+                        actionLabel: tr('btn_login_now'),
+                        onAction: widget.onRequireLogin,
+                      )
+                    else if (_selectedTabIndex == 1) ...[
+                      if (_favRestaurants.isEmpty)
+                        EditorialEmptyState(
+                          icon: Icons.storefront_outlined,
+                          title: tr('empty_fav_restaurants'),
+                          subtitle: tr('empty_fav_restaurants_desc'),
+                          actionLabel: tr('explore_places_now'),
+                          onAction: widget.onExplore,
+                        )
+                      else
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: _favRestaurants.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final card = _buildFavRestaurantCard(_favRestaurants[index], isVi);
+                            return index < 8
+                                ? StaggeredFadeSlide(index: index, child: card)
+                                : card;
+                          },
+                        ),
+                    ] else if (_selectedTabIndex == 0) ...[
+                      if (_favourites.isEmpty)
+                        EditorialEmptyState(
+                          icon: Icons.restaurant_menu_outlined,
+                          title: tr('empty_favourites'),
+                          subtitle: tr('empty_favourites_desc'),
+                          actionLabel: tr('explore_dishes_now'),
+                          onAction: widget.onExplore,
+                        )
+                      else
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: 0.78,
+                          ),
+                          itemCount: _favourites.length,
+                          itemBuilder: (context, index) {
+                            final card = _buildFavDishCard(_favourites[index]);
+                            return index < 8
+                                ? StaggeredFadeSlide(index: index, child: card)
+                                : card;
+                          },
+                        ),
+                    ] else ...[
+                      if (_favRestaurants.isEmpty && _favourites.isEmpty)
+                        EditorialEmptyState(
+                          icon: Icons.bookmark_border_rounded,
+                          title: tr('empty_fav_restaurants'),
+                          subtitle: tr('empty_fav_restaurants_desc'),
+                          actionLabel: tr('explore_places_now'),
+                          onAction: widget.onExplore,
+                        )
+                      else ...[
+                        if (_favRestaurants.isNotEmpty) ...[
+                          if (_favourites.isNotEmpty) ...[
+                            EditorialSectionHeader(
+                              title: isVi ? 'Nhà hàng đã lưu' : 'Saved Restaurants',
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: _favRestaurants.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final card = _buildFavRestaurantCard(_favRestaurants[index], isVi);
+                              return index < 8
+                                  ? StaggeredFadeSlide(index: index, child: card)
+                                  : card;
+                            },
+                          ),
+                          if (_favourites.isNotEmpty) const SizedBox(height: 22),
+                        ],
+                        if (_favourites.isNotEmpty) ...[
+                          if (_favRestaurants.isNotEmpty) ...[
+                            EditorialSectionHeader(
+                              title: isVi ? 'Món ăn đã lưu' : 'Saved Dishes',
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 14,
+                              childAspectRatio: 0.78,
+                            ),
+                            itemCount: _favourites.length,
+                            itemBuilder: (context, index) {
+                              final card = _buildFavDishCard(_favourites[index]);
+                              return index < 8
+                                  ? StaggeredFadeSlide(index: index, child: card)
+                                  : card;
+                            },
+                          ),
+                        ],
+                      ],
                     ],
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _favRestaurants.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) => StaggeredFadeSlide(
-                        index: index,
-                        child: _buildFavRestaurantCard(_favRestaurants[index], isVi),
-                      ),
-                    ),
-                    if (_favourites.isNotEmpty) const SizedBox(height: 22),
                   ],
-                  if (_favourites.isNotEmpty) ...[
-                    if (_favRestaurants.isNotEmpty) ...[
-                      EditorialSectionHeader(
-                        title: isVi ? 'Món ăn đã lưu' : 'Saved Dishes',
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: 0.78,
-                      ),
-                      itemCount: _favourites.length,
-                      itemBuilder: (context, index) => StaggeredFadeSlide(
-                        index: index,
-                        child: _buildFavDishCard(_favourites[index]),
-                      ),
-                    ),
-                  ],
-                ],
-              ],
+                ),
+              ),
             ],
           ),
         ),

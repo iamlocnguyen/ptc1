@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Hằng số cấu hình thời gian, độ trễ và đường cong chuyển động chuẩn Teal Foodie Modern UI.
 /// Toàn bộ các hiệu ứng đều là hữu hạn (finite), sử dụng Ticker chuẩn của Flutter (không tạo
@@ -492,6 +494,382 @@ class AppPageRoutes {
           child: child,
         );
       },
+    );
+  }
+}
+
+/// 8. ANIMATED COUNTER (ĐẾM SỐ MƯỢT CHO CALO / BMI / RATING / THỐNG KÊ)
+/// Trong `TestWidgetsFlutterBinding` hoặc Reduce Motion, hiển thị ngay giá trị đích ở frame đầu
+/// để không làm sai các test kiểm tra `find.text(...)` ngay sau `pump()`.
+class AnimatedCounter extends StatelessWidget {
+  final num value;
+  final int fractionDigits;
+  final String prefix;
+  final String suffix;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final Duration duration;
+  final bool enabled;
+
+  const AnimatedCounter({
+    super.key,
+    required this.value,
+    this.fractionDigits = 0,
+    this.prefix = '',
+    this.suffix = '',
+    this.style,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    this.duration = const Duration(milliseconds: 520),
+    this.enabled = true,
+  });
+
+  double _safeTarget() {
+    final d = value.toDouble();
+    return d.isFinite ? d : 0.0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = _safeTarget();
+    final disableAnim = AppAnimationConfig.shouldDisableAnimations(context, enabled: enabled) ||
+        AppAnimationConfig.isTestEnvironment;
+    final effectiveDuration = disableAnim ? Duration.zero : duration;
+    final beginValue = disableAnim ? target : 0.0;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: beginValue, end: target),
+      duration: effectiveDuration,
+      curve: AppAnimationConfig.entranceCurve,
+      builder: (context, animatedValue, _) {
+        final safeVal = animatedValue.isFinite ? animatedValue : target;
+        return Text(
+          '$prefix${safeVal.toStringAsFixed(fractionDigits)}$suffix',
+          style: style,
+          textAlign: textAlign,
+          maxLines: maxLines,
+          overflow: overflow,
+        );
+      },
+    );
+  }
+}
+
+/// 9. ANIMATED PROGRESS BAR (THANH TIẾN ĐỘ / PHÂN BỐ SAO MƯỢT)
+/// Tự kẹp giá trị an toàn trong `[0.0..1.0]` và xử lý an toàn `NaN`/`Infinity`.
+class AnimatedProgressBar extends StatelessWidget {
+  final double value;
+  final double height;
+  final Color backgroundColor;
+  final Color fillColor;
+  final BorderRadiusGeometry? borderRadius;
+  final Duration duration;
+  final String? semanticsLabel;
+  final bool enabled;
+
+  const AnimatedProgressBar({
+    super.key,
+    required this.value,
+    this.height = 6,
+    this.backgroundColor = const Color(0xFFE7E4DD),
+    this.fillColor = const Color(0xFF111111),
+    this.borderRadius,
+    this.duration = const Duration(milliseconds: 420),
+    this.semanticsLabel,
+    this.enabled = true,
+  });
+
+  static double clampProgress(double raw) {
+    if (!raw.isFinite) return 0.0;
+    return raw.clamp(0.0, 1.0).toDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = clampProgress(value);
+    final effectiveDuration = AppAnimationConfig.scaled(context, duration, enabled: enabled);
+    final radius = borderRadius ?? BorderRadius.circular(height / 2);
+
+    return Semantics(
+      label: semanticsLabel,
+      value: '${(target * 100).round()}%',
+      child: ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: ColoredBox(
+            color: backgroundColor,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: effectiveDuration == Duration.zero ? target : 0.0, end: target),
+              duration: effectiveDuration,
+              curve: AppAnimationConfig.entranceCurve,
+              builder: (context, v, _) {
+                final clamped = clampProgress(v);
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: clamped,
+                    heightFactor: 1.0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: fillColor,
+                        borderRadius: radius,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 10. PULSE BADGE (NHỊP THỞ TINH TẾ CHO CHẤM THÔNG BÁO / TRẠNG THÁI LIVE)
+/// Chỉ lặp trong app thật khi `active == true` và `AppAnimationConfig.shouldLoop(context) == true`.
+/// Trong widget test hoặc Reduce Motion giữ đứng yên để không làm treo `pumpAndSettle()`.
+class PulseBadge extends StatefulWidget {
+  final Widget child;
+  final bool active;
+  final double maxScale;
+  final Duration duration;
+  final bool enabled;
+
+  const PulseBadge({
+    super.key,
+    required this.child,
+    this.active = true,
+    this.maxScale = 1.18,
+    this.duration = const Duration(milliseconds: 1100),
+    this.enabled = true,
+  });
+
+  @override
+  State<PulseBadge> createState() => _PulseBadgeState();
+}
+
+class _PulseBadgeState extends State<PulseBadge> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(covariant PulseBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active ||
+        oldWidget.enabled != widget.enabled ||
+        oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+      _syncPulse();
+    }
+  }
+
+  void _syncPulse() {
+    if (!widget.active ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      _controller.stop();
+      _controller.value = 0.0;
+      return;
+    }
+    if (AppAnimationConfig.shouldLoop(context, enabled: widget.enabled)) {
+      if (!_controller.isAnimating) {
+        _controller.repeat(reverse: true);
+      }
+    } else {
+      _controller.stop();
+      _controller.value = 0.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safeMaxScale = widget.maxScale.clamp(1.0, 1.35);
+    return RepaintBoundary(
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 1.0, end: safeMaxScale).animate(
+          CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// 11. ANIMATED CHIP SCALE (PHẢN HỒI ĐÀN HỒI KHI CHỌN CHIP / TAG)
+class AnimatedChipScale extends StatefulWidget {
+  final Widget child;
+  final bool selected;
+  final VoidCallback? onTap;
+  final bool enabled;
+
+  const AnimatedChipScale({
+    super.key,
+    required this.child,
+    required this.selected,
+    this.onTap,
+    this.enabled = true,
+  });
+
+  @override
+  State<AnimatedChipScale> createState() => _AnimatedChipScaleState();
+}
+
+class _AnimatedChipScaleState extends State<AnimatedChipScale> {
+  double _targetScale = 1.0;
+
+  @override
+  void didUpdateWidget(covariant AnimatedChipScale oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected && widget.selected) {
+      setState(() => _targetScale = 1.05);
+      Future<void>.microtask(() {
+        if (mounted) {
+          setState(() => _targetScale = 1.0);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim = AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled);
+    Widget inner = disableAnim
+        ? widget.child
+        : AnimatedScale(
+            scale: _targetScale,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutBack,
+            child: widget.child,
+          );
+    if (widget.onTap != null) {
+      inner = PressableScale(
+        scale: 0.96,
+        enabled: widget.enabled,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          behavior: HitTestBehavior.opaque,
+          child: inner,
+        ),
+      );
+    }
+    return inner;
+  }
+}
+
+/// 12. EDITORIAL SHEET ENTRANCE (TRƯỢT + HIỆN MƯỢT CHO BODY MODAL / SHEET)
+class EditorialSheetEntrance extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+  final bool enabled;
+
+  const EditorialSheetEntrance({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 260),
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveDuration = AppAnimationConfig.scaled(context, duration, enabled: enabled);
+    if (effectiveDuration == Duration.zero) return child;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: effectiveDuration,
+      curve: AppAnimationConfig.entranceCurve,
+      builder: (context, t, widgetChild) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 14.0),
+            child: widgetChild,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// 13. SHAKE ON ERROR (RUNG NHẸ KHI VALIDATE FORM LỖI, GIỮ NGUYÊN FOCUS TEXTFIELD)
+class ShakeOnError extends StatefulWidget {
+  final Widget child;
+  final double amplitude;
+  final Duration duration;
+  final bool enabled;
+
+  const ShakeOnError({
+    super.key,
+    required this.child,
+    this.amplitude = 6.0,
+    this.duration = const Duration(milliseconds: 280),
+    this.enabled = true,
+  });
+
+  @override
+  State<ShakeOnError> createState() => ShakeOnErrorState();
+}
+
+class ShakeOnErrorState extends State<ShakeOnError> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  /// Kích hoạt rung ngang giảm chấn + phản hồi rung nhẹ thiết bị.
+  void shake() {
+    if (!mounted) return;
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      _controller.value = 0.0;
+      return;
+    }
+    HapticFeedback.lightImpact();
+    _controller.duration = widget.duration;
+    _controller.forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safeAmplitude = widget.amplitude.isFinite ? widget.amplitude.clamp(0.0, 16.0) : 6.0;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+        final dx = (t == 0.0 || t >= 1.0)
+            ? 0.0
+            : math.sin(t * 3.0 * math.pi) * safeAmplitude * (1.0 - t);
+        return Transform.translate(
+          offset: Offset(dx, 0),
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }

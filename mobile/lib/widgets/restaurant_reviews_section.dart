@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import 'app_animations.dart';
 
 /// Widget tái dùng hiển thị đánh giá cộng đồng & form chấm sao/bình luận cho quán ăn
 class RestaurantReviewsSection extends StatefulWidget {
@@ -168,41 +170,106 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. Tóm tắt điểm số
+        // 1. Tóm tắt điểm số + phân bố sao
         Row(
           children: [
-            Text(
-              avgRating != null ? avgRating.toStringAsFixed(1) : '--',
-              style: GoogleFonts.nunito(
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                color: kPrimaryTeal,
+            if (avgRating != null)
+              AnimatedCounter(
+                value: avgRating,
+                fractionDigits: 1,
+                style: GoogleFonts.nunito(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  color: kPrimaryTeal,
+                ),
+              )
+            else
+              Text(
+                '--',
+                style: GoogleFonts.nunito(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  color: kPrimaryTeal,
+                ),
               ),
-            ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: List.generate(
-                    5,
-                    (i) => Icon(
-                      Icons.star_rounded,
-                      size: 17,
-                      color: i < (avgRating ?? 0).round() ? kStarYellow : Colors.grey.shade300,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: List.generate(
+                      5,
+                      (i) => Icon(
+                        Icons.star_rounded,
+                        size: 17,
+                        color: i < (avgRating ?? 0).round() ? kStarYellow : Colors.grey.shade300,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  totalCount > 0
-                      ? (isVi ? '$totalCount đánh giá từ thực khách' : '$totalCount diner reviews')
-                      : tr('diner_reviews'),
-                  style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B)),
-                ),
-              ],
+                  Text(
+                    totalCount > 0
+                        ? (isVi ? '$totalCount đánh giá từ thực khách' : '$totalCount diner reviews')
+                        : tr('diner_reviews'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+        if (reviews.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Column(
+            children: List.generate(5, (idx) {
+              final starLevel = 5 - idx;
+              final count = reviews.where((r) => r.rating == starLevel).length;
+              final ratio = count / reviews.length;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      child: Text(
+                        '$starLevel★',
+                        style: GoogleFonts.nunito(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: AnimatedProgressBar(
+                        value: ratio,
+                        height: 6,
+                        backgroundColor: const Color(0xFFE7E4DD),
+                        fillColor: kStarYellow,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 22,
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.nunito(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ],
         const SizedBox(height: 16),
 
         // 2. Form đánh giá (User đã đăng nhập) hoặc nút đăng nhập (Guest)
@@ -245,14 +312,18 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          _myReview != null
-                              ? (isVi ? 'Đánh giá của bạn' : 'Your review')
-                              : (isVi ? 'Viết đánh giá của bạn' : 'Write your review'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
+                        Expanded(
+                          child: Text(
+                            _myReview != null
+                                ? (isVi ? 'Đánh giá của bạn' : 'Your review')
+                                : (isVi ? 'Viết đánh giá của bạn' : 'Write your review'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
+                            ),
                           ),
                         ),
                         if (_myReview != null)
@@ -275,14 +346,27 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     Row(
                       children: List.generate(5, (index) {
                         final star = index + 1;
+                        final isSelected = star <= _selectedRating;
+                        final isFocusStar = star == _selectedRating;
                         return GestureDetector(
-                          onTap: () => setState(() => _selectedRating = star),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedRating = star);
+                          },
                           child: Padding(
                             padding: const EdgeInsets.only(right: 4),
-                            child: Icon(
-                              Icons.star_rounded,
-                              size: 28,
-                              color: star <= _selectedRating ? kStarYellow : const Color(0xFFCBD5E1),
+                            child: AnimatedScale(
+                              scale: isFocusStar ? 1.18 : (isSelected ? 1.05 : 0.96),
+                              duration: AppAnimationConfig.scaled(
+                                context,
+                                const Duration(milliseconds: 180),
+                              ),
+                              curve: Curves.easeOutBack,
+                              child: Icon(
+                                Icons.star_rounded,
+                                size: 28,
+                                color: isSelected ? kStarYellow : const Color(0xFFCBD5E1),
+                              ),
                             ),
                           ),
                         );
@@ -334,92 +418,111 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
 
         // 3. Danh sách đánh giá cộng đồng
         if (_loading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: CircularProgressIndicator(color: kPrimaryTeal, strokeWidth: 2.5),
+          Column(
+            children: List.generate(
+              2,
+              (_) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ShimmerLoadingWrapper(
+                  isLoading: true,
+                  child: Container(
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                ),
+              ),
             ),
           )
         else if (reviews.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              isVi
-                  ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
-                  : 'No written reviews yet. Be the first to share your experience!',
-              style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B)),
+          EditorialSheetEntrance(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                isVi
+                    ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
+                    : 'No written reviews yet. Be the first to share your experience!',
+                style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B)),
+              ),
             ),
           )
         else
-          ...reviews.map((rev) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 14,
-                          backgroundColor: kPrimarySoft,
-                          child: Text(
-                            rev.userName.isNotEmpty ? rev.userName[0].toUpperCase() : 'U',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: kPrimaryTeal,
-                            ),
+          ...List.generate(reviews.length, (i) {
+            final rev = reviews[i];
+            final card = Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor: kPrimarySoft,
+                        child: Text(
+                          rev.userName.isNotEmpty ? rev.userName[0].toUpperCase() : 'U',
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: kPrimaryTeal,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            rev.userName,
-                            style: GoogleFonts.nunito(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0F172A),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Text(
-                          _formatDate(rev.updatedAt),
-                          style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF94A3B8)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: List.generate(
-                        5,
-                        (i) => Icon(
-                          Icons.star_rounded,
-                          size: 14,
-                          color: i < rev.rating ? kStarYellow : Colors.grey.shade300,
                         ),
                       ),
-                    ),
-                    if (rev.comment != null && rev.comment!.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        rev.comment!,
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          color: const Color(0xFF334155),
-                          height: 1.4,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          rev.userName,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                      Text(
+                        _formatDate(rev.updatedAt),
+                        style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF94A3B8)),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: List.generate(
+                      5,
+                      (idx) => Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: idx < rev.rating ? kStarYellow : Colors.grey.shade300,
+                      ),
+                    ),
+                  ),
+                  if (rev.comment != null && rev.comment!.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      rev.comment!,
+                      style: GoogleFonts.nunito(
+                        fontSize: 13,
+                        color: const Color(0xFF334155),
+                        height: 1.4,
+                      ),
+                    ),
                   ],
-                ),
-              )),
+                ],
+              ),
+            );
+            return i < 8 ? StaggeredFadeSlide(index: i, child: card) : card;
+          }),
       ],
     );
   }

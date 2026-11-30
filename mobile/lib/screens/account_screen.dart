@@ -721,6 +721,9 @@ class _AccountScreenState extends State<AccountScreen> {
           child: _buildMetricBentoTile(
             label: isVi ? 'Chỉ số BMI' : 'BMI',
             value: bmiValueText,
+            animatedNumericValue: bmi,
+            fractionDigits: 1,
+            progressRatio: bmi != null ? ((bmi - 14.0) / 18.0).clamp(0.08, 1.0) : null,
             sub: bmiCategory,
             subColor: bmi != null ? kPrimary : kTextSecondary,
             onTap: onTap,
@@ -877,10 +880,19 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget _buildMetricBentoTile({
     required String label,
     required String value,
+    double? animatedNumericValue,
+    int fractionDigits = 1,
+    double? progressRatio,
     required String sub,
     Color subColor = kTextSecondary,
     VoidCallback? onTap,
   }) {
+    const valueStyle = TextStyle(
+      fontSize: 15.5,
+      fontWeight: FontWeight.w700,
+      color: kTextDark,
+      letterSpacing: -0.2,
+    );
     return EditorialSurface(
       borderRadius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
@@ -899,18 +911,32 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: kTextDark,
-              letterSpacing: -0.2,
+          if (animatedNumericValue != null)
+            AnimatedCounter(
+              value: animatedNumericValue,
+              fractionDigits: fractionDigits,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: valueStyle,
+            )
+          else
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: valueStyle,
             ),
-          ),
+          if (progressRatio != null) ...[
+            const SizedBox(height: 5),
+            AnimatedProgressBar(
+              value: progressRatio,
+              height: 3.5,
+              backgroundColor: kBorderColor,
+              fillColor: subColor,
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             sub,
@@ -936,43 +962,47 @@ class _AccountScreenState extends State<AccountScreen> {
     bool showChevron = true,
     VoidCallback? onTap,
   }) {
-    return InkWell(
-      key: key,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: kTextDark),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w500,
-                  color: kTextDark,
+    return PressableScale(
+      scale: 0.985,
+      enabled: onTap != null,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: kTextDark),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: kTextDark,
+                  ),
                 ),
               ),
-            ),
-            if (trailingText != null) ...[
-              const SizedBox(width: 8),
-              Text(
-                trailingText,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: kTextSecondary,
+              if (trailingText != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  trailingText,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: kTextSecondary,
+                  ),
                 ),
-              ),
+              ],
+              if (showChevron) ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
+              ],
             ],
-            if (showChevron) ...[
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
-            ],
-          ],
+          ),
         ),
       ),
     );

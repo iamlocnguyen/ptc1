@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import 'app_animations.dart';
 
 class ReportTypeOption {
   final String code;
@@ -96,6 +97,7 @@ class ReportRestaurantDialog extends StatefulWidget {
 }
 
 class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
+  final _shakeKey = GlobalKey<ShakeOnErrorState>();
   final TextEditingController _noteCtrl = TextEditingController();
   String _selectedType = 'CLOSED';
   String? _errorText;
@@ -114,6 +116,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
       setState(() {
         _errorText = tr('report_other_note_required');
       });
+      _shakeKey.currentState?.shake();
       return;
     }
 
@@ -215,10 +218,12 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: ShakeOnError(
+            key: _shakeKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Text(
                 trArgs('report_closed_confirm_msg', {'name': widget.restaurant.name}),
                 style: GoogleFonts.nunito(
@@ -319,10 +324,11 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: kPrimary),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -339,28 +345,31 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
             ),
           ),
         ),
-        FilledButton(
-          key: const ValueKey('report_submit_btn'),
-          style: FilledButton.styleFrom(
-            backgroundColor: kBadgeRed,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          ),
-          onPressed: _submitting ? null : _handleSubmit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : Text(
-                  tr('report_closed_submit'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+        PressableScale(
+          enabled: !_submitting,
+          child: FilledButton(
+            key: const ValueKey('report_submit_btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: kBadgeRed,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            ),
+            onPressed: _submitting ? null : _handleSubmit,
+            child: _submitting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : Text(
+                    tr('report_closed_submit'),
+                    style: GoogleFonts.nunito(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );

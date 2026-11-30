@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_animations.dart';
 import 'cuisine_kind.dart';
 
 export 'cuisine_kind.dart';
@@ -202,7 +203,7 @@ class GoogleMapsPinWidget extends StatelessWidget {
     final effectiveIcon = icon ?? iconForCuisineKind(kind);
     final iconSize = (headDiameter * (isSelected ? 0.56 : 0.54)).clamp(11.0, 24.0);
 
-    return SizedBox(
+    final pin = SizedBox(
       width: width,
       height: height,
       child: Stack(
@@ -251,6 +252,16 @@ class GoogleMapsPinWidget extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+
+    return RepaintBoundary(
+      child: AnimatedScale(
+        scale: isSelected ? 1.12 : 1.0,
+        alignment: Alignment.bottomCenter,
+        duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 220)),
+        curve: Curves.easeOutBack,
+        child: pin,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import '../app_animations.dart';
 
 /// Ảnh ẩm thực chuẩn Editorial (thuần hiển thị, không chứa logic gọi API).
 ///
@@ -60,6 +61,7 @@ class EditorialImage extends StatelessWidget {
         height: height,
         fit: fit,
         semanticLabel: semanticLabel,
+        frameBuilder: _buildFadeFrame,
         errorBuilder: (_, __, ___) => _buildNeutralFallback(),
       );
     } else if (assetPath != null && assetPath!.trim().isNotEmpty) {
@@ -82,6 +84,7 @@ class EditorialImage extends StatelessWidget {
         cacheHeight: cacheH,
         fit: fit,
         semanticLabel: semanticLabel,
+        frameBuilder: _buildFadeFrame,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
           return _buildLoadingSurface();
@@ -101,16 +104,36 @@ class EditorialImage extends StatelessWidget {
     return content;
   }
 
+  Widget _buildFadeFrame(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded || AppAnimationConfig.shouldDisableAnimations(context)) {
+      return child;
+    }
+    return AnimatedOpacity(
+      opacity: frame == null ? 0.0 : 1.0,
+      duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 240)),
+      curve: Curves.easeOut,
+      child: child,
+    );
+  }
+
   Widget _buildLoadingSurface() {
-    return Container(
-      width: width,
-      height: height,
-      color: kSurfaceMuted,
-      alignment: Alignment.center,
-      child: Icon(
-        fallbackIcon,
-        size: 24,
-        color: kTextSecondary.withValues(alpha: 0.3),
+    return ShimmerLoadingWrapper(
+      isLoading: true,
+      child: Container(
+        width: width,
+        height: height,
+        color: kSurfaceMuted,
+        alignment: Alignment.center,
+        child: Icon(
+          fallbackIcon,
+          size: 24,
+          color: kTextSecondary.withValues(alpha: 0.3),
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import '../app_animations.dart';
 
 /// Thẻ bề mặt chuẩn Modern Editorial Culinary (nền trắng tinh, viền mảnh #EFECE6, bóng mịn).
 class EditorialSurface extends StatelessWidget {
@@ -11,6 +12,7 @@ class EditorialSurface extends StatelessWidget {
   final Color? borderColor;
   final Gradient? gradient;
   final bool elevated;
+  final bool pressable;
   final VoidCallback? onTap;
 
   const EditorialSurface({
@@ -23,6 +25,7 @@ class EditorialSurface extends StatelessWidget {
     this.borderColor,
     this.gradient,
     this.elevated = false,
+    this.pressable = true,
     this.onTap,
   });
 
@@ -46,7 +49,7 @@ class EditorialSurface extends StatelessWidget {
       );
     }
 
-    return Container(
+    final surface = Container(
       margin: margin,
       decoration: decoration,
       child: Material(
@@ -61,6 +64,12 @@ class EditorialSurface extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    if (!pressable) return surface;
+    return PressableScale(
+      scale: 0.985,
+      child: surface,
     );
   }
 }

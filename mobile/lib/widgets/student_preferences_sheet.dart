@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import 'app_animations.dart';
 
 /// Modal bottom sheet cho phép sinh viên cài đặt sở thích:
 /// 1. Mức ngân sách tối đa
@@ -213,14 +214,15 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
     final isVi = AppLanguage.instance.isVietnamese;
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: Column(
+      child: EditorialSheetEntrance(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -391,66 +393,72 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               runSpacing: 8,
               children: StudentPreferencesSheet.availableTags.map((tag) {
                 final isSelected = _selectedTags.contains(tag);
-                return FilterChip(
-                  label: Text(tag),
+                return AnimatedChipScale(
                   selected: isSelected,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        _selectedTags.add(tag);
-                      } else {
-                        _selectedTags.remove(tag);
-                      }
-                    });
-                  },
-                  selectedColor: const Color(0xFF0D7A65),
-                  labelStyle: GoogleFonts.nunito(
-                    fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? Colors.white : const Color(0xFF1E293B),
-                  ),
-                  backgroundColor: const Color(0xFFF8FAFC),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
-                      color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+                  child: FilterChip(
+                    label: Text(tag),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _selectedTags.add(tag);
+                        } else {
+                          _selectedTags.remove(tag);
+                        }
+                      });
+                    },
+                    selectedColor: const Color(0xFF0D7A65),
+                    labelStyle: GoogleFonts.nunito(
+                      fontSize: 14,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: isSelected ? Colors.white : const Color(0xFF1E293B),
                     ),
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    showCheckmark: isSelected,
+                    checkmarkColor: Colors.white,
                   ),
-                  showCheckmark: isSelected,
-                  checkmarkColor: Colors.white,
                 );
               }).toList(),
             ),
             const SizedBox(height: 24),
 
             // Nút Lưu
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                key: const ValueKey('btn_save_preferences'),
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D7A65),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            PressableScale(
+              enabled: !_saving,
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  key: const ValueKey('btn_save_preferences'),
+                  onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0D7A65),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                ),
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Icon(Icons.check_rounded, size: 20),
-                label: Text(
-                  _saving
-                      ? (isVi ? 'Đang lưu...' : 'Saving...')
-                      : (isVi ? 'Lưu cài đặt sở thích' : 'Save Preferences'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.check_rounded, size: 20),
+                  label: Text(
+                    _saving
+                        ? (isVi ? 'Đang lưu...' : 'Saving...')
+                        : (isVi ? 'Lưu cài đặt sở thích' : 'Save Preferences'),
+                    style: GoogleFonts.nunito(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -458,26 +466,30 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
           ],
         ),
       ),
+    ),
     );
   }
 
   Widget _buildBudgetChip(double? value, String label) {
     final isSelected = _maxBudget == value;
-    return ChoiceChip(
-      label: Text(label),
+    return AnimatedChipScale(
       selected: isSelected,
-      onSelected: (_) => setState(() => _maxBudget = value),
-      selectedColor: const Color(0xFF0D7A65),
-      labelStyle: GoogleFonts.nunito(
-        fontSize: 13.5,
-        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-        color: isSelected ? Colors.white : const Color(0xFF1E293B),
-      ),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => setState(() => _maxBudget = value),
+        selectedColor: const Color(0xFF0D7A65),
+        labelStyle: GoogleFonts.nunito(
+          fontSize: 13.5,
+          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+          color: isSelected ? Colors.white : const Color(0xFF1E293B),
+        ),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+          ),
         ),
       ),
     );
@@ -485,21 +497,24 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
 
   Widget _buildRadiusChip(double value, String label) {
     final isSelected = (_searchRadiusKm - value).abs() < 0.1;
-    return ChoiceChip(
-      label: Text(label),
+    return AnimatedChipScale(
       selected: isSelected,
-      onSelected: (_) => setState(() => _searchRadiusKm = value),
-      selectedColor: const Color(0xFF0D7A65),
-      labelStyle: GoogleFonts.nunito(
-        fontSize: 13.5,
-        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-        color: isSelected ? Colors.white : const Color(0xFF1E293B),
-      ),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => setState(() => _searchRadiusKm = value),
+        selectedColor: const Color(0xFF0D7A65),
+        labelStyle: GoogleFonts.nunito(
+          fontSize: 13.5,
+          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+          color: isSelected ? Colors.white : const Color(0xFF1E293B),
+        ),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+          ),
         ),
       ),
     );

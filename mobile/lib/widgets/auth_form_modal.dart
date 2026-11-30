@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../utils/helpers.dart';
 import '../theme/app_colors.dart';
+import 'app_animations.dart';
 
 // ==========================================
 // FORM ĐĂNG NHẬP / ĐĂNG KÝ CHUẨN MOCKUP NUTRIFOOD PTC1
@@ -30,6 +31,7 @@ class AuthFormModal extends StatefulWidget {
 }
 
 class _AuthFormModalState extends State<AuthFormModal> {
+  final _shakeKey = GlobalKey<ShakeOnErrorState>();
   // ============================================================================
   // NHÓM 1: CONTROLLERS & BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
@@ -172,6 +174,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
         _phoneError = phoneErr;
         _generalError = null;
       });
+      _shakeKey.currentState?.shake();
       return;
     }
 
@@ -219,6 +222,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
             _generalError = formatErrorMessage(e);
           });
         }
+        _shakeKey.currentState?.shake();
       }
     } finally {
       if (mounted) {
@@ -271,14 +275,15 @@ class _AuthFormModalState extends State<AuthFormModal> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 12,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          child: Column(
+        child: EditorialSheetEntrance(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 12,
+              bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -354,7 +359,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           }
                         },
                         borderRadius: BorderRadius.circular(18),
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 220)),
+                          curve: AppAnimationConfig.entranceCurve,
                           decoration: BoxDecoration(
                             color: !_isRegister ? Colors.white : Colors.transparent,
                             borderRadius: BorderRadius.circular(18),
@@ -405,7 +412,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           }
                         },
                         borderRadius: BorderRadius.circular(18),
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 220)),
+                          curve: AppAnimationConfig.entranceCurve,
                           decoration: BoxDecoration(
                             color: _isRegister ? Colors.white : Colors.transparent,
                             borderRadius: BorderRadius.circular(18),
@@ -463,8 +472,10 @@ class _AuthFormModalState extends State<AuthFormModal> {
               const SizedBox(height: 14),
 
               // 5. White Form Card chứa các trường nhập liệu
-              Container(
-                padding: const EdgeInsets.all(16),
+              ShakeOnError(
+                key: _shakeKey,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
@@ -842,45 +853,50 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     const SizedBox(height: 16),
 
                     // G. NÚT SUBMIT CHÍNH: [Đăng nhập ->] hoặc [Đăng ký tài khoản ->]
-                    Container(
-                      height: 48,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: _loading ? null : kAuthCtaGradient,
-                        color: _loading ? kAuthCtaTeal.withValues(alpha: 0.5) : null,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: _loading ? null : kAuthCtaShadow,
-                      ),
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          disabledBackgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                    PressableScale(
+                      enabled: !_loading,
+                      child: Container(
+                        height: 48,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: _loading ? null : kAuthCtaGradient,
+                          color: _loading ? kAuthCtaTeal.withValues(alpha: 0.5) : null,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: _loading ? null : kAuthCtaShadow,
                         ),
-                        onPressed: _loading ? null : _submit,
-                        child: _loading
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
-                                    style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
-                                ],
-                              ),
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
+                          onPressed: _loading ? null : _submit,
+                          child: _loading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
+                                      style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
+                                  ],
+                                ),
+                        ),
                       ),
                     ),
 
                   ],
                 ),
               ),
+              ),
             ],
           ),
+        ),
         ),
       ),
     );

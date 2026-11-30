@@ -125,8 +125,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
           final items = _service.notifications;
 
           if (_isLoading && items.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(color: kPrimaryTeal),
+            return ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: 4,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, __) => ShimmerLoadingWrapper(
+                isLoading: true,
+                child: Container(
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                ),
+              ),
             );
           }
 
@@ -198,9 +211,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 final item = items[index];
                 final isRead = _service.isRead(item.id);
 
-                return StaggeredFadeSlide(
-                  index: index,
-                  child: PressableScale(
+                final card = PressableScale(
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -208,7 +219,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           _service.markAsRead(item.id);
                         },
                         borderRadius: BorderRadius.circular(14),
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 220)),
+                      curve: AppAnimationConfig.entranceCurve,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: isRead ? Colors.white : const Color(0xFFF0FDF4),
@@ -297,8 +310,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     ),
                   ),
                 ),
-              ),
-            );
+              );
+                return index < 8
+                    ? StaggeredFadeSlide(index: index, child: card)
+                    : card;
               },
             ),
           );

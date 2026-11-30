@@ -919,32 +919,51 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     return content;
   }
 
-  Widget _buildSheetMacroRow(String label, String value, Color color) {
-    return Row(
+  Widget _buildSheetMacroRow(
+    String label,
+    String value,
+    Color color, {
+    double? ratio,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.nunito(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF475569),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              value,
+              style: GoogleFonts.nunito(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: GoogleFonts.nunito(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF475569),
+        if (ratio != null) ...[
+          const SizedBox(height: 3),
+          AnimatedProgressBar(
+            value: ratio,
+            height: 3,
+            backgroundColor: const Color(0xFFE2E8F0),
+            fillColor: color,
           ),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: GoogleFonts.nunito(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFF0F172A),
-          ),
-        ),
+        ],
       ],
     );
   }
@@ -1161,6 +1180,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                         isVi ? 'Đạm' : 'Protein',
                                         '${macro.proteinG}g (${macro.proteinPct}%)',
                                         kMacroProtein,
+                                        ratio: macro.proteinPct / 100.0,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -1170,6 +1190,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                         isVi ? 'Tinh bột' : 'Carbs',
                                         '${macro.carbsG}g (${macro.carbsPct}%)',
                                         kMacroCarbs,
+                                        ratio: macro.carbsPct / 100.0,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -1179,6 +1200,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                         isVi ? 'Béo' : 'Fat',
                                         '${macro.fatG}g (${macro.fatPct}%)',
                                         kMacroFat,
+                                        ratio: macro.fatPct / 100.0,
                                       ),
                                     ),
                                   ],

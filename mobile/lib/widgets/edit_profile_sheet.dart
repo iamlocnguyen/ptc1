@@ -4,6 +4,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import 'app_animations.dart';
 
 /// Bottom sheet chỉnh sửa thông tin cá nhân người dùng.
 /// Trả về [UserProfile] mới qua [Navigator.pop] khi lưu thành công.
@@ -46,6 +47,7 @@ class EditProfileSheet extends StatefulWidget {
 
 class _EditProfileSheetState extends State<EditProfileSheet> {
   final _formKey = GlobalKey<FormState>();
+  final _shakeKey = GlobalKey<ShakeOnErrorState>();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _birthYearCtrl;
@@ -106,7 +108,10 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   Future<void> _submit() async {
     if (_saving) return;
     setState(() => _submitError = null);
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      _shakeKey.currentState?.shake();
+      return;
+    }
 
     final name = _nameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
@@ -174,10 +179,13 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       ),
       child: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
+        child: EditorialSheetEntrance(
+          child: SingleChildScrollView(
+            child: ShakeOnError(
+              key: _shakeKey,
+              child: Form(
+                key: _formKey,
+                child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -371,35 +379,38 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                 ],
                 const SizedBox(height: 18),
 
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const ValueKey('edit_profile_save_btn'),
-                    onPressed: _saving ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kPrimary,
-                      foregroundColor: kSurfaceWhite,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                PressableScale(
+                  enabled: !_saving,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('edit_profile_save_btn'),
+                      onPressed: _saving ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: kPrimary,
+                        foregroundColor: kSurfaceWhite,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: _saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: kSurfaceWhite,
+                              ),
+                            )
+                          : Text(
+                              tr('profile_save_btn'),
+                              style: GoogleFonts.nunito(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
                     ),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: kSurfaceWhite,
-                            ),
-                          )
-                        : Text(
-                            tr('profile_save_btn'),
-                            style: GoogleFonts.nunito(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
                   ),
                 ),
               ],
@@ -407,6 +418,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }
