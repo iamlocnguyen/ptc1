@@ -2,6 +2,7 @@ import re
 from datetime import datetime, time
 from typing import Optional, List, Annotated
 from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator, model_validator
+from server.app.core.url_validation import validate_image_url
 from server.app.schemas.dish import DishResponse
 
 
@@ -85,7 +86,10 @@ class RestaurantBase(BaseModel):
 
 
 class RestaurantCreate(RestaurantBase):
-    pass
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_image_url(v)
 
 
 class RestaurantUpdate(BaseModel):
@@ -109,6 +113,11 @@ class RestaurantUpdate(BaseModel):
     open_status: Optional[str] = Field(None, max_length=100, description="Mô tả trạng thái mở cửa")
     open_status_raw: Optional[str] = Field(None, description="Chuỗi trạng thái mở cửa gốc")
     is_active: Optional[bool] = Field(None, description="Trạng thái hoạt động")
+
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def check_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return validate_image_url(v)
 
     @field_validator("name")
     @classmethod

@@ -231,25 +231,44 @@ def update_restaurant_as_admin(
     payload: RestaurantUpdate = ...,
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
-    # 1. Truy vấn quán ăn theo ID từ cơ sở dữ liệu
-    restaurant = db.get(Restaurant, restaurant_id)
-    if not restaurant:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
+    return RestaurantService.update_restaurant(
+        db=db, restaurant_id=restaurant_id, data=payload
+    )
+
+
+@router.post(
+    "/restaurants/{restaurant_id}/image",
+    response_model=RestaurantResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Tải lên và cập nhật ảnh đại diện quán ăn",
+    description="Tải ảnh cửa hàng (JPEG/PNG/WEBP, tối đa 10MB), nén WebP giữ tỷ lệ cạnh dài <= 1024px (xoá EXIF), lưu Cloudinary hoặc /uploads/restaurants và cập nhật restaurants.image_url.",
+)
+async def upload_restaurant_image_as_admin(
+    request: Request,
+    restaurant_id: int = Path(..., description="ID quán ăn"),
+    file: UploadFile = File(..., description="Tệp ảnh cửa hàng (JPG, JPEG, PNG, WEBP, tối đa 10MB)"),
+    db: Session = Depends(get_db),
+) -> RestaurantResponse:
+    # 1. Fail-fast: kiểm tra quán tồn tại trước khi đọc/upload file
+    RestaurantService.get_restaurant_by_id(db=db, restaurant_id=restaurant_id)
+
+    # 2. Xác thực ảnh + upload (Cloudinary CDN hoặc local fallback)
+    upload_result = await ImageUploadService.upload_restaurant_image(
+        file=file,
+        request=request,
+        restaurant_id=restaurant_id,
+    )
+
+    # 3. Lưu image_url vào DB; nếu DB lỗi thì dọn dẹp file vừa upload
+    try:
+        return RestaurantService.set_restaurant_image(
+            db=db,
+            restaurant_id=restaurant_id,
+            image_url=upload_result["url"],
         )
-
-    # 2. Bóc tách dữ liệu payload chỉ lấy các trường được gửi lên
-    update_dict = payload.model_dump(exclude_unset=True)
-    for field, value in update_dict.items():
-        if isinstance(value, str):
-            value = value.strip()
-        setattr(restaurant, field, value)
-
-    # 3. Commit lưu thay đổi và refresh đối tượng
-    db.commit()
-    db.refresh(restaurant)
-    return restaurant
+    except Exception:
+        ImageUploadService.cleanup_uploaded_image(upload_result)
+        raise
 
 
 # [POSTMAN GUIDE]

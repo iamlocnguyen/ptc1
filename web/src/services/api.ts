@@ -407,6 +407,17 @@ export const api = {
       body: formData,
     });
   },
+  uploadRestaurantImage: async (restaurantId: number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<import("../types").Restaurant>(
+      `/admin/restaurants/${restaurantId}/image`,
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+  },
   // --- FAVOURITES ---
 
   addFavouriteDish: (userId: number, dishId: number) =>

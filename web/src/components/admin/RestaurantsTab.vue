@@ -87,6 +87,7 @@ const formAddress = ref('');
 const formPhone = ref('');
 const formDesc = ref('');
 const formImageUrl = ref('');
+const pendingImageFile = ref<File | null>(null);
 const formOpenTime = ref('08:00');
 const formCloseTime = ref('22:00');
 const formLat = ref(21.0055);
@@ -264,6 +265,7 @@ watch(formIsSponsor, (val) => {
 function selectRestaurant(r: Restaurant, pan = true) {
   mode.value = 'edit';
   selectedRestaurantId.value = r.id;
+  pendingImageFile.value = null;
   formName.value = r.name;
   formAddress.value = r.address || '';
   formPhone.value = r.phone || '';
@@ -287,6 +289,7 @@ function selectRestaurant(r: Restaurant, pan = true) {
 function switchToCreateMode() {
   mode.value = 'create';
   selectedRestaurantId.value = null;
+  pendingImageFile.value = null;
   formName.value = '';
   formAddress.value = '';
   formPhone.value = '';
@@ -386,6 +389,12 @@ async function handleGeocodeAddress() {
 }
 
 // --- SUBMIT SAVE (CREATE OR EDIT) ---
+function handleUploadedRestaurant(updated: Restaurant) {
+  delete failedImageMap.value[updated.id];
+  formImageUrl.value = updated.image_url || '';
+  emit('restaurantUpdated', updated);
+}
+
 async function handleSubmitForm() {
   if (!formName.value.trim() || !formAddress.value.trim()) {
     showToast('Vui lòng nhập tên quán và địa chỉ');
@@ -425,12 +434,13 @@ async function handleSubmitForm() {
 
   formSaving.value = true;
   try {
-    const payload = {
+    const trimmedImageUrl = formImageUrl.value.trim();
+    const effectiveImageUrl = trimmedImageUrl.startsWith('blob:') ? '' : trimmedImageUrl;
+    const basePayload = {
       name: formName.value.trim(),
       address: formAddress.value.trim(),
       phone: formPhone.value.trim() || undefined,
       description: formDesc.value.trim() || undefined,
-      image_url: formImageUrl.value.trim() || undefined,
       open_time: formOpenTime.value || null,
       close_time: formCloseTime.value || null,
       latitude: latNum,
@@ -453,16 +463,35 @@ async function handleSubmitForm() {
     };
 
     if (mode.value === 'create') {
-      const created = await api.createRestaurantAsAdmin(payload);
-      emit('restaurantCreated', created);
-      showToast(`Đã thêm quán mới "${created.name}" thành công!`);
-      selectRestaurant(created);
+      const created = await api.createRestaurantAsAdmin({
+        ...basePayload,
+        image_url: effectiveImageUrl || undefined,
+      });
+      let finalRestaurant = created;
+      if (pendingImageFile.value) {
+        try {
+          finalRestaurant = await api.uploadRestaurantImage(created.id, pendingImageFile.value);
+          pendingImageFile.value = null;
+          showToast(`Đã thêm quán mới "${finalRestaurant.name}" và tải ảnh cửa hàng thành công!`);
+        } catch (uploadErr: any) {
+          showToast(
+            `Đã tạo quán "${created.name}", nhưng chưa tải được ảnh: ${uploadErr?.message || 'Lỗi tải ảnh'}`
+          );
+        }
+      } else {
+        showToast(`Đã thêm quán mới "${created.name}" thành công!`);
+      }
+      delete failedImageMap.value[finalRestaurant.id];
+      emit('restaurantCreated', finalRestaurant);
+      selectRestaurant(finalRestaurant);
     } else {
       if (!selectedRestaurantId.value) return;
       const updated = await api.updateRestaurantAsAdmin(selectedRestaurantId.value, {
-        ...payload,
+        ...basePayload,
+        image_url: effectiveImageUrl || null,
         is_active: formIsActive.value,
       });
+      delete failedImageMap.value[updated.id];
       emit('restaurantUpdated', updated);
       showToast(`Đã lưu thay đổi cho quán "${updated.name}"!`);
       selectRestaurant(updated);
@@ -769,9 +798,13 @@ async function handleDeleteSubmit() {
             <div class="form-group">
               <ImageUploadInput
                 v-model="formImageUrl"
-                label="Ảnh quán ăn"
-                placeholder="https://... hoặc tải ảnh từ máy tính"
+                label="Ảnh cửa hàng"
+                placeholder="https://... hoặc tải ảnh cửa hàng từ máy tính"
+                upload-mode="restaurant"
+                :restaurant-id="mode === 'edit' ? selectedRestaurantId : null"
                 :disabled="formSaving"
+                @pending-file-change="(f) => (pendingImageFile = f)"
+                @uploaded-restaurant="handleUploadedRestaurant"
               />
             </div>
 

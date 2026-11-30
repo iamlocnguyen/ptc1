@@ -1,15 +1,70 @@
 from typing import List, Optional
+from urllib.parse import urlsplit
 from fastapi import HTTPException, status
-from sqlalchemy import select, func, literal, Float
+from sqlalchemy import select, func, literal, Float, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from geoalchemy2 import Geography
 
+from server.app.core.url_validation import canonical_image_url_key
+from server.app.models.dish import Dish
 from server.app.models.restaurant import Restaurant
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantUpdate
+from server.app.services.image_upload_service import (
+    ImageUploadService,
+    RESTAURANT_UPLOAD_PROFILE,
+)
 
 
 # Lớp nghiệp vụ quản lý cơ sở ẩm thực và xử lý truy vấn không gian PostGIS
 class RestaurantService:
+    @staticmethod
+    def _raise_duplicate_image_conflict(conflict_type: str, conflict_id: int) -> None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": "URL ảnh này đã được sử dụng bởi một quán ăn hoặc món ăn khác (Zero-Duplicate Image Policy).",
+                "code": "IMAGE_URL_DUPLICATE",
+                "conflict_type": conflict_type,
+                "conflict_id": conflict_id,
+            },
+        )
+
+    @staticmethod
+    def _ensure_unique_image_url(
+        db: Session,
+        image_url: Optional[str],
+        exclude_restaurant_id: Optional[int] = None,
+    ) -> None:
+        """Kiểm tra URL ảnh quán không trùng với quán khác hoặc món ăn khác (DEC-025)."""
+        if not image_url:
+            return
+        target_key = canonical_image_url_key(image_url)
+        host = (urlsplit(image_url).hostname or "").strip()
+
+        bind = db.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+                {"lock_key": f"img:{target_key}"},
+            )
+
+        rest_stmt = select(Restaurant.id, Restaurant.image_url).where(Restaurant.image_url.is_not(None))
+        if host:
+            rest_stmt = rest_stmt.where(Restaurant.image_url.ilike(f"%{host}%"))
+        if exclude_restaurant_id is not None:
+            rest_stmt = rest_stmt.where(Restaurant.id != exclude_restaurant_id)
+        for rid, existing_url in db.execute(rest_stmt).all():
+            if existing_url and canonical_image_url_key(existing_url) == target_key:
+                RestaurantService._raise_duplicate_image_conflict("restaurant", rid)
+
+        dish_stmt = select(Dish.id, Dish.image_url).where(Dish.image_url.is_not(None))
+        if host:
+            dish_stmt = dish_stmt.where(Dish.image_url.ilike(f"%{host}%"))
+        for did, existing_url in db.execute(dish_stmt).all():
+            if existing_url and canonical_image_url_key(existing_url) == target_key:
+                RestaurantService._raise_duplicate_image_conflict("dish", did)
+
     # Tạo mới một cơ sở ẩm thực trong hệ thống kèm trạng thái hoạt động mặc định
     @staticmethod
     def create_restaurant(
@@ -17,6 +72,9 @@ class RestaurantService:
         data: RestaurantCreate,
     ) -> Restaurant:
         """Tạo một quán ăn mới trong hệ thống."""
+        image_url = data.image_url.strip() if data.image_url else None
+        RestaurantService._ensure_unique_image_url(db=db, image_url=image_url)
+
         # 1. Khởi tạo thực thể quán ăn từ dữ liệu đầu vào
         restaurant = Restaurant(
             name=data.name.strip(),
@@ -25,7 +83,7 @@ class RestaurantService:
             longitude=data.longitude,
             phone=data.phone.strip() if data.phone else None,
             description=data.description.strip() if data.description else None,
-            image_url=data.image_url.strip() if data.image_url else None,
+            image_url=image_url,
             open_time=data.open_time,
             close_time=data.close_time,
             service_licenses=data.service_licenses,
@@ -37,7 +95,13 @@ class RestaurantService:
         )
         # 2. Lưu vào CSDL và làm mới dữ liệu
         db.add(restaurant)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            if "uq_restaurants_image_url" in str(exc):
+                RestaurantService._raise_duplicate_image_conflict("restaurant", 0)
+            raise
         db.refresh(restaurant)
         return restaurant
 
@@ -66,8 +130,10 @@ class RestaurantService:
         data: RestaurantUpdate,
     ) -> Restaurant:
         """Cập nhật thông tin quán ăn."""
-        # 1. Tìm quán ăn cần sửa
-        restaurant = db.get(Restaurant, restaurant_id)
+        # 1. Khóa dòng quán ăn cần sửa
+        restaurant = db.scalars(
+            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
+        ).first()
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -76,14 +142,66 @@ class RestaurantService:
 
         # 2. Cập nhật các trường được truyền
         update_data = data.model_dump(exclude_unset=True)
+        image_field_updated = "image_url" in update_data
+        old_image_url = restaurant.image_url
+
+        if image_field_updated:
+            RestaurantService._ensure_unique_image_url(
+                db=db,
+                image_url=update_data["image_url"],
+                exclude_restaurant_id=restaurant_id,
+            )
+
         for key, value in update_data.items():
             if isinstance(value, str):
                 value = value.strip()
             setattr(restaurant, key, value)
 
         # 3. Commit lưu thay đổi
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            if "uq_restaurants_image_url" in str(exc):
+                RestaurantService._raise_duplicate_image_conflict("restaurant", 0)
+            raise
         db.refresh(restaurant)
+
+        if image_field_updated and old_image_url and old_image_url != restaurant.image_url:
+            ImageUploadService.cleanup_managed_image_url(
+                old_image_url, profile=RESTAURANT_UPLOAD_PROFILE
+            )
+        return restaurant
+
+    @staticmethod
+    def set_restaurant_image(
+        db: Session,
+        restaurant_id: int,
+        image_url: Optional[str],
+    ) -> Restaurant:
+        """Cập nhật image_url của quán ăn trong transaction có khóa hàng (SELECT ... FOR UPDATE)."""
+        restaurant = db.scalars(
+            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
+        ).first()
+        if not restaurant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
+            )
+
+        old_image_url = restaurant.image_url
+        restaurant.image_url = image_url
+        try:
+            db.commit()
+            db.refresh(restaurant)
+        except Exception:
+            db.rollback()
+            raise
+
+        if old_image_url and old_image_url != image_url:
+            ImageUploadService.cleanup_managed_image_url(
+                old_image_url, profile=RESTAURANT_UPLOAD_PROFILE
+            )
         return restaurant
 
     # Xoá cơ sở quán ăn khỏi hệ thống

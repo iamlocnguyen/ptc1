@@ -2,6 +2,7 @@ import logging
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from server.app.core.config import settings
+from server.app.core.url_validation import image_url_check_sql
 from server.app.db.base import Base
 from server.app.db.session import engine, SessionLocal
 from server.app.models.context_rule import ContextRule
@@ -14,6 +15,101 @@ from server.app.services.category_service import CategoryService
 import server.app.models  # noqa: F401
 
 logger = logging.getLogger(__name__)
+
+
+def apply_restaurant_image_url_constraint(conn) -> None:
+    """Chuẩn hóa lossless và gắn CHECK constraint ck_restaurants_image_url_format (idempotent)."""
+    if conn.dialect.name != "postgresql":
+        return
+    table_exists = conn.execute(text("SELECT to_regclass('public.restaurants')")).scalar()
+    if not table_exists:
+        return
+
+    conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ptc1_restaurant_image_url_ck'))"))
+
+    check_sql = image_url_check_sql("image_url")
+    exists = conn.execute(
+        text(
+            "SELECT 1 FROM pg_constraint "
+            "WHERE conname = 'ck_restaurants_image_url_format' "
+            "AND conrelid = 'restaurants'::regclass"
+        )
+    ).first()
+    if not exists:
+        conn.execute(
+            text(
+                "UPDATE restaurants SET image_url = NULL "
+                "WHERE image_url IS NOT NULL AND btrim(image_url) = ''"
+            )
+        )
+        conn.execute(
+            text(
+                "UPDATE restaurants SET image_url = btrim(image_url) "
+                "WHERE image_url IS NOT NULL AND image_url <> btrim(image_url)"
+            )
+        )
+
+        bad_cond = f"image_url IS NOT NULL AND NOT ({check_sql})"
+        bad_count = conn.execute(
+            text(f"SELECT COUNT(*) FROM restaurants WHERE {bad_cond}")
+        ).scalar() or 0
+        if bad_count > 0:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS restaurant_image_url_quarantine (
+                        id SERIAL PRIMARY KEY,
+                        restaurant_id INTEGER NOT NULL,
+                        old_image_url TEXT,
+                        reason VARCHAR(100) NOT NULL,
+                        quarantined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    f"""
+                    INSERT INTO restaurant_image_url_quarantine (restaurant_id, old_image_url, reason)
+                    SELECT id, image_url, 'invalid_format_before_ck'
+                    FROM restaurants
+                    WHERE {bad_cond}
+                    """
+                )
+            )
+            conn.execute(
+                text(f"UPDATE restaurants SET image_url = NULL WHERE {bad_cond}")
+            )
+            logger.warning(
+                "Cách ly %s giá trị restaurants.image_url không hợp lệ vào bảng restaurant_image_url_quarantine.",
+                bad_count,
+            )
+
+        conn.execute(
+            text(
+                f"ALTER TABLE restaurants ADD CONSTRAINT ck_restaurants_image_url_format "
+                f"CHECK ({check_sql})"
+            )
+        )
+
+    dup_exists = conn.execute(
+        text(
+            "SELECT 1 FROM restaurants WHERE image_url IS NOT NULL "
+            "GROUP BY image_url HAVING COUNT(*) > 1 LIMIT 1"
+        )
+    ).first()
+    if not dup_exists:
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurants_image_url "
+                "ON restaurants (image_url) WHERE image_url IS NOT NULL"
+            )
+        )
+    else:
+        logger.warning(
+            "Chưa tạo unique index uq_restaurants_image_url do còn bản ghi trùng lặp cần deduplicate trước."
+        )
 
 
 def backfill_dish_best_sellers(conn) -> int:
@@ -504,6 +600,7 @@ def apply_schema_patches(conn) -> None:
 
     # --- TASK-047/REQ-070: Chuẩn hóa cột bảng restaurants (loại bỏ song ngữ, giữ image_url) ---
     conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000) DEFAULT NULL;"))
+    apply_restaurant_image_url_constraint(conn)
 
 
     # --- TASK-057: Bảng precomputed_hub_restaurants lưu trữ quán ăn đi bộ <= 2km quanh 2 trung tâm ---

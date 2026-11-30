@@ -43,5 +43,6 @@ scripts/nhat_ky_anh_mon_an.csv
 scripts/bo_sung_du_lieu_mon_an.sql
 test_check_existing.py
 uploads/
+.tmp/
 
 

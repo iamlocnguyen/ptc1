@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount } from 'vue';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import type { Restaurant } from '../../types';
 import {
   Upload,
   Loader2,
@@ -18,6 +19,8 @@ const props = withDefaults(
     placeholder?: string;
     disabled?: boolean;
     required?: boolean;
+    uploadMode?: 'generic' | 'restaurant';
+    restaurantId?: number | null;
   }>(),
   {
     modelValue: '',
@@ -25,11 +28,15 @@ const props = withDefaults(
     placeholder: 'https://... hoặc tải ảnh từ thiết bị',
     disabled: false,
     required: false,
+    uploadMode: 'generic',
+    restaurantId: null,
   }
 );
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
+  (e: 'pendingFileChange', file: File | null): void;
+  (e: 'uploadedRestaurant', restaurant: Restaurant): void;
 }>();
 
 const { showToast } = useToast();
@@ -38,6 +45,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null);
 const isUploading = ref(false);
 const imageError = ref(false);
 const isDragging = ref(false);
+const localPreviewUrl = ref<string | null>(null);
 
 const currentValue = computed(() => props.modelValue || '');
 
@@ -49,9 +57,38 @@ const isLocalUpload = computed(() => {
   return currentValue.value.includes('/uploads/');
 });
 
+const isPendingBlob = computed(() => {
+  return currentValue.value.startsWith('blob:');
+});
+
+const acceptMimeTypes = computed(() =>
+  props.uploadMode === 'restaurant'
+    ? 'image/png,image/jpeg,image/jpg,image/webp'
+    : 'image/png,image/jpeg,image/jpg,image/webp,image/gif,image/bmp,image/svg+xml'
+);
+
+const hintLabel = computed(() =>
+  props.uploadMode === 'restaurant'
+    ? 'PNG, JPG, WEBP (tối đa 10MB)'
+    : 'PNG, JPG, WEBP, GIF (tối đa 10MB)'
+);
+
+function revokeLocalPreview() {
+  if (localPreviewUrl.value) {
+    URL.revokeObjectURL(localPreviewUrl.value);
+    localPreviewUrl.value = null;
+  }
+}
+
+onBeforeUnmount(() => {
+  revokeLocalPreview();
+});
+
 function handleTextInput(event: Event) {
   const target = event.target as HTMLInputElement;
   imageError.value = false;
+  revokeLocalPreview();
+  emit('pendingFileChange', null);
   emit('update:modelValue', target.value);
 }
 
@@ -63,8 +100,13 @@ function triggerFileSelect() {
 async function handleFile(file: File) {
   if (!file) return;
 
-  // Kiểm tra định dạng cơ bản trên client
-  if (!file.type.startsWith('image/')) {
+  if (props.uploadMode === 'restaurant') {
+    const allowedStrict = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowedStrict.includes(file.type.toLowerCase())) {
+      showToast('Ảnh cửa hàng chỉ hỗ trợ định dạng JPG, PNG hoặc WEBP.');
+      return;
+    }
+  } else if (!file.type.startsWith('image/')) {
     showToast('Tập tin được chọn không phải là hình ảnh hợp lệ.');
     return;
   }
@@ -75,17 +117,44 @@ async function handleFile(file: File) {
     return;
   }
 
+  // Chế độ tạo mới quán ăn (chưa có restaurantId): giữ file để upload sau khi tạo quán
+  if (props.uploadMode === 'restaurant' && !props.restaurantId) {
+    revokeLocalPreview();
+    const preview = URL.createObjectURL(file);
+    localPreviewUrl.value = preview;
+    imageError.value = false;
+    emit('pendingFileChange', file);
+    emit('update:modelValue', preview);
+    showToast('Đã chọn ảnh cửa hàng. Ảnh sẽ được tải lên khi bấm Lưu.');
+    if (fileInputRef.value) {
+      fileInputRef.value.value = '';
+    }
+    return;
+  }
+
   isUploading.value = true;
   imageError.value = false;
 
   try {
-    const res = await api.uploadImage(file);
-    if (res && res.url) {
-      emit('update:modelValue', res.url);
-      const storageDesc = res.storage === 'cloudinary' ? 'Cloudinary CDN' : 'Máy chủ cục bộ';
-      showToast(`Đã tải ảnh lên thành công (${storageDesc})!`);
+    if (props.uploadMode === 'restaurant' && props.restaurantId) {
+      const updated = await api.uploadRestaurantImage(props.restaurantId, file);
+      revokeLocalPreview();
+      emit('pendingFileChange', null);
+      emit('update:modelValue', updated.image_url || '');
+      emit('uploadedRestaurant', updated);
+      const storageDesc = (updated.image_url || '').includes('cloudinary.com')
+        ? 'Cloudinary CDN'
+        : 'Máy chủ cục bộ';
+      showToast(`Đã cập nhật ảnh cửa hàng thành công (${storageDesc})!`);
     } else {
-      throw new Error('Không nhận được URL ảnh từ máy chủ');
+      const res = await api.uploadImage(file);
+      if (res && res.url) {
+        emit('update:modelValue', res.url);
+        const storageDesc = res.storage === 'cloudinary' ? 'Cloudinary CDN' : 'Máy chủ cục bộ';
+        showToast(`Đã tải ảnh lên thành công (${storageDesc})!`);
+      } else {
+        throw new Error('Không nhận được URL ảnh từ máy chủ');
+      }
     }
   } catch (err: any) {
     const errorMsg = err?.message || 'Lỗi không xác định khi tải ảnh lên';
@@ -109,6 +178,8 @@ function onFileChange(event: Event) {
 function clearImage() {
   if (props.disabled) return;
   imageError.value = false;
+  revokeLocalPreview();
+  emit('pendingFileChange', null);
   emit('update:modelValue', '');
   if (fileInputRef.value) {
     fileInputRef.value.value = '';
@@ -141,7 +212,7 @@ function onImgLoad() {
         {{ label }}
         <span v-if="required" class="text-danger">*</span>
       </label>
-      <span class="upload-hint">PNG, JPG, WEBP, GIF (tối đa 10MB)</span>
+      <span class="upload-hint">{{ hintLabel }}</span>
     </div>
 
     <!-- Thanh nhập URL và nút bấm tải ảnh -->
@@ -153,10 +224,10 @@ function onImgLoad() {
     >
       <div class="url-input-box">
         <input
-          :value="modelValue"
+          :value="isPendingBlob ? '' : modelValue"
           type="url"
           class="form-input url-field"
-          :placeholder="placeholder"
+          :placeholder="isPendingBlob ? 'Ảnh đã chọn sẵn sàng tải lên...' : placeholder"
           :disabled="disabled || isUploading"
           :required="required"
           @input="handleTextInput"
@@ -191,7 +262,7 @@ function onImgLoad() {
       <input
         ref="fileInputRef"
         type="file"
-        accept="image/png,image/jpeg,image/jpg,image/webp,image/gif,image/bmp,image/svg+xml"
+        :accept="acceptMimeTypes"
         class="hidden-file-input"
         @change="onFileChange"
       />
@@ -224,7 +295,8 @@ function onImgLoad() {
             <span>Không tải được ảnh</span>
           </span>
 
-          <span v-if="isCloudinary" class="badge-source cld">Cloudinary CDN</span>
+          <span v-if="isPendingBlob" class="badge-source local">Chờ lưu quán để tải lên</span>
+          <span v-else-if="isCloudinary" class="badge-source cld">Cloudinary CDN</span>
           <span v-else-if="isLocalUpload" class="badge-source local">Máy chủ cục bộ</span>
           <span v-else class="badge-source ext">Link liên kết ngoài</span>
         </div>

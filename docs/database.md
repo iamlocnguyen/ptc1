@@ -390,7 +390,7 @@ Model ORM: `server/app/models/restaurant.py`.
 | `longitude` | `DOUBLE PRECISION` | `NOT NULL`, `CHECK (longitude BETWEEN -180.0 AND 180.0)` | Kinh độ địa lý WGS84 |
 | `phone` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Số điện thoại quán ăn |
 | `description` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | Giới thiệu quán ăn |
-| `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL` | URL ảnh đại diện quán ăn độc bản |
+| `image_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL`, `CHECK (ck_restaurants_image_url_format)`, `PARTIAL UNIQUE INDEX (uq_restaurants_image_url)` | URL ảnh đại diện cửa hàng độc bản (`http`/`https`, tối đa 1000 ký tự, hỗ trợ Cloudinary CDN hoặc `/uploads/restaurants/`) |
 | `open_time` | `TIME` | `NULLABLE`, Default: `NULL` | Giờ mở cửa (HH:MM) |
 | `close_time` | `TIME` | `NULLABLE`, Default: `NULL` | Giờ đóng cửa (HH:MM) |
 | `service_licenses` | `TEXT[]` | `NOT NULL`, Default: `'{}'`, `GIN INDEX` | Danh sách giấy phép dịch vụ (ATTP, PCCC, GPKD...) |
@@ -410,6 +410,8 @@ Model ORM: `server/app/models/restaurant.py`.
 | `is_active` | `BOOLEAN` | `NOT NULL`, Default: `TRUE` | Trạng thái hoạt động |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Ngày tạo quán |
 | `location` | `GEOGRAPHY(POINT, 4326)` | `GENERATED ALWAYS AS (...) STORED`, `SPATIAL INDEX` | Tọa độ PostGIS phục vụ tìm quán lân cận |
+
+> **Ghi chú ràng buộc & cách ly URL ảnh (`REQ-094`):** Khi khởi tạo/migrate qua `apply_restaurant_image_url_constraint(conn)`, mọi giá trị `image_url` rỗng hoặc có khoảng trắng đầu/cuối được chuẩn hóa lossless, các URL cũ sai định dạng (nếu có) được lưu vết sang bảng `restaurant_image_url_quarantine(id, restaurant_id, old_image_url, reason, quarantined_at)` trước khi gắn `ck_restaurants_image_url_format` (`http`/`https`, ≤ 1000 ký tự, không khoảng trắng/ký tự điều khiển/userinfo).
 
 ---
 

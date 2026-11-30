@@ -1,9 +1,10 @@
 from datetime import datetime, timezone, time
 from typing import Any, Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column, Integer
+from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column, Integer, DDL, event
 from sqlalchemy.dialects.postgresql import ARRAY
 from geoalchemy2 import Geography
 from sqlmodel import Field, Relationship
+from server.app.core.url_validation import image_url_check_sql
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
@@ -127,3 +128,13 @@ class Restaurant(Base, table=True):
     @dish_count.setter
     def dish_count(self, value: int) -> None:
         self._dish_count_val = value
+
+
+event.listen(
+    Restaurant.__table__,
+    "after_create",
+    DDL(
+        "ALTER TABLE restaurants ADD CONSTRAINT ck_restaurants_image_url_format "
+        f"CHECK ({image_url_check_sql('image_url')})"
+    ).execute_if(dialect="postgresql"),
+)
