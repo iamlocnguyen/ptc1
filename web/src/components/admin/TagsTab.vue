@@ -171,8 +171,8 @@ async function confirmDelete() {
 <template>
   <div class="tags-tab">
     <PageHeader
-      title="Quản lý Tag & Từ khóa"
-      subtitle="Tag động dùng chung cho Thực đơn, Luật ngữ cảnh (CARS) và nhận diện món tự động"
+      title="Quản lý Tag &amp; Từ khóa"
+      subtitle="Tag dùng để gắn nhãn món ăn và làm điều kiện gợi ý theo thời tiết. Thêm từ khóa để hệ thống tự nhận diện qua tên món."
     >
       <template #actions>
         <button type="button" class="btn btn-secondary" :disabled="loading" @click="fetchTags">
@@ -191,7 +191,7 @@ async function confirmDelete() {
       <span class="dot-sep">·</span>
       <span><b>{{ stats.withDishes }}</b> đang gắn món</span>
       <span class="dot-sep">·</span>
-      <span><b>{{ stats.inRules }}</b> trong luật CARS</span>
+      <span><b>{{ stats.inRules }}</b> trong luật gợi ý</span>
       <span class="dot-sep">·</span>
       <span><b>{{ stats.withKeywords }}</b> có từ khóa tự động</span>
     </div>
@@ -227,7 +227,7 @@ async function confirmDelete() {
             Gắn món
           </button>
           <button type="button" :class="{ on: filterMode === 'rules' }" @click="filterMode = 'rules'">
-            Luật CARS
+            Luật gợi ý
           </button>
           <button type="button" :class="{ on: filterMode === 'unused' }" @click="filterMode = 'unused'">
             Chưa gắn
@@ -239,7 +239,7 @@ async function confirmDelete() {
         <tr>
           <th style="width: 130px;">Tên Tag</th>
           <th style="width: 68px; text-align: center;">Món</th>
-          <th style="width: 68px; text-align: center;">CARS</th>
+          <th style="width: 90px; text-align: center;">Luật gợi ý</th>
           <th>Từ khóa nhận diện tên món</th>
           <th style="width: 82px; text-align: right;">Thao tác</th>
         </tr>
@@ -263,7 +263,7 @@ async function confirmDelete() {
               <span v-for="kw in item.keywords.slice(0, 8)" :key="kw" class="kw-pill">{{ kw }}</span>
               <span v-if="item.keywords.length > 8" class="kw-more">+{{ item.keywords.length - 8 }}</span>
             </div>
-            <span v-else class="text-mut">Chỉ khớp tag gắn tay</span>
+            <span v-else class="text-mut">Chưa có từ khóa (chỉ gắn tay)</span>
           </td>
           <td style="text-align: right;">
             <div class="row-actions">

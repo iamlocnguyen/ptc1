@@ -6,7 +6,7 @@ from server.app.db.session import SessionLocal
 from server.app.models.user import User
 from server.app.models.dish import Dish
 from server.app.models.restaurant import Restaurant
-from server.app.models.option_user import OptionUser
+from server.app.models.opinion import Opinion
 
 
 @pytest.fixture(scope="module")

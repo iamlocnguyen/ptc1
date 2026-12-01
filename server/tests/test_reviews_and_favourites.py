@@ -15,7 +15,7 @@ from server.app.models.user import User
 from server.app.models.restaurant import Restaurant
 from server.app.models.review import Review
 from server.app.models.favourite_restaurant import FavouriteRestaurant
-from server.app.models.option_user import OptionUser
+from server.app.models.opinion import Opinion
 from server.app.services.macro_service import estimate_dish_macros
 from server.app.services.season_service import SeasonService
 
@@ -169,20 +169,20 @@ def test_implicit_preference_does_not_overwrite_explicit(sample_entities):
     uid = sample_entities["user_id"]
     cat_id = 1
     db = SessionLocal()
-    orig = db.scalar(select(OptionUser).where(OptionUser.user_id == uid, OptionUser.category_id == cat_id))
+    orig = db.scalar(select(Opinion).where(Opinion.user_id == uid, Opinion.category_id == cat_id))
     orig_hide = orig.hide if orig else None
     try:
         # Đặt explicit preference (hide=False)
-        r_exp = client.post(f"/api/v1/users/{uid}/options", json={"category_id": cat_id, "hide": False})
+        r_exp = client.post(f"/api/v1/users/{uid}/opinions", json={"category_id": cat_id, "hide": False})
         assert r_exp.status_code == 201
         assert r_exp.json()["hide"] is False
 
         # Gửi implicit preference (hide=True) -> KHÔNG được ghi đè hide=False
-        r_imp = client.post(f"/api/v1/users/{uid}/options", json={"category_id": cat_id, "hide": True})
+        r_imp = client.post(f"/api/v1/users/{uid}/opinions", json={"category_id": cat_id, "hide": True})
         assert r_imp.status_code == 201
         assert r_imp.json()["hide"] is False
     finally:
-        cur = db.scalar(select(OptionUser).where(OptionUser.user_id == uid, OptionUser.category_id == cat_id))
+        cur = db.scalar(select(Opinion).where(Opinion.user_id == uid, Opinion.category_id == cat_id))
         if orig_hide is None and cur:
             db.delete(cur)
         elif orig_hide is not None and cur:

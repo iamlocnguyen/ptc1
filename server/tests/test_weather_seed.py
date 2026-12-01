@@ -17,7 +17,7 @@ from sqlalchemy import func, select, text
 from server.app.models.weather import Weather
 from server.app.models.category import Category
 from server.app.models.user import User
-from server.app.models.option_user import OptionUser
+from server.app.models.opinion import Opinion
 from server.app.models.seed_meta import SeedMeta
 from server.app.services.weather_service import WeatherService
 from server.tests.conftest import TestingSessionLocal
@@ -122,12 +122,12 @@ def test_preserve_user_and_option_user_data(seeded_weather_db, db_session: Sessi
         db_session.commit()
         db_session.refresh(cat)
 
-    opt = db_session.query(OptionUser).filter(
-        OptionUser.user_id == user.id,
-        OptionUser.category_id == cat.id
+    opt = db_session.query(Opinion).filter(
+        Opinion.user_id == user.id,
+        Opinion.category_id == cat.id
     ).first()
     if not opt:
-        opt = OptionUser(user_id=user.id, category_id=cat.id, hide=True)
+        opt = Opinion(user_id=user.id, category_id=cat.id, hide=True)
         db_session.add(opt)
         db_session.commit()
 
@@ -138,9 +138,9 @@ def test_preserve_user_and_option_user_data(seeded_weather_db, db_session: Sessi
     assert user_after is not None, "Dữ liệu User không được biến mất"
     assert user_after.full_name == "User Test Weather Preserve"
 
-    opt_after = db_session.query(OptionUser).filter(
-        OptionUser.user_id == user.id,
-        OptionUser.category_id == cat.id
+    opt_after = db_session.query(Opinion).filter(
+        Opinion.user_id == user.id,
+        Opinion.category_id == cat.id
     ).first()
     assert opt_after is not None, "Dữ liệu OptionUser phải được bảo toàn"
     assert opt_after.hide is True

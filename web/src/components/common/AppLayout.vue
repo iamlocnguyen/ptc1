@@ -87,6 +87,8 @@ function onTabClick(tab: string) {
           <span>Tổng quan</span>
         </button>
 
+        <div class="nav-group-label">Dữ liệu ẩm thực</div>
+
         <button
           type="button"
           class="nav-btn"
@@ -116,7 +118,7 @@ function onTabClick(tab: string) {
           @click="onTabClick('ingredients')"
         >
           <Salad class="nav-icon" />
-          <span>Nguyên liệu</span>
+          <span>Nguyên liệu &amp; Dị ứng</span>
           <em v-if="ingredientCount != null">{{ ingredientCount }}</em>
         </button>
 
@@ -127,9 +129,24 @@ function onTabClick(tab: string) {
           @click="onTabClick('tags')"
         >
           <Tags class="nav-icon" />
-          <span>Quản lý Tag</span>
+          <span>Tag &amp; Từ khóa</span>
           <em v-if="tagCount != null">{{ tagCount }}</em>
         </button>
+
+        <div class="nav-group-label">Gợi ý thông minh</div>
+
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ on: currentTab === 'weather_rules' }"
+          @click="onTabClick('weather_rules')"
+        >
+          <CloudSun class="nav-icon" />
+          <span>Gợi ý &amp; Thời tiết</span>
+          <em v-if="weatherCount != null">{{ weatherCount }}</em>
+        </button>
+
+        <div class="nav-group-label">Cộng đồng &amp; Vận hành</div>
 
         <button
           type="button"
@@ -145,22 +162,11 @@ function onTabClick(tab: string) {
         <button
           type="button"
           class="nav-btn"
-          :class="{ on: currentTab === 'weather_rules' }"
-          @click="onTabClick('weather_rules')"
-        >
-          <CloudSun class="nav-icon" />
-          <span>Luật thời tiết</span>
-          <em v-if="weatherCount != null">{{ weatherCount }}</em>
-        </button>
-
-        <button
-          type="button"
-          class="nav-btn"
           :class="{ on: currentTab === 'reports' }"
           @click="onTabClick('reports')"
         >
           <AlertTriangle class="nav-icon" :class="{ 'text-danger': (flaggedReportCount ?? 0) > 0 }" />
-          <span>Báo cáo</span>
+          <span>Báo cáo quán</span>
           <em v-if="reportCount != null && reportCount > 0" :class="{ 'badge-flagged': (flaggedReportCount ?? 0) > 0 }">{{ reportCount }}</em>
         </button>
 
@@ -181,7 +187,7 @@ function onTabClick(tab: string) {
           @click="onTabClick('notifications')"
         >
           <Bell class="nav-icon" />
-          <span>Thông báo</span>
+          <span>Thông báo App</span>
           <em v-if="notificationCount != null && notificationCount > 0">{{ notificationCount }}</em>
         </button>
       </nav>
@@ -279,6 +285,17 @@ nav {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.nav-group-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mut);
+  opacity: 0.8;
+  padding: 10px 10px 3px;
+  user-select: none;
 }
 
 .nav-btn {
@@ -454,7 +471,8 @@ main {
   }
   .brand-text small,
   .me,
-  .nav-btn em {
+  .nav-btn em,
+  .nav-group-label {
     display: none;
   }
   nav {

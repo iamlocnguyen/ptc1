@@ -469,8 +469,8 @@ onMounted(() => {
 <template>
   <div class="ingredients-tab">
     <PageHeader
-      title="Quản lý Nguyên liệu & Nhóm"
-      subtitle="Quản lý danh mục nguyên liệu thực phẩm, phân loại theo nhóm và kiểm soát món ăn sử dụng."
+      title="Nguyên liệu &amp; Quy tắc Dị ứng"
+      subtitle="Quản lý danh mục nguyên liệu món ăn và thiết lập quy tắc tự động cảnh báo dị ứng trên ứng dụng."
     >
       <template #actions>
         <button
@@ -493,23 +493,34 @@ onMounted(() => {
           <span>Thêm nguyên liệu</span>
         </button>
       </template>
+
+      <template #tabs>
+        <div class="seg" style="width: fit-content;" role="tablist" aria-label="Phân mục nguyên liệu và dị ứng">
+          <button
+            type="button"
+            :class="{ on: activeSubTab === 'ingredients' }"
+            @click="activeSubTab = 'ingredients'"
+          >
+            Nguyên liệu &amp; Nhóm ({{ totalCount }})
+          </button>
+          <button
+            type="button"
+            :class="{ on: activeSubTab === 'allergens' }"
+            @click="activeSubTab = 'allergens'"
+          >
+            Quy tắc Dị ứng
+          </button>
+        </div>
+      </template>
     </PageHeader>
 
-    <div class="seg" style="width: fit-content;" role="tablist" aria-label="Phân mục nguyên liệu và dị ứng">
-      <button
-        type="button"
-        :class="{ on: activeSubTab === 'ingredients' }"
-        @click="activeSubTab = 'ingredients'"
-      >
-        Nguyên liệu &amp; Nhóm ({{ totalCount }})
-      </button>
-      <button
-        type="button"
-        :class="{ on: activeSubTab === 'allergens' }"
-        @click="activeSubTab = 'allergens'"
-      >
-        Quy tắc Dị ứng
-      </button>
+    <div class="card" style="padding: 10px 14px; font-size: 13px; color: var(--mut); line-height: 1.45;">
+      <template v-if="activeSubTab === 'ingredients'">
+        <b style="color: var(--ink);">Nguyên liệu &amp; Nhóm:</b> Quản lý danh mục nguyên liệu để gắn vào từng món ăn và liên kết cảnh báo dị ứng. Chọn một nhóm bên trái để lọc nhanh.
+      </template>
+      <template v-else>
+        <b style="color: var(--ink);">Quy tắc Dị ứng:</b> Gom nhóm các thành phần dễ gây dị ứng (VD: Hải sản → Tôm, Cua) và từ khóa nhận diện để hệ thống tự cảnh báo cho người dùng trên app.
+      </template>
     </div>
 
     <AllergenRulesPanel

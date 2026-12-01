@@ -375,11 +375,11 @@ onMounted(fetchRules);
           >
             <div class="li-main">
               <b>{{ rule.name }}</b>
-              <small v-if="rule.aliases.length > 0">Alias: {{ rule.aliases.join(', ') }}</small>
-              <small v-else-if="getChildCount(rule) > 0">Nhóm gom {{ getChildCount(rule) }} thành phần</small>
+              <small v-if="rule.aliases.length > 0">{{ rule.aliases.join(', ') }}</small>
+              <small v-else-if="getChildCount(rule) > 0">Gồm {{ getChildCount(rule) }} thành phần</small>
               <small v-else>Dị ứng đơn</small>
             </div>
-            <span v-if="getChildCount(rule) > 0" class="count-pill">{{ getChildCount(rule) }} con</span>
+            <span v-if="getChildCount(rule) > 0" class="count-pill">{{ getChildCount(rule) }} mục</span>
           </button>
 
           <div v-if="filteredTopLevel.length === 0" class="empty-note">
@@ -401,7 +401,7 @@ onMounted(fetchRules);
                 <ShieldAlert style="width: 18px; height: 18px; color: var(--bad);" />
                 <h3>{{ selectedRule.name }}</h3>
                 <Chip :variant="selectedRule.children.length > 0 ? 'ok' : 'default'">
-                  {{ selectedRule.children.length > 0 ? 'Nhóm cha' : 'Dị ứng đơn' }}
+                  {{ selectedRule.children.length > 0 ? 'Nhóm tổng hợp' : 'Dị ứng riêng lẻ' }}
                 </Chip>
               </div>
               <p class="detail-sub">
@@ -425,7 +425,7 @@ onMounted(fetchRules);
             <!-- Thông tin nhận diện của mục đang chọn -->
             <div class="info-box">
               <div class="info-row">
-                <span class="info-lbl">Tên gọi khác (Aliases):</span>
+                <span class="info-lbl">Tên gọi tương đương:</span>
                 <div v-if="selectedRule.aliases.length > 0" class="chip-wrap">
                   <span v-for="a in selectedRule.aliases" :key="a" class="mini-pill alias">{{ a }}</span>
                 </div>
@@ -433,17 +433,17 @@ onMounted(fetchRules);
               </div>
 
               <div class="info-row">
-                <span class="info-lbl">Từ khóa quét tên món:</span>
+                <span class="info-lbl">Nhận diện qua tên món:</span>
                 <div v-if="selectedRule.name_keywords.length > 0" class="chip-wrap">
                   <span v-for="kw in selectedRule.name_keywords" :key="kw" class="mini-pill kw">{{ kw }}</span>
                 </div>
-                <span v-else class="text-mut">Khớp qua Nhãn dị ứng trên bảng Nguyên liệu</span>
+                <span v-else class="text-mut">Nhận diện qua nguyên liệu của món ăn</span>
               </div>
 
               <div v-if="selectedRule.exclude_keywords.length > 0" class="info-row">
-                <span class="info-lbl">Từ khóa loại trừ:</span>
+                <span class="info-lbl">Không chặn nếu chứa:</span>
                 <div class="chip-wrap">
-                  <span v-for="ex in selectedRule.exclude_keywords" :key="ex" class="mini-pill ex">Trừ: {{ ex }}</span>
+                  <span v-for="ex in selectedRule.exclude_keywords" :key="ex" class="mini-pill ex">{{ ex }}</span>
                 </div>
               </div>
             </div>
@@ -491,11 +491,17 @@ onMounted(fetchRules);
                   </div>
 
                   <div class="child-meta">
-                    <div v-if="child.aliases.length > 0" class="chip-wrap">
-                      <span v-for="a in child.aliases" :key="a" class="mini-pill alias">Alias: {{ a }}</span>
+                    <div v-if="child.aliases.length > 0" class="child-meta-line">
+                      <span class="child-meta-lbl">Gọi khác:</span>
+                      <span>{{ child.aliases.join(', ') }}</span>
                     </div>
-                    <div v-if="child.name_keywords.length > 0" class="chip-wrap">
-                      <span v-for="kw in child.name_keywords" :key="kw" class="mini-pill kw">{{ kw }}</span>
+                    <div v-if="child.name_keywords.length > 0" class="child-meta-line">
+                      <span class="child-meta-lbl">Từ khóa:</span>
+                      <span>{{ child.name_keywords.join(', ') }}</span>
+                    </div>
+                    <div v-if="child.exclude_keywords.length > 0" class="child-meta-line" style="color: var(--bad);">
+                      <span class="child-meta-lbl">Trừ:</span>
+                      <span>{{ child.exclude_keywords.join(', ') }}</span>
                     </div>
                     <span v-if="child.aliases.length === 0 && child.name_keywords.length === 0" class="text-mut">
                       Khớp theo bảng nguyên liệu
@@ -858,5 +864,17 @@ onMounted(fetchRules);
 .row-actions {
   display: inline-flex;
   gap: 4px;
+}
+
+.child-meta-line {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+.child-meta-lbl {
+  font-weight: 600;
+  color: var(--ink);
+  margin-right: 4px;
 }
 </style>

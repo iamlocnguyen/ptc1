@@ -272,7 +272,12 @@ async function handleDelete() {
 </script>
 
 <template>
-  <DataTable
+  <div class="context-rules-wrap">
+    <div class="card context-guide-card">
+      <b>Luật ngữ cảnh nâng cao:</b> Dùng để ưu tiên thêm nhóm món và Tag theo tổ hợp <b>Thời tiết + Nhiệt độ + Khung giờ</b> (VD: Trưa nắng nóng → gợi ý đồ mát). Các luật đang bật sẽ kết hợp cùng 15 nhãn thời tiết.
+    </div>
+
+    <DataTable
     v-model:current-page="currentPage"
     :total-items="filteredRules.length"
     :page-size="pageSize"
@@ -355,7 +360,7 @@ async function handleDelete() {
               v-if="!rule.suggested_categories && (!rule.suggested_tags || rule.suggested_tags.length === 0)"
               style="color: #94a3b8; font-size: 12px;"
             >
-              Theo 15 nhãn
+              Dùng mặc định theo 15 nhãn
             </span>
           </div>
         </td>
@@ -388,7 +393,7 @@ async function handleDelete() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Mã luật *</label>
-            <input v-model="formCode" type="text" class="form-input" required />
+            <input v-model="formCode" type="text" class="form-input" placeholder="VD: RAIN_EVENING_WARM" required />
           </div>
           <div class="form-group">
             <label class="form-label">Điều kiện thời tiết *</label>
@@ -478,9 +483,28 @@ async function handleDelete() {
       :loading="deleting"
       @confirm="handleDelete"
     />
+  </div>
 </template>
 
 <style scoped>
+.context-rules-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.context-guide-card {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--mut);
+  background: var(--card);
+  line-height: 1.45;
+}
+
+.context-guide-card b {
+  color: var(--ink);
+}
+
 :deep(.wrap table) {
   min-width: 100%;
 }

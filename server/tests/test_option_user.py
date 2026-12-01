@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from server.app.models.user import User
 from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
-from server.app.models.option_user import OptionUser
+from server.app.models.opinion import Opinion
 from server.app.core.security import hash_password
 
 
@@ -57,7 +57,7 @@ def test_create_and_get_user_option(
         "category_id": test_category.id,
         "hide": True,
     }
-    response = client.post(f"/api/v1/users/{test_user.id}/options", json=payload)
+    response = client.post(f"/api/v1/users/{test_user.id}/opinions", json=payload)
     assert response.status_code == status.HTTP_201_CREATED
     data = response.json()
     assert data["user_id"] == test_user.id
@@ -65,8 +65,8 @@ def test_create_and_get_user_option(
     assert data["hide"] is True
     assert "id" in data
 
-    # Lấy danh sách options của user
-    get_res = client.get(f"/api/v1/users/{test_user.id}/options")
+    # Lấy danh sách opinions của user
+    get_res = client.get(f"/api/v1/users/{test_user.id}/opinions")
     assert get_res.status_code == status.HTTP_200_OK
     items = get_res.json()
     assert len(items) == 1
@@ -77,23 +77,23 @@ def test_create_and_get_user_option(
 def test_update_existing_category_option(
     client: TestClient, test_user: User, test_category: Category
 ):
-    """Kiểm tra nếu đã tạo option cho category thì gọi lại POST sẽ cập nhật trạng thái hide."""
+    """Kiểm tra nếu đã tạo opinion cho category thì gọi lại POST sẽ cập nhật trạng thái hide."""
     # 1. Ẩn danh mục
     client.post(
-        f"/api/v1/users/{test_user.id}/options",
+        f"/api/v1/users/{test_user.id}/opinions",
         json={"category_id": test_category.id, "hide": True},
     )
 
     # 2. Bỏ ẩn danh mục (hide = False)
     res_update = client.post(
-        f"/api/v1/users/{test_user.id}/options",
+        f"/api/v1/users/{test_user.id}/opinions",
         json={"category_id": test_category.id, "hide": False},
     )
     assert res_update.status_code == status.HTTP_201_CREATED
     assert res_update.json()["hide"] is False
 
     # 3. Lấy lại danh sách xác nhận chỉ có 1 bản ghi duy nhất
-    get_res = client.get(f"/api/v1/users/{test_user.id}/options")
+    get_res = client.get(f"/api/v1/users/{test_user.id}/opinions")
     items = get_res.json()
     assert len(items) == 1
     assert items[0]["hide"] is False
@@ -104,29 +104,29 @@ def test_delete_user_option(
 ):
     """Kiểm tra xoá tùy chọn danh mục của user."""
     create_res = client.post(
-        f"/api/v1/users/{test_user.id}/options",
+        f"/api/v1/users/{test_user.id}/opinions",
         json={"category_id": test_category.id, "hide": True},
     )
     option_id = create_res.json()["id"]
 
-    # Xoá option
-    del_res = client.delete(f"/api/v1/users/{test_user.id}/options/{option_id}")
+    # Xoá opinion
+    del_res = client.delete(f"/api/v1/users/{test_user.id}/opinions/{option_id}")
     assert del_res.status_code == status.HTTP_204_NO_CONTENT
 
     # Kiểm tra danh sách sau xoá rỗng
-    get_res = client.get(f"/api/v1/users/{test_user.id}/options")
+    get_res = client.get(f"/api/v1/users/{test_user.id}/opinions")
     assert len(get_res.json()) == 0
 
 
 def test_cascade_delete_category_deletes_options(
     client: TestClient, test_user: User, test_category: Category, db_session: Session
 ):
-    """Kiểm tra khi quán xoá category thì option_users tương ứng tự động xoá theo cascade."""
+    """Kiểm tra khi quán xoá category thì opinion tương ứng tự động xoá theo cascade."""
     client.post(
-        f"/api/v1/users/{test_user.id}/options",
+        f"/api/v1/users/{test_user.id}/opinions",
         json={"category_id": test_category.id, "hide": True},
     )
-    opt = db_session.query(OptionUser).filter_by(category_id=test_category.id).first()
+    opt = db_session.query(Opinion).filter_by(category_id=test_category.id).first()
     assert opt is not None
 
     # Xoá category
@@ -134,5 +134,5 @@ def test_cascade_delete_category_deletes_options(
     db_session.commit()
 
     # Kiểm tra option đã bị cascade delete
-    opt_after = db_session.query(OptionUser).filter_by(category_id=test_category.id).first()
+    opt_after = db_session.query(Opinion).filter_by(category_id=test_category.id).first()
     assert opt_after is None

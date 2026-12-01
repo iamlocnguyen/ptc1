@@ -191,10 +191,15 @@ onMounted(loadNotifications);
             <td class="font-semibold">{{ item.title }}</td>
             <td class="msg-cell">{{ item.message }}</td>
             <td>
-              <SwitchToggle
-                :model-value="item.is_active"
-                @update:model-value="(val: boolean) => handleToggleActive(item, val)"
-              />
+              <div style="display: inline-flex; align-items: center; gap: 8px;">
+                <SwitchToggle
+                  :model-value="item.is_active"
+                  @update:model-value="(val: boolean) => handleToggleActive(item, val)"
+                />
+                <span style="font-size: 12px; font-weight: 500;" :style="{ color: item.is_active ? 'var(--ok)' : 'var(--mut)' }">
+                  {{ item.is_active ? 'Đang hiện' : 'Đang ẩn' }}
+                </span>
+              </div>
             </td>
             <td class="text-muted">{{ formatDate(item.created_at) }}</td>
             <td class="actions-cell">

@@ -517,13 +517,41 @@ async function handleDeleteCatSubmit() {
   }
 }
 
+const categoryLinkedCountMap = computed(() => {
+  const counts: Record<number, number> = {};
+  for (const lbl of props.weatherLabels) {
+    for (const cid of lbl.recommended_category_ids || []) {
+      counts[cid] = (counts[cid] || 0) + 1;
+    }
+  }
+  return counts;
+});
+
+function getCategoryLinkedLabelCount(categoryId: number): number {
+  return categoryLinkedCountMap.value[categoryId] || 0;
+}
+
 const isCreateCatDirty = computed(
-  () => showCreateCatModal.value && (newCatName.value !== '' || newCatDesc.value !== '')
+  () =>
+    showCreateCatModal.value &&
+    (newCatName.value !== '' || newCatDesc.value !== '' || newCatLabelIds.value.length > 0)
 );
+
+const newCatLabelIds = ref<number[]>([]);
+
+function toggleNewCatLabel(labelId: number) {
+  const idx = newCatLabelIds.value.indexOf(labelId);
+  if (idx !== -1) {
+    newCatLabelIds.value.splice(idx, 1);
+  } else {
+    newCatLabelIds.value.push(labelId);
+  }
+}
 
 function openCreateCatModal() {
   newCatName.value = '';
   newCatDesc.value = '';
+  newCatLabelIds.value = selectedLabel.value ? [selectedLabel.value.label] : [];
   showCreateCatModal.value = true;
 }
 
@@ -541,8 +569,26 @@ async function handleCreateCatSubmit() {
       is_active: true,
       display_order: props.globalCategories.length,
     });
+
+    const selectedLabels = [...newCatLabelIds.value];
+    if (selectedLabels.length > 0) {
+      await Promise.all(
+        selectedLabels.map(async (labelId) => {
+          const updatedIds = await api.linkLabelCategory(labelId, created.id);
+          const lbl = props.weatherLabels.find((l) => l.label === labelId);
+          if (lbl) {
+            lbl.recommended_category_ids = updatedIds;
+          }
+        })
+      );
+    }
+
     emit('categoryCreated', created);
-    showToast(`Đã tạo danh mục "${created.name}" thành công!`);
+    showToast(
+      selectedLabels.length > 0
+        ? `Đã tạo nhóm "${created.name}" và gắn vào ${selectedLabels.length} nhãn thời tiết!`
+        : `Đã tạo nhóm "${created.name}" (chưa gắn nhãn thời tiết).`
+    );
     showCreateCatModal.value = false;
   } catch (err: any) {
     showToast(err?.message || 'Không thể tạo danh mục mới');
@@ -581,34 +627,34 @@ async function handleCreateCatSubmit() {
           <span>Thêm nhóm món</span>
         </button>
       </template>
-    </PageHeader>
 
-    <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
-      <button
-        type="button"
-        class="btn btn-sm"
-        :class="viewMode === 'labels' || viewMode === 'samples' ? 'btn-primary' : 'btn-secondary'"
-        @click="viewMode = viewMode === 'samples' ? 'samples' : 'labels'"
-      >
-        Nhãn &amp; Mẫu thời tiết
-      </button>
-      <button
-        type="button"
-        class="btn btn-sm"
-        :class="viewMode === 'context_rules' ? 'btn-primary' : 'btn-secondary'"
-        @click="viewMode = 'context_rules'"
-      >
-        Luật ngữ cảnh (CARS)
-      </button>
-      <button
-        type="button"
-        class="btn btn-sm"
-        :class="viewMode === 'algorithm_config' ? 'btn-primary' : 'btn-secondary'"
-        @click="viewMode = 'algorithm_config'"
-      >
-        Trọng số &amp; Ngưỡng
-      </button>
-    </div>
+      <template #tabs>
+        <button
+          type="button"
+          class="btn btn-sm"
+          :class="viewMode === 'labels' || viewMode === 'samples' ? 'btn-primary' : 'btn-secondary'"
+          @click="viewMode = viewMode === 'samples' ? 'samples' : 'labels'"
+        >
+          Gợi ý theo thời tiết (15 nhãn)
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          :class="viewMode === 'context_rules' ? 'btn-primary' : 'btn-secondary'"
+          @click="viewMode = 'context_rules'"
+        >
+          Luật ngữ cảnh nâng cao
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          :class="viewMode === 'algorithm_config' ? 'btn-primary' : 'btn-secondary'"
+          @click="viewMode = 'algorithm_config'"
+        >
+          Trọng số &amp; Ngân sách
+        </button>
+      </template>
+    </PageHeader>
 
     <ContextRulesPanel v-if="viewMode === 'context_rules'" />
     <AlgorithmConfigPanel v-else-if="viewMode === 'algorithm_config'" />
@@ -626,7 +672,7 @@ async function handleCreateCatSubmit() {
             style="flex: 1;"
             @click="viewMode = 'labels'"
           >
-            15 Nhãn
+            15 Nhãn chính
           </button>
           <button
             type="button"
@@ -635,7 +681,7 @@ async function handleCreateCatSubmit() {
             style="flex: 1;"
             @click="viewMode = 'samples'; fetchPagedSamples()"
           >
-            Tra cứu ({{ (props.weatherTotalCount || serverTotal).toLocaleString('vi-VN') }})
+            Kho mẫu ({{ (props.weatherTotalCount || serverTotal).toLocaleString('vi-VN') }})
           </button>
         </div>
 
@@ -853,6 +899,10 @@ async function handleCreateCatSubmit() {
                 Đang gợi ý: <b>{{ activeLinkedCount }}/{{ globalCategories.length }}</b> nhóm món
               </span>
             </div>
+
+            <div class="usage-guide-banner">
+              Bật công tắc các nhóm món bên dưới để ưu tiên hiển thị trên app khi thời tiết rơi vào trạng thái <b>{{ selectedLabel.name_vi }}</b>. Thay đổi có hiệu lực ngay.
+            </div>
           </div>
 
           <div class="category-toolbar">
@@ -903,6 +953,16 @@ async function handleCreateCatSubmit() {
                   <Chip v-if="activeCategoryIdSet.has(cat.id)" variant="ok">
                     Ưu tiên gợi ý
                   </Chip>
+                  <Chip
+                    v-if="getCategoryLinkedLabelCount(cat.id) === 0"
+                    variant="warn"
+                    title="Nhóm này chưa được bật ở nhãn thời tiết nào nên sẽ không tự gợi ý theo thời tiết"
+                  >
+                    Chưa gắn nhãn nào
+                  </Chip>
+                  <span v-else class="label-coverage-tag">
+                    {{ getCategoryLinkedLabelCount(cat.id) }}/{{ weatherLabels.length || 15 }} nhãn
+                  </span>
                 </div>
                 <small class="rule-desc">
                   {{ cat.description || 'Chưa cập nhật mô tả danh mục món' }}
@@ -1201,6 +1261,48 @@ async function handleCreateCatSubmit() {
             placeholder="Ghi chú về phân loại món..."
           ></textarea>
         </div>
+
+        <div v-if="weatherLabels.length > 0" class="form-group" style="margin-bottom: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label class="form-label" style="margin: 0;">
+              Gắn vào nhãn thời tiết ({{ newCatLabelIds.length }}/{{ weatherLabels.length }})
+            </label>
+            <div style="display: inline-flex; gap: 6px;">
+              <button
+                type="button"
+                class="btn btn-xs btn-secondary"
+                @click="newCatLabelIds = weatherLabels.map((l) => l.label)"
+              >
+                Chọn tất cả
+              </button>
+              <button
+                type="button"
+                class="btn btn-xs btn-secondary"
+                @click="newCatLabelIds = []"
+              >
+                Bỏ chọn
+              </button>
+            </div>
+          </div>
+          <div class="label-picker-grid">
+            <label
+              v-for="lbl in weatherLabels"
+              :key="lbl.label"
+              class="label-picker-item"
+              :class="{ selected: newCatLabelIds.includes(lbl.label) }"
+            >
+              <input
+                type="checkbox"
+                :checked="newCatLabelIds.includes(lbl.label)"
+                @change="toggleNewCatLabel(lbl.label)"
+              />
+              <span>{{ lbl.label }}. {{ lbl.name_vi }}</span>
+            </label>
+          </div>
+          <p class="field-hint" style="margin-top: 6px; font-size: 12px; color: var(--mut);">
+            Chọn các trạng thái thời tiết nên ưu tiên gợi ý nhóm món này (có thể bật/tắt lại sau).
+          </p>
+        </div>
       </form>
 
       <template #footer="{ close }">
@@ -1309,4 +1411,63 @@ async function handleCreateCatSubmit() {
 </template>
 
 <style scoped src="../../assets/weather-rules-tab.css">
+</style>
+
+<style scoped>
+.usage-guide-banner {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--mut);
+  line-height: 1.45;
+}
+
+.label-coverage-tag {
+  font-size: 11.5px;
+  color: var(--mut);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.label-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.label-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  color: var(--ink);
+  user-select: none;
+}
+
+.label-picker-item:hover {
+  background: var(--card);
+}
+
+.label-picker-item.selected {
+  background: var(--pri-s);
+  color: var(--pri);
+  border-color: var(--pri);
+  font-weight: 500;
+}
 </style>

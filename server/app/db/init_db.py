@@ -1141,7 +1141,10 @@ def init_database() -> None:
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
             IngredientSeedService.seed_master_ingredients(db)
-            RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
+            from server.app.models.seed_meta import SeedMeta
+            if not db.query(SeedMeta).filter(SeedMeta.key == "initial_menu_aligned_v1").first():
+                RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
+                db.add(SeedMeta(key="initial_menu_aligned_v1", version=1))
             backfill_dish_best_sellers(db.connection())
             db.commit()
             # Khử trùng lặp ảnh trên món ăn và quán ăn (Zero-Duplicate Image Policy)

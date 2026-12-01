@@ -590,8 +590,8 @@ async function handleDeleteSubmit() {
 <template>
   <div class="restaurants-management-view">
     <PageHeader
-      title="Quản lý Cơ sở Quán ăn & Toạ độ"
-      description="Xem danh sách quán, click chọn toạ độ trực tiếp trên bản đồ vệ tinh/đường phố và quản lý thực đơn đồng bộ"
+      title="Quản lý Cơ sở Quán ăn &amp; Toạ độ"
+      subtitle="Chọn quán ở cột trái để sửa, hoặc bấm 'Thêm quán mới'. Click bản đồ để chọn vị trí chính xác."
     >
       <template #actions>
         <button
@@ -737,17 +737,28 @@ async function handleDeleteSubmit() {
           <!-- Leaflet Map Container -->
           <div ref="mapContainer" class="leaflet-map-box"></div>
           <div class="map-hint">
-            Click lên bản đồ hoặc kéo ghim để chọn toạ độ.
+            <template v-if="mode === 'create'">
+              <b>Hướng dẫn:</b> Nhập địa chỉ bên dưới rồi bấm <b>Tìm toạ độ</b> (hoặc click trực tiếp lên bản đồ), sau đó điền thông tin quán và lưu.
+            </template>
+            <template v-else>
+              Click lên bản đồ hoặc kéo ghim để cập nhật toạ độ cho quán đang chọn.
+            </template>
           </div>
         </div>
 
         <!-- BOTTOM: RESTAURANT FORM PANEL -->
         <div class="form-panel">
           <div class="form-panel-header">
-            <div class="header-left">
+            <div class="header-left" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <h3 class="form-panel-title">
                 {{ mode === 'create' ? 'Thêm quán mới' : `Chỉnh sửa: ${formName || 'Quán ăn'}` }}
               </h3>
+              <span
+                style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;"
+                :style="mode === 'create' ? 'background: var(--pri-s); color: var(--pri);' : 'background: var(--bg); color: var(--mut); border: 1px solid var(--line);'"
+              >
+                {{ mode === 'create' ? 'Tạo mới' : 'Đang chỉnh sửa' }}
+              </span>
             </div>
 
             <div v-if="mode === 'edit'" class="header-right">

@@ -5,7 +5,7 @@ import type { SystemStats, Restaurant, Category, AdminUser } from '../../types';
 import PageHeader from '../common/PageHeader.vue';
 import StatCard from '../common/StatCard.vue';
 import StatusPill from '../common/StatusPill.vue';
-import { RefreshCw, UtensilsCrossed } from 'lucide-vue-next';
+import { RefreshCw, UtensilsCrossed, AlertTriangle, Store, CloudSun, Bell, ArrowRight } from 'lucide-vue-next';
 
 const props = withDefaults(
   defineProps<{
@@ -13,10 +13,14 @@ const props = withDefaults(
     restaurants: Restaurant[];
     categories: Category[];
     users?: AdminUser[];
+    reportCount?: number;
+    flaggedReportCount?: number;
     loading: boolean;
   }>(),
   {
     users: () => [],
+    reportCount: 0,
+    flaggedReportCount: 0,
   }
 );
 
@@ -92,6 +96,10 @@ const weeklyChartData = computed(() => {
   }));
 });
 
+const totalWeeklyUsers = computed(() =>
+  weeklyChartData.value.reduce((sum, item) => sum + item.value, 0)
+);
+
 function formatCreatedAt(dateStr?: string | null): string {
   if (!dateStr) return 'Mới thêm gần đây';
   try {
@@ -130,32 +138,101 @@ function formatCreatedAt(dateStr?: string | null): string {
       </template>
     </PageHeader>
 
-    <!-- 4 Stats Cards (No Deltas, Card 4 is "Tổng danh mục") -->
+    <!-- 4 Stats Cards (bấm để chuyển nhanh sang mục quản lý tương ứng) -->
     <div class="stats-grid">
-      <StatCard
-        title="Cơ sở quán ăn"
-        :value="stats?.total_restaurants ?? 0"
-        :sub="`${stats?.active_restaurants ?? 0} đang mở · ${stats?.inactive_restaurants ?? 0} tạm tắt`"
-        :loading="loading"
-      />
-      <StatCard
-        title="Món ăn"
-        :value="stats?.total_dishes ?? 0"
-        :sub="`${stats?.total_categories ?? categories.length} nhóm danh mục`"
-        :loading="loading"
-      />
-      <StatCard
-        title="Người dùng app"
-        :value="stats?.total_users ?? 0"
-        sub="Đăng ký từ Mobile App"
-        :loading="loading"
-      />
-      <StatCard
-        title="Tổng danh mục"
-        :value="stats?.total_categories ?? categories.length"
-        sub="Hệ thống danh mục món"
-        :loading="loading"
-      />
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'restaurants')" @keyup.enter="emit('switchTab', 'restaurants')">
+        <StatCard
+          title="Cơ sở quán ăn"
+          :value="stats?.total_restaurants ?? 0"
+          :sub="`${stats?.active_restaurants ?? 0} đang mở · ${stats?.inactive_restaurants ?? 0} tạm tắt`"
+          :loading="loading"
+        />
+      </div>
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'menus')" @keyup.enter="emit('switchTab', 'menus')">
+        <StatCard
+          title="Món ăn"
+          :value="stats?.total_dishes ?? 0"
+          :sub="`${stats?.total_categories ?? categories.length} nhóm danh mục`"
+          :loading="loading"
+        />
+      </div>
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'accounts')" @keyup.enter="emit('switchTab', 'accounts')">
+        <StatCard
+          title="Người dùng app"
+          :value="stats?.total_users ?? 0"
+          sub="Đăng ký từ Mobile App"
+          :loading="loading"
+        />
+      </div>
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'weather_rules')" @keyup.enter="emit('switchTab', 'weather_rules')">
+        <StatCard
+          title="Tổng danh mục"
+          :value="stats?.total_categories ?? categories.length"
+          sub="Nhóm món dùng cho gợi ý"
+          :loading="loading"
+        />
+      </div>
+    </div>
+
+    <!-- Việc cần làm & Lối tắt thao tác nhanh -->
+    <div class="quick-hub">
+      <div v-if="reportCount > 0" class="card alert-banner" :class="{ urgent: flaggedReportCount > 0 }">
+        <div class="alert-banner-left">
+          <AlertTriangle class="alert-icon" />
+          <div>
+            <b>Có {{ reportCount }} báo cáo quán ăn đang chờ kiểm duyệt</b>
+            <p v-if="flaggedReportCount > 0">
+              Trong đó có {{ flaggedReportCount }} quán bị báo cáo nhiều lần (≥ 10 lượt), cần kiểm tra sớm.
+            </p>
+            <p v-else>
+              Kiểm tra phản ánh từ người dùng để tạm ẩn hoặc cập nhật trạng thái quán.
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" @click="emit('switchTab', 'reports')">
+          <span>Kiểm duyệt ngay</span>
+          <ArrowRight class="btn-icon" />
+        </button>
+      </div>
+
+      <div class="card pad quick-actions-card">
+        <div class="quick-actions-head">
+          <div>
+            <h3>Thao tác nhanh</h3>
+            <p>Các khu vực quản trị thường dùng nhất</p>
+          </div>
+        </div>
+        <div class="quick-actions-grid">
+          <button type="button" class="quick-btn" @click="emit('switchTab', 'restaurants')">
+            <Store class="quick-btn-icon" />
+            <div>
+              <b>Quản lý quán &amp; Toạ độ</b>
+              <small>Thêm quán mới hoặc chỉnh vị trí trên bản đồ</small>
+            </div>
+          </button>
+          <button type="button" class="quick-btn" @click="emit('switchTab', 'menus')">
+            <UtensilsCrossed class="quick-btn-icon" />
+            <div>
+              <b>Cập nhật thực đơn</b>
+              <small>Thêm món ăn, giá bán, nguyên liệu &amp; tag</small>
+            </div>
+          </button>
+          <button type="button" class="quick-btn" @click="emit('switchTab', 'weather_rules')">
+            <CloudSun class="quick-btn-icon" />
+            <div>
+              <b>Cấu hình gợi ý thời tiết</b>
+              <small>Chọn nhóm món ưu tiên theo nắng, mưa, lạnh</small>
+            </div>
+          </button>
+          <button type="button" class="quick-btn" @click="emit('switchTab', 'notifications')">
+            <Bell class="quick-btn-icon" />
+            <div>
+              <b>Gửi thông báo App</b>
+              <small>Phát thông báo mới tới toàn bộ người dùng</small>
+            </div>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- 2 Column Chart & Category Breakdown Grid -->
@@ -163,7 +240,10 @@ function formatCreatedAt(dateStr?: string | null): string {
       <!-- Handcrafted SVG Bar Chart -->
       <div class="card pad editorial-card-lift">
         <h3>Người dùng mới</h3>
-        <p>Phân bổ hoạt động 7 ngày gần nhất</p>
+        <p>
+          Phân bổ hoạt động 7 ngày gần nhất
+          <span v-if="!loading && totalWeeklyUsers === 0"> · Chưa có lượt đăng ký mới trong tuần qua</span>
+        </p>
         <div class="chart-wrapper">
           <svg
             viewBox="0 0 420 170"
@@ -314,6 +394,127 @@ function formatCreatedAt(dateStr?: string | null): string {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 14px;
+}
+
+.stat-link {
+  cursor: pointer;
+  border-radius: 12px;
+  transition: transform 0.15s ease;
+}
+
+.stat-link:hover {
+  transform: translateY(-1px);
+}
+
+.quick-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+}
+
+.alert-banner.urgent {
+  border-left-color: #ef4444;
+  background: #fef2f2;
+}
+
+.alert-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.alert-icon {
+  width: 20px;
+  height: 20px;
+  color: #d97706;
+  flex: none;
+  margin-top: 2px;
+}
+
+.alert-banner.urgent .alert-icon {
+  color: #dc2626;
+}
+
+.alert-banner-left b {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.alert-banner-left p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.quick-actions-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.quick-actions-card .quick-actions-head p {
+  margin: 2px 0 12px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.quick-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.quick-btn:hover {
+  border-color: var(--pri);
+  background: var(--card);
+  transform: translateY(-1px);
+}
+
+.quick-btn-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--pri);
+  flex: none;
+  margin-top: 2px;
+}
+
+.quick-btn b {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.quick-btn small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--mut);
+  line-height: 1.35;
 }
 
 .grid2 {

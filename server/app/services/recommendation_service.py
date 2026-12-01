@@ -966,7 +966,7 @@ class RecommendationService:
                 hour=now_local.hour,
             )
 
-        # Ưu tiên danh mục gắn trong DB (`category_weather_labels`), chưa có thì fallback sang Rule Engine
+        # Ưu tiên tuyệt đối cấu hình từ DB (`category_weather_labels`); chỉ fallback Rule Engine khi DB chưa có bất kỳ cấu hình nhãn nào
         db_label_category_ids = list(
             db.scalars(
                 select(CategoryWeatherLabel.category_id).where(
@@ -976,6 +976,8 @@ class RecommendationService:
         )
         if db_label_category_ids:
             weather_category_ids = set(db_label_category_ids)
+        elif db.scalar(select(CategoryWeatherLabel.category_id).limit(1)) is not None:
+            weather_category_ids = set()
         else:
             weather_category_ids = set(
                 classify_food_categories(

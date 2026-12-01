@@ -75,41 +75,8 @@ def get_categories(
 
 
 # ==============================================================================
-# PHÂN HỆ 2: Endpoints danh mục tương thích ngược theo quán ăn
+# PHÂN HỆ 2: Endpoints danh mục theo quán ăn
 # ==============================================================================
-
-# [POSTMAN GUIDE]
-# POST http://localhost:8001/api/v1/restaurants/1/categories
-# Headers:
-#   Content-Type: application/json
-# Đầu vào (Path Param):
-#   - restaurant_id: 1 (int, bắt buộc)
-# Đầu vào (Body raw JSON):
-# {
-#   "name": "Đồ uống đặc biệt",  // string (bắt buộc)
-#   "display_order": 2           // int (tuỳ chọn)
-# }
-# Status Code gợi ý:
-#   - 201 Created              : Tạo nhóm danh mục món ăn cho quán thành công
-#   - 400 Bad Request          : Tên danh mục đã tồn tại
-#   - 422 Unprocessable Content: Sai dữ liệu đầu vào hoặc thiếu tên danh mục
-@router.post(
-    "/restaurants/{restaurant_id}/categories",
-    response_model=CategoryResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Tạo nhóm danh mục món ăn mới (Tương thích ngược)",
-)
-def create_category_legacy(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
-    category_in: CategoryCreate = ...,
-    db: Session = Depends(get_db),
-):
-    # Tạo danh mục có gắn restaurant_id
-    return CategoryService.create_category(
-        db=db,
-        data=category_in,
-        restaurant_id=restaurant_id,
-    )
 
 
 # [POSTMAN GUIDE]

@@ -320,6 +320,7 @@ class WeatherService:
         from server.app.models.weather_label import CategoryWeatherLabel
 
         links = list(db.scalars(select(CategoryWeatherLabel)).all())
+        has_db_links = len(links) > 0
         db_cats_by_label: dict[int, List[int]] = {i: [] for i in WEATHER_LABEL_NAMES}
         for link in links:
             if link.weather_label_id in db_cats_by_label:
@@ -328,7 +329,7 @@ class WeatherService:
         result: List[WeatherLabelSummary] = []
         for idx, code in WEATHER_LABEL_NAMES.items():
             name_vi, criteria, sample_params = label_meta[idx]
-            cat_ids = db_cats_by_label.get(idx) or classify_food_categories(**sample_params)
+            cat_ids = db_cats_by_label[idx] if has_db_links else classify_food_categories(**sample_params)
             result.append(
                 WeatherLabelSummary(
                     label=idx,
@@ -742,9 +743,11 @@ class WeatherService:
         recommended_categories: List[CategoryResponse] = []
         try:
             cats: List[Category] = []
+            has_db_links = False
             if effective_label is not None:
                 from server.app.models.weather_label import CategoryWeatherLabel
 
+                has_db_links = db.scalar(select(CategoryWeatherLabel.category_id).limit(1)) is not None
                 cats = list(
                     db.scalars(
                         select(Category)
@@ -753,7 +756,7 @@ class WeatherService:
                         .order_by(Category.display_order.asc(), Category.id.asc())
                     ).all()
                 )
-            if not cats:
+            if not cats and not has_db_links:
                 from server.app.core.weather_food_rules import classify_food_categories
 
                 cat_ids = classify_food_categories(
