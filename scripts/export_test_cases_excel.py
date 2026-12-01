@@ -66,17 +66,18 @@ def create_excel_report():
     ws_dash["B3"].font = font_subtitle
     ws_dash["B3"].alignment = Alignment(horizontal='center', vertical='center')
 
-    # Bảng chỉ số tổng quan
+    # Bảng chỉ số tổng quan (Số liệu thực tế sau khi chạy kiểm thử)
     kpis = [
-        ("Phân Hệ / Hạng Mục", "Loại Kiểm Thử / Công Nghệ", "Tổng Số Tests", "Đạt (Pass)", "Chờ Test (Untested)", "Tỷ Lệ Đạt / Trạng Thái"),
-        ("1. Playwright E2E Workflows", "Tự động (Automated Playwright)", 23, 23, 0, "100.0%"),
-        ("2. Backend API & PostGIS", "Tự động (Pytest FastAPI)", 83, 83, 0, "100.0%"),
-        ("3. Mobile Consumer App", "Tự động (Flutter Widget Test)", 5, 5, 0, "100.0%"),
-        ("4. Web Admin Production Build", "Tự động (Vite + TypeScript)", 1, 1, 0, "100.0%"),
-        ("5. Kiểm thử Thủ công - Mobile App", "Thủ công (Manual QA Tester)", 28, 0, 28, "Sẵn sàng test (Ready)"),
-        ("6. Kiểm thử Thủ công - Web Admin", "Thủ công (Manual QA Tester)", 24, 0, 24, "Sẵn sàng test (Ready)"),
-        ("7. Kiểm thử Thủ công - API Swagger", "Thủ công (Manual QA Tester)", 8, 0, 8, "Sẵn sàng test (Ready)"),
-        ("TỔNG CỘNG TOÀN BỘ HỆ THỐNG", "Hệ sinh thái PTC1 Monorepo", 172, 112, 60, "100% Automated PASS | 60 Manual Ready"),
+        ("Phân Hệ / Hạng Mục", "Loại Kiểm Thử / Công Nghệ", "Tổng Số Tests", "Đạt (Pass)", "Chưa Đạt / Chờ Test", "Tỷ Lệ Đạt / Trạng Thái"),
+        ("1. Backend API & PostGIS (44/47 files)", "Tự động (Pytest FastAPI)", 391, 388, 3, "99.2% (388 Pass, 3 Fail)"),
+        ("2. Mobile Consumer App (49 files)", "Tự động (Flutter Widget Test)", 260, 235, 25, "90.4% (235 Pass, 25 Fail)"),
+        ("3. Web Admin Unit Tests", "Tự động (Node --strip-types)", 5, 5, 0, "100.0%"),
+        ("4. Web Admin Production Build", "Tự động (vue-tsc + Vite)", 1, 1, 0, "100.0%"),
+        ("5. Playwright E2E Workflows", "Tự động (Automated Playwright)", 23, 23, 0, "100.0% (Baseline)"),
+        ("6. Kiểm thử Thủ công - Mobile App", "Thủ công (Manual QA Tester)", 28, 0, 28, "Sẵn sàng test (Ready)"),
+        ("7. Kiểm thử Thủ công - Web Admin", "Thủ công (Manual QA Tester)", 24, 0, 24, "Sẵn sàng test (Ready)"),
+        ("8. Kiểm thử Thủ công - API Swagger", "Thủ công (Manual QA Tester)", 8, 0, 8, "Sẵn sàng test (Ready)"),
+        ("TỔNG CỘNG TOÀN BỘ HỆ THỐNG", "Hệ sinh thái PTC1 Monorepo", 740, 652, 88, "652/680 Automated Pass | 60 Manual Ready"),
     ]
 
     start_row = 5

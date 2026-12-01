@@ -301,6 +301,27 @@ erDiagram
         timestamp applied_at "Thời điểm áp dụng gần nhất (UTC)"
     }
 
+    USER_HISTORY {
+        int id PK "Khóa chính tự tăng"
+        int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
+        int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
+        string action_type "Loại hành động: view, click_route, check_in"
+        timestamp created_at "Thời điểm phát sinh tương tác (UTC)"
+    }
+
+    ALGORITHM_CONFIGS {
+        int id PK "Khóa chính tự tăng"
+        string config_key UK "Khóa định danh cấu hình (Unique, Index, Default: default)"
+        jsonb weights_personalized "Trọng số CARS cá nhân hóa (JSONB)"
+        jsonb weights_cold_start "Trọng số CARS người dùng mới (JSONB)"
+        float weather_blend_category_pct "Tỷ lệ pha trộn điểm thời tiết theo danh mục"
+        jsonb budget_ceilings "Ngưỡng trần giá theo khung ngân sách (JSONB)"
+        jsonb bonuses "Điểm thưởng ngữ cảnh & ưu tiên (JSONB)"
+        jsonb allergen_rules "Danh sách luật ánh xạ dị ứng (JSONB)"
+        jsonb tag_keyword_rules "Từ điển từ khóa suy luận tags món (JSONB)"
+        timestamp updated_at "Thời điểm cập nhật cấu hình (UTC)"
+    }
+
     RESTAURANTS ||--o{ DISHES : "offers (1-N, cascade delete)"
     CATEGORIES |o--o{ DISHES : "categorizes (1-N, set null)"
     DISHES ||--o{ DISH_INGREDIENTS : "contains (1-N, cascade delete)"
@@ -326,6 +347,8 @@ erDiagram
     DISHES ||--o{ DISH_MEAL_TYPES : "served at (1-N, cascade delete)"
     MEAL_TYPES ||--o{ DISH_MEAL_TYPES : "includes (1-N, cascade delete)"
     MEAL_TYPES |o--o{ CONTEXT_RULES : "applies to (1-N, set null)"
+    USERS ||--o{ USER_HISTORY : "logs (1-N, cascade delete)"
+    RESTAURANTS ||--o{ USER_HISTORY : "visited in (1-N, cascade delete)"
 ```
 </details>
 
@@ -764,6 +787,39 @@ Model ORM: `server/app/models/meal_type.py` (`DishMealType`).
 
 ---
 
+### 3.24. Bảng `user_history` (Lịch sử Tương tác Quán ăn của Người dùng)
+Model ORM: `server/app/models/user_history.py` (`UserHistory`).
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Người dùng thực hiện tương tác |
+| `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn được tương tác |
+| `action_type` | `VARCHAR(30)` | `NOT NULL`, `CHECK (ck_user_history_action_type)` | Loại tương tác: `view`, `click_route`, `check_in` |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm ghi nhận tương tác (UTC) |
+
+- **Chỉ mục tổng hợp:** `ix_user_history_user_created` trên `(user_id, created_at)`.
+
+---
+
+### 3.25. Bảng `algorithm_configs` (Cấu hình Động Thuật toán CARS)
+Model ORM: `server/app/models/algorithm_config.py` (`AlgorithmConfig`).
+
+| Cột | Kiểu dữ liệu | Ràng buộc / Mặc định | Ý nghĩa & Mục đích |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY` | Khóa chính tự tăng |
+| `config_key` | `VARCHAR(50)` | `NOT NULL`, `UNIQUE`, `INDEX`, Default: `'default'` | Khóa định danh bộ cấu hình thuật toán |
+| `weights_personalized` | `JSONB` | `NOT NULL` | Trọng số các thành phần điểm CARS cho user đã onboarding |
+| `weights_cold_start` | `JSONB` | `NOT NULL` | Trọng số các thành phần điểm CARS cho user mới / guest |
+| `weather_blend_category_pct` | `DOUBLE PRECISION` | `NOT NULL`, Default: `0.65` | Tỷ lệ pha trộn điểm thời tiết theo danh mục |
+| `budget_ceilings` | `JSONB` | `NOT NULL` | Ngưỡng trần giá món theo từng khung ngân sách |
+| `bonuses` | `JSONB` | `NOT NULL` | Các hệ số thưởng ngữ cảnh (giờ mở cửa, nhà tài trợ, best seller...) |
+| `allergen_rules` | `JSONB` | `NOT NULL`, Default: `'[]'::jsonb` | Danh sách luật ánh xạ từ khóa dị ứng thực phẩm |
+| `tag_keyword_rules` | `JSONB` | `NOT NULL`, Default: `'{}'::jsonb` | Từ điển từ khóa tự động suy luận `tags` cho món ăn |
+| `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm cập nhật cấu hình gần nhất (UTC) |
+
+---
+
 ## 4. Các Ràng buộc & Chỉ mục (Indexes & Constraints)
 
 1. **Ràng buộc kiểm tra hợp lệ tọa độ (Check Constraints):**
@@ -773,14 +829,20 @@ Model ORM: `server/app/models/meal_type.py` (`DishMealType`).
    - `ck_dish_price`: `price >= 0` (đơn giá món ăn không được phép âm).
    - `ck_dishes_spicy_level`: `spicy_level >= 0 AND spicy_level <= 3`.
    - `ck_dishes_calories_non_negative`: `calories IS NULL OR calories >= 0`.
-3. **Khóa ngoại và hành vi Cascade (19 Foreign Keys):**
+3. **Khóa ngoại và hành vi Cascade (27 Foreign Keys):**
    - `dishes.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
    - `dishes.category_id` trỏ đến `categories.id` với `ON DELETE SET NULL`.
    - `dish_ingredients.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
    - `dish_ingredients.ingredient_id` trỏ đến `ingredients.id` với `ON DELETE CASCADE`.
+   - `dish_meal_types.dish_id` trỏ đến `dishes.id` với `ON DELETE CASCADE`.
+   - `dish_meal_types.meal_type_id` trỏ đến `meal_types.id` với `ON DELETE CASCADE`.
    - `ingredients.group_id` trỏ đến `ingredient_groups.id` với `ON DELETE SET NULL`.
    - `ingredients.weather_season_id` trỏ đến `seasons.id` với `ON DELETE SET NULL`.
    - `weather.season_id` trỏ đến `seasons.id` với `ON DELETE SET NULL`.
+   - `weather.label` trỏ đến `weather_labels.id` với `ON DELETE SET NULL`.
+   - `category_weather_labels.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
+   - `category_weather_labels.weather_label_id` trỏ đến `weather_labels.id` với `ON DELETE CASCADE`.
+   - `context_rules.meal_type_id` trỏ đến `meal_types.id` với `ON DELETE SET NULL`.
    - `opinion.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
    - `opinion.category_id` trỏ đến `categories.id` với `ON DELETE CASCADE`.
    - `favourite_dishes.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
@@ -789,6 +851,8 @@ Model ORM: `server/app/models/meal_type.py` (`DishMealType`).
    - `favourite_restaurants.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
    - `reviews.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
    - `reviews.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
+   - `user_history.user_id` trỏ đến `users.id` với `ON DELETE CASCADE`.
+   - `user_history.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
    - `restaurant_reports.restaurant_id` trỏ đến `restaurants.id` với `ON DELETE CASCADE`.
    - `restaurant_reports.user_id` trỏ đến `users.id` với `ON DELETE SET NULL`.
    - `restaurant_reports.resolved_by` trỏ đến `admins.id` với `ON DELETE SET NULL`.
@@ -819,9 +883,9 @@ Model ORM: `server/app/models/meal_type.py` (`DishMealType`).
 
 ---
 
-## 5. Kịch bản DDL SQL (PostgreSQL + PostGIS — Chuẩn 3NF 23 Bảng)
+## 5. Kịch bản DDL SQL (PostgreSQL + PostGIS — Chuẩn 3NF 25 Bảng)
 
-Toàn bộ lược đồ 23 bảng được khởi tạo tự động và đồng bộ idempotent qua `Base.metadata.create_all()` và `apply_3nf_migration()` tại `server/app/db/init_db.py` từ các model ORM trong `server/app/models/`. Các bảng mới bổ sung để hoàn thiện chuẩn 3NF gồm `weather_labels`, `category_weather_labels` và `dish_meal_types` (thay thế hoàn toàn các cột mảng/chuỗi trùng lặp trước đây).
+Toàn bộ lược đồ 25 bảng được khởi tạo tự động và đồng bộ idempotent qua `Base.metadata.create_all()` và `apply_3nf_migration()` tại `server/app/db/init_db.py` từ các model ORM trong `server/app/models/`. Các bảng mới bổ sung để hoàn thiện chuẩn 3NF gồm `weather_labels`, `category_weather_labels` và `dish_meal_types` (thay thế hoàn toàn các cột mảng/chuỗi trùng lặp trước đây), cùng với `user_history` và `algorithm_configs`.
 
 
 

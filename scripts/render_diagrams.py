@@ -33,8 +33,9 @@ def render_diagrams(target=None):
         render_erd()
 
     if target in (None, "all", "class"):
-        class_mermaid = extract_mermaid(os.path.join(docs_dir, "class-diagram.md"))
-        diagrams.append(("Class Diagram", class_mermaid, "class-diagram.svg", "class-diagram.png"))
+        from render_class_diagram import render_class_diagram
+        print("Đang vẽ Class Diagram (custom layout)...")
+        render_class_diagram()
 
     if target in (None, "all", "activity"):
         act_file = os.path.join(docs_dir, "activity-diagram.md")
@@ -52,6 +53,40 @@ def render_diagrams(target=None):
             for idx, (title, svg_name, png_name) in enumerate(act_configs):
                 if idx < len(act_mermaids):
                     diagrams.append((title, act_mermaids[idx], svg_name, png_name))
+
+    if target in (None, "all", "sequence"):
+        seq_file = os.path.join(docs_dir, "sequence-diagrams.md")
+        if os.path.exists(seq_file):
+            seq_mermaids = extract_all_mermaid(seq_file)
+            seq_configs = [
+                ("Sequence 1 - Xác thực", "seq-auth.svg", "seq-auth.png"),
+                ("Sequence 2 - Tạo Quán ăn", "seq-restaurant-create.svg", "seq-restaurant-create.png"),
+                ("Sequence 3 - Tìm kiếm Không gian", "seq-spatial-search.svg", "seq-spatial-search.png"),
+                ("Sequence 4 - Geocoding Bản đồ", "seq-map-geocoding.svg", "seq-map-geocoding.png"),
+                ("Sequence 5 - Tạo Món ăn", "seq-dish-create.svg", "seq-dish-create.png"),
+                ("Sequence 6 - Lọc Món ăn", "seq-dish-filter.svg", "seq-dish-filter.png"),
+                ("Sequence 7 - Món Yêu thích", "seq-favourite.svg", "seq-favourite.png"),
+                ("Sequence 8 - Danh mục Toàn cục", "seq-categories.svg", "seq-categories.png"),
+                ("Sequence 9 - Hồ sơ Người dùng", "seq-user-profile.svg", "seq-user-profile.png"),
+                ("Sequence 10 - Gợi ý CARS", "seq-cars-recommendation.svg", "seq-cars-recommendation.png"),
+                ("Sequence 11 - Đánh giá & Báo cáo", "seq-review-report.svg", "seq-review-report.png"),
+            ]
+            for idx, (title, svg_name, png_name) in enumerate(seq_configs):
+                if idx < len(seq_mermaids):
+                    diagrams.append((title, seq_mermaids[idx], svg_name, png_name))
+
+    if target in (None, "all", "architecture"):
+        arch_file = os.path.join(docs_dir, "architecture-diagram.md")
+        if os.path.exists(arch_file):
+            arch_mermaid = extract_mermaid(arch_file)
+            diagrams.append(("System Architecture", arch_mermaid, "architecture-diagram.svg", "architecture-diagram.png"))
+
+    if target in (None, "all", "usecase"):
+        uc_file = os.path.join(docs_dir, "use-cases.md")
+        if os.path.exists(uc_file):
+            uc_mermaids = extract_all_mermaid(uc_file)
+            if uc_mermaids:
+                diagrams.append(("Use Case Overview", uc_mermaids[0], "uml-uc-overview.svg", "uml-uc-overview.png"))
 
     base_html = """<!DOCTYPE html>
 <html>

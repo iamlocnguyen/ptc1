@@ -21,7 +21,7 @@ Tài liệu này mô tả chi tiết các luồng xử lý tuần tự (Sequence
 
 ## 2. Luồng 1: Xác thực Tài khoản (Đăng ký & Đăng nhập)
 
-Áp dụng cho module: `server/app/api/v1/endpoints/auth_user.py` & `server/app/services/user_service.py`.
+Áp dụng cho module: `server/app/controllers/auth_user.py` & `server/app/services/user_service.py`.
 
 ![Sơ đồ Tuần tự Xác thực Tài khoản](seq-auth.png)
 
@@ -83,7 +83,7 @@ sequenceDiagram
 
 ## 3. Luồng 2: Quản trị viên Tạo mới Quán ăn & Tự động sinh tọa độ PostGIS
 
-Áp dụng cho module: `server/app/api/v1/endpoints/restaurants.py` & `server/app/services/restaurant_service.py`.
+Áp dụng cho module: `server/app/controllers/restaurants.py` & `server/app/services/restaurant_service.py`.
 
 ![Sơ đồ Tuần tự Quản trị viên Tạo Quán ăn](seq-restaurant-create.png)
 
@@ -98,7 +98,7 @@ sequenceDiagram
     participant Svc as RestaurantService (restaurant_service.py)
     participant DB as PostgreSQL + PostGIS (restaurants table)
 
-    Admin->>API: POST /api/v1/restaurants {name, address, lat, lon, phone_number, open_time, close_time, is_sponsor}
+    Admin->>API: POST /api/v1/restaurants {name, address, lat, lon, phone, open_time, close_time, is_sponsor}
     activate API
     API->>Svc: create_restaurant(db, payload)
     activate Svc
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ## 4. Luồng 3: Tìm kiếm Quán ăn Gần đây bằng GPS (Spatial Radius Search)
 
-Áp dụng cho module: `server/app/api/v1/endpoints/restaurants.py` (Endpoint `GET /api/v1/restaurants/nearby`).
+Áp dụng cho module: `server/app/controllers/restaurants.py` (Endpoint `GET /api/v1/restaurants/nearby`).
 
 ![Sơ đồ Tuần tự Tìm Quán Gần Đây](seq-spatial-search.png)
 
@@ -168,7 +168,7 @@ sequenceDiagram
 
 ## 5. Luồng 4: Tra cứu Tọa độ Địa lý qua OpenStreetMap Nominatim
 
-Áp dụng cho module: `server/app/api/v1/endpoints/map.py` & `server/app/services/map_service.py`.
+Áp dụng cho module: `server/app/controllers/map.py` & `server/app/services/map_service.py`.
 
 ![Sơ đồ Tuần tự Tra cứu Địa điểm Bản đồ](seq-map-geocoding.png)
 
@@ -210,7 +210,7 @@ sequenceDiagram
 
 ## 6. Luồng 5: Quản trị viên Tạo Món Ăn Mới (Dishes) & Xác Thực Danh Mục, Bữa Ăn
 
-Áp dụng cho module: `server/app/api/v1/endpoints/dishes.py` & `server/app/services/dish_service.py`.
+Áp dụng cho module: `server/app/controllers/dishes.py` & `server/app/services/dish_service.py`.
 
 ![Sơ đồ Tuần tự Quản trị viên Tạo Món Ăn](seq-dish-create.png)
 
@@ -223,9 +223,9 @@ sequenceDiagram
     actor Admin as Quản trị viên (Admin)
     participant API as Dish Router (dishes.py)
     participant Svc as DishService (dish_service.py)
-    participant DB as PostgreSQL (dishes, restaurants, categories)
+    participant DB as PostgreSQL (dishes, dish_meal_types, dish_ingredients)
 
-    Admin->>API: POST /api/v1/restaurants/{id}/dishes {name, price, category_id, spicy_level, dietary_tags, meal_types, allergens, ingredients}
+    Admin->>API: POST /api/v1/restaurants/{id}/dishes {name, price, category_id, spicy_level, dietary_tags, meal_type_ids, allergens, ingredient_ids}
     activate API
     API->>Svc: create_dish(db, restaurant_id, data)
     activate Svc
@@ -246,14 +246,14 @@ sequenceDiagram
         end
     end
 
-    Note over Svc: Xác thực & Chuẩn hóa đa chiều:<br/>- spicy_level BETWEEN 0 AND 3<br/>- meal_types ⊆ {breakfast, lunch, dinner, snack, all_day}<br/>- Chuẩn hóa mảng dietary_tags, allergens, ingredients
+    Note over Svc: Xác thực & Chuẩn hóa 3NF:<br/>- spicy_level BETWEEN 0 AND 3<br/>- Liên kết N-N qua dish_meal_types & dish_ingredients<br/>- Chuẩn hóa mảng tags, dietary_tags, allergens
 
-    Svc->>DB: INSERT INTO dishes (restaurant_id, category_id, name, price, spicy_level, dietary_tags, meal_types, allergens, ingredients)
+    Svc->>DB: INSERT INTO dishes + dish_meal_types + dish_ingredients
     activate DB
     DB-->>Svc: db.commit() + db.refresh() -> Dish (id, created_at)
     deactivate DB
 
-    Svc->>Svc: to_dish_response(dish) (nạp category_name từ quan hệ parent_category)
+    Svc->>Svc: to_dish_response(dish) (nạp category_name, meal_types, ingredients)
     Svc-->>API: DishResponse
     deactivate Svc
     API-->>Admin: HTTP 201 Created (DishResponse)
@@ -262,20 +262,20 @@ sequenceDiagram
 </details>
 
 ### Diễn giải chi tiết:
-1. Quản trị viên gửi yêu cầu tạo món ăn kèm các thông số đa chiều: tên, giá tiền, ID danh mục toàn cục (`category_id`), độ cay (`spicy_level`: 0..3), mảng chế độ ăn (`dietary_tags`), mảng loại bữa ăn (`meal_types`), mảng chất gây dị ứng (`allergens`), và mảng nguyên liệu (`ingredients`).
+1. Quản trị viên gửi yêu cầu tạo món ăn kèm các thông số đa chiều: tên, giá tiền, ID danh mục toàn cục (`category_id`), độ cay (`spicy_level`: 0..3), mảng chế độ ăn (`dietary_tags`), danh sách `meal_type_ids`, mảng chất gây dị ứng (`allergens`), và danh sách `ingredient_ids`.
 2. Tầng Controller Pydantic xác thực dữ liệu: `price >= 0`, `spicy_level` từ 0 đến 3.
 3. `DishService` thực hiện kiểm tra:
    - Kiểm tra quán ăn tồn tại trong DB.
-   - Nếu có `category_id`: kiểm tra danh mục toàn cục tồn tại trong DB (không còn ràng buộc theo quán).
-   - Xác thực mảng `meal_types` thuộc tập hợp chuẩn: `breakfast`, `lunch`, `dinner`, `snack`, `all_day`.
-4. Thực thi lệnh INSERT vào bảng `dishes`.
+   - Nếu có `category_id`: kiểm tra danh mục toàn cục tồn tại trong DB.
+   - Lưu liên kết chuẩn 3NF vào các bảng trung gian `dish_meal_types` và `dish_ingredients`.
+4. Thực thi lệnh INSERT và `commit`.
 5. Trả về `DishResponse` với HTTP 201 Created.
 
 ---
 
 ## 7. Luồng 6: Khách Hàng Tìm Kiếm & Lọc Thực Đơn Đa Tiêu Chí
 
-Áp dụng cho module: `server/app/api/v1/endpoints/dishes.py` (Endpoint `GET /api/v1/restaurants/{id}/dishes`).
+Áp dụng cho module: `server/app/controllers/dishes.py` (Endpoint `GET /api/v1/restaurants/{id}/dishes`).
 
 ![Sơ đồ Tuần tự Lọc Món Ăn Đa Tiêu Chí](seq-dish-filter.png)
 
@@ -288,18 +288,18 @@ sequenceDiagram
     actor Client as Khách hàng / Guest
     participant API as Dish Router (dishes.py)
     participant Svc as DishService (dish_service.py)
-    participant DB as PostgreSQL (dishes table, GIN Indexes)
+    participant DB as PostgreSQL (dishes, dish_meal_types, dish_ingredients)
 
     Client->>API: GET /api/v1/restaurants/{id}/dishes?category_id=1&spicy_level=2&meal_type=lunch&dietary_tag=healthy&ingredient=Thịt bò
     activate API
     API->>Svc: get_dishes_by_restaurant(db, restaurant_id, category_id, meal_type, tag, ingredient...)
     activate Svc
     
-    Note over Svc, DB: Xây dựng truy vấn động kết hợp toán tử AND:<br/>1. restaurant_id == restaurant_id<br/>2. category_id == 1<br/>3. meal_type == 'lunch'<br/>4. (tag == 'signature' OR tags.contains(['signature']))<br/>5. Dish.ingredients.any('Thịt bò')<br/>6. is_available == True
+    Note over Svc, DB: Xây dựng truy vấn động kết hợp toán tử AND + JOIN 3NF:<br/>1. restaurant_id == restaurant_id & category_id == 1<br/>2. JOIN dish_meal_types + meal_types (code = 'lunch')<br/>3. JOIN dish_ingredients + ingredients (name = 'Thịt bò')<br/>4. tags @> ARRAY['signature'] & is_available == True
     
-    Svc->>DB: SELECT * FROM dishes WHERE restaurant_id = :id AND ... ORDER BY id DESC LIMIT 100
+    Svc->>DB: SELECT DISTINCT dishes.* FROM dishes LEFT JOIN ... WHERE ... ORDER BY id DESC LIMIT 100
     activate DB
-    Note right of DB: Tận dụng các chỉ mục:<br/>- B-Tree: ix_dishes_tag, ix_dishes_restaurant_category<br/>- GIN Index: ix_dishes_tags_gin, ix_dishes_ingredients_gin
+    Note right of DB: Tận dụng chỉ mục B-Tree (dish_meal_types, dish_ingredients)<br/>và GIN Index (tags, dietary_tags, allergens)
     DB-->>Svc: List[Dish] entities
     deactivate DB
 
@@ -314,17 +314,17 @@ sequenceDiagram
 ### Diễn giải chi tiết:
 1. Client gửi yêu cầu lấy thực đơn của quán kèm các tham số lọc tuỳ chọn: `category_id`, `meal_type_id`, `meal_type`, `tag`, `ingredient`, `available_only`.
 2. `DishService` xây dựng câu lệnh truy vấn SQLAlchemy linh hoạt:
-   - Bộ lọc `tag`: kiểm tra đồng thời cả cột chuỗi đơn `Dish.tag == t` hoặc mảng `Dish.tags.contains([t])`.
-   - Bộ lọc `ingredient`: sử dụng toán tử SQL mảng `Dish.ingredients.any(ingredient)` để tìm món chứa nguyên liệu chỉ định.
+   - Bộ lọc `meal_type`: truy vấn qua bảng trung gian `dish_meal_types` nối `meal_types`.
+   - Bộ lọc `ingredient`: truy vấn qua bảng trung gian `dish_ingredients` nối `ingredients`.
    - Kết hợp các điều kiện bằng phép `AND`, chỉ lấy món đang phục vụ (`is_available = True` theo mặc định).
-3. PostgreSQL thực thi tối ưu nhờ các chỉ mục GIN trên `tags` và `ingredients`.
+3. PostgreSQL thực thi tối ưu nhờ các chỉ mục B-Tree trên bảng trung gian và GIN Index trên mảng `tags`, `dietary_tags`, `allergens`.
 4. Trả về mảng danh sách món ăn đã định dạng đầy đủ thông tin cho giao diện người dùng.
 
 ---
 
 ## 8. Luồng 7: Khách Hàng Quản Lý Món Ăn Yêu Thích (Favourites)
 
-Áp dụng cho module: `server/app/api/v1/endpoints/dishes.py` (Endpoints `/users/{user_id}/favourites`).
+Áp dụng cho module: `server/app/controllers/dishes.py` (Endpoints `/users/{user_id}/favourites`).
 
 ![Sơ đồ Tuần tự Món Ăn Yêu Thích](seq-favourite.png)
 
@@ -407,13 +407,14 @@ sequenceDiagram
 
 ---
 
+## 9. Luồng 8: Quản trị viên Quản lý Danh mục Toàn cục (Global Categories Management)
 
+Áp dụng cho module: `server/app/controllers/categories.py` & `server/app/services/category_service.py`.
 
----
+![Sơ đồ Tuần tự Quản lý Danh mục](seq-categories.png)
 
-## 8. Luồng 8: Quản trị viên Quản lý Danh mục Toàn cục (Global Categories Management)
-
-Áp dụng cho module: `server/app/api/v1/endpoints/categories.py` & `server/app/services/category_service.py`.
+<details>
+<summary><b>Xem mã nguồn Mermaid</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -463,6 +464,8 @@ sequenceDiagram
     deactivate API
 ```
 
+</details>
+
 ### Diễn giải chi tiết:
 1. **Tạo danh mục toàn cục:**
    - Quản trị viên gửi tên danh mục (`name`), mô tả (`description`), thứ tự hiển thị (`display_order`). Không cần cung cấp `restaurant_id`.
@@ -473,9 +476,14 @@ sequenceDiagram
 
 ---
 
-## 9. Luồng 9: Khảo sát Onboarding & Cập nhật Hồ sơ Sức khỏe / Sở thích (User Profile)
+## 10. Luồng 9: Khảo sát Onboarding & Cập nhật Hồ sơ Sức khỏe / Sở thích (User Profile)
 
-Áp dụng cho module: `mobile/lib/main.dart`, `server/app/api/v1/endpoints/user_profiles.py` & `server/app/services/user_profile_service.py`.
+Áp dụng cho module: `mobile/lib/main.dart`, `server/app/controllers/user_profiles.py` & `server/app/services/user_profile_service.py`.
+
+![Sơ đồ Tuần tự Hồ sơ Người dùng](seq-user-profile.png)
+
+<details>
+<summary><b>Xem mã nguồn Mermaid</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -522,6 +530,81 @@ sequenceDiagram
     Mobile->>User: Đóng Dialog, thông báo hoàn tất & hiển thị thẻ Hồ Sơ Sức Khỏe trên Tab Tài Khoản
 ```
 
+</details>
+
+---
+
+## 11. Luồng 10: Gợi ý Món Ăn Thông Minh Đa Tầng CARS (Context-Aware Recommendation)
+
+Áp dụng cho module: `server/app/controllers/recommendations.py` & `server/app/services/recommendation_service.py`.
+
+![Sơ đồ Tuần tự Gợi ý Món Ăn CARS](seq-cars-recommendation.png)
+
+<details>
+<summary><b>Xem mã nguồn Mermaid</b></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Khách hàng / Guest
+    participant API as Recommendation Router (recommendations.py)
+    participant Svc as RecommendationService
+    participant Wth as WeatherService
+    participant DB as PostgreSQL (algorithm_configs, context_rules, dishes, opinion)
+
+    User->>API: POST /api/v1/recommendations {lat, lon, user_id, meal_type, budget}
+    activate API
+    API->>Svc: recommend_dishes(db, request)
+    activate Svc
+    Svc->>Wth: fetch_current_weather(lat, lon)
+    Wth-->>Svc: Nhiệt độ, độ ẩm, mã thời tiết & weather_label (0..14)
+    Svc->>DB: Nạp AlgorithmConfig ('default'), ContextRule, Opinion (user_id)
+    DB-->>Svc: Trọng số CARS, luật ngữ cảnh & điểm quan tâm danh mục
+    Svc->>DB: Truy vấn ứng viên Dish + Restaurant (kèm PrecomputedHubRestaurant / PostGIS)
+    DB-->>Svc: Danh sách món ăn ứng viên
+    Svc->>Svc: Lọc cứng dị ứng (allergens) & Chấm điểm đa yếu tố (CARS)
+    Svc-->>API: RecommendationResponse (ranked dishes + context summary)
+    deactivate Svc
+    API-->>User: HTTP 200 OK (Danh sách món & quán gợi ý tối ưu)
+    deactivate API
+```
+
+</details>
+
+---
+
+## 12. Luồng 11: Đánh giá Quán ăn & Báo cáo Đóng cửa (Reviews & Reports)
+
+Áp dụng cho module: `server/app/controllers/reviews.py` & `server/app/controllers/restaurant_reports.py`.
+
+![Sơ đồ Tuần tự Đánh giá và Báo cáo Quán](seq-review-report.png)
+
+<details>
+<summary><b>Xem mã nguồn Mermaid</b></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Khách hàng (User)
+    actor Admin as Quản trị viên (Admin)
+    participant API as Reviews / Reports Router
+    participant DB as PostgreSQL (reviews, restaurant_reports, restaurants)
+
+    Note over User, DB: Luồng 1: Gửi đánh giá quán ăn (1-5 sao)
+    User->>API: POST /api/v1/restaurants/{id}/reviews {rating, comment}
+    API->>DB: UPSERT reviews (user_id, restaurant_id) & cập nhật restaurants.rating
+    DB-->>API: Review + điểm trung bình mới
+    API-->>User: HTTP 201 Created / 200 OK
+
+    Note over User, DB: Luồng 2: Báo cáo quán đóng cửa & Admin duyệt
+    User->>API: POST /api/v1/restaurants/{id}/reports {report_type: "CLOSED", note}
+    API->>DB: INSERT INTO restaurant_reports (status='PENDING') & tăng closure_reports_count
+    API-->>User: HTTP 201 Created
+
+    Admin->>API: PATCH /api/v1/admin/restaurant-reports/{report_id} {status: "APPROVED"}
+    API->>DB: UPDATE restaurant_reports (resolved_by=admin_id) & cập nhật restaurants.is_active
+    API-->>Admin: HTTP 200 OK
+```
 
 </details>
 

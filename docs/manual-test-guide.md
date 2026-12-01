@@ -133,3 +133,12 @@ Khi tester phát hiện defect, ghi nhận vào **Sheet 8 (`Báo Cáo Lỗi (Bug
 - **Kết quả mong đợi (Expected):** Hành vi chuẩn
 - **Trạng thái:** Open / In Progress / Fixed / Closed
 - **Người báo & Ngày:** Tên Tester - DD/MM/YYYY
+
+---
+
+## 5. Kịch bản Kiểm thử Bổ sung (CARS, Báo cáo Quán, Nguyên liệu & Thông báo)
+
+- **TC-WEB-13 — Cấu hình CARS & Context Rules:** Mở tab Luật Thời tiết / Cấu hình Thuật toán trên Web Admin, chỉnh `weather_blend_category_pct` hoặc `suggested_tags`, lưu lại và kiểm tra kết quả gọi `POST /api/v1/recommendations`.
+- **TC-WEB-14 — Duyệt Báo cáo Đóng cửa & Đánh giá:** Mở tab Báo cáo Quán ăn (`RestaurantReportsTab`), duyệt `APPROVED` / `REJECTED` một báo cáo `PENDING` và xác minh cập nhật trạng thái quán.
+- **TC-WEB-15 — Nguyên liệu 3NF & Thông báo:** Thêm/sửa nguyên liệu kèm `group_id` / `weather_season_id` và phát thông báo mới ở `NotificationsTab`, kiểm tra hiển thị trên Mobile App.
+- **TC-API-05 & TC-API-06 — Swagger API:** Kiểm thử trực tiếp `POST /api/v1/recommendations`, `POST /api/v1/restaurants/{id}/reviews`, và `POST /api/v1/restaurants/{id}/reports` trên `http://localhost:8001/docs`.

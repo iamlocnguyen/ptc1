@@ -33,18 +33,13 @@ Tài liệu này lưu trữ toàn bộ thiết kế hướng đối tượng (Ob
 classDiagram
     direction TB
 
-    class BaseModelMixin {
-        <<abstract>>
-        +int id
-        +datetime created_at
-        +datetime updated_at
-    }
-
     class User {
         +int id
         +str email
-        +str password_hash
+        +str hashed_password
         +str full_name
+        +str phone
+        +str avatar_url
         +float height_cm
         +float weight_kg
         +str gender
@@ -55,52 +50,49 @@ classDiagram
         +str budget_range
         +List~str~ dietary_preferences
         +List~str~ allergies
-        +List~int~ favorite_category_ids
         +bool is_onboarded
         +datetime onboarded_at
         +datetime created_at
         +datetime updated_at
-        +calculate_bmi() float
-        +get_bmi_category() str
     }
 
     class Admin {
         +int id
         +str email
-        +str password_hash
+        +str hashed_password
         +str full_name
-        +int role_level
         +bool is_active
         +datetime created_at
-        +datetime updated_at
     }
 
     class Restaurant {
         +int id
         +str name
-        +str name_en
         +str address
         +float latitude
         +float longitude
         +Geography location
-        +str phone_number
+        +str phone
         +str description
-        +str description_en
+        +str image_url
         +time open_time
         +time close_time
         +List~str~ service_licenses
         +bool is_sponsor
         +float rating
         +Optional~float~ admin_rating
+        +Optional~float~ seed_rating
         +str maps_url
         +str coords_source
         +int reviews_count
+        +int seed_reviews_count
+        +int closure_reports_count
+        +bool is_closure_highlighted
         +Optional~bool~ is_open
         +str open_status
         +str open_status_raw
         +bool is_active
         +datetime created_at
-        +datetime updated_at
     }
 
     class Category {
@@ -110,72 +102,129 @@ classDiagram
         +int display_order
         +bool is_active
         +datetime created_at
-        +datetime updated_at
     }
 
     class Dish {
         +int id
         +int restaurant_id
-        +int category_id
+        +Optional~int~ category_id
         +str name
-        +str name_en
-        +int price
-        +int calories
+        +float price
+        +Optional~int~ calories
         +str description
-        +str description_en
         +str image_url
+        +int spicy_level
+        +List~str~ tags
+        +List~str~ dietary_tags
+        +List~str~ allergens
         +bool is_available
         +bool best_seller
-        +int spicy_level
-        +List~str~ dietary_tags
-        +List~str~ meal_types
-        +List~str~ allergens
-        +List~str~ ingredients
         +datetime created_at
-        +datetime updated_at
     }
 
     class MealType {
         +int id
         +str code
         +str name
-        +str icon
-        +str season
+        +str description
+        +time start_time
+        +time end_time
+        +int sort_order
+        +bool is_active
+        +datetime created_at
+    }
+
+    class DishMealType {
+        +int id
+        +int dish_id
+        +int meal_type_id
+        +datetime created_at
+    }
+
+    class IngredientGroup {
+        +int id
+        +str name
         +str description
         +int display_order
         +bool is_active
         +datetime created_at
     }
 
-    class Weather {
+    class Ingredient {
+        +int id
+        +Optional~int~ group_id
+        +Optional~int~ weather_season_id
+        +str name
+        +str description
+        +str allergen_group
+        +bool is_active
+        +datetime created_at
+    }
+
+    class DishIngredient {
+        +int id
+        +int dish_id
+        +int ingredient_id
+        +bool is_main
+        +datetime created_at
+    }
+
+    class Season {
         +int id
         +str code
         +str name
-        +str icon
         +str description
-        +float min_temp
-        +float max_temp
-        +int min_humidity
-        +int max_humidity
-        +str season
+        +str start_date
+        +str end_date
         +int sort_order
         +bool is_active
         +datetime created_at
     }
 
-    class WeatherCategory {
+    class WeatherLabel {
         +int id
-        +int weather_id
-        +int category_id
+        +str code
+        +str name
+        +str description
+        +bool is_active
         +datetime created_at
     }
 
-    class OptionUser {
+    class CategoryWeatherLabel {
+        +int id
+        +int category_id
+        +int weather_label_id
+        +datetime created_at
+    }
+
+    class Weather {
+        +int id
+        +Optional~int~ season_id
+        +Optional~int~ label
+        +str code
+        +str pattern_code
+        +int hour
+        +str name
+        +str description
+        +float temperature
+        +float humidity
+        +float precipitation
+        +int weather_code
+        +str condition
+        +str icon
+        +int sort_order
+        +bool is_active
+        +datetime created_at
+    }
+
+    class Opinion {
         +int id
         +int user_id
         +int category_id
-        +bool is_hidden
+        +bool hide
+        +int score
         +datetime created_at
+        +datetime updated_at
     }
 
     class FavouriteDish {
@@ -183,6 +232,46 @@ classDiagram
         +int user_id
         +int dish_id
         +datetime created_at
+    }
+
+    class FavouriteRestaurant {
+        +int id
+        +int user_id
+        +int restaurant_id
+        +datetime created_at
+    }
+
+    class Review {
+        +int id
+        +int user_id
+        +int restaurant_id
+        +int rating
+        +str comment
+        +datetime created_at
+        +datetime updated_at
+    }
+
+    class UserHistory {
+        +int id
+        +int user_id
+        +int restaurant_id
+        +str action_type
+        +datetime created_at
+    }
+
+    class RestaurantReport {
+        +int id
+        +int restaurant_id
+        +Optional~int~ user_id
+        +str user_name
+        +str device_id
+        +str client_ip
+        +str report_type
+        +str note
+        +str status
+        +datetime created_at
+        +Optional~datetime~ resolved_at
+        +Optional~int~ resolved_by
     }
 
     class PrecomputedHubRestaurant {
@@ -198,6 +287,48 @@ classDiagram
         +int rank_order
         +bool is_fallback
         +datetime created_at
+    }
+
+    class Notification {
+        +int id
+        +str title
+        +str message
+        +bool is_active
+        +datetime created_at
+    }
+
+    class ContextRule {
+        +int id
+        +str rule_code
+        +str rule_name
+        +str weather_condition
+        +float min_temp
+        +float max_temp
+        +Optional~int~ meal_type_id
+        +List~str~ suggested_tags
+        +str suggested_categories
+        +str user_intent
+        +bool is_active
+        +datetime created_at
+    }
+
+    class AlgorithmConfig {
+        +int id
+        +str config_key
+        +dict weights_personalized
+        +dict weights_cold_start
+        +float weather_blend_category_pct
+        +dict budget_ceilings
+        +dict bonuses
+        +List~dict~ allergen_rules
+        +dict tag_keyword_rules
+        +datetime updated_at
+    }
+
+    class SeedMeta {
+        +str key
+        +int version
+        +datetime applied_at
     }
 
     class RoleLoginResponse {
@@ -361,18 +492,32 @@ classDiagram
         -_fetch_osrm_table_chunk(hub_lat, hub_lon, destinations, timeout) List
     }
 
-    BaseModelMixin <|-- Restaurant : inherits
-    BaseModelMixin <|-- Category : inherits
-    BaseModelMixin <|-- Dish : inherits
-
     Restaurant "1" *-- "0..*" Dish : contains
     Category "1" o-- "0..*" Dish : classifies
+    Dish "1" *-- "0..*" DishMealType : served_at
+    MealType "1" *-- "0..*" DishMealType : includes
+    Dish "1" *-- "0..*" DishIngredient : contains
+    Ingredient "1" *-- "0..*" DishIngredient : used_in
+    IngredientGroup "1" o-- "0..*" Ingredient : groups
+    Season "1" o-- "0..*" Ingredient : seasonal
+    Season "1" o-- "0..*" Weather : categorizes
+    WeatherLabel "1" o-- "0..*" Weather : classifies
+    WeatherLabel "1" *-- "0..*" CategoryWeatherLabel : linked_to
+    Category "1" *-- "0..*" CategoryWeatherLabel : suitable_for
+    MealType "1" o-- "0..*" ContextRule : applies_to
+    User "1" *-- "0..*" Opinion : configures
+    Category "1" *-- "0..*" Opinion : scored_by
     User "1" *-- "0..*" FavouriteDish : saves
     Dish "1" *-- "0..*" FavouriteDish : referenced
-    User "1" *-- "0..*" OptionUser : configures
-    Category "1" *-- "0..*" OptionUser : toggled
-    Weather "1" *-- "0..*" WeatherCategory : maps
-    Category "1" *-- "0..*" WeatherCategory : suggested
+    User "1" *-- "0..*" FavouriteRestaurant : saves
+    Restaurant "1" *-- "0..*" FavouriteRestaurant : favourited
+    User "1" *-- "0..*" Review : writes
+    Restaurant "1" *-- "0..*" Review : reviewed
+    User "1" *-- "0..*" UserHistory : logs
+    Restaurant "1" *-- "0..*" UserHistory : visited
+    Restaurant "1" *-- "0..*" RestaurantReport : reported
+    User "0..1" o-- "0..*" RestaurantReport : submits
+    Admin "0..1" o-- "0..*" RestaurantReport : resolves
     Restaurant "1" *-- "0..*" PrecomputedHubRestaurant : presets
 
     UserService ..> User : operates
@@ -398,75 +543,51 @@ classDiagram
 
 ## 3. Đặc Tả Chi Tiết Từng Lớp (Class Specifications)
 
-### 3.1. Lớp Thực thể Domain Models
+### 3.1. Lớp Thực thể Domain Models (25 Bảng CSDL — Chuẩn 3NF)
 
 #### `User` (`server/app/models/user.py`)
 - **Vai trò:** Thực khách / Khách hàng sử dụng ứng dụng di động. Tích hợp chỉ số thể chất và khảo sát Onboarding.
-- **Thuộc tính:**
+- **Thuộc tính chính:**
   - `+id: int`: Định danh duy nhất (Primary Key).
   - `+email: str`: Email đăng nhập (Unique Index).
-  - `+password_hash: str`: Mật khẩu băm an toàn PBKDF2-HMAC-SHA256 (100.000 rounds).
-  - `+full_name: str`: Họ và tên người dùng.
-  - `+height_cm: float`: Chiều cao cơ thể (cm).
-  - `+weight_kg: float`: Cân nặng cơ thể (kg).
-  - `+gender: str`: Giới tính (`male`, `female`, `other`).
-  - `+birth_year: int`: Năm sinh.
-  - `+activity_level: str`: Mức độ vận động (`sedentary`, `light`, `active`).
-  - `+target_goal: str`: Mục tiêu vóc dáng (`maintain`, `lose_weight`, `gain_muscle`).
-  - `+spicy_tolerance: str`: Khẩu vị cay (`none`, `mild`, `medium`, `hot`).
-  - `+budget_range: str`: Khung chi tiêu (`budget`, `moderate`, `premium`).
-  - `+dietary_preferences: List[str]`: Mảng chế độ ăn kiêng (`vegetarian`, `vegan`, `halal`, `keto`...).
-  - `+allergies: List[str]`: Mảng chất gây dị ứng (`peanut`, `seafood`, `dairy`, `egg`...).
-  - `+favorite_category_ids: List[int]`: Mảng ID danh mục món ăn ưa thích.
-  - `+is_onboarded: bool`: Đã hoàn tất khảo sát hồ sơ ẩm thực.
-  - `+onboarded_at: datetime`: Thời điểm hoàn thành khảo sát.
-  - `+created_at, updated_at: datetime`: Dấu thời gian hệ thống.
-- **Phương thức nghiệp vụ:**
-  - `+calculate_bmi() -> float`: Tự động tính chỉ số khối cơ thể: $	ext{BMI} = 	ext{weight} / (	ext{height}/100)^2$.
-  - `+get_bmi_category() -> str`: Phân loại thể trạng: *Gầy* ($< 18.5$), *Bình thường* ($18.5 - 24.9$), *Thừa cân* ($\ge 25$).
+  - `+hashed_password: str`: Mật khẩu băm an toàn PBKDF2-HMAC-SHA256.
+  - `+full_name: str`, `+phone: str`, `+avatar_url: str`: Thông tin liên hệ và ảnh đại diện.
+  - `+height_cm: float`, `+weight_kg: float`, `+gender: str`, `+birth_year: int`: Chỉ số nhân trắc học.
+  - `+activity_level: str`, `+target_goal: str`: Mức độ vận động và mục tiêu dinh dưỡng.
+  - `+spicy_tolerance: str`, `+budget_range: str`: Khẩu vị cay và khung chi tiêu.
+  - `+dietary_preferences: List[str]`, `+allergies: List[str]`: Mảng chế độ ăn kiêng và chất gây dị ứng.
+  - `+is_onboarded: bool`, `+onboarded_at: datetime`: Trạng thái và thời điểm hoàn tất khảo sát Onboarding.
+  - `+created_at: datetime`, `+updated_at: datetime`: Dấu thời gian hệ thống.
 
 #### `Restaurant` (`server/app/models/restaurant.py`)
 - **Vai trò:** Quán ăn ẩm thực trên hệ thống. Hỗ trợ dữ liệu không gian PostGIS và nhãn Nhà tài trợ.
-- **Kế thừa:** `BaseModelMixin` (`id`, `created_at`, `updated_at`).
-- **Thuộc tính:**
-  - `+name: str`: Tên quán ăn.
-  - `+address: str`: Địa chỉ đường phố.
-  - `+latitude: float, +longitude: float`: Tọa độ địa lý WGS84.
-  - `+location: Geography`: Điểm hình học PostGIS `POINT(SRID 4326)` có GiST Index phục vụ truy vấn `ST_DWithin` và `ST_Distance`.
-  - `+phone_number: str`: Hotline liên hệ.
-  - `+description: str`: Giới thiệu quán ăn.
-  - `+open_time, close_time: time`: Giờ mở cửa và đóng cửa (`HH:MM`).
-  - `+service_licenses: List[str]`: **Mảng Giấy phép dịch vụ:** PostgreSQL `ARRAY(Text)` + GIN Index (ATTP, PCCC, GPKD...).
-  - `+is_sponsor: bool`: **Cờ Nhà tài trợ:** Quán được ưu tiên hiển thị lên đầu kết quả tìm kiếm.
-  - `+maps_url: str`: Đường dẫn Google Maps của quán ăn.
-  - `+coords_source: str`: Nguồn dữ liệu tọa độ (place...).
-  - `+reviews_count: int`: Số lượng đánh giá trên Google Maps (Check >= 0).
-  - `+is_open: bool`: Trạng thái mở cửa crawler (snapshot).
-  - `+open_status: str`: Trạng thái mở cửa (open / closed).
-  - `+open_status_raw: str`: Chuỗi trạng thái mở cửa gốc.
-  - `+is_active: bool`: Trạng thái hoạt động.
+- **Thuộc tính chính:**
+  - `+id: int`, `+name: str`, `+address: str`: Định danh, tên và địa chỉ quán ăn.
+  - `+latitude: float`, `+longitude: float`, `+location: Geography`: Tọa độ WGS84 và cột hình học PostGIS `POINT(SRID 4326)` có GiST Index phục vụ `ST_DWithin` / `ST_Distance`.
+  - `+phone: str`, `+description: str`, `+image_url: str`: Thông tin giới thiệu và ảnh đại diện quán.
+  - `+open_time: time`, `+close_time: time`: Giờ mở cửa và đóng cửa (`HH:MM`).
+  - `+service_licenses: List[str]`: Mảng giấy phép dịch vụ (`TEXT[]` + GIN Index).
+  - `+is_sponsor: bool`, `+rating: float`, `+admin_rating: float`, `+seed_rating: float`: Nhãn tài trợ và điểm đánh giá.
+  - `+reviews_count: int`, `+closure_reports_count: int`, `+is_closure_highlighted: bool`: Thống kê đánh giá và báo cáo đóng cửa.
+  - `+is_open: bool`, `+open_status: str`, `+is_active: bool`, `+created_at: datetime`: Trạng thái hoạt động.
 
 #### `Category` (`server/app/models/category.py`)
-- **Vai trò:** Nhóm danh mục món ăn toàn cục (Global Categories).
-- **Kế thừa:** `BaseModelMixin`.
-- **Đặc điểm kiến trúc:** Không chứa `restaurant_id`, được tạo bởi Quản trị viên và dùng chung cho toàn bộ quán ăn trên hệ thống. Ràng buộc `lower(name)` duy nhất toàn cầu.
+- **Vai trò:** Nhóm danh mục món ăn toàn cục (Global Categories), không chứa `restaurant_id`, ràng buộc `lower(name)` duy nhất toàn hệ thống.
 
 #### `Dish` (`server/app/models/dish.py`)
 - **Vai trò:** Món ăn trong thực đơn của quán ăn.
-- **Kế thừa:** `BaseModelMixin`.
-- **Thuộc tính:**
-  - `+restaurant_id: int`: Thuộc về quán ăn (Khóa ngoại `restaurants.id`, `ON DELETE CASCADE`).
-  - `+category_id: int`: Thuộc về danh mục toàn cục (Khóa ngoại Nullable `categories.id`, `ON DELETE SET NULL`).
-  - `+name: str`: Tên món ăn.
-  - `+price: int`: Giá bán ($\ge 0$ VNĐ).
-  - `+calories: int`: **Lượng Calo món ăn:** Đơn vị Kcal/khẩu phần ($\ge 0$).
-  - `+spicy_level: int`: Độ cay ($0$: không cay, $1$: cay nhẹ, $2$: cay vừa, $3$: rất cay).
-  - `+dietary_tags: List[str]`: Mảng chế độ ăn kiêng (Postgres `ARRAY(Text)`).
-  - `+meal_types: List[str]`: Mảng bữa ăn phù hợp (`breakfast`, `lunch`, `dinner`, `snack`, `all_day`).
-  - `+allergens: List[str]`: Mảng cảnh báo chất dị ứng (`peanut`, `seafood`, `dairy`, `egg`...).
-  - `+ingredients: List[str]`: Mảng nguyên liệu món ăn.
-  - `+is_available: bool`: Tình trạng sẵn sàng phục vụ.
-  - `+best_seller: bool`: Đánh dấu món bán chạy / chủ lực của quán (mặc định `False`).
+- **Thuộc tính chính:**
+  - `+id: int`, `+restaurant_id: int`, `+category_id: Optional[int]`: Khóa chính và khóa ngoại tới `Restaurant` (`CASCADE`), `Category` (`SET NULL`).
+  - `+name: str`, `+price: float`, `+calories: Optional[int]`, `+spicy_level: int`: Tên, giá bán ($\ge 0$), năng lượng (Kcal) và độ cay (`0..3`).
+  - `+tags: List[str]`, `+dietary_tags: List[str]`, `+allergens: List[str]`: Mảng nhãn CARS, chế độ ăn và chất dị ứng (`TEXT[]`).
+  - `+is_available: bool`, `+best_seller: bool`, `+created_at: datetime`: Trạng thái phục vụ và món chủ lực.
+- **Liên kết chuẩn 3NF:** Liên kết M:N với `MealType` qua `DishMealType` và với `Ingredient` qua `DishIngredient`.
+
+#### Các lớp thực thể mở rộng & Ngữ cảnh (3NF)
+- **Tương tác người dùng:** `Opinion` (điểm quan tâm và ẩn/hiện danh mục), `FavouriteDish`, `FavouriteRestaurant`, `Review`, `UserHistory` (lịch sử `view`, `click_route`, `check_in`), `RestaurantReport`.
+- **Nguyên liệu & Mùa:** `IngredientGroup`, `Ingredient`, `DishIngredient`, `Season` (5 mùa chuẩn hóa).
+- **Thời tiết & Ngữ cảnh CARS:** `WeatherLabel` (15 nhãn `0..14`), `CategoryWeatherLabel`, `Weather` (96,000 mẫu theo giờ), `MealType`, `DishMealType`, `ContextRule`, `AlgorithmConfig`.
+- **Hệ thống & Hiệu năng:** `Admin`, `Notification`, `SeedMeta`, `PrecomputedHubRestaurant` (tính sẵn cự ly đi bộ OSRM quanh các hub).
 
 ---
 

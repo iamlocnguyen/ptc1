@@ -12,7 +12,7 @@ Tài liệu này tổng hợp toàn bộ các **Tác nhân (Actors)**, **Sơ đ�
 | :--- | :---: | :--- | :--- |
 | **Khách vãng lai** *(Guest)* | 🌐 | Người dùng truy cập hệ thống nhưng chưa đăng nhập. Được phép xem danh sách quán, xem chi tiết, tìm quán ăn lân cận theo vị trí GPS và tra cứu địa chỉ bản đồ. | Không lưu trữ trong DB |
 | **Khách hàng** *(User)* | 👤 | Người dùng đã đăng ký và đăng nhập tài khoản. Thừa hưởng toàn bộ quyền của Khách vãng lai và có tài khoản định danh để sử dụng các tiện ích cá nhân. | Bảng `users` |
-| **Quản trị viên** *(Admin)* | 🛡️ | Quản trị viên hệ thống có cấp bậc quyền hạn (`role_level`), quản trị vận hành nền tảng. | Bảng `admins` |
+| **Quản trị viên** *(Admin)* | 🛡️ | Quản trị viên hệ thống, quản trị vận hành nền tảng và cấu hình thuật toán. | Bảng `admins` |
 | **OpenStreetMap Nominatim** | 🗺️ | Hệ thống bản đồ bên thứ 3 cung cấp API Geocoding (chuyển đổi địa chỉ chữ ⇄ tọa độ GPS WGS84). | Dịch vụ ngoài |
 
 ---
@@ -32,6 +32,54 @@ Các sơ đồ dưới đây được thiết kế theo **chuẩn UML 2.5 quốc
 
 ![Sơ đồ Use Case Tổng thể Chuẩn UML](uml-uc-overview.svg)
 
+<details>
+<summary><b>Xem mã nguồn Mermaid</b></summary>
+
+```mermaid
+flowchart LR
+    Guest["🌐 Khách vãng lai<br/>(Guest)"]
+    User["👤 Khách hàng<br/>(User)"]
+    Admin["🛡️ Quản trị viên<br/>(Admin)"]
+
+    subgraph System["🔲 Hệ thống PTC1 Spatial Food Platform"]
+        direction TB
+        UC_Auth(["⬭ Đăng ký / Đăng nhập / Quản lý Phiên"])
+        UC_Explore(["⬭ Khám phá Quán ăn, Thực đơn & Thông báo"])
+        UC_Map(["⬭ Tìm Quán Gần Đây (PostGIS) & Dẫn đường OSRM"])
+        UC_CARS(["⬭ Nhận Gợi ý Món ăn Ngữ cảnh CARS"])
+        UC_Profile(["⬭ Khảo sát Onboarding, BMI & Sở thích (Opinion)"])
+        UC_Social(["⬭ Yêu thích Món/Quán, Đánh giá & Báo cáo Đóng cửa"])
+        UC_AdminData(["⬭ Quản lý Quán ăn, Thực đơn, Danh mục & Nguyên liệu 3NF"])
+        UC_AdminCARS(["⬭ Cấu hình CARS (ContextRules, AlgorithmConfig, Weather)"])
+        UC_AdminOps(["⬭ Duyệt Báo cáo Đóng cửa, Thông báo & Hub OSRM"])
+    end
+
+    OSM["🗺️ OpenStreetMap / OSRM"]
+    OWM["🌤️ OpenWeatherMap API"]
+
+    Guest --> UC_Auth
+    Guest --> UC_Explore
+    Guest --> UC_Map
+    Guest --> UC_CARS
+
+    User --> UC_Auth
+    User --> UC_Explore
+    User --> UC_Map
+    User --> UC_CARS
+    User --> UC_Profile
+    User --> UC_Social
+
+    Admin --> UC_Auth
+    Admin --> UC_AdminData
+    Admin --> UC_AdminCARS
+    Admin --> UC_AdminOps
+
+    UC_Map <--> OSM
+    UC_CARS <--> OWM
+```
+
+</details>
+
 ---
 
 ### 2.2. Phân hệ 1: Xác thực & Quản lý Tài khoản (Authentication)
@@ -42,9 +90,22 @@ Dành cho các tác nhân: **Khách vãng lai (Guest)**, **Khách hàng (User)**
 ---
 
 ### 2.3. Phân hệ 2: Quản lý Quán ăn dành cho Quản trị viên (Admin Restaurant Management)
-Dành cho tác nhân **Quản trị viên (Admin)** thực hiện các thao tác quản lý danh mục và quán ăn trên nền tảng.
+Dành cho tác nhân **Quản trị viên (Admin)** thực hiện các thao tác quản lý quán ăn, duyệt báo cáo đóng cửa và đồng bộ hub trên nền tảng.
 
-![Sơ đồ Use Case Quản lý Quán ăn Chuẩn UML](uml-uc-admin.svg)
+```mermaid
+flowchart LR
+    Admin["🛡️ Quản trị viên (Admin)"]
+    subgraph System ["🔲 Phân hệ Quản trị Quán ăn"]
+        UC1(["⬭ Thêm / Sửa / Xóa Quán ăn"])
+        UC2(["⬭ Gắn nhãn Nhà tài trợ & Giấy phép"])
+        UC3(["⬭ Duyệt Báo cáo Đóng cửa (Reports)"])
+        UC4(["⬭ Đồng bộ Cự ly Hub OSRM"])
+    end
+    Admin --> UC1
+    Admin --> UC2
+    Admin --> UC3
+    Admin --> UC4
+```
 
 ---
 
@@ -257,7 +318,7 @@ Dành cho **Khách hàng (User/Guest)** tra cứu danh mục bữa ăn & trạng
 - **Luồng chính:**
   1. Admin gửi yêu cầu xóa với `category_id`.
   2. Xóa danh mục; các món ăn liên quan trên toàn hệ thống được giữ nguyên và tự động gán `category_id = NULL` (SET NULL).
-  3. Tự động xóa liên kết trong `weather_categories` và `option_user` qua ràng buộc CASCADE.
+  3. Tự động xóa liên kết trong `category_weather_labels` và `opinion` qua ràng buộc CASCADE.
   4. Trả về HTTP 200 OK {"message": "Xóa danh mục thành công"}.
 - **API Endpoint:** `DELETE /api/v1/categories/{category_id}`.
 
@@ -421,13 +482,16 @@ Dành cho **Khách hàng (User/Guest)** tra cứu danh mục bữa ăn & trạng
 | **Quản lý Thực đơn:** Thêm, sửa, xoá món ăn | ✗ | ✗ | **✓** |
 | **Món yêu thích (Favourites):** Thêm / Xoá / Xem yêu thích | ✗ | **✓ (Cá nhân)** | ✗ |
 | **Bữa ăn & Thời tiết:** Tra cứu loại bữa ăn & thời tiết | ✓ | ✓ | ✓ |
-| **Cấu hình Nền tảng:** Thêm mới MealType & Weather | ✗ | ✗ | **✓** |
+| **Gợi ý CARS:** Nhận gợi ý món ăn theo ngữ cảnh | ✓ | ✓ | ✗ |
+| **Đánh giá & Báo cáo:** Gửi đánh giá sao, báo cáo đóng cửa | ✗ (Chỉ báo cáo) | ✓ | ✓ (Duyệt/Xử lý) |
+| **Thông báo:** Xem thông báo hệ thống | ✓ | ✓ | ✓ (Tạo/Quản lý) |
+| **Cấu hình Nền tảng:** MealType, Weather, ContextRule, AlgorithmConfig | ✗ | ✗ | **✓** |
 | **Quản trị cấp cao:** Vận hành và giám sát nền tảng | ✗ | ✗ | **✓** |
 
 
 ---
 
-### 2.6. Phân hệ 6: Khảo sát Onboarding & Quản lý Hồ sơ Thực khách (User Profile & Dietary Options)
+### 3.8. Phân hệ 8: Khảo sát Onboarding & Quản lý Hồ sơ Thực khách (User Profile & Dietary Options)
 Dành cho tác nhân **Khách hàng (User)** thực hiện khảo sát thể chất (chiều cao, cân nặng, BMI), thiết lập mục tiêu sức khỏe, khẩu vị ăn cay, dị ứng và thể loại món ăn yêu thích.
 
 ```mermaid

@@ -144,6 +144,21 @@ def build_tables() -> Dict[str, Table]:
                 Column("applied_at", "timestamptz"),
             ],
         ),
+        Table(
+            "ALGORITHM_CONFIGS", C1, 990, W1,
+            [
+                Column("id", "int", "PK"),
+                Column("config_key", "varchar", "UK"),
+                Column("weights_personalized", "jsonb"),
+                Column("weights_cold_start", "jsonb"),
+                Column("weather_blend_category_pct", "float"),
+                Column("budget_ceilings", "jsonb"),
+                Column("bonuses", "jsonb"),
+                Column("allergen_rules", "jsonb"),
+                Column("tag_keyword_rules", "jsonb"),
+                Column("updated_at", "timestamptz"),
+            ],
+        ),
 
         # --- COLUMN 2: Interaction & Bridge Tables ---
         Table(
@@ -202,6 +217,16 @@ def build_tables() -> Dict[str, Table]:
                 Column("id", "int", "PK"),
                 Column("user_id", "int", "FK"),
                 Column("restaurant_id", "int", "FK"),
+                Column("created_at", "timestamptz"),
+            ],
+        ),
+        Table(
+            "USER_HISTORY", C2, 1040, W2,
+            [
+                Column("id", "int", "PK"),
+                Column("user_id", "int", "FK"),
+                Column("restaurant_id", "int", "FK"),
+                Column("action_type", "varchar"),
                 Column("created_at", "timestamptz"),
             ],
         ),
@@ -458,6 +483,11 @@ def build_relations() -> List[Relation]:
             "R", "L", src_col="id", dst_col="user_id", src_offset=16,
             waypoints=[(386, 287.5), (386, 955)],
         ),
+        Relation(
+            "USERS", "USER_HISTORY", "1", "0..N",
+            "R", "L", src_col="id", dst_col="user_id", src_offset=35,
+            waypoints=[(375, 306.5), (375, 1100)],
+        ),
 
         # --- C2 <-> C3 (distinct lanes: 820, 850, 885, 910, 935) ---
         Relation(
@@ -484,6 +514,11 @@ def build_relations() -> List[Relation]:
             "RESTAURANTS", "FAVOURITE_RESTAURANTS", "1", "0..N",
             "L", "R", src_col="id", dst_col="restaurant_id", src_offset=12,
             waypoints=[(885, 508), (885, 974)],
+        ),
+        Relation(
+            "RESTAURANTS", "USER_HISTORY", "1", "0..N",
+            "L", "R", src_col="id", dst_col="restaurant_id", src_offset=22,
+            waypoints=[(860, 518), (860, 1119)],
         ),
 
         # --- C3 vertical ---
@@ -755,7 +790,7 @@ def generate_svg() -> str:
         f'<g transform="translate({lx}, {ly})">'
         f'<rect x="0" y="0" width="280" height="145" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>'
         f'<rect x="0" y="0" width="280" height="28" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.1"/>'
-        f'<text x="12" y="18.5" class="legend-title">CHÚ GIẢI ERD 3NF (23 BẢNG)</text>'
+        f'<text x="12" y="18.5" class="legend-title">CHÚ GIẢI ERD 3NF (25 BẢNG)</text>'
         f'<line x1="16" y1="50" x2="66" y2="50" stroke="#334155" stroke-width="1.3"/>'
         f'<text x="78" y="54" class="legend-txt">Khóa ngoại vật lý (100% FK)</text>'
         f'<text x="16" y="80" class="key-tag">PK</text><text x="48" y="80" class="legend-txt">Khóa chính (Primary Key)</text>'

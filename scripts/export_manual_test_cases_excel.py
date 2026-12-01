@@ -516,6 +516,36 @@ def build_manual_test_excel():
             "data": "Từ khóa tìm kiếm: 'user@example.com'",
             "steps": "1. Nhập email vào ô tìm kiếm tài khoản.\n2. Kiểm tra thông tin ngày tạo, User ID, trạng thái hoạt động.",
             "expected": "Danh sách hiển thị chuẩn xác, thông tin bảo mật (không lộ password hash), tìm kiếm phản hồi nhanh."
+        },
+        {
+            "id": "TC-WEB-13",
+            "module": "CARS & Context Rules",
+            "name": "Cấu hình Trọng số Thuật toán CARS & Luật Ngữ cảnh",
+            "priority": "High",
+            "preconditions": "Mở Tab Luật Thời tiết / Cấu hình Thuật toán trên Web Admin",
+            "data": "Cập nhật weather_blend_category_pct = 0.65, sửa suggested_tags cho ContextRule",
+            "steps": "1. Mở panel AlgorithmConfigPanel và ContextRulesPanel.\n2. Điều chỉnh trọng số và lưu thay đổi.\n3. Tải lại trang và kiểm tra.",
+            "expected": "Cấu hình lưu thành công vào bảng algorithm_configs / context_rules, áp dụng ngay cho API /recommendations."
+        },
+        {
+            "id": "TC-WEB-14",
+            "module": "Reports & Reviews",
+            "name": "Duyệt Báo cáo Quán Đóng cửa & Kiểm duyệt Đánh giá",
+            "priority": "High",
+            "preconditions": "Có báo cáo PENDING trong bảng restaurant_reports",
+            "data": "Chọn trạng thái APPROVED hoặc REJECTED",
+            "steps": "1. Mở Tab Báo cáo Quán ăn (RestaurantReportsTab).\n2. Bấm duyệt báo cáo đóng cửa.\n3. Kiểm tra trạng thái quán và số đếm closure_reports_count.",
+            "expected": "Báo cáo chuyển trạng thái đã xử lý (ghi nhận resolved_by), trạng thái hoạt động của quán cập nhật tương ứng."
+        },
+        {
+            "id": "TC-WEB-15",
+            "module": "Ingredients & Notifications",
+            "name": "Quản lý Nguyên liệu 3NF & Phát Thông báo Hệ thống",
+            "priority": "Medium",
+            "preconditions": "Đăng nhập Web Admin",
+            "data": "Nguyên liệu mới kèm nhóm dị ứng; Thông báo tiêu đề & nội dung",
+            "steps": "1. Mở Tab Nguyên liệu (IngredientsTab) để thêm/sửa nguyên liệu và mùa.\n2. Mở Tab Thông báo (NotificationsTab) tạo thông báo kích hoạt mới.",
+            "expected": "Nguyên liệu lưu kèm group_id, weather_season_id; thông báo hiển thị ngay trên Mobile App."
         }
     ]
 
@@ -562,6 +592,26 @@ def build_manual_test_excel():
             "data": "lat: 21.0184, lon: 105.8461",
             "steps": "1. Nhập toạ độ người dùng.\n2. Bấm 'Execute'.",
             "expected": "HTTP 200 OK, trả về nhiệt độ thực tế (°C), tình trạng thời tiết và danh sách danh mục món ăn đề xuất."
+        },
+        {
+            "id": "TC-API-05",
+            "module": "CARS Recommendations",
+            "name": "Kiểm thử API Gợi ý Món ăn Ngữ cảnh CARS",
+            "priority": "High",
+            "preconditions": "Có dữ liệu món ăn, thời tiết và context_rules trong DB",
+            "data": "POST /api/v1/recommendations\nBody: {lat: 21.0, lon: 105.93, meal_type: \"lunch\"}",
+            "steps": "1. Gửi request tới POST /api/v1/recommendations.\n2. Kiểm tra danh sách món gợi ý và điểm số ngữ cảnh.",
+            "expected": "HTTP 200 OK, trả về danh sách món ăn xếp hạng theo thời tiết, bữa ăn và không chứa chất dị ứng của User."
+        },
+        {
+            "id": "TC-API-06",
+            "module": "Reviews & Reports",
+            "name": "Kiểm thử API Đánh giá Sao & Báo cáo Đóng cửa Quán",
+            "priority": "Medium",
+            "preconditions": "Đã đăng nhập User hợp lệ",
+            "data": "POST /api/v1/restaurants/{id}/reviews {rating: 5, comment: \"Ngon\"}\nPOST /api/v1/restaurants/{id}/reports {report_type: \"CLOSED\"}",
+            "steps": "1. Gửi đánh giá 5 sao cho quán.\n2. Gửi báo cáo quán đóng cửa.",
+            "expected": "HTTP 200/201, cập nhật điểm rating trung bình của quán và tạo bản ghi PENDING trong restaurant_reports."
         }
     ]
 
