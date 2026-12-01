@@ -33,25 +33,6 @@ class MealTypeCreate(MealTypeBase):
     pass
 
 
-class MealTypeUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=100)
-    description: Optional[str] = Field(None, max_length=500)
-    start_time: Optional[time] = None
-    end_time: Optional[time] = None
-    sort_order: Optional[int] = Field(None, ge=0)
-    is_active: Optional[bool] = None
-
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None:
-            v = v.strip()
-            if not v:
-                raise ValueError("Tên bữa ăn không được để trống.")
-            return v
-        return None
-
-
 class MealTypeResponse(MealTypeBase):
     id: int
     created_at: datetime

@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.services.ingredient_service import IngredientService
@@ -164,5 +164,8 @@ api_router.include_router(
     tags=["Allergens"],
     summary="Lấy danh sách các dị ứng thực phẩm có trong hệ thống",
 )
-def get_allergens(db: Session = Depends(get_db)):
-    return IngredientService.get_allergen_options(db=db)
+def get_allergens(
+    canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
+    db: Session = Depends(get_db),
+):
+    return IngredientService.get_allergen_options(db=db, canonical_only=canonical_only)

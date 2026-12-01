@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { normalizeText } from '../../utils/text';
 import { X, Plus, Check, ChevronDown, ChevronUp } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -27,17 +28,6 @@ const inputEl = ref<HTMLInputElement | null>(null);
 // Trạng thái mở rộng bảng duyệt danh mục thẻ
 const isBrowserOpen = ref(false);
 const activeTagTab = ref<'all' | 'context' | 'custom'>('all');
-
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .trim();
-}
 
 // Danh sách các tag hiện đang chọn (tách theo dấu phẩy)
 const selectedTags = computed<string[]>(() => {

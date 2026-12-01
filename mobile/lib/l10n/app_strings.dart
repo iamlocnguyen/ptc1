@@ -915,6 +915,7 @@ class AppStrings {
     'alg.trung': {'vi': 'Trứng', 'en': 'Eggs'},
     'alg.egg': {'vi': 'Trứng', 'en': 'Eggs'},
     'alg.eggs': {'vi': 'Trứng', 'en': 'Eggs'},
+    'alg.sua': {'vi': 'Sữa', 'en': 'Milk'},
     'alg.sua_bo': {'vi': 'Sữa bò', 'en': 'Cow Milk'},
     'alg.sua_lactose': {'vi': 'Sữa', 'en': 'Milk'},
     'alg.milk': {'vi': 'Sữa', 'en': 'Milk'},
@@ -943,11 +944,13 @@ class AppStrings {
     'alg.cheese': {'vi': 'Phô mai', 'en': 'Cheese'},
     'alg.bo_sua': {'vi': 'Bơ', 'en': 'Butter'},
     'alg.butter': {'vi': 'Bơ', 'en': 'Butter'},
+    'alg.vung': {'vi': 'Vừng', 'en': 'Sesame'},
     'alg.me_vung': {'vi': 'Vừng', 'en': 'Sesame'},
     'alg.sesame': {'vi': 'Vừng', 'en': 'Sesame'},
     'alg.trai_cay': {'vi': 'Trái cây', 'en': 'Fruits'},
     'alg.thit_bo': {'vi': 'Thịt bò', 'en': 'Beef'},
     'alg.beef': {'vi': 'Thịt bò', 'en': 'Beef'},
+    'alg.mi_chinh': {'vi': 'Mì chính', 'en': 'MSG'},
     'alg.bot_ngot_mi_chinh': {'vi': 'Mì chính', 'en': 'MSG'},
     'alg.msg': {'vi': 'Mì chính', 'en': 'MSG'},
     'alg.duong_mia': {'vi': 'Đường mía', 'en': 'Cane Sugar'},
@@ -1254,6 +1257,13 @@ class AppStrings {
     'profile_save_btn': {'vi': 'Lưu thay đổi', 'en': 'Save Changes'},
     'profile_updated_ok': {'vi': 'Đã cập nhật thông tin cá nhân', 'en': 'Profile updated successfully'},
     'profile_update_err': {'vi': 'Không thể cập nhật thông tin', 'en': 'Failed to update profile'},
+    'discard_changes_title': {'vi': 'Hủy bỏ thay đổi?', 'en': 'Discard changes?'},
+    'discard_changes_msg': {
+      'vi': 'Bạn đang có thay đổi chưa được lưu. Nếu đóng bây giờ, thông tin vừa chỉnh sửa sẽ bị mất.',
+      'en': 'You have unsaved changes. Closing now will discard your edits.',
+    },
+    'keep_editing': {'vi': 'Tiếp tục sửa', 'en': 'Keep editing'},
+    'discard_changes_btn': {'vi': 'Bỏ thay đổi', 'en': 'Discard'},
 
     // ----------------------------------------------------
     // WEATHER PREVIEW

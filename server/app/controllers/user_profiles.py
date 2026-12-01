@@ -108,5 +108,5 @@ async def upload_user_avatar(
             avatar_url=upload_result["url"],
         )
     except Exception:
-        ImageUploadService.cleanup_uploaded_avatar(upload_result)
+        ImageUploadService.cleanup_uploaded_image(upload_result)
         raise

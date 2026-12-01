@@ -11,7 +11,6 @@ Lẩu nướng BBQ, Dê núi, Vịt & Ngan, Gà Mạnh Hoạch, Đồ chay, Sush
 """
 
 import logging
-import re
 from typing import Dict, List, Tuple, Any
 from sqlalchemy import text, select
 from sqlalchemy.orm import Session

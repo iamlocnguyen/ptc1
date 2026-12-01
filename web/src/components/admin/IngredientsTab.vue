@@ -3,12 +3,14 @@ import { ref, computed, watch, onMounted } from 'vue';
 import type { Ingredient, IngredientDetail, IngredientGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import DataTable from '../common/DataTable.vue';
 import StatusPill from '../common/StatusPill.vue';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
+import AllergenRulesPanel from './AllergenRulesPanel.vue';
 import {
   Plus,
   Search,
@@ -28,9 +30,12 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
+const activeSubTab = ref<'ingredients' | 'allergens'>('ingredients');
+
 // Dữ liệu nguyên liệu & nhóm
 const ingredients = ref<Ingredient[]>([]);
 const groups = ref<IngredientGroup[]>([]);
+const allergenOptions = ref<string[]>([]);
 const loading = ref(false);
 const loadingGroups = ref(false);
 const error = ref<string | null>(null);
@@ -51,6 +56,7 @@ const editId = ref<number | null>(null);
 const formName = ref('');
 const formDescription = ref('');
 const formGroupId = ref<number | null>(null);
+const formAllergenGroup = ref('');
 const formIsActive = ref(true);
 const formSaving = ref(false);
 
@@ -82,17 +88,6 @@ const showDeleteGroupConfirm = ref(false);
 const groupToDelete = ref<IngredientGroup | null>(null);
 const forceDeleteGroup = ref(false);
 const deletingGroup = ref(false);
-
-// Hàm chuẩn hóa tiếng Việt hỗ trợ tìm kiếm không dấu
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd');
-}
 
 // Lọc dữ liệu nguyên liệu
 const filteredIngredients = computed(() => {
@@ -153,7 +148,15 @@ watch([searchQuery, statusFilter, usageFilter, selectedGroupId], () => {
 
 // Tải lại cả nhóm và nguyên liệu
 async function refreshAll() {
-  await Promise.all([fetchGroups(), fetchIngredients()]);
+  await Promise.all([fetchGroups(), fetchIngredients(), fetchAllergenOptions()]);
+}
+
+async function fetchAllergenOptions() {
+  try {
+    allergenOptions.value = (await api.getAllergenOptions()) || [];
+  } catch (_) {
+    // fallback an toàn nếu chưa tải được danh sách gợi ý
+  }
 }
 
 // Tải danh sách nhóm nguyên liệu
@@ -193,6 +196,20 @@ function resetFilters() {
   currentPage.value = 1;
 }
 
+const modalSnapshot = ref('');
+
+function currentModalState(): string {
+  return JSON.stringify([
+    formName.value,
+    formDescription.value,
+    formGroupId.value,
+    formAllergenGroup.value,
+    formIsActive.value,
+  ]);
+}
+
+const isModalDirty = computed(() => showModal.value && currentModalState() !== modalSnapshot.value);
+
 // Mở modal tạo mới nguyên liệu
 function openCreateModal() {
   isEditing.value = false;
@@ -201,7 +218,9 @@ function openCreateModal() {
   formDescription.value = '';
   // Nếu đang chọn một nhóm cụ thể thì mặc định gán vào nhóm đó
   formGroupId.value = typeof selectedGroupId.value === 'number' ? selectedGroupId.value : null;
+  formAllergenGroup.value = '';
   formIsActive.value = true;
+  modalSnapshot.value = currentModalState();
   showModal.value = true;
 }
 
@@ -212,7 +231,9 @@ function openEditModal(ing: Ingredient) {
   formName.value = ing.name;
   formDescription.value = ing.description || '';
   formGroupId.value = ing.group_id ?? null;
+  formAllergenGroup.value = ing.allergen_group || '';
   formIsActive.value = ing.is_active;
+  modalSnapshot.value = currentModalState();
   showModal.value = true;
 }
 
@@ -226,11 +247,13 @@ async function saveIngredient() {
 
   formSaving.value = true;
   try {
+    const cleanAllergen = formAllergenGroup.value.trim();
     if (isEditing.value && editId.value != null) {
       const updated = await api.updateIngredient(editId.value, {
         name: cleanName,
         description: formDescription.value.trim() || undefined,
         group_id: formGroupId.value,
+        allergen_group: cleanAllergen,
         is_active: formIsActive.value,
       });
       const idx = ingredients.value.findIndex((i) => i.id === editId.value);
@@ -243,6 +266,7 @@ async function saveIngredient() {
         name: cleanName,
         description: formDescription.value.trim() || undefined,
         group_id: formGroupId.value,
+        allergen_group: cleanAllergen || undefined,
         is_active: formIsActive.value,
       });
       ingredients.value.unshift(created);
@@ -251,6 +275,7 @@ async function saveIngredient() {
     }
     showModal.value = false;
     fetchGroups(); // cập nhật lại số lượng nguyên liệu trong nhóm
+    fetchAllergenOptions(); // đồng bộ ngay nhóm dị ứng mới nếu có
   } catch (err: any) {
     showToast(err.message || 'Lỗi lưu nguyên liệu');
   } finally {
@@ -437,6 +462,7 @@ async function confirmDeleteGroup() {
 onMounted(() => {
   fetchGroups();
   fetchIngredients();
+  fetchAllergenOptions();
 });
 </script>
 
@@ -448,6 +474,7 @@ onMounted(() => {
     >
       <template #actions>
         <button
+          v-if="activeSubTab === 'ingredients'"
           type="button"
           class="btn btn-secondary"
           :disabled="loading || loadingGroups"
@@ -457,6 +484,7 @@ onMounted(() => {
           <span>Làm mới</span>
         </button>
         <button
+          v-if="activeSubTab === 'ingredients'"
           type="button"
           class="btn btn-primary"
           @click="openCreateModal"
@@ -467,6 +495,29 @@ onMounted(() => {
       </template>
     </PageHeader>
 
+    <div class="seg" style="width: fit-content;" role="tablist" aria-label="Phân mục nguyên liệu và dị ứng">
+      <button
+        type="button"
+        :class="{ on: activeSubTab === 'ingredients' }"
+        @click="activeSubTab = 'ingredients'"
+      >
+        Nguyên liệu &amp; Nhóm ({{ totalCount }})
+      </button>
+      <button
+        type="button"
+        :class="{ on: activeSubTab === 'allergens' }"
+        @click="activeSubTab = 'allergens'"
+      >
+        Quy tắc Dị ứng
+      </button>
+    </div>
+
+    <AllergenRulesPanel
+      v-if="activeSubTab === 'allergens'"
+      @updated="fetchAllergenOptions"
+    />
+
+    <template v-else>
     <!-- Tóm tắt nhanh 1 dòng -->
     <div class="summary-strip">
       <span><b>{{ totalCount }}</b> nguyên liệu</span>
@@ -729,13 +780,21 @@ onMounted(() => {
                 </b>
               </td>
 
-              <!-- Nhóm nguyên liệu -->
+              <!-- Nhóm nguyên liệu & Nhóm dị ứng -->
               <td>
-                <span v-if="ing.group_name" class="group-tag">
-                  <span class="group-dot"></span>
-                  <span>{{ ing.group_name }}</span>
-                </span>
-                <span v-else class="text-mut">—</span>
+                <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
+                  <span v-if="ing.group_name" class="group-tag">
+                    <span class="group-dot"></span>
+                    <span>{{ ing.group_name }}</span>
+                  </span>
+                  <span v-else class="text-mut">—</span>
+                  <span
+                    v-if="ing.allergen_group"
+                    style="font-size: 11px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 999px; padding: 1px 7px;"
+                  >
+                    Dị ứng: {{ ing.allergen_group }}
+                  </span>
+                </div>
               </td>
 
               <!-- Mô tả -->
@@ -802,12 +861,14 @@ onMounted(() => {
         </DataTable>
       </div>
     </div>
+    </template>
 
     <!-- MODAL: THÊM / SỬA NGUYÊN LIỆU -->
     <BaseModal
       v-model="showModal"
       :title="isEditing ? 'Chỉnh sửa nguyên liệu' : 'Thêm nguyên liệu mới'"
-      @close="showModal = false"
+      :prevent-close="formSaving"
+      :dirty="isModalDirty"
     >
       <form id="ingredientForm" class="modal-form" @submit.prevent="saveIngredient">
         <div class="form-group">
@@ -833,6 +894,20 @@ onMounted(() => {
         </div>
 
         <div class="form-group">
+          <label class="form-label">Nhãn dị ứng (allergen_group)</label>
+          <input
+            v-model="formAllergenGroup"
+            type="text"
+            list="allergenGroupOptions"
+            class="form-input"
+            placeholder="Để trống tự đoán, hoặc chọn/gõ (vd: Hải sản, Sữa, Mù tạt...)"
+          />
+          <datalist id="allergenGroupOptions">
+            <option v-for="opt in allergenOptions" :key="opt" :value="opt" />
+          </datalist>
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Mô tả hoặc ghi chú</label>
           <textarea
             v-model="formDescription"
@@ -853,12 +928,12 @@ onMounted(() => {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="formSaving"
-          @click="showModal = false"
+          @click="close"
         >
           Hủy
         </button>

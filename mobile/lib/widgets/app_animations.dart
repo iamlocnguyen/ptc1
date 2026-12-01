@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/app_language.dart';
 
 /// Hằng số cấu hình thời gian, độ trễ và đường cong chuyển động chuẩn Teal Foodie Modern UI.
 /// Toàn bộ các hiệu ứng đều là hữu hạn (finite), sử dụng Ticker chuẩn của Flutter (không tạo
@@ -872,4 +873,29 @@ class ShakeOnErrorState extends State<ShakeOnError> with SingleTickerProviderSta
       child: widget.child,
     );
   }
+}
+
+/// Hiển thị hộp thoại xác nhận hủy bỏ thay đổi nếu form đang chỉnh sửa dở.
+Future<bool> confirmDiscardChanges(BuildContext context, {required bool dirty}) async {
+  if (!dirty) return true;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Text(tr('discard_changes_title')),
+      content: Text(tr('discard_changes_msg')),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(tr('keep_editing')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C)),
+          child: Text(tr('discard_changes_btn')),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
 }

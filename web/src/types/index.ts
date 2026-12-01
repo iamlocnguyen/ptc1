@@ -1,5 +1,3 @@
-export type UserRole = 'user' | 'admin' | 'guest';
-
 export interface User {
   id: number;
   email: string;
@@ -106,39 +104,6 @@ export interface Category {
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'all_day';
 
-export interface MealTypeEntity {
-  id: number;
-  code: string;
-  name: string;
-  description?: string | null;
-  start_time?: string | null;
-  end_time?: string | null;
-  sort_order: number;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface Season {
-  id: number;
-  code: string;
-  name: string;
-  description?: string | null;
-  sort_order: number;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface HourlyWeatherItem {
-  hour: number;
-  hour_display?: string | null;
-  temperature: number;
-  humidity: number;
-  precipitation: number;
-  weather_code: number;
-  condition: string;
-  icon: string;
-}
-
 export interface Weather {
   id: number;
   code: string;
@@ -198,6 +163,48 @@ export interface ContextRule {
   created_at: string;
 }
 
+export interface ScoringWeights {
+  time: number;
+  nutrition: number;
+  distance: number;
+  personal: number;
+  weather: number;
+}
+
+export interface BudgetCeilings {
+  budget: number;
+  moderate: number;
+  premium: number;
+}
+
+export interface AlgorithmBonuses {
+  best_seller: number;
+  attp: number;
+  sponsor: number;
+  high_rating: number;
+  low_rating_penalty: number;
+}
+
+export interface AllergenRule {
+  name: string;
+  aliases: string[];
+  children: string[];
+  name_keywords: string[];
+  exclude_keywords: string[];
+}
+
+export interface AlgorithmConfig {
+  config_key: string;
+  weights_personalized: ScoringWeights;
+  weights_cold_start: ScoringWeights;
+  weather_blend_category_pct: number;
+  budget_ceilings: BudgetCeilings;
+  bonuses: AlgorithmBonuses;
+  allergen_rules: AllergenRule[];
+  tag_keyword_rules: Record<string, string[]>;
+  updated_at?: string | null;
+}
+
 export interface Dish {
   id: number;
   restaurant_id: number;
@@ -237,6 +244,22 @@ export interface DishTagsResponse {
   context_tags: string[];
   custom_tags: string[];
   all_tags: string[];
+  dietary_tags?: string[];
+}
+
+export interface AdminTagItem {
+  name: string;
+  dish_count: number;
+  rule_count: number;
+  keywords: string[];
+  in_config: boolean;
+}
+
+export interface AdminTagActionResponse {
+  message: string;
+  affected_dishes: number;
+  affected_rules: number;
+  tag?: AdminTagItem | null;
 }
 
 export interface Opinion {
@@ -248,8 +271,6 @@ export interface Opinion {
   created_at: string;
   updated_at: string;
 }
-
-export type OptionUser = Opinion;
 
 export interface SystemStats {
   total_restaurants: number;

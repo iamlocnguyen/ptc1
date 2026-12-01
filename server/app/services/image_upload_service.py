@@ -14,8 +14,6 @@ logger = logging.getLogger(__name__)
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".svg"}
 ALLOWED_STRICT_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_STRICT_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
-ALLOWED_AVATAR_EXTENSIONS = ALLOWED_STRICT_IMAGE_EXTENSIONS
-ALLOWED_AVATAR_FORMATS = ALLOWED_STRICT_IMAGE_FORMATS
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 MAX_AVATAR_PIXELS = 25_000_000  # 25MP chống decompression bomb
 AVATAR_MAX_DIMENSION = 512
@@ -271,15 +269,6 @@ class ImageUploadService:
             Image.MAX_IMAGE_PIXELS = prev_max_pixels
 
     @staticmethod
-    def _sanitize_avatar_to_webp(raw: bytes) -> bytes:
-        """Alias tương thích ngược cho _sanitize_image_to_webp ở profile avatar."""
-        return ImageUploadService._sanitize_image_to_webp(
-            raw,
-            max_dimension=AVATAR_MAX_DIMENSION,
-            label=AVATAR_UPLOAD_PROFILE.label,
-        )
-
-    @staticmethod
     async def _upload_sanitized_webp(
         file: UploadFile,
         request: Request,
@@ -417,11 +406,6 @@ class ImageUploadService:
                 cloudinary.uploader.destroy(public_id, resource_type="image")
         except Exception as exc:
             logger.warning("Không thể dọn asset ảnh bù trừ: %s", exc)
-
-    @staticmethod
-    def cleanup_uploaded_avatar(upload_result: Dict[str, Any]) -> None:
-        """Alias tương thích ngược cho cleanup_uploaded_image."""
-        ImageUploadService.cleanup_uploaded_image(upload_result)
 
     @staticmethod
     def cleanup_managed_image_url(

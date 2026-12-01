@@ -12,7 +12,6 @@ from server.app.schemas.opinion import OpinionCreate
 
 ONBOARDING_OPINION_SCORE = 100
 SCORE_CEILING = 100_000
-MAX_OPINION_SCORE = SCORE_CEILING
 
 
 class OpinionService:
@@ -169,8 +168,3 @@ class OpinionService:
 
         db.delete(opinion)
         db.commit()
-
-    # Alias tương thích ngược với OptionUserService
-    get_user_options = get_user_opinions
-    create_user_option = create_or_update_opinion
-    delete_user_option = delete_user_opinion

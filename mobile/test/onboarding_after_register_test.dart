@@ -262,4 +262,57 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
+
+  testWidgets('Đóng OnboardingSurveyDialog khi đã sửa sẽ hỏi xác nhận bỏ thay đổi',
+      (WidgetTester tester) async {
+    final api = _FakeOnboardingApi();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MainShell(apiService: api, initialIndex: 3),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Đăng ký để mở OnboardingSurveyDialog
+    await tester.tap(find.text(tr('btn_login_register')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('tab_btn_register')));
+    await tester.pumpAndSettle();
+    final textFields = find.byType(TextField);
+    await tester.enterText(textFields.at(0), 'Test User');
+    await tester.enterText(textFields.at(1), 'dirty@ptc1.vn');
+    await tester.enterText(textFields.at(2), '0987654321');
+    await tester.enterText(textFields.at(3), 'Abc12345!');
+    await tester.enterText(textFields.at(4), 'Abc12345!');
+    await tester.pump();
+    final registerBtn = find.widgetWithText(FilledButton, tr('btn_submit_register'));
+    await tester.ensureVisible(registerBtn);
+    await tester.tap(registerBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingSurveyDialog), findsOneWidget);
+
+    // Chọn 1 thể loại -> form trở thành dirty
+    await tester.tap(find.text('Phở, Bún & Món nước'));
+    await tester.pumpAndSettle();
+
+    // Bấm "Để sau" -> phải hiện dialog xác nhận bỏ thay đổi
+    await tester.tap(find.text(tr('maybe_later')));
+    await tester.pumpAndSettle();
+    expect(find.text(tr('discard_changes_title')), findsOneWidget);
+
+    // Chọn "Tiếp tục sửa" -> giữ nguyên OnboardingSurveyDialog
+    await tester.tap(find.text(tr('keep_editing')));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingSurveyDialog), findsOneWidget);
+    expect(find.text('Đã chọn 1 thể loại'), findsOneWidget);
+
+    // Bấm "Để sau" lần nữa rồi chọn "Bỏ thay đổi" -> đóng dialog
+    await tester.tap(find.text(tr('maybe_later')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(tr('discard_changes_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingSurveyDialog), findsNothing);
+  });
 }

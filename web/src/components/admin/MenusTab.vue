@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import type { Restaurant, Category, Dish, MealType, Ingredient, IngredientGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
@@ -84,17 +85,6 @@ onMounted(() => {
   loadIngredientGroups();
   loadDishTags();
 });
-
-// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
 
 // Master list search & status filter state (left pane)
 const restSearchQuery = ref('');
@@ -228,6 +218,29 @@ const bestSellerCount = computed(() =>
   props.dishes.filter((d) => Boolean(d.best_seller)).length
 );
 
+const createDishSnapshot = ref('');
+
+function currentCreateDishState(): string {
+  return JSON.stringify([
+    newDishName.value,
+    newDishPrice.value,
+    newDishDesc.value,
+    newDishCategoryId.value,
+    newDishMealType.value,
+    newDishIngredients.value,
+    newDishTags.value,
+    newDishCalories.value,
+    newDishSpicyLevel.value,
+    newDishImageUrl.value,
+    newDishIsAvailable.value,
+    newDishBestSeller.value,
+  ]);
+}
+
+const isCreateDishDirty = computed(
+  () => showCreateDishModal.value && currentCreateDishState() !== createDishSnapshot.value
+);
+
 function openCreateDish() {
   if (!props.selectedRestaurantId) {
     showToast('Vui lòng chọn một quán ăn trước');
@@ -250,6 +263,7 @@ function openCreateDish() {
   newDishImageUrl.value = '';
   newDishIsAvailable.value = true;
   newDishBestSeller.value = false;
+  createDishSnapshot.value = currentCreateDishState();
   loadMasterIngredients();
   loadIngredientGroups();
   showCreateDishModal.value = true;
@@ -339,6 +353,29 @@ const editDishIsAvailable = ref(true);
 const editDishBestSeller = ref(false);
 const editDishSaving = ref(false);
 
+const editDishSnapshot = ref('');
+
+function currentEditDishState(): string {
+  return JSON.stringify([
+    editDishName.value,
+    editDishPrice.value,
+    editDishDesc.value,
+    editDishCategoryId.value,
+    editDishMealType.value,
+    editDishIngredients.value,
+    editDishTags.value,
+    editDishCalories.value,
+    editDishSpicyLevel.value,
+    editDishImageUrl.value,
+    editDishIsAvailable.value,
+    editDishBestSeller.value,
+  ]);
+}
+
+const isEditDishDirty = computed(
+  () => showEditDishModal.value && currentEditDishState() !== editDishSnapshot.value
+);
+
 function openEditDish(d: Dish) {
   editingDish.value = d;
   editDishName.value = d.name;
@@ -353,6 +390,7 @@ function openEditDish(d: Dish) {
   editDishImageUrl.value = d.image_url || '';
   editDishIsAvailable.value = d.is_available ?? true;
   editDishBestSeller.value = Boolean(d.best_seller);
+  editDishSnapshot.value = currentEditDishState();
   loadMasterIngredients();
   loadIngredientGroups();
   showEditDishModal.value = true;
@@ -717,6 +755,7 @@ async function handleDeleteDishSubmit() {
       max-width="540px"
       :close-on-backdrop="false"
       :prevent-close="newDishSaving"
+      :dirty="isCreateDishDirty"
     >
       <form id="createDishForm" @submit.prevent="handleCreateDishSubmit">
         <div class="form-group">
@@ -850,12 +889,12 @@ async function handleDeleteDishSubmit() {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="newDishSaving"
-          @click="showCreateDishModal = false"
+          @click="close"
         >
           Hủy
         </button>
@@ -878,6 +917,7 @@ async function handleDeleteDishSubmit() {
       max-width="540px"
       :close-on-backdrop="false"
       :prevent-close="editDishSaving"
+      :dirty="isEditDishDirty"
     >
       <form id="editDishForm" @submit.prevent="handleEditDishSubmit">
         <div class="form-group">
@@ -1012,12 +1052,12 @@ async function handleDeleteDishSubmit() {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="editDishSaving"
-          @click="showEditDishModal = false"
+          @click="close"
         >
           Hủy
         </button>

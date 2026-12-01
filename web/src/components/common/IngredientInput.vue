@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import type { Ingredient, IngredientGroup } from '../../types';
+import { normalizeText } from '../../utils/text';
 import {
   Plus,
   X,
@@ -35,17 +36,6 @@ const inputEl = ref<HTMLInputElement | null>(null);
 // Trạng thái mở rộng bảng duyệt theo nhóm
 const isGroupBrowserOpen = ref(false);
 const activeGroupId = ref<number | 'all'>('all');
-
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd')
-    .trim();
-}
 
 // Danh sách các nguyên liệu hiện đang được chọn (dạng mảng chuỗi)
 const selectedList = computed<string[]>(() => {

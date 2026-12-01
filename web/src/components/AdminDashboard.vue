@@ -18,6 +18,7 @@ import MenusTab from './admin/MenusTab.vue';
 import UsersTab from './admin/UsersTab.vue';
 import WeatherRulesTab from './admin/WeatherRulesTab.vue';
 import IngredientsTab from './admin/IngredientsTab.vue';
+import TagsTab from './admin/TagsTab.vue';
 import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
 import ReviewsTab from './admin/ReviewsTab.vue';
 import NotificationsTab from './admin/NotificationsTab.vue';
@@ -32,9 +33,10 @@ const emit = defineEmits<{
 }>();
 
 // --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'weather_rules' | 'reports' | 'reviews' | 'notifications';
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'tags' | 'accounts' | 'weather_rules' | 'reports' | 'reviews' | 'notifications';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
+const tagCount = ref<number | undefined>(undefined);
 const reportCount = ref<number>(0);
 const flaggedReportCount = ref<number>(0);
 const notificationCount = ref<number | undefined>(undefined);
@@ -49,6 +51,10 @@ async function loadReportStats() {
 
 function handleIngredientCountChanged(count: number) {
   ingredientCount.value = count;
+}
+
+function handleTagCountChanged(count: number) {
+  tagCount.value = count;
 }
 
 const { showToast } = useToast();
@@ -390,6 +396,7 @@ onMounted(() => {
     :restaurant-count="stats?.total_restaurants ?? restaurants.length"
     :dish-count="stats?.total_dishes"
     :ingredient-count="ingredientCount"
+    :tag-count="tagCount"
     :user-count="stats?.total_users ?? users.length"
     :weather-count="weatherLabels.length || 15"
     :report-count="reportCount"
@@ -452,6 +459,14 @@ onMounted(() => {
       <IngredientsTab
         v-else-if="currentTab === 'ingredients'"
         @ingredient-count-changed="handleIngredientCountChanged"
+      />
+
+      <!-- ============================================== -->
+      <!-- TAB: QUẢN LÝ TAG ĐỘNG (TAGS)                   -->
+      <!-- ============================================== -->
+      <TagsTab
+        v-else-if="currentTab === 'tags'"
+        @tag-count-changed="handleTagCountChanged"
       />
 
       <!-- ============================================== -->

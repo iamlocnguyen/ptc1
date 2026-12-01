@@ -6,13 +6,12 @@ thành nguyên liệu ẩm thực thực tế.
 """
 
 import logging
-from typing import Dict, List, Optional
-from sqlalchemy import text, select, func
+from typing import Dict, List
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from server.app.models.ingredient_group import IngredientGroup
-from server.app.models.ingredient import Ingredient, DishIngredient
-from server.app.models.dish import Dish
+from server.app.models.ingredient import Ingredient
 
 logger = logging.getLogger(__name__)
 
@@ -366,150 +365,3 @@ class IngredientSeedService:
             updated_count,
         )
         return ing_id_map
-
-    @staticmethod
-    def derive_ingredients_for_dish_name(dish_name: str) -> List[str]:
-        """Suy luận danh sách 3 - 6 nguyên liệu ẩm thực thực tế dựa trên tên món ăn."""
-        n = dish_name.lower()
-        res: List[str] = []
-
-        # 1. Nhận diện món nước / tinh bột chính
-        if "phở" in n:
-            res.append("Bánh phở tươi Hà Nội")
-            res.append("Hành lá (hành hoa)")
-            res.append("Quế hồi thảo quả")
-            res.append("Nước mắm cá cơm Phú Quốc")
-            if "gà" in n:
-                res.append("Thịt gà ta thả vườn")
-                res.append("Lá chanh bánh tẻ")
-            elif "tái" in n or "nạm" in n or "gầu" in n or "bò" in n:
-                res.append("Thịt bò bắp hoa")
-                res.append("Gừng củ tươi")
-        elif "bún chả" in n:
-            res.extend(["Bún tươi sợi nhỏ", "Thịt heo ba chỉ", "Nước mắm cá cơm Phú Quốc", "Hành tím Kinh Môn", "Rau húng quế"])
-        elif "bún bò" in n:
-            res.extend(["Bún bò Huế sợi to", "Nạm bò vân mỡ", "Móng giò heo", "Sả cây tươi", "Ớt chỉ thiên cay xé"])
-        elif "bún cá" in n:
-            res.extend(["Bún tươi sợi nhỏ", "Chả cá thát lát", "Rau thì là", "Cà chua chín mọng", "Nước mắm cá cơm Phú Quốc"])
-        elif "bún đậu" in n:
-            res.extend(["Bún tươi sợi nhỏ", "Đậu hũ mơ chiên vàng", "Mắm tôm Thanh Hóa", "Thịt heo ba chỉ", "Rau kinh giới"])
-        elif "bún riêu" in n or "bánh đa cua" in n:
-            res.extend(["Bánh đa đỏ Hải Phòng" if "bánh đa" in n else "Bún tươi sợi nhỏ", "Cà chua chín mọng", "Đậu hũ mơ chiên vàng", "Măng củ chua", "Rau muống nước"])
-        elif "bún" in n:
-            res.extend(["Bún tươi sợi nhỏ", "Hành lá (hành hoa)", "Nước mắm cá cơm Phú Quốc"])
-        elif "miến" in n:
-            res.extend(["Miến dong Tây Bắc", "Mộc nhĩ", "Nấm hương tươi", "Hành lá (hành hoa)"])
-        elif "mì ý" in n or "spaghetti" in n:
-            res.extend(["Mì Ý Spaghetti", "Thăn bò mềm", "Cà chua chín mọng", "Phô mai Cheddar", "Dầu hào hảo hạng"])
-        elif "mì" in n:
-            res.extend(["Mì trứng tươi", "Cải thìa tươi", "Hành lá (hành hoa)", "Dầu hào hảo hạng"])
-        elif "cơm sườn" in n or "cơm tấm" in n:
-            res.extend(["Gạo Tám xoan Hải Hậu", "Sườn non heo", "Trứng gà ta", "Nước mắm cá cơm Phú Quốc", "Dưa leo baby"])
-        elif "cơm gà" in n:
-            res.extend(["Gạo thơm ST25", "Thịt gà ta thả vườn", "Dưa leo baby", "Cà chua chín mọng", "Nước mắm cá cơm Phú Quốc"])
-        elif "cơm rang" in n or "cơm chiên" in n:
-            res.extend(["Gạo Tám xoan Hải Hậu", "Trứng gà ta", "Hành lá (hành hoa)", "Cà rốt tươi", "Dầu hào hảo hạng"])
-        elif "cơm niêu" in n:
-            res.extend(["Gạo thơm ST25", "Hành tím Kinh Môn", "Dầu hào hảo hạng", "Tiêu đen Phú Quốc"])
-        elif "cơm" in n:
-            res.extend(["Gạo Tám xoan Hải Hậu", "Dưa leo baby", "Nước mắm cá cơm Phú Quốc"])
-        elif "xôi" in n:
-            res.extend(["Gạo nếp cái hoa vàng", "Hành phi giòn rụm"])
-            if "chả mực" in n:
-                res.extend(["Mực ống tươi", "Nước mắm cá cơm Phú Quốc"])
-            elif "xéo" in n:
-                res.extend(["Đậu xanh xát vỏ"])
-            elif "thịt" in n:
-                res.extend(["Thịt heo ba chỉ"])
-        elif "cháo" in n:
-            res.extend(["Gạo Tám xoan Hải Hậu", "Hành lá (hành hoa)", "Tiêu đen Phú Quốc", "Quẩy giòn vàng ruộm"])
-            if "sườn" in n:
-                res.append("Sườn sụn heo")
-            elif "gà" in n:
-                res.append("Thịt gà ta thả vườn")
-            elif "bò" in n:
-                res.append("Thịt bò bắp hoa")
-        elif "bánh mì" in n:
-            res.extend(["Bánh mì baguette", "Dưa leo baby", "Rau mùi ta", "Sốt mayonnaise"])
-            if "thịt" in n or "chả" in n or "heo" in n:
-                res.append("Thịt heo ba chỉ")
-            elif "bò" in n:
-                res.append("Thăn bò mềm")
-            elif "trứng" in n:
-                res.append("Trứng gà ta")
-
-        # 2. Nhận diện các loại thịt / đạm chính nếu chưa có
-        if ("gà" in n) and ("Thịt gà ta thả vườn" not in res):
-            res.extend(["Thịt gà ta thả vườn", "Lá chanh bánh tẻ", "Hành lá (hành hoa)"])
-        elif ("bò" in n or "bít tết" in n or "steak" in n) and not any("bò" in r.lower() for r in res):
-            res.extend(["Thăn bò mềm", "Hành tím Kinh Môn", "Tiêu đen Phú Quốc", "Tỏi tép Lý Sơn"])
-        elif ("heo" in n or "sườn" in n) and not any("heo" in r.lower() or "sườn" in r.lower() for r in res):
-            res.extend(["Sườn non heo", "Hành tím Kinh Môn", "Nước mắm cá cơm Phú Quốc"])
-        elif "dê" in n and "Thịt dê tươi" not in res:
-            res.extend(["Thịt dê tươi", "Sả cây tươi", "Gừng củ tươi", "Rau húng quế"])
-        elif "vịt" in n and "Thịt vịt cỏ Vân Đình" not in res:
-            res.extend(["Thịt vịt cỏ Vân Đình", "Gừng củ tươi", "Nước mắm cá cơm Phú Quốc"])
-        elif "cút" in n:
-            res.extend(["Trứng cút lộn" if "lộn" in n else "Chim cút tươi", "Nước cốt me chua ngọt", "Đậu phộng rang", "Rau răm tươi"])
-        elif "ốc" in n:
-            res.extend(["Ốc hương biển", "Sả cây tươi", "Lá chanh bánh tẻ", "Ớt chỉ thiên cay xé", "Gừng củ tươi"])
-        elif "mực" in n and not any("mực" in r.lower() for r in res):
-            res.extend(["Mực ống tươi", "Cà chua chín mọng", "Tỏi tép Lý Sơn", "Nước mắm cá cơm Phú Quốc"])
-        elif "tôm" in n and not any("tôm" in r.lower() for r in res):
-            res.extend(["Tôm sú tươi", "Tỏi tép Lý Sơn", "Ớt chỉ thiên cay xé"])
-        elif "cá" in n and not any("cá" in r.lower() for r in res):
-            res.extend(["Cá thu một nắng", "Rau thì là", "Gừng củ tươi", "Nước mắm cá cơm Phú Quốc"])
-
-        # 3. Lẩu
-        if "lẩu" in n:
-            if "Nấm kim châm" not in res:
-                res.append("Nấm kim châm")
-            if "Bắp mỹ ngọt" not in res:
-                res.append("Bắp mỹ ngọt")
-            if "Rau muống nước" not in res:
-                res.append("Rau muống nước")
-            if "Đậu hũ non" not in res:
-                res.append("Đậu hũ non")
-            if "Mì tôm Miliket" not in res and not any("bún" in r.lower() or "mì" in r.lower() for r in res):
-                res.append("Mì tôm Miliket")
-            if "tomyum" in n or "thái" in n:
-                res.extend(["Tôm sú tươi", "Sả cây tươi", "Nước cốt me chua ngọt"])
-
-        # 4. Đồ uống, tráng miệng, trà sữa, cà phê
-        if "cà phê" in n:
-            res = ["Cà phê Robusta Đắk Lắk"]
-            if "sữa" in n or "bạc xỉu" in n:
-                res.extend(["Sữa đặc có đường", "Sữa tươi tiệt trùng"])
-            if "muối" in n:
-                res.extend(["Kem cheese mặn", "Sữa đặc có đường"])
-        elif "trà sữa" in n:
-            res = ["Trà đen Oolong đậm vị", "Sữa tươi tiệt trùng", "Trân châu đen dẻo dai", "Sữa đặc có đường"]
-            if "kem cheese" in n or "phô mai" in n:
-                res.append("Kem cheese mặn")
-            if "pudding" in n:
-                res.append("Thạch pudding trứng")
-        elif "trà" in n and ("chanh" in n or "đào" in n or "tắc" in n or "quất" in n or "vải" in n):
-            res = ["Trà xanh Thái Nguyên", "Quất tươi thơm ngát", "Chanh tươi mọng nước"]
-        elif "sinh tố" in n or "nước ép" in n:
-            res = ["Chanh tươi mọng nước", "Sữa đặc có đường", "Sữa tươi tiệt trùng"]
-            if "xoài" in n:
-                res.append("Xoài cát chín ngọt")
-            elif "dưa hấu" in n:
-                res.append("Dưa hấu ruột đỏ")
-            elif "dâu" in n:
-                res.append("Dâu tây Đà Lạt")
-        elif "chè" in n:
-            res = ["Hạt sen tươi", "Đậu đỏ hạt to", "Dừa nạo & Nước cốt dừa", "Thạch dừa xiêm"]
-
-        # Nếu vẫn chưa map được gì thích hợp
-        if not res:
-            res = ["Gạo thơm ST25", "Thịt heo ba chỉ", "Rau muống nước", "Nước mắm cá cơm Phú Quốc", "Tỏi tép Lý Sơn"]
-
-        # Loại bỏ trùng lặp và giới hạn 5-6 nguyên liệu
-        seen = set()
-        unique_res = []
-        for r in res:
-            if r not in seen:
-                seen.add(r)
-                unique_res.append(r)
-        return unique_res[:6]

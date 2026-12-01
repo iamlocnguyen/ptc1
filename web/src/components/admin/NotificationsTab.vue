@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Bell, Plus, Pencil, Trash2, RefreshCw } from 'lucide-vue-next';
 import { api } from '../../services/api';
 import type { NotificationItem } from '../../types';
@@ -39,11 +39,18 @@ async function loadNotifications() {
   }
 }
 
+const modalSnapshot = ref('');
+
+const isModalDirty = computed(
+  () => showFormModal.value && JSON.stringify([formTitle.value, formMessage.value, formActive.value]) !== modalSnapshot.value
+);
+
 function openCreateModal() {
   editingId.value = null;
   formTitle.value = '';
   formMessage.value = '';
   formActive.value = true;
+  modalSnapshot.value = JSON.stringify([formTitle.value, formMessage.value, formActive.value]);
   showFormModal.value = true;
 }
 
@@ -52,6 +59,7 @@ function openEditModal(item: NotificationItem) {
   formTitle.value = item.title;
   formMessage.value = item.message;
   formActive.value = item.is_active;
+  modalSnapshot.value = JSON.stringify([formTitle.value, formMessage.value, formActive.value]);
   showFormModal.value = true;
 }
 
@@ -215,7 +223,8 @@ onMounted(loadNotifications);
     <BaseModal
       v-model="showFormModal"
       :title="editingId != null ? 'Chỉnh sửa thông báo' : 'Tạo thông báo mới'"
-      @close="showFormModal = false"
+      :prevent-close="saving"
+      :dirty="isModalDirty"
     >
       <div class="form-stack">
         <label class="field">
@@ -242,8 +251,8 @@ onMounted(loadNotifications);
           <SwitchToggle v-model="formActive" />
         </div>
       </div>
-      <template #footer>
-        <button type="button" class="btn btn-outline" @click="showFormModal = false">Hủy</button>
+      <template #footer="{ close }">
+        <button type="button" class="btn btn-outline" :disabled="saving" @click="close">Hủy</button>
         <button type="button" class="btn btn-primary" :disabled="saving" @click="handleSave">
           {{ saving ? 'Đang lưu...' : (editingId != null ? 'Lưu thay đổi' : 'Phát thông báo') }}
         </button>

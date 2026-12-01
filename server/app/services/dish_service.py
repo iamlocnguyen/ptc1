@@ -1,4 +1,5 @@
-from typing import List, Optional
+import unicodedata
+from typing import Dict, List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select, distinct, exists
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -358,22 +359,24 @@ class DishService:
 
     @staticmethod
     def get_all_available_tags(db: Session) -> dict:
-        """Lấy danh sách các thẻ đặc tính (tags), bao gồm:
-        - context_tags: các tag chuẩn từ ma trận luật context_rules (ưu tiên cho gợi ý CARS)
-        - custom_tags: các tag khác đã được dùng trên các món ăn hiện có
-        - all_tags: tập hợp kết hợp đầy đủ
-        """
+        """Lấy danh sách các thẻ đặc tính (tags) động từ `context_rules`, `algorithm_configs` và `dishes`."""
         from server.app.models.context_rule import ContextRule
+        from server.app.services.algorithm_config_service import AlgorithmConfigService
 
-        # 1. Lấy context_tags từ bảng context_rules
+        # 1. Lấy context_tags từ bảng context_rules và từ điển tag động trong algorithm_configs
         rules = db.execute(select(ContextRule).where(ContextRule.is_active == True)).scalars().all()
-        context_tag_set = set()
+        context_tag_map: Dict[str, str] = {}
         for r in rules:
-            if r.suggested_tags:
-                for t in r.suggested_tags:
-                    t_clean = t.strip()
-                    if t_clean:
-                        context_tag_set.add(t_clean)
+            for t in (r.suggested_tags or []):
+                t_clean = " ".join(unicodedata.normalize("NFC", str(t or "")).split())
+                if t_clean and t_clean.casefold() not in context_tag_map:
+                    context_tag_map[t_clean.casefold()] = t_clean
+
+        algo_cfg = AlgorithmConfigService.get_active_config(db)
+        for cfg_tag in (algo_cfg.tag_keyword_rules or {}).keys():
+            t_clean = " ".join(unicodedata.normalize("NFC", str(cfg_tag or "")).split())
+            if t_clean and t_clean.casefold() not in context_tag_map:
+                context_tag_map[t_clean.casefold()] = t_clean
 
         # 2. Lấy existing_tags từ bảng dishes
         try:
@@ -383,13 +386,34 @@ class DishService:
         except Exception:
             existing_tags_raw = []
 
-        all_dish_tags = set(t.strip() for t in existing_tags_raw if t and t.strip())
-        custom_tag_set = all_dish_tags - context_tag_set
+        all_dish_tags = {
+            " ".join(unicodedata.normalize("NFC", str(t)).split())
+            for t in existing_tags_raw
+            if t and str(t).strip()
+        }
+
+        try:
+            dietary_tags_raw = db.execute(
+                text("SELECT DISTINCT unnest(dietary_tags) FROM dishes WHERE dietary_tags IS NOT NULL")
+            ).scalars().all()
+        except Exception:
+            dietary_tags_raw = []
+        all_dietary_tags = {
+            " ".join(unicodedata.normalize("NFC", str(t)).split())
+            for t in dietary_tags_raw
+            if t and str(t).strip()
+        }
+
+        context_tag_set = set(context_tag_map.values())
+        custom_tag_set = {
+            t for t in all_dish_tags if t.casefold() not in context_tag_map
+        }
 
         return {
-            "context_tags": sorted(list(context_tag_set)),
-            "custom_tags": sorted(list(custom_tag_set)),
-            "all_tags": sorted(list(context_tag_set | all_dish_tags)),
+            "context_tags": sorted(context_tag_set),
+            "custom_tags": sorted(custom_tag_set),
+            "all_tags": sorted(context_tag_set | custom_tag_set),
+            "dietary_tags": sorted(all_dietary_tags),
         }
 
     # --- FAVOURITE DISHES (Dành cho User) ---

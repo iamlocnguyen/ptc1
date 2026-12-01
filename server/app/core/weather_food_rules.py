@@ -53,19 +53,6 @@ CATEGORY_DISPLAY_ORDER = {
     CAT_ID_CHAY: 10,
 }
 
-CATEGORY_NAMES = {
-    CAT_ID_PHO_BUN: "Phở, Bún & Món nước",
-    CAT_ID_COM_XOI: "Cơm & Xôi",
-    CAT_ID_BANH_MI: "Bánh mì",
-    CAT_ID_BANH_TRUYEN_THONG: "Bánh truyền thống & Món cuốn",
-    CAT_ID_LAU_NUONG: "Lẩu & Nướng",
-    CAT_ID_OC_LAI_RAI: "Ốc & Quán lai rai",
-    CAT_ID_DO_AN_VAT: "Đồ ăn vặt",
-    CAT_ID_CHE_TRANG_MIENG: "Chè & Tráng miệng",
-    CAT_ID_CA_PHE_GIAI_KHAT: "Cà phê & Thức uống giải khát",
-    CAT_ID_CHAY: "Ẩm thực Chay & Thực dưỡng",
-}
-
 # --- MA TRẬN ĐIỂM THEO NHIỆT ĐỘ (TEMPERATURE MATRIX) ---
 SCORE_TEMPERATURE: Dict[str, Dict[int, int]] = {
     "freezing": {  # < 12°C: Rét đậm, rét hại

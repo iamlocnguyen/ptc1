@@ -1101,6 +1101,17 @@ def apply_3nf_migration(conn) -> None:
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_context_rules_meal_type_id ON public.context_rules (meal_type_id);"))
         conn.execute(text("ALTER TABLE public.context_rules DROP COLUMN IF EXISTS meal_period CASCADE;"))
 
+    # 7. algorithm_configs: bổ sung cột từ điển động allergen_rules & tag_keyword_rules nếu bảng đã tồn tại
+    if conn.execute(text("SELECT to_regclass('public.algorithm_configs') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            ALTER TABLE public.algorithm_configs
+            ADD COLUMN IF NOT EXISTS allergen_rules JSONB NOT NULL DEFAULT '[]'::jsonb;
+        """))
+        conn.execute(text("""
+            ALTER TABLE public.algorithm_configs
+            ADD COLUMN IF NOT EXISTS tag_keyword_rules JSONB NOT NULL DEFAULT '{}'::jsonb;
+        """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

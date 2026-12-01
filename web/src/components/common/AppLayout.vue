@@ -7,6 +7,7 @@ import {
   Store,
   Utensils,
   Salad,
+  Tags,
   Users,
   CloudSun,
   AlertTriangle,
@@ -30,6 +31,7 @@ withDefaults(
     restaurantCount?: number;
     dishCount?: number;
     ingredientCount?: number;
+    tagCount?: number;
     userCount?: number;
     weatherCount?: number;
     reportCount?: number;
@@ -40,6 +42,7 @@ withDefaults(
     admin: null,
     restaurantCount: undefined,
     ingredientCount: undefined,
+    tagCount: undefined,
     userCount: undefined,
     weatherCount: undefined,
     reportCount: undefined,
@@ -115,6 +118,17 @@ function onTabClick(tab: string) {
           <Salad class="nav-icon" />
           <span>Nguyên liệu</span>
           <em v-if="ingredientCount != null">{{ ingredientCount }}</em>
+        </button>
+
+        <button
+          type="button"
+          class="nav-btn"
+          :class="{ on: currentTab === 'tags' }"
+          @click="onTabClick('tags')"
+        >
+          <Tags class="nav-icon" />
+          <span>Quản lý Tag</span>
+          <em v-if="tagCount != null">{{ tagCount }}</em>
         </button>
 
         <button

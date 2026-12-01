@@ -25,53 +25,6 @@ from server.app.models.category import Category
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_WEATHERS = [
-    {
-        "code": "hot",
-        "name": "Nắng nóng oi bức",
-        "description": "Nhiệt độ cao, thích hợp ăn kem, uống trà sữa, chè giải nhiệt.",
-        "temperature": 35.0,
-        "humidity": 65.0,
-        "condition": "sunny",
-        "icon": "weather-sunny",
-        "season": "summer",
-        "sort_order": 1,
-    },
-    {
-        "code": "rainy",
-        "name": "Trời mưa ẩm ướt",
-        "description": "Mưa rào hoặc mưa dầm, thích hợp ăn đồ nóng hổi, lẩu, đồ chiên rán.",
-        "temperature": 24.0,
-        "humidity": 85.0,
-        "condition": "rainy",
-        "icon": "weather-rainy",
-        "season": "rainy",
-        "sort_order": 2,
-    },
-    {
-        "code": "cold",
-        "name": "Trời lạnh gió rét",
-        "description": "Nhiệt độ thấp mùa đông, lý tưởng cho món nướng, lẩu, phở bò nóng.",
-        "temperature": 12.0,
-        "humidity": 70.0,
-        "condition": "cloudy",
-        "icon": "weather-snowy",
-        "season": "winter",
-        "sort_order": 3,
-    },
-    {
-        "code": "mild",
-        "name": "Mát mẻ dễ chịu",
-        "description": "Thời tiết đẹp, phù hợp với hầu hết các món ăn đặc sắc.",
-        "temperature": 24.0,
-        "humidity": 60.0,
-        "condition": "clear",
-        "icon": "weather-partly-cloudy",
-        "season": "autumn",
-        "sort_order": 4,
-    },
-]
-
 
 class WeatherService:
     _shared_http_client: Optional[httpx.AsyncClient] = None

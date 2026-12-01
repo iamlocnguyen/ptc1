@@ -7,9 +7,7 @@ from pydantic import BeforeValidator
 _CTRL_OR_WS_RE = re.compile(r"[\x00-\x20\x7f-\x9f\u2028\u2029\u200b-\u200f\ufeff]")
 
 MAX_IMAGE_URL_LENGTH = 1000
-MAX_AVATAR_URL_LENGTH = MAX_IMAGE_URL_LENGTH
 ALLOWED_IMAGE_URL_SCHEMES = {"http", "https"}
-ALLOWED_AVATAR_URL_SCHEMES = ALLOWED_IMAGE_URL_SCHEMES
 
 
 def _normalize_http_url(

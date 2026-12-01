@@ -1,4 +1,7 @@
-from typing import Optional, List, Dict, Any
+import unicodedata
+from datetime import datetime, timezone
+from typing import Optional, List, Dict, Any, Tuple
+from fastapi import HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -8,6 +11,7 @@ from server.app.models.user import User
 from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
 from server.app.models.dish import Dish
+from server.app.models.context_rule import ContextRule
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.ingredient import Ingredient
 from server.app.models.notification import Notification
@@ -154,3 +158,254 @@ class AdminService:
         db.delete(restaurant)
         db.commit()
         return True
+
+    # ==========================================================================
+    # QUẢN LÝ TAG ĐỘNG (Tổng hợp từ dishes, context_rules và algorithm_configs)
+    # ==========================================================================
+
+    @staticmethod
+    def _clean_tag(raw: Optional[str]) -> str:
+        return " ".join(unicodedata.normalize("NFC", str(raw or "")).split())
+
+    @staticmethod
+    def _rewrite_tag_list(
+        tags: Optional[List[str]],
+        target_cf: str,
+        new_clean: Optional[str] = None,
+        new_cf: str = "",
+    ) -> Tuple[bool, List[str]]:
+        changed = False
+        seen = set()
+        updated: List[str] = []
+        for raw_t in (tags or []):
+            t_clean = AdminService._clean_tag(raw_t)
+            if not t_clean:
+                continue
+            t_cf = t_clean.casefold()
+            if t_cf == target_cf:
+                changed = True
+                if new_clean is None:
+                    continue
+                target, res_cf = new_clean, new_cf
+            else:
+                target, res_cf = t_clean, t_cf
+            if res_cf not in seen:
+                seen.add(res_cf)
+                updated.append(target)
+        return changed, updated
+
+    @staticmethod
+    def _rewrite_tag_across_entities(
+        db: Session,
+        target_cf: str,
+        new_clean: Optional[str] = None,
+        new_cf: str = "",
+    ) -> Tuple[int, int]:
+        affected_dishes = 0
+        for dish in db.scalars(select(Dish).where(Dish.tags.is_not(None))).all():
+            changed, updated = AdminService._rewrite_tag_list(dish.tags, target_cf, new_clean, new_cf)
+            if changed:
+                dish.tags = updated
+                affected_dishes += 1
+
+        affected_rules = 0
+        for rule in db.scalars(select(ContextRule)).all():
+            changed, updated = AdminService._rewrite_tag_list(rule.suggested_tags, target_cf, new_clean, new_cf)
+            if changed:
+                rule.suggested_tags = updated
+                affected_rules += 1
+
+        return affected_dishes, affected_rules
+
+    @staticmethod
+    def list_tags(db: Session) -> List[Dict[str, Any]]:
+        """Thống kê toàn bộ tag từ bảng dishes, context_rules và tag_keyword_rules."""
+        from server.app.services.algorithm_config_service import AlgorithmConfigService
+
+        algo_cfg = AlgorithmConfigService.get_active_config(db)
+        rules_map = algo_cfg.tag_keyword_rules or {}
+
+        tags_by_cf: Dict[str, Dict[str, Any]] = {}
+
+        def _ensure_entry(display: str) -> Dict[str, Any]:
+            cf = display.casefold()
+            if cf not in tags_by_cf:
+                tags_by_cf[cf] = {
+                    "name": display,
+                    "dish_count": 0,
+                    "rule_count": 0,
+                    "keywords": [],
+                    "in_config": False,
+                }
+            return tags_by_cf[cf]
+
+        # 1. Từ từ điển tag_keyword_rules trong algorithm_configs
+        for k, kws in rules_map.items():
+            clean = AdminService._clean_tag(k)
+            if not clean:
+                continue
+            entry = _ensure_entry(clean)
+            entry["keywords"] = list(kws or [])
+            entry["in_config"] = True
+
+        # 2. Từ context_rules.suggested_tags
+        for rule in db.scalars(select(ContextRule)).all():
+            seen_in_rule = set()
+            for raw_t in (rule.suggested_tags or []):
+                clean = AdminService._clean_tag(raw_t)
+                if not clean:
+                    continue
+                cf = clean.casefold()
+                if cf in seen_in_rule:
+                    continue
+                seen_in_rule.add(cf)
+                entry = _ensure_entry(clean)
+                entry["rule_count"] += 1
+
+        # 3. Từ dishes.tags
+        for dish_tags in db.scalars(select(Dish.tags).where(Dish.tags.is_not(None))).all():
+            seen_in_dish = set()
+            for raw_t in (dish_tags or []):
+                clean = AdminService._clean_tag(raw_t)
+                if not clean:
+                    continue
+                cf = clean.casefold()
+                if cf in seen_in_dish:
+                    continue
+                seen_in_dish.add(cf)
+                entry = _ensure_entry(clean)
+                entry["dish_count"] += 1
+
+        return sorted(
+            tags_by_cf.values(),
+            key=lambda x: (-x["dish_count"], -x["rule_count"], x["name"].casefold()),
+        )
+
+    @staticmethod
+    def create_tag(db: Session, name: str, keywords: List[str]) -> Dict[str, Any]:
+        """Thêm tag mới và từ khóa nhận diện món vào cấu hình động trong DB."""
+        from server.app.services.algorithm_config_service import AlgorithmConfigService
+
+        clean_name = AdminService._clean_tag(name)
+        existing = {item["name"].casefold(): item for item in AdminService.list_tags(db)}
+        if clean_name.casefold() in existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Tag '{existing[clean_name.casefold()]['name']}' đã tồn tại.",
+            )
+
+        row = AlgorithmConfigService.ensure_config_row(db)
+        new_rules = dict(row.tag_keyword_rules or {})
+        new_rules[clean_name.lower()] = list(keywords or [])
+        row.tag_keyword_rules = new_rules
+        row.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        AlgorithmConfigService.invalidate_cache()
+
+        return {
+            "name": clean_name.lower(),
+            "dish_count": 0,
+            "rule_count": 0,
+            "keywords": list(keywords or []),
+            "in_config": True,
+        }
+
+    @staticmethod
+    def update_tag(db: Session, old_name: str, new_name: str, keywords: List[str]) -> Dict[str, Any]:
+        """Đổi tên / gộp tag trên mọi món ăn & luật CARS, đồng thời cập nhật từ khóa nhận diện."""
+        from server.app.services.algorithm_config_service import AlgorithmConfigService
+
+        old_clean = AdminService._clean_tag(old_name)
+        new_clean = AdminService._clean_tag(new_name)
+        old_cf = old_clean.casefold()
+        new_cf = new_clean.casefold()
+
+        affected_dishes, affected_rules = AdminService._rewrite_tag_across_entities(
+            db, old_cf, new_clean, new_cf
+        )
+
+        row = AlgorithmConfigService.ensure_config_row(db)
+        new_rules: Dict[str, List[str]] = {}
+        merged_kws: List[str] = []
+        seen_kw = set()
+        for k, v in (row.tag_keyword_rules or {}).items():
+            k_clean = AdminService._clean_tag(k)
+            if not k_clean:
+                continue
+            k_cf = k_clean.casefold()
+            if k_cf in (old_cf, new_cf):
+                if k_cf == new_cf and old_cf != new_cf:
+                    for kw in (v or []):
+                        kw_c = AdminService._clean_tag(kw)
+                        if kw_c and kw_c.casefold() not in seen_kw:
+                            seen_kw.add(kw_c.casefold())
+                            merged_kws.append(kw_c)
+                continue
+            new_rules[k_clean.lower()] = list(v or [])
+
+        for kw in (keywords or []):
+            kw_c = AdminService._clean_tag(kw)
+            if kw_c and kw_c.casefold() not in seen_kw:
+                seen_kw.add(kw_c.casefold())
+                merged_kws.append(kw_c)
+
+        new_rules[new_clean.lower()] = merged_kws
+        row.tag_keyword_rules = new_rules
+        row.updated_at = datetime.now(timezone.utc)
+
+        db.commit()
+        AlgorithmConfigService.invalidate_cache()
+
+        refreshed = next(
+            (t for t in AdminService.list_tags(db) if t["name"].casefold() == new_cf),
+            None,
+        )
+        msg = (
+            f"Đã gộp tag '{old_clean}' vào '{new_clean}'"
+            if old_cf != new_cf
+            else f"Đã cập nhật tag '{new_clean}'"
+        )
+        return {
+            "message": f"{msg} ({affected_dishes} món, {affected_rules} luật CARS).",
+            "affected_dishes": affected_dishes,
+            "affected_rules": affected_rules,
+            "tag": refreshed,
+        }
+
+    @staticmethod
+    def delete_tag(db: Session, name: str) -> Dict[str, Any]:
+        """Xoá hẳn một tag khỏi mọi món ăn, luật CARS và từ điển từ khóa."""
+        from server.app.services.algorithm_config_service import AlgorithmConfigService
+
+        target_clean = AdminService._clean_tag(name)
+        if not target_clean:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Tên tag không được để trống.")
+        target_cf = target_clean.casefold()
+
+        affected_dishes, affected_rules = AdminService._rewrite_tag_across_entities(db, target_cf)
+
+        row = AlgorithmConfigService.ensure_config_row(db)
+        new_rules = {
+            k: list(v or [])
+            for k, v in (row.tag_keyword_rules or {}).items()
+            if AdminService._clean_tag(k).casefold() != target_cf
+        }
+        in_config = len(new_rules) != len(row.tag_keyword_rules or {})
+        if in_config:
+            row.tag_keyword_rules = new_rules
+            row.updated_at = datetime.now(timezone.utc)
+
+        if affected_dishes == 0 and affected_rules == 0 and not in_config:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy tag '{target_clean}'.",
+            )
+
+        db.commit()
+        AlgorithmConfigService.invalidate_cache()
+        return {
+            "message": f"Đã xoá tag '{target_clean}' ({affected_dishes} món, {affected_rules} luật CARS).",
+            "affected_dishes": affected_dishes,
+            "affected_rules": affected_rules,
+            "tag": None,
+        }

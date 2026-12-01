@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue';
 import type { Weather, WeatherLabelSummary, Category } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
@@ -10,6 +11,7 @@ import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
 import RowActionMenu from '../common/RowActionMenu.vue';
 import ContextRulesPanel from './ContextRulesPanel.vue';
+import AlgorithmConfigPanel from './AlgorithmConfigPanel.vue';
 import {
   Plus,
   Search,
@@ -54,17 +56,6 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
-// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
-
 function getSeasonLabel(season?: string | null): string {
   if (!season) return 'Quanh năm';
   const key = season.trim().toLowerCase();
@@ -87,8 +78,8 @@ function formatHour12h(hour?: number | null): string {
   return `${h12}:00 ${suffix}`;
 }
 
-// View mode: 'labels' (15 nhãn tổng hợp - mặc định) | 'samples' (tra cứu mẫu) | 'context_rules' (bảng context_rules)
-const viewMode = ref<'labels' | 'samples' | 'context_rules'>('labels');
+// View mode: 'labels' (15 nhãn tổng hợp - mặc định) | 'samples' (tra cứu mẫu) | 'context_rules' | 'algorithm_config'
+const viewMode = ref<'labels' | 'samples' | 'context_rules' | 'algorithm_config'>('labels');
 const selectedLabel = ref<WeatherLabelSummary | null>(null);
 const labelSearchQuery = ref('');
 
@@ -311,6 +302,25 @@ const editWeatherDesc = ref('');
 const editWeatherIsActive = ref(true);
 const editWeatherSaving = ref(false);
 
+const editWeatherSnapshot = ref('');
+
+function currentEditWeatherState(): string {
+  return JSON.stringify([
+    editWeatherName.value,
+    editWeatherSeason.value,
+    editWeatherMinTemp.value,
+    editWeatherMaxTemp.value,
+    editWeatherMinHumidity.value,
+    editWeatherMaxHumidity.value,
+    editWeatherDesc.value,
+    editWeatherIsActive.value,
+  ]);
+}
+
+const isEditWeatherDirty = computed(
+  () => showEditWeatherModal.value && currentEditWeatherState() !== editWeatherSnapshot.value
+);
+
 function openEditWeatherModal(w: Weather) {
   editingWeather.value = w;
   editWeatherName.value = w.name;
@@ -321,6 +331,7 @@ function openEditWeatherModal(w: Weather) {
   editWeatherMaxHumidity.value = w.max_humidity ?? null;
   editWeatherDesc.value = w.description || '';
   editWeatherIsActive.value = w.is_active ?? true;
+  editWeatherSnapshot.value = currentEditWeatherState();
   showEditWeatherModal.value = true;
 }
 
@@ -427,12 +438,28 @@ const editCatDisplayOrder = ref(0);
 const editCatIsActive = ref(true);
 const editCatSaving = ref(false);
 
+const editCatSnapshot = ref('');
+
+function currentEditCatState(): string {
+  return JSON.stringify([
+    editCatName.value,
+    editCatDesc.value,
+    editCatDisplayOrder.value,
+    editCatIsActive.value,
+  ]);
+}
+
+const isEditCatDirty = computed(
+  () => showEditCatModal.value && currentEditCatState() !== editCatSnapshot.value
+);
+
 function openEditCategoryModal(cat: Category) {
   editingCat.value = cat;
   editCatName.value = cat.name;
   editCatDesc.value = cat.description || '';
   editCatDisplayOrder.value = cat.display_order ?? 0;
   editCatIsActive.value = cat.is_active ?? true;
+  editCatSnapshot.value = currentEditCatState();
   showEditCatModal.value = true;
 }
 
@@ -490,6 +517,10 @@ async function handleDeleteCatSubmit() {
   }
 }
 
+const isCreateCatDirty = computed(
+  () => showCreateCatModal.value && (newCatName.value !== '' || newCatDesc.value !== '')
+);
+
 function openCreateCatModal() {
   newCatName.value = '';
   newCatDesc.value = '';
@@ -529,6 +560,7 @@ async function handleCreateCatSubmit() {
     >
       <template #actions>
         <button
+          v-if="viewMode === 'labels' || viewMode === 'samples'"
           type="button"
           class="btn btn-secondary"
           :disabled="loading"
@@ -539,6 +571,7 @@ async function handleCreateCatSubmit() {
           <span>Làm mới</span>
         </button>
         <button
+          v-if="viewMode === 'labels' || viewMode === 'samples'"
           type="button"
           class="btn btn-primary"
           aria-label="Thêm danh mục món mới"
@@ -550,12 +583,12 @@ async function handleCreateCatSubmit() {
       </template>
     </PageHeader>
 
-    <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+    <div style="display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;">
       <button
         type="button"
         class="btn btn-sm"
-        :class="viewMode !== 'context_rules' ? 'btn-primary' : 'btn-secondary'"
-        @click="viewMode = viewMode === 'context_rules' ? 'labels' : viewMode"
+        :class="viewMode === 'labels' || viewMode === 'samples' ? 'btn-primary' : 'btn-secondary'"
+        @click="viewMode = viewMode === 'samples' ? 'samples' : 'labels'"
       >
         Nhãn &amp; Mẫu thời tiết
       </button>
@@ -567,9 +600,18 @@ async function handleCreateCatSubmit() {
       >
         Luật ngữ cảnh (CARS)
       </button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        :class="viewMode === 'algorithm_config' ? 'btn-primary' : 'btn-secondary'"
+        @click="viewMode = 'algorithm_config'"
+      >
+        Trọng số &amp; Ngưỡng
+      </button>
     </div>
 
     <ContextRulesPanel v-if="viewMode === 'context_rules'" />
+    <AlgorithmConfigPanel v-else-if="viewMode === 'algorithm_config'" />
 
     <!-- Master-Detail 2 Column Split Layout -->
     <div v-else class="split">
@@ -1004,6 +1046,7 @@ async function handleCreateCatSubmit() {
       subtitle="Cập nhật thông số nhiệt độ và mô tả điều kiện thời tiết"
       max-width="500px"
       :prevent-close="editWeatherSaving"
+      :dirty="isEditWeatherDirty"
     >
       <form id="editWeatherForm" @submit.prevent="handleEditWeatherSubmit">
         <div class="form-group">
@@ -1096,12 +1139,12 @@ async function handleCreateCatSubmit() {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="editWeatherSaving"
-          @click="showEditWeatherModal = false"
+          @click="close"
         >
           Hủy
         </button>
@@ -1135,6 +1178,7 @@ async function handleCreateCatSubmit() {
       subtitle="Tạo nhóm món ăn chung cho toàn hệ thống để liên kết gợi ý theo thời tiết"
       max-width="440px"
       :prevent-close="newCatSaving"
+      :dirty="isCreateCatDirty"
     >
       <form id="createCatForm" @submit.prevent="handleCreateCatSubmit">
         <div class="form-group">
@@ -1159,12 +1203,12 @@ async function handleCreateCatSubmit() {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="newCatSaving"
-          @click="showCreateCatModal = false"
+          @click="close"
         >
           Hủy
         </button>
@@ -1187,6 +1231,7 @@ async function handleCreateCatSubmit() {
       max-width="460px"
       :close-on-backdrop="false"
       :prevent-close="editCatSaving"
+      :dirty="isEditCatDirty"
     >
       <form id="editCatForm" @submit.prevent="handleEditCatSubmit">
         <div class="form-group">
@@ -1229,12 +1274,12 @@ async function handleCreateCatSubmit() {
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ close }">
         <button
           type="button"
           class="btn btn-secondary"
           :disabled="editCatSaving"
-          @click="showEditCatModal = false"
+          @click="close"
         >
           Hủy
         </button>

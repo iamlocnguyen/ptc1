@@ -346,6 +346,8 @@ def test_get_all_dish_tags(client):
     assert isinstance(data["context_tags"], list)
     assert isinstance(data["custom_tags"], list)
     assert isinstance(data["all_tags"], list)
+    assert "dietary_tags" in data
+    assert isinstance(data["dietary_tags"], list)
 
 
 def test_create_and_update_dish_tags(client: TestClient, test_restaurant: Restaurant):

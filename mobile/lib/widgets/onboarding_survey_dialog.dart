@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import 'app_animations.dart';
 import 'student_preferences_sheet.dart';
 
 // ============================================================================
@@ -138,10 +139,13 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     '#món_cuốn',
   ];
 
+  List<String> _foodTags = List.from(availableFoodTags);
   final Set<String> _selectedDiets = {};
   final Set<String> _selectedAllergies = {};
 
   bool _saving = false;
+  bool _promptingDiscard = false;
+  late String _initialSnapshot;
   String? _error;
   String? _heightError;
   String? _weightError;
@@ -169,22 +173,16 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     'Hải sản',
     'Đậu phộng',
     'Trứng',
-    'Sữa bò',
+    'Sữa',
     'Gluten',
     'Đậu nành',
-    'Tôm',
-    'Cá',
-    'Mực',
-    'Ốc',
     'Các loại hạt',
-    'Phô mai',
-    'Bơ (sữa)',
-    'Mè (vừng)',
-    'Trái cây',
+    'Vừng',
+    'Mì chính',
     'Thịt bò',
-    'Bột ngọt (mì chính)',
-    'Đường mía',
     'Nấm',
+    'Trái cây',
+    'Đường mía',
   ];
 
   List<String> _allergyOptions = [];
@@ -236,7 +234,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
     StudentPreferencesSheet.getSavedFavoriteTags().then((tags) {
       if (mounted && tags.isNotEmpty) {
-        setState(() => _selectedDiets.addAll(tags));
+        final wasDirty = _isDirty;
+        setState(() {
+          _selectedDiets.addAll(tags);
+          if (!wasDirty) _initialSnapshot = _currentSnapshot();
+        });
       }
     });
 
@@ -280,7 +282,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           } else if (key == 'egg' || key == 'eggs') {
             _selectedAllergies.add('Trứng');
           } else if (key == 'milk' || key == 'dairy') {
-            _selectedAllergies.add('Sữa bò');
+            _selectedAllergies.add('Sữa');
           } else if (key == 'gluten' || key == 'wheat' || key == 'lúa mì') {
             _selectedAllergies.add('Gluten');
           } else if (key == 'soy' || key == 'soybean') {
@@ -303,12 +305,43 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       }
     }
 
+    _initialSnapshot = _currentSnapshot();
+    for (final ctrl in [_heightCtrl, _weightCtrl, _birthYearCtrl]) {
+      ctrl.addListener(_onFieldChanged);
+    }
+
     _loadCategories();
     _loadAllergens();
+    _loadFoodTags();
+  }
+
+  String _currentSnapshot() {
+    final cats = _selectedCategoryIds.toList()..sort();
+    final diets = _selectedDiets.toList()..sort();
+    final algs = _selectedAllergies.toList()..sort();
+    return '${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_gender ?? ''}|${_activityLevel ?? ''}|${_targetGoal ?? ''}|${_bodyStatus ?? ''}|${_spicyTolerance ?? ''}|${_budgetRange ?? ''}|$cats|$diets|$algs';
+  }
+
+  bool get _isDirty => _currentSnapshot() != _initialSnapshot;
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _attemptClose() async {
+    if (_saving || _promptingDiscard) return;
+    if (!_isDirty) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    _promptingDiscard = true;
+    final discard = await confirmDiscardChanges(context, dirty: true);
+    _promptingDiscard = false;
+    if (discard && mounted) Navigator.of(context).pop();
   }
 
   // ============================================================================
-  // NHÓM 4: TẢI DỮ LIỆU DANH MỤC & DỊ ỨNG (DATA FETCHING)
+  // NHÓM 4: TẢI DỮ LIỆU DANH MỤC, TAG & DỊ ỨNG (DATA FETCHING)
   // ============================================================================
   Future<void> _loadCategories() async {
     setState(() => _loadingCategories = true);
@@ -329,24 +362,49 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       final list = await widget.api.getAllergens();
       if (mounted && list.isNotEmpty) {
         setState(() {
-          final Set<String> merged = {
-            ..._allergyOptions,
-            ...list.where((e) => e != 'Động vật có vỏ' || _selectedAllergies.contains(e)),
-            ..._selectedAllergies,
-          };
-          _allergyOptions = merged.toList();
+          final seen = <String>{};
+          final merged = <String>[];
+          for (final item in [...list, ..._selectedAllergies]) {
+            final clean = item.trim();
+            if (clean.isEmpty) continue;
+            if (seen.add(clean.toLowerCase())) {
+              merged.add(clean);
+            }
+          }
+          _allergyOptions = merged;
         });
       }
     } catch (_) {}
     if (mounted) setState(() => _loadingAllergens = false);
   }
 
+  Future<void> _loadFoodTags() async {
+    try {
+      final list = await widget.api.getDishTags();
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          final seen = <String>{};
+          final merged = <String>[];
+          for (final item in [...list, ..._selectedDiets]) {
+            final clean = item.trim();
+            if (clean.isEmpty) continue;
+            if (seen.add(clean.toLowerCase())) {
+              merged.add(clean);
+            }
+          }
+          _foodTags = merged;
+        });
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
-    _heightCtrl.dispose();
-    _weightCtrl.dispose();
-    _birthYearCtrl.dispose();
+    for (final ctrl in [_heightCtrl, _weightCtrl, _birthYearCtrl]) {
+      ctrl.removeListener(_onFieldChanged);
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
@@ -748,7 +806,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_saving,
+      canPop: !_saving && !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _attemptClose();
+      },
       child: Dialog(
         backgroundColor: kScaffoldBg,
         shape: RoundedRectangleBorder(
@@ -813,7 +874,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         GestureDetector(
-                          onTap: _saving ? null : () => Navigator.of(context).pop(),
+                          onTap: _saving ? null : _attemptClose,
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(
@@ -1063,7 +1124,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       Wrap(
                         spacing: 8,
                         runSpacing: 9,
-                        children: availableFoodTags.map((tag) {
+                        children: _foodTags.map((tag) {
                           final selected = _selectedDiets.contains(tag);
                           return InkWell(
                             onTap: () {
@@ -1535,7 +1596,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               child: Row(
                 children: [
                   TextButton(
-                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                    onPressed: _saving ? null : _attemptClose,
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),

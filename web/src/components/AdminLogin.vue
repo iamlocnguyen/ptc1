@@ -184,8 +184,13 @@ function fillDefaultAdmin() {
 
 .btn-block {
   width: 100%;
-  padding: 10px 16px;
-  font-size: 0.95rem;
+  height: auto;
+  min-height: 38px;
+  padding: 9px 14px;
+  font-size: 0.9rem;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .divider {

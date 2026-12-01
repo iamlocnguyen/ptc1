@@ -181,3 +181,27 @@ def test_get_allergen_options_endpoint(client: TestClient, db_session: Session):
     assert res2.status_code == 200
     allergens2 = res2.json()
     assert allergens2 == allergens1
+
+    # 3. canonical_only=true trả danh sách gọn không lặp alias, nhãn con hay nhóm nhỏ lồng nhau
+    res3 = client.get("/api/v1/allergens", params={"canonical_only": True})
+    assert res3.status_code == 200
+    canon = res3.json()
+    assert "Hải sản" in canon
+    assert "Sữa" in canon
+    assert "Đậu phộng" in canon
+    for hidden_item in (
+        "Sữa bò",
+        "Mè (vừng)",
+        "Bột ngọt (mì chính)",
+        "Động vật có vỏ",
+        "Tôm",
+        "Cua đồng",
+        "Mực",
+        "Ốc",
+        "Cá",
+        "Nước mắm",
+        "Mắm tôm",
+        "Phô mai",
+        "Bơ (sữa)",
+    ):
+        assert hidden_item not in canon

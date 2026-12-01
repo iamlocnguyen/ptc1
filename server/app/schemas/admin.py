@@ -90,3 +90,74 @@ class AdminActionResponse(BaseModel):
     message: str = Field(..., description="Thông báo kết quả thao tác")
     user_id: Optional[int] = Field(None, description="ID người dùng đã thao tác")
     restaurant_id: Optional[int] = Field(None, description="ID quán ăn đã thao tác")
+
+
+def _clean_tag_text(raw: str) -> str:
+    import unicodedata
+    return " ".join(unicodedata.normalize("NFC", str(raw or "")).split())
+
+
+def _clean_keyword_list(items: List[str]) -> List[str]:
+    seen = set()
+    out: List[str] = []
+    for item in items or []:
+        cleaned = _clean_tag_text(item)
+        if not cleaned:
+            continue
+        cf = cleaned.casefold()
+        if cf not in seen:
+            seen.add(cf)
+            out.append(cleaned)
+    return out
+
+
+class AdminTagItem(BaseModel):
+    name: str
+    dish_count: int = 0
+    rule_count: int = 0
+    keywords: List[str] = Field(default_factory=list)
+    in_config: bool = False
+
+
+class AdminTagCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    keywords: List[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_tag_name(cls, v: str) -> str:
+        cleaned = _clean_tag_text(v)
+        if not cleaned:
+            raise ValueError("Tên tag không được để trống.")
+        return cleaned
+
+    @field_validator("keywords")
+    @classmethod
+    def normalize_keywords(cls, v: List[str]) -> List[str]:
+        return _clean_keyword_list(v)
+
+
+class AdminTagUpdate(BaseModel):
+    old_name: str = Field(..., min_length=1, max_length=100)
+    new_name: str = Field(..., min_length=1, max_length=100)
+    keywords: List[str] = Field(default_factory=list)
+
+    @field_validator("old_name", "new_name")
+    @classmethod
+    def normalize_names(cls, v: str) -> str:
+        cleaned = _clean_tag_text(v)
+        if not cleaned:
+            raise ValueError("Tên tag không được để trống.")
+        return cleaned
+
+    @field_validator("keywords")
+    @classmethod
+    def normalize_keywords(cls, v: List[str]) -> List[str]:
+        return _clean_keyword_list(v)
+
+
+class AdminTagActionResponse(BaseModel):
+    message: str
+    affected_dishes: int = 0
+    affected_rules: int = 0
+    tag: Optional[AdminTagItem] = None

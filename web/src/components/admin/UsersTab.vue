@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import type { AdminUser, UserProfile, Category, FavouriteDish } from '../../types';
+import type { AdminUser, AllergenRule, UserProfile, Category, FavouriteDish } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -18,6 +19,7 @@ import {
   Trash2,
   Lock,
   Unlock,
+  Check,
 } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -54,17 +56,6 @@ function getSafeAvatarUrl(raw?: string | null): string | null {
   } catch {
     return null;
   }
-}
-
-// Normalization function (toLowerCase FIRST, then normalize NFD, remove accents and đ)
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
 }
 
 // Format local date: dd/MM/yyyy HH:mm (day first, time after, local browser time, never UTC)
@@ -480,14 +471,138 @@ const AVAILABLE_DIETS = [
   { key: 'high_protein', label: 'Nhiều đạm' },
 ];
 
-const AVAILABLE_ALLERGIES = [
-  { key: 'seafood', label: 'Hải sản' },
-  { key: 'peanut', label: 'Đậu phộng' },
-  { key: 'egg', label: 'Trứng' },
-  { key: 'milk', label: 'Sữa bò' },
-  { key: 'gluten', label: 'Gluten / Lúa mì' },
-  { key: 'soy', label: 'Đậu nành' },
-];
+const allergenRules = ref<AllergenRule[]>([]);
+const allergySearch = ref('');
+const dynamicDietaryTags = ref<string[]>([]);
+
+async function loadDynamicAllergens() {
+  try {
+    const [cfgRes, tagsRes] = await Promise.allSettled([
+      api.getAlgorithmConfig(),
+      api.getDishTags(),
+    ]);
+    if (tagsRes.status === 'fulfilled' && tagsRes.value?.dietary_tags) {
+      dynamicDietaryTags.value = tagsRes.value.dietary_tags;
+    }
+    if (cfgRes.status === 'fulfilled' && cfgRes.value?.allergen_rules?.length) {
+      allergenRules.value = cfgRes.value.allergen_rules;
+      return;
+    }
+  } catch {
+    // fallback bên dưới
+  }
+  try {
+    const names = (await api.getAllergenOptions()) || [];
+    allergenRules.value = names.map((name) => ({
+      name,
+      aliases: [],
+      children: [],
+      name_keywords: [],
+      exclude_keywords: [],
+    }));
+  } catch {
+    // ignore
+  }
+}
+
+onMounted(loadDynamicAllergens);
+
+const availableDiets = computed(() => {
+  const seen = new Set<string>();
+  const list: Array<{ key: string; label: string }> = [];
+  for (const d of AVAILABLE_DIETS) {
+    seen.add(d.key.toLowerCase());
+    list.push(d);
+  }
+  for (const raw of [...dynamicDietaryTags.value, ...editDietaryPreferences.value]) {
+    const clean = (raw || '').trim();
+    if (!clean) continue;
+    const cf = clean.toLowerCase();
+    if (!seen.has(cf)) {
+      seen.add(cf);
+      list.push({ key: clean, label: DIETARY_MAP[clean] || clean });
+    }
+  }
+  return list;
+});
+
+const groupedAllergies = computed(() => {
+  const q = normalizeText(allergySearch.value);
+  const groups: Array<{ key: string; label: string; hint?: string }> = [];
+  const items: Array<{ key: string; label: string; hint?: string }> = [];
+  const knownLower = new Set<string>();
+  const hiddenNestedLower = new Set<string>();
+  const childrenMap = new Map<string, Set<string>>();
+
+  // Ẩn nhãn con thuộc nhóm cha khác và nhóm nhỏ nằm gọn trong nhóm lớn hơn để tránh trùng lặp
+  for (const r of allergenRules.value) {
+    const clean = (r.name || '').trim();
+    const cf = clean.toLowerCase();
+    if (!cf) continue;
+    for (const al of r.aliases || []) {
+      const alCf = (al || '').trim().toLowerCase();
+      if (alCf && alCf !== cf) hiddenNestedLower.add(alCf);
+    }
+    const chSet = new Set<string>();
+    for (const ch of r.children || []) {
+      const chCf = (ch || '').trim().toLowerCase();
+      if (chCf && chCf !== cf) {
+        hiddenNestedLower.add(chCf);
+        chSet.add(chCf);
+      }
+    }
+    if (chSet.size > 0) childrenMap.set(cf, chSet);
+  }
+
+  for (const [subName, subSet] of childrenMap.entries()) {
+    for (const [supName, supSet] of childrenMap.entries()) {
+      if (subName === supName) continue;
+      const isSubset = [...subSet].every((x) => supSet.has(x));
+      if (isSubset && (subSet.size < supSet.size || supName < subName)) {
+        hiddenNestedLower.add(subName);
+        break;
+      }
+    }
+  }
+
+  for (const r of allergenRules.value) {
+    const clean = (r.name || '').trim();
+    if (!clean) continue;
+    const cf = clean.toLowerCase();
+    if (knownLower.has(cf) || hiddenNestedLower.has(cf)) continue;
+    knownLower.add(cf);
+
+    const hintParts = [
+      ...(r.aliases || []),
+      ...(r.children || []),
+    ];
+    const matchTarget = normalizeText(`${clean} ${hintParts.join(' ')}`);
+    if (q && !matchTarget.includes(q)) continue;
+
+    const childHint = r.children?.length ? `Bao gồm: ${r.children.join(', ')}` : '';
+    const aliasHint = r.aliases?.length ? `Tên khác: ${r.aliases.join(', ')}` : '';
+    const entry = {
+      key: clean,
+      label: clean,
+      hint: [childHint, aliasHint].filter(Boolean).join(' • ') || undefined,
+    };
+    if (r.children && r.children.length > 0) {
+      groups.push(entry);
+    } else {
+      items.push(entry);
+    }
+  }
+
+  const extras: Array<{ key: string; label: string }> = [];
+  for (const saved of editAllergies.value) {
+    const clean = (saved || '').trim();
+    if (!clean || knownLower.has(clean.toLowerCase())) continue;
+    if (q && !normalizeText(clean).includes(q)) continue;
+    extras.push({ key: clean, label: clean });
+  }
+
+  return { groups, items, extras };
+});
 
 function startEditUser() {
   if (!selectedUser.value) return;
@@ -1305,7 +1420,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
             <label class="field-lbl">Chế độ ăn kiêng / Sở thích:</label>
             <div class="tag-selector-list">
               <button
-                v-for="diet in AVAILABLE_DIETS"
+                v-for="diet in availableDiets"
                 :key="diet.key"
                 type="button"
                 class="tag-toggle-btn"
@@ -1318,19 +1433,68 @@ function getInitialLetter(name?: string | null, email?: string): string {
           </div>
 
           <!-- Dị ứng thực phẩm -->
-          <div class="tag-selector-group" style="margin-top: 12px;">
-            <label class="field-lbl">Dị ứng thực phẩm:</label>
-            <div class="tag-selector-list">
-              <button
-                v-for="alg in AVAILABLE_ALLERGIES"
-                :key="alg.key"
-                type="button"
-                class="tag-toggle-btn tag-allergy-btn"
-                :class="{ active: editAllergies.includes(alg.key) }"
-                @click="toggleAllergy(alg.key)"
-              >
-                {{ alg.label }}
-              </button>
+          <div class="tag-selector-group" style="margin-top: 14px;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+              <label class="field-lbl" style="margin: 0;">
+                Dị ứng thực phẩm (Đã chọn: {{ editAllergies.length }})
+              </label>
+              <label class="srch" style="max-width: 240px; min-width: 160px;">
+                <Search class="srch-icon" />
+                <input v-model="allergySearch" type="text" placeholder="Lọc nhanh dị ứng..." style="padding: 5px 0; font-size: 12.5px;" />
+              </label>
+            </div>
+
+            <div v-if="groupedAllergies.groups.length > 0" class="allergy-group-block">
+              <span class="allergy-group-title">Nhóm dị ứng tổng quát</span>
+              <div class="tag-selector-list">
+                <button
+                  v-for="alg in groupedAllergies.groups"
+                  :key="alg.key"
+                  type="button"
+                  class="tag-toggle-btn tag-allergy-btn"
+                  :class="{ active: editAllergies.includes(alg.key) }"
+                  :title="alg.hint"
+                  @click="toggleAllergy(alg.key)"
+                >
+                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
+                  <span>{{ alg.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div v-if="groupedAllergies.items.length > 0" class="allergy-group-block">
+              <span class="allergy-group-title">Thành phần dị ứng cụ thể</span>
+              <div class="tag-selector-list">
+                <button
+                  v-for="alg in groupedAllergies.items"
+                  :key="alg.key"
+                  type="button"
+                  class="tag-toggle-btn tag-allergy-btn"
+                  :class="{ active: editAllergies.includes(alg.key) }"
+                  :title="alg.hint"
+                  @click="toggleAllergy(alg.key)"
+                >
+                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
+                  <span>{{ alg.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div v-if="groupedAllergies.extras.length > 0" class="allergy-group-block">
+              <span class="allergy-group-title">Giá trị khác đã lưu trên hồ sơ</span>
+              <div class="tag-selector-list">
+                <button
+                  v-for="alg in groupedAllergies.extras"
+                  :key="alg.key"
+                  type="button"
+                  class="tag-toggle-btn tag-allergy-btn"
+                  :class="{ active: editAllergies.includes(alg.key) }"
+                  @click="toggleAllergy(alg.key)"
+                >
+                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
+                  <span>{{ alg.label }}</span>
+                </button>
+              </div>
             </div>
           </div>
         </section>

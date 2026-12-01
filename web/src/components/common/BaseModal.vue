@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue';
-import { X } from 'lucide-vue-next';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { AlertTriangle, X } from 'lucide-vue-next';
 
 const props = withDefaults(
   defineProps<{
@@ -10,6 +10,9 @@ const props = withDefaults(
     maxWidth?: string;
     closeOnBackdrop?: boolean;
     preventClose?: boolean;
+    dirty?: boolean;
+    discardTitle?: string;
+    discardMessage?: string;
   }>(),
   {
     title: '',
@@ -17,6 +20,9 @@ const props = withDefaults(
     maxWidth: '520px',
     closeOnBackdrop: true,
     preventClose: false,
+    dirty: false,
+    discardTitle: 'Hủy bỏ thay đổi?',
+    discardMessage: 'Bạn đang có thay đổi chưa được lưu. Nếu hủy bây giờ, dữ liệu vừa chỉnh sửa sẽ bị mất.',
   }
 );
 
@@ -25,10 +31,21 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-function close() {
-  if (props.preventClose) return;
+const showDiscardConfirm = ref(false);
+
+function forceClose() {
+  showDiscardConfirm.value = false;
   emit('update:modelValue', false);
   emit('close');
+}
+
+function close() {
+  if (props.preventClose) return;
+  if (props.dirty) {
+    showDiscardConfirm.value = true;
+    return;
+  }
+  forceClose();
 }
 
 function handleBackdropClick() {
@@ -41,6 +58,10 @@ function handleBackdropClick() {
 function handleKeyDown(e: KeyboardEvent) {
   if (props.preventClose) return;
   if (e.key === 'Escape' && props.modelValue) {
+    if (showDiscardConfirm.value) {
+      showDiscardConfirm.value = false;
+      return;
+    }
     close();
   }
 }
@@ -51,6 +72,7 @@ watch(
     if (val) {
       document.body.style.overflow = 'hidden';
     } else {
+      showDiscardConfirm.value = false;
       document.body.style.overflow = '';
     }
   }
@@ -100,7 +122,57 @@ onUnmounted(() => {
           </div>
 
           <div v-if="$slots.footer" class="modal-sheet-footer">
-            <slot name="footer" />
+            <slot name="footer" :close="close" />
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <Transition name="modal-fade">
+      <div
+        v-if="modelValue && showDiscardConfirm"
+        class="modal-backdrop discard-backdrop"
+        role="alertdialog"
+        aria-modal="true"
+        @click.self="showDiscardConfirm = false"
+      >
+        <div class="modal-sheet" style="max-width: 420px;">
+          <div class="modal-sheet-header">
+            <div class="header-titles">
+              <h3 class="modal-title">{{ discardTitle }}</h3>
+            </div>
+            <button
+              type="button"
+              class="modal-close-btn interactive-press"
+              aria-label="Đóng xác nhận"
+              @click="showDiscardConfirm = false"
+            >
+              <X class="modal-close-icon" />
+            </button>
+          </div>
+          <div class="modal-sheet-body">
+            <div class="discard-confirm-body">
+              <div class="discard-confirm-icon">
+                <AlertTriangle class="modal-close-icon" />
+              </div>
+              <p class="discard-confirm-message">{{ discardMessage }}</p>
+            </div>
+          </div>
+          <div class="modal-sheet-footer">
+            <button
+              type="button"
+              class="btn btn-secondary interactive-press"
+              @click="showDiscardConfirm = false"
+            >
+              Tiếp tục sửa
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger interactive-press"
+              @click="forceClose"
+            >
+              Bỏ thay đổi
+            </button>
           </div>
         </div>
       </div>
@@ -235,5 +307,34 @@ onUnmounted(() => {
 }
 .modal-fade-leave-to .modal-sheet {
   transform: scale(0.97) translateY(4px);
+}
+
+.discard-backdrop {
+  z-index: 1060;
+}
+
+.discard-confirm-body {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 4px 0;
+}
+
+.discard-confirm-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--bad-s);
+  color: var(--bad);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.discard-confirm-message {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
 }
 </style>

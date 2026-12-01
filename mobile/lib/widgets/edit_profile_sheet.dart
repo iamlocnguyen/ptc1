@@ -56,9 +56,32 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
 
   String? _gender;
   bool _saving = false;
+  bool _promptingDiscard = false;
   String? _submitError;
+  late final String _initialSnapshot;
 
   static final RegExp _phoneRegex = RegExp(r'^[0-9+\-\s()]{8,20}$');
+
+  String _currentSnapshot() =>
+      '${_nameCtrl.text.trim()}|${_phoneCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_gender ?? ''}';
+
+  bool get _isDirty => _currentSnapshot() != _initialSnapshot;
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _attemptClose() async {
+    if (_saving || _promptingDiscard) return;
+    if (!_isDirty) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    _promptingDiscard = true;
+    final discard = await confirmDiscardChanges(context, dirty: true);
+    _promptingDiscard = false;
+    if (discard && mounted) Navigator.of(context).pop();
+  }
 
   @override
   void initState() {
@@ -85,17 +108,20 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     );
     const allowedGenders = {'male', 'female', 'other'};
     _gender = allowedGenders.contains(p?.gender) ? p!.gender : null;
+    _initialSnapshot = _currentSnapshot();
+    for (final ctrl in [_nameCtrl, _phoneCtrl, _birthYearCtrl, _heightCtrl, _weightCtrl]) {
+      ctrl.addListener(_onFieldChanged);
+    }
   }
 
   String _fmtNum(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _phoneCtrl.dispose();
-    _birthYearCtrl.dispose();
-    _heightCtrl.dispose();
-    _weightCtrl.dispose();
+    for (final ctrl in [_nameCtrl, _phoneCtrl, _birthYearCtrl, _heightCtrl, _weightCtrl]) {
+      ctrl.removeListener(_onFieldChanged);
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
@@ -170,7 +196,12 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     final isVi = AppLanguage.instance.isVietnamese;
     final currentYear = DateTime.now().year;
 
-    return Padding(
+    return PopScope(
+      canPop: !_saving && !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _attemptClose();
+      },
+      child: Padding(
       padding: EdgeInsets.fromLTRB(
         20,
         12,
@@ -418,6 +449,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           ),
         ),
       ),
+    ),
     ),
     ),
     );

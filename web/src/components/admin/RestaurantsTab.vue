@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
@@ -49,17 +50,6 @@ const failedImageMap = ref<Record<number, boolean>>({});
 const searchQuery = ref('');
 const statusFilter = ref<'all' | 'on' | 'off'>('all');
 const selectedRestaurantId = ref<number | null>(null);
-
-// Vietnamese normalization function: toLowerCase() FIRST, then normalize('NFD'), then remove accents and đ
-function normalizeText(str: string): string {
-  if (!str) return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
 
 // Filtered restaurants
 const filteredRestaurants = computed(() => {
@@ -261,6 +251,50 @@ watch(formIsSponsor, (val) => {
   }
 });
 
+const formSnapshot = ref('');
+const showDiscardConfirm = ref(false);
+let pendingDiscardAction: (() => void) | null = null;
+
+function currentFormState(): string {
+  return JSON.stringify([
+    mode.value,
+    selectedRestaurantId.value,
+    formName.value,
+    formAddress.value,
+    formPhone.value,
+    formDesc.value,
+    formImageUrl.value,
+    Boolean(pendingImageFile.value),
+    formOpenTime.value,
+    formCloseTime.value,
+    Number(formLat.value),
+    Number(formLon.value),
+    formIsActive.value,
+    formIsSponsor.value,
+    formRating.value ?? null,
+    formAdminRating.value ?? null,
+    formLicenses.value,
+  ]);
+}
+
+const isFormDirty = computed(() => Boolean(formSnapshot.value) && currentFormState() !== formSnapshot.value);
+
+function runWithDiscardConfirm(action: () => void) {
+  if (isFormDirty.value) {
+    pendingDiscardAction = action;
+    showDiscardConfirm.value = true;
+  } else {
+    action();
+  }
+}
+
+function confirmDiscardForm() {
+  showDiscardConfirm.value = false;
+  const act = pendingDiscardAction;
+  pendingDiscardAction = null;
+  if (act) act();
+}
+
 // --- SELECT / SWITCH LOGIC ---
 function selectRestaurant(r: Restaurant, pan = true) {
   mode.value = 'edit';
@@ -282,8 +316,14 @@ function selectRestaurant(r: Restaurant, pan = true) {
   formLicenses.value = (r.service_licenses || [])
     .map((l: any) => (typeof l === 'string' ? l : l.name || String(l)))
     .join(', ');
+  formSnapshot.value = currentFormState();
 
   updateMarkerPosition(r.latitude, r.longitude, pan);
+}
+
+function requestSelectRestaurant(r: Restaurant) {
+  if (mode.value === 'edit' && selectedRestaurantId.value === r.id) return;
+  runWithDiscardConfirm(() => selectRestaurant(r));
 }
 
 function switchToCreateMode() {
@@ -304,19 +344,29 @@ function switchToCreateMode() {
   formRating.value = undefined;
   formAdminRating.value = undefined;
   formLicenses.value = '';
+  formSnapshot.value = currentFormState();
 
   updateMarkerPosition(HVNN_CENTER.lat, HVNN_CENTER.lng, true);
   showToast('Đang ở chế độ Thêm quán mới. Hãy click bản đồ để chọn tọa độ!');
 }
 
+function requestSwitchToCreateMode() {
+  if (mode.value === 'create') return;
+  runWithDiscardConfirm(switchToCreateMode);
+}
+
 function cancelForm() {
-  if (mode.value === 'create') {
-    if (props.restaurants.length > 0) {
-      selectRestaurant(props.restaurants[0]);
+  runWithDiscardConfirm(() => {
+    if (mode.value === 'create') {
+      if (props.restaurants.length > 0) {
+        selectRestaurant(props.restaurants[0]);
+      } else {
+        switchToCreateMode();
+      }
+    } else if (currentSelectedRestaurant.value) {
+      selectRestaurant(currentSelectedRestaurant.value);
     }
-  } else if (currentSelectedRestaurant.value) {
-    selectRestaurant(currentSelectedRestaurant.value);
-  }
+  });
 }
 
 // Initialize selection on load
@@ -556,7 +606,7 @@ async function handleDeleteSubmit() {
         <button
           type="button"
           class="btn btn-primary"
-          @click="switchToCreateMode"
+          @click="requestSwitchToCreateMode"
         >
           <Plus class="btn-icon" />
           <span>Thêm quán mới</span>
@@ -602,7 +652,7 @@ async function handleDeleteSubmit() {
             :key="r.id"
             class="restaurant-list-item"
             :class="{ active: mode === 'edit' && selectedRestaurantId === r.id }"
-            @click="selectRestaurant(r)"
+            @click="requestSelectRestaurant(r)"
           >
             <div class="item-avatar-wrap">
               <img
@@ -922,6 +972,18 @@ async function handleDeleteSubmit() {
       confirm-button-class="btn-danger"
       :loading="deleteLoading"
       @confirm="handleDeleteSubmit"
+    />
+
+    <!-- CONFIRM DISCARD CHANGES DIALOG -->
+    <ConfirmDialog
+      v-model="showDiscardConfirm"
+      title="Hủy bỏ thay đổi?"
+      message="Bạn đang có thay đổi chưa được lưu ở thông tin quán. Nếu tiếp tục, các thay đổi vừa nhập sẽ bị hủy."
+      confirm-text="Bỏ thay đổi"
+      cancel-text="Tiếp tục sửa"
+      :danger="true"
+      @confirm="confirmDiscardForm"
+      @cancel="pendingDiscardAction = null"
     />
   </div>
 </template>

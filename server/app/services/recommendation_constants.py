@@ -1,6 +1,15 @@
-"""Hằng số cấu hình khung giờ ăn, nhóm dị ứng và thông báo cho thuật toán gợi ý món ăn (CARS)."""
+"""Hằng số khởi tạo mặc định (Seed / Fallback) cho thuật toán gợi ý món ăn (CARS).
 
-# 1. HẰNG SỐ NGUỒN SỰ THẬT DUY NHẤT CHO BỮA ĂN
+Lưu ý kiến trúc:
+    Các từ điển dị ứng và từ khóa thẻ ngữ cảnh trong module này chỉ đóng vai trò dữ liệu hạt giống
+    ban đầu (initial seed) và fallback khi CSDL chưa cấu hình. Khi hệ thống vận hành, toàn bộ
+    trọng số, ngưỡng ngân sách, điểm thưởng, từ điển dị ứng và từ khóa tag đều được đọc động
+    từ bảng `algorithm_configs` và `ingredients` trong PostgreSQL.
+"""
+
+from typing import Dict, List, Tuple
+
+# 1. HẰNG SỐ KHUNG GIỜ BỮA ĂN CHUẨN
 # (key, match_code, name, time_range_str, start_min, end_min, ratio, fallback_cal)
 MEAL_PERIOD_CONFIG = [
     ("breakfast",   "breakfast", "Bữa sáng",        "06:00 - 10:00",  6 * 60,       10 * 60,     0.25, 450),
@@ -11,47 +20,210 @@ MEAL_PERIOD_CONFIG = [
     ("late_night",  "snack",     "Bữa đêm",         "23:00 - 06:00", 23 * 60,       6 * 60,      0.10, 250),
 ]
 
-VALID_ALLERGENS = {
-    "Hải sản", "Động vật có vỏ", "Tôm", "Cua đồng", "Mực", "Cá", "Ốc",
-    "Nước mắm", "Mắm tôm", "Sữa", "Sữa bò", "Bơ (sữa)", "Bơ", "Phô mai",
-    "Gluten", "Bột mì", "Trứng", "Đậu phộng", "Đậu nành", "Các loại hạt",
-    "Vừng", "Mè (vừng)", "Mì chính", "Bột ngọt (mì chính)",
-    "Thịt bò", "Nấm", "Trái cây", "Đường mía", "Tôm, cua, ốc",
+# 2. HỆ SỐ THỂ TRẠNG, ĐỘ CAY, NGÂN SÁCH & TRỌNG SỐ CHẤM ĐIỂM MẶC ĐỊNH
+PAL_MULTIPLIER_MAP: Dict[str, float] = {
+    "sedentary": 1.2,
+    "light": 1.375,
+    "moderate": 1.55,
+    "active": 1.725,
+    "very_active": 1.9,
 }
 
-# Ánh xạ các nhãn dị ứng thân thiện trên UI Mobile (OnboardingSurveyDialog / AppStrings)
-# về đúng nhóm/nhãn chuẩn của bộ lọc CARS để không rơi vào unverified hoặc bỏ lọt Lớp 2/Lớp 3.
-ALLERGEN_ALIASES = {
-    "Sữa bò": "Sữa",
-    "Bột mì": "Gluten",
-    "Tôm, cua, ốc": "Động vật có vỏ",
-    "Bơ": "Bơ (sữa)",
-    "Mè (vừng)": "Vừng",
-    "Bột ngọt (mì chính)": "Mì chính",
+SPICY_TOLERANCE_MAP: Dict[str, int] = {
+    "none": 0,
+    "mild": 1,
+    "medium": 2,
+    "hot": 3,
 }
 
-ALLERGEN_GROUPS = {
-    "Hải sản": ["Tôm", "Cua đồng", "Mực", "Cá", "Ốc", "Nước mắm", "Mắm tôm"],
-    "Động vật có vỏ": ["Tôm", "Cua đồng", "Ốc", "Mực", "Mắm tôm"],
-    "Sữa": ["Sữa", "Sữa bò", "Bơ (sữa)", "Phô mai"],
+BUDGET_CEILING_MAP: Dict[str, float] = {
+    "budget": 40000.0,
+    "moderate": 80000.0,
+    "premium": 300000.0,
 }
 
-NAME_ALLERGEN_REGEX = {
-    "Tôm": r"\btôm\b",
-    "Cua đồng": r"\b(cua|riêu)\b",
-    "Mực": r"\bmực\b",
-    "Ốc": r"\bốc\b",
-    "Cá": r"\bcá\b",
-    "Mắm tôm": r"\bmắm tôm\b",
-    "Nước mắm": r"\bnước mắm\b",
-    # Dùng negative lookahead (?!\s*đậu) để không chặn nhầm sữa đậu nành khi user chỉ dị ứng Sữa bò,
-    # đồng thời bắt cả trà sữa và kem cheese vốn có nền sữa bò/kem sữa.
-    "Sữa": r"\b(sữa(?!\s*đậu)|trà sữa|kem cheese)\b",
-    "Phô mai": r"\b(phô mai|kem cheese)\b",
-    "Bơ (sữa)": r"\bbơ\s+sữa\b",
-    "Trứng": r"\btrứng\b",
-    "Đậu phộng": r"\b(đậu phộng|lạc)\b",
-    "Đậu nành": r"\b(đậu nành|đậu phụ|đậu hũ|tàu hũ|tahu)\b",
+BUDGET_BAND_MAP: Dict[str, Tuple[float, float]] = {
+    "budget": (0.0, 40000.0),
+    "moderate": (40000.0, 80000.0),
+    "premium": (80000.01, 300000.0),
+}
+
+DEFAULT_BUDGET_BAND: Tuple[float, float] = (0.0, 50000.0)
+
+# Bộ trọng số 5 trục: (w_time, w_nutrition, w_distance, w_personal, w_weather)
+SCORING_WEIGHTS_PERSONALIZED: Tuple[float, float, float, float, float] = (0.25, 0.25, 0.20, 0.20, 0.10)
+SCORING_WEIGHTS_COLD_START: Tuple[float, float, float, float, float] = (0.30, 0.25, 0.30, 0.00, 0.15)
+
+LEGACY_WEATHER_SNAPSHOTS: Dict[str, Dict[str, object]] = {
+    "hot": {"temp": 34.0, "humidity": 65.0, "precipitation": 0.0, "condition": "SUNNY"},
+    "cold": {"temp": 15.0, "humidity": 70.0, "precipitation": 0.0, "condition": "CLOUDY"},
+    "rainy": {"temp": 23.0, "humidity": 88.0, "precipitation": 4.0, "condition": "MODERATE_RAIN"},
+    "mild": {"temp": 24.0, "humidity": 65.0, "precipitation": 0.0, "condition": "PARTLY_CLOUDY"},
+}
+
+WEATHER_CONDITION_KEYWORD_GROUPS: Tuple[Tuple[str, ...], ...] = (
+    ("mưa", "rain", "drizzle", "shower", "storm", "thunder"),
+    ("nắng", "sunny", "clear", "oi"),
+    ("nồm", "ẩm", "humid", "sương"),
+    ("mát", "cloud", "cool", "gió"),
+    ("lạnh", "rét", "cold", "freez"),
+)
+
+# 3. HẠT GIỐNG TỪ ĐIỂN DỊ ỨNG & TỪ KHÓA NGỮ CẢNH (SEED CHO `algorithm_configs`)
+DEFAULT_ALLERGEN_RULES: List[Dict[str, object]] = [
+    {
+        "name": "Hải sản",
+        "aliases": [],
+        "children": ["Tôm", "Cua đồng", "Mực", "Cá", "Ốc", "Nước mắm", "Mắm tôm"],
+        "name_keywords": [],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Động vật có vỏ",
+        "aliases": ["Tôm, cua, ốc"],
+        "children": ["Tôm", "Cua đồng", "Ốc", "Mực", "Mắm tôm"],
+        "name_keywords": [],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Tôm",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["tôm"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Cua đồng",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["cua", "riêu"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Mực",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["mực"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Ốc",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["ốc"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Cá",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["cá"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Mắm tôm",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["mắm tôm"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Nước mắm",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["nước mắm"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Sữa",
+        "aliases": ["Sữa bò"],
+        "children": ["Sữa", "Sữa bò", "Bơ (sữa)", "Phô mai"],
+        "name_keywords": ["sữa", "trà sữa", "kem cheese"],
+        "exclude_keywords": ["sữa đậu"],
+    },
+    {
+        "name": "Phô mai",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["phô mai", "kem cheese"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Bơ (sữa)",
+        "aliases": ["Bơ"],
+        "children": [],
+        "name_keywords": ["bơ sữa"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Gluten",
+        "aliases": ["Bột mì"],
+        "children": [],
+        "name_keywords": [],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Trứng",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["trứng"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Đậu phộng",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["đậu phộng", "lạc"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Đậu nành",
+        "aliases": [],
+        "children": [],
+        "name_keywords": ["đậu nành", "đậu phụ", "đậu hũ", "tàu hũ", "tahu"],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Vừng",
+        "aliases": ["Mè (vừng)"],
+        "children": [],
+        "name_keywords": [],
+        "exclude_keywords": [],
+    },
+    {
+        "name": "Mì chính",
+        "aliases": ["Bột ngọt (mì chính)"],
+        "children": [],
+        "name_keywords": [],
+        "exclude_keywords": [],
+    },
+    {"name": "Các loại hạt", "aliases": [], "children": [], "name_keywords": [], "exclude_keywords": []},
+    {"name": "Thịt bò", "aliases": [], "children": [], "name_keywords": [], "exclude_keywords": []},
+    {"name": "Nấm", "aliases": [], "children": [], "name_keywords": [], "exclude_keywords": []},
+    {"name": "Trái cây", "aliases": [], "children": [], "name_keywords": [], "exclude_keywords": []},
+    {"name": "Đường mía", "aliases": [], "children": [], "name_keywords": [], "exclude_keywords": []},
+]
+
+_SOUP_KW = ["phở", "bún", "miến", "mì nước", "mì vằn thắn", "canh", "súp", "cháo", "hủ tiếu", "lẩu"]
+_WARM_KW = [*_SOUP_KW, "nóng", "hấp", "nướng", "rim", "kho", "hầm", "sốt", "chảo"]
+_COOL_SWEET_KW = ["chè", "trà", "cà phê", "sinh tố", "nước ép", "sữa chua", "kem", "đá", "mát"]
+
+DEFAULT_TAG_KEYWORD_RULES: Dict[str, List[str]] = {
+    "nước": list(_SOUP_KW),
+    "nóng": list(_WARM_KW),
+    "ấm bụng": list(_WARM_KW),
+    "ấm": list(_WARM_KW),
+    "thanh đạm": ["hấp", "luộc", "cuốn", "canh", "chay", "thanh mát", "tươi", "salad", "nộm", "gỏi", "bún"],
+    "no lâu": ["cơm", "xôi", "bánh mì", "phở", "bún", "mì", "suất"],
+    "lạnh": list(_COOL_SWEET_KW),
+    "giải nhiệt": list(_COOL_SWEET_KW),
+    "ngọt": list(_COOL_SWEET_KW),
+    "ăn vặt": ["ăn vặt", "bánh tráng", "nem", "ốc", "há cảo", "xíu mại", "ram", "khoai", "chéo"],
+    "đậm đà": ["kho", "rim", "nướng", "lẩu", "bò", "sốt", "mắm", "bún bò", "cơm tấm"],
+    "chua cay": ["chua cay", "thái", "tom yum", "lẩu thái", "bún thái", "kim chi", "me", "sấu"],
+    "cuốn": ["cuốn", "gỏi", "nem lụi", "bánh tráng", "phở cuốn", "bò bía"],
+    "lai rai": ["ốc", "lẩu", "nướng", "chân gà", "nem", "ngao", "sò", "bia", "nhậu"],
+    "cay": ["cay", "sa tế", "ớt", "thái", "kim chi", "tứ xuyên", "mì cay"],
 }
 
 DISCLAIMER_TEXT = (

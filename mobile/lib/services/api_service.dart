@@ -14,6 +14,8 @@ class ApiService {
   static DateTime? _categoriesCacheTime;
   static List<String>? _cachedAllergens;
   static DateTime? _allergensCacheTime;
+  static List<String>? _cachedDishTags;
+  static DateTime? _dishTagsCacheTime;
   static const Duration _masterCacheTtl = Duration(minutes: 5);
 
   ApiService({http.Client? client}) : _client = client ?? http.Client();
@@ -680,26 +682,16 @@ class ApiService {
       return _cachedAllergens!;
     }
 
-    try {
-      final res = await _requestWithFallback((base) {
-        final uri = Uri.parse('$base/allergens');
-        return _client.get(uri).timeout(const Duration(seconds: 5));
-      });
-      if (res.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
-        final result = data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
-        _cachedAllergens = result;
-        _allergensCacheTime = DateTime.now();
-        return result;
-      }
-    } catch (_) {
+    for (final path in const [
+      '/allergens?canonical_only=true',
+      '/ingredients/allergens?canonical_only=true',
+    ]) {
       try {
-        final res2 = await _requestWithFallback((base) {
-          final uri = Uri.parse('$base/ingredients/allergens');
-          return _client.get(uri).timeout(const Duration(seconds: 5));
+        final res = await _requestWithFallback((base) {
+          return _client.get(Uri.parse('$base$path')).timeout(const Duration(seconds: 5));
         });
-        if (res2.statusCode == 200) {
-          final List<dynamic> data = jsonDecode(utf8.decode(res2.bodyBytes));
+        if (res.statusCode == 200) {
+          final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
           final result = data.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
           _cachedAllergens = result;
           _allergensCacheTime = DateTime.now();
@@ -708,6 +700,46 @@ class ApiService {
       } catch (_) {}
     }
     return _cachedAllergens ?? [];
+  }
+
+  // --- DISH TAGS (ĐỘNG TỪ ADMIN) ---
+  Future<List<String>> getDishTags({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _cachedDishTags != null &&
+        _dishTagsCacheTime != null &&
+        DateTime.now().difference(_dishTagsCacheTime!) < _masterCacheTtl) {
+      return _cachedDishTags!;
+    }
+
+    try {
+      final res = await _requestWithFallback((base) {
+        final uri = Uri.parse('$base/dishes/tags');
+        return _client.get(uri).timeout(const Duration(seconds: 5));
+      });
+      if (res.statusCode == 200) {
+        final Map<String, dynamic> data =
+            jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final rawList = <dynamic>[
+          ...(data['context_tags'] as List? ?? const []),
+          ...(data['dietary_tags'] as List? ?? const []),
+          ...(data['custom_tags'] as List? ?? const []),
+        ];
+        final seen = <String>{};
+        final result = <String>[];
+        for (final item in rawList) {
+          final clean = item.toString().trim();
+          if (clean.isEmpty) continue;
+          final cf = clean.toLowerCase();
+          if (seen.add(cf)) {
+            result.add(clean);
+          }
+        }
+        _cachedDishTags = result;
+        _dishTagsCacheTime = DateTime.now();
+        return result;
+      }
+    } catch (_) {}
+    return _cachedDishTags ?? [];
   }
 
   // --- NOTIFICATIONS ---

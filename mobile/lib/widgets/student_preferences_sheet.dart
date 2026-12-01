@@ -107,13 +107,57 @@ class StudentPreferencesSheet extends StatefulWidget {
 class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
   double? _maxBudget = 50000;
   double _searchRadiusKm = 2.0;
+  List<String> _availableTags = List.from(StudentPreferencesSheet.availableTags);
   final Set<String> _selectedTags = {'#cơm_bình_dân', '#bún_phở'};
   bool _saving = false;
+  bool _promptingDiscard = false;
+  late String _initialSnapshot;
+
+  String _currentSnapshot() {
+    final tags = _selectedTags.toList()..sort();
+    return '${_maxBudget?.toStringAsFixed(0) ?? ''}|${_searchRadiusKm.toStringAsFixed(1)}|$tags';
+  }
+
+  bool get _isDirty => _currentSnapshot() != _initialSnapshot;
+
+  Future<void> _attemptClose() async {
+    if (_saving || _promptingDiscard) return;
+    if (!_isDirty) {
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    _promptingDiscard = true;
+    final discard = await confirmDiscardChanges(context, dirty: true);
+    _promptingDiscard = false;
+    if (discard && mounted) Navigator.pop(context);
+  }
 
   @override
   void initState() {
     super.initState();
+    _initialSnapshot = _currentSnapshot();
     _loadPreferences();
+    _loadDynamicTags();
+  }
+
+  Future<void> _loadDynamicTags() async {
+    try {
+      final tags = await widget.api.getDishTags();
+      if (mounted && tags.isNotEmpty) {
+        setState(() {
+          final seen = <String>{};
+          final merged = <String>[];
+          for (final item in [...tags, ..._selectedTags]) {
+            final clean = item.trim();
+            if (clean.isEmpty) continue;
+            if (seen.add(clean.toLowerCase())) {
+              merged.add(clean);
+            }
+          }
+          _availableTags = merged;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadPreferences() async {
@@ -139,6 +183,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               }
             }
           }
+          _initialSnapshot = _currentSnapshot();
         });
       }
     } catch (_) {}
@@ -213,7 +258,12 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
   Widget build(BuildContext context) {
     final isVi = AppLanguage.instance.isVietnamese;
 
-    return SafeArea(
+    return PopScope(
+      canPop: !_saving && !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _attemptClose();
+      },
+      child: SafeArea(
       child: EditorialSheetEntrance(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
@@ -281,7 +331,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _saving ? null : _attemptClose,
                   icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                 ),
               ],
@@ -391,7 +441,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: StudentPreferencesSheet.availableTags.map((tag) {
+              children: _availableTags.map((tag) {
                 final isSelected = _selectedTags.contains(tag);
                 return AnimatedChipScale(
                   selected: isSelected,
@@ -466,6 +516,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
           ],
         ),
       ),
+    ),
     ),
     );
   }

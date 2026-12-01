@@ -3,16 +3,21 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, status, File
 from sqlalchemy.orm import Session
 
 from server.app.db.session import get_db
-from server.app.models.restaurant import Restaurant
 from server.app.schemas.admin import (
     SystemStatsResponse,
     AdminUserItem,
     RestaurantStatusUpdate,
     UserStatusUpdate,
     AdminActionResponse,
+    AdminTagItem,
+    AdminTagCreate,
+    AdminTagUpdate,
+    AdminTagActionResponse,
 )
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
+from server.app.schemas.algorithm_config import AlgorithmConfigPayload, AlgorithmConfigResponse
 from server.app.services.admin_service import AdminService
+from server.app.services.algorithm_config_service import AlgorithmConfigService
 from server.app.services.restaurant_service import RestaurantService
 from server.app.services.image_upload_service import ImageUploadService
 
@@ -320,4 +325,89 @@ async def upload_image_as_admin(
     file: UploadFile = File(..., description="Tập tin ảnh cần tải lên từ thiết bị"),
 ) -> dict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
+
+
+@router.get(
+    "/algorithm-config",
+    response_model=AlgorithmConfigResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Lấy cấu hình trọng số, ngân sách và điểm thưởng của thuật toán CARS",
+)
+def get_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
+    return AlgorithmConfigService.get_active_config(db)
+
+
+@router.put(
+    "/algorithm-config",
+    response_model=AlgorithmConfigResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Cập nhật cấu hình trọng số và ngưỡng chấm điểm CARS",
+)
+def update_algorithm_config(
+    payload: AlgorithmConfigPayload,
+    db: Session = Depends(get_db),
+) -> AlgorithmConfigResponse:
+    return AlgorithmConfigService.update_config(db, payload)
+
+
+@router.post(
+    "/algorithm-config/reset",
+    response_model=AlgorithmConfigResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Khôi phục cấu hình thuật toán CARS về giá trị mặc định",
+)
+def reset_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
+    return AlgorithmConfigService.reset_config(db)
+
+
+@router.get(
+    "/tags",
+    response_model=List[AdminTagItem],
+    status_code=status.HTTP_200_OK,
+    summary="Liệt kê toàn bộ Tag động kèm số món, số luật CARS và từ khóa nhận diện",
+)
+def list_admin_tags(db: Session = Depends(get_db)) -> List[AdminTagItem]:
+    return [AdminTagItem(**item) for item in AdminService.list_tags(db)]
+
+
+@router.post(
+    "/tags",
+    response_model=AdminTagItem,
+    status_code=status.HTTP_201_CREATED,
+    summary="Thêm Tag mới và từ khóa nhận diện món",
+)
+def create_admin_tag(
+    payload: AdminTagCreate,
+    db: Session = Depends(get_db),
+) -> AdminTagItem:
+    return AdminTagItem(**AdminService.create_tag(db, payload.name, payload.keywords))
+
+
+@router.put(
+    "/tags",
+    response_model=AdminTagActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Đổi tên, gộp Tag và cập nhật từ khóa đồng loạt trên món ăn & luật CARS",
+)
+def update_admin_tag(
+    payload: AdminTagUpdate,
+    db: Session = Depends(get_db),
+) -> AdminTagActionResponse:
+    res = AdminService.update_tag(db, payload.old_name, payload.new_name, payload.keywords)
+    return AdminTagActionResponse(**res)
+
+
+@router.delete(
+    "/tags",
+    response_model=AdminTagActionResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Xoá hẳn một Tag khỏi món ăn, luật CARS và cấu hình",
+)
+def delete_admin_tag(
+    name: str = Query(..., min_length=1, description="Tên tag cần xoá"),
+    db: Session = Depends(get_db),
+) -> AdminTagActionResponse:
+    res = AdminService.delete_tag(db, name)
+    return AdminTagActionResponse(**res)
+
 

@@ -67,40 +67,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const api = {
   // --- AUTH ---
 
-  registerUser: async (data: {
-    email: string;
-    password: string;
-    full_name?: string;
-  }) => {
-    const res = await request<any>("/auth/user/register", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-
-    const sid = res.session_id || res.access_token || "";
-
-    return {
-      role: res.role || "user",
-      ...(res.data || {}),
-      session_id: sid,
-      access_token: sid,
-    } as RoleLoginResponse;
-  },
-  loginUser: async (data: { email: string; password: string }) => {
-    const res = await request<any>("/auth/user/login", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-
-    const sid = res.session_id || res.access_token || "";
-
-    return {
-      role: res.role || "user",
-      ...(res.data || {}),
-      session_id: sid,
-      access_token: sid,
-    } as RoleLoginResponse;
-  },
   loginAdmin: async (data: { email: string; password: string }) => {
     const res = await request<any>("/auth/admin/login", {
       method: "POST",
@@ -150,11 +116,6 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(data),
     }),
-  toggleRestaurantStatus: (restaurantId: number, isActive: boolean) =>
-    request<Restaurant>(`/admin/restaurants/${restaurantId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ is_active: isActive }),
-    }),
   createRestaurantAsAdmin: (data: Partial<Restaurant>) =>
     request<Restaurant>("/admin/restaurants", {
       method: "POST",
@@ -172,87 +133,6 @@ export const api = {
       `/admin/restaurants?skip=${skip}${qs}&active_only=${activeOnly}`,
     );
   },
-  deleteRestaurantAsAdmin: (restaurantId: number) =>
-    request<{ message: string; restaurant_id: number }>(
-      `/admin/restaurants/${restaurantId}`,
-      {
-        method: "DELETE",
-      },
-    ),
-  // --- RESTAURANTS (PUBLIC) ---
-
-  getRestaurants: (skip = 0, limit?: number) => {
-    const qs = limit ? `&limit=${limit}` : "";
-
-    return request<Restaurant[]>(`/restaurants?skip=${skip}${qs}`);
-  },
-  getRestaurantDetail: (id: number) =>
-    request<Restaurant>(`/restaurants/${id}`),
-  getNearbyRestaurants: (
-    lat: number,
-    lon: number,
-    radiusKm: number,
-    signal?: AbortSignal,
-  ) =>
-    request<Restaurant[]>(
-      `/restaurants/nearby?lat=${lat}&lon=${lon}&radius=${radiusKm}`,
-      {
-        signal,
-      },
-    ),
-  getRestaurantDistance: (id: number, lat: number, lon: number) =>
-    request<{
-      restaurant_id: number;
-      distance_meters: number;
-      distance_km: number;
-    }>(`/restaurants/${id}/distance?lat=${lat}&lon=${lon}`),
-  createRestaurant: (data: {
-    name: string;
-
-    address?: string;
-
-    phone?: string;
-
-    description?: string;
-
-    open_time?: string | null;
-
-    close_time?: string | null;
-
-    latitude: number;
-
-    longitude: number;
-  }) =>
-    request<Restaurant>("/restaurants", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  updateRestaurant: (
-    restaurantId: number,
-    data: {
-      name?: string;
-
-      address?: string;
-
-      phone?: string;
-
-      description?: string;
-
-      open_time?: string | null;
-
-      close_time?: string | null;
-
-      latitude?: number;
-
-      longitude?: number;
-
-      is_active?: boolean;
-    },
-  ) =>
-    request<Restaurant>(`/restaurants/${restaurantId}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
   deleteRestaurant: (restaurantId: number) =>
     request<void>(`/restaurants/${restaurantId}`, {
       method: "DELETE",
@@ -274,11 +154,6 @@ export const api = {
       importance: p.importance,
     })) as GeocodePlace[];
   },
-  reverseMap: async (lat: number, lon: number) => {
-    return request<{ address: string; latitude: number; longitude: number }>(
-      `/map/reverse?lat=${lat}&lon=${lon}`,
-    );
-  },
   // --- CATEGORIES ---
 
   getAllCategories: (isActiveOnly = false) =>
@@ -299,22 +174,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  createCategory: (
-    restaurantId: number,
-    data: {
-      name: string;
-      description?: string;
-      display_order?: number;
-      is_active?: boolean;
-    },
-  ) =>
-    request<import("../types").Category>(
-      `/restaurants/${restaurantId}/categories`,
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      },
-    ),
   updateCategory: (
     categoryId: number,
     data: {
@@ -420,41 +279,10 @@ export const api = {
   },
   // --- FAVOURITES ---
 
-  addFavouriteDish: (userId: number, dishId: number) =>
-    request<import("../types").FavouriteDish>(
-      `/users/${userId}/favourites/${dishId}`,
-      {
-        method: "POST",
-      },
-    ),
-  removeFavouriteDish: (userId: number, dishId: number) =>
-    request<{ message: string }>(`/users/${userId}/favourites/${dishId}`, {
-      method: "DELETE",
-    }),
   getUserFavourites: (userId: number) =>
     request<import("../types").FavouriteDish[]>(`/users/${userId}/favourites`),
-  // --- USER OPINIONS (CATEGORY PREFERENCES & SCORES) ---
-
-  getUserOptions: (userId: number, hide?: boolean) => {
-    const qs = hide !== undefined ? `?hide=${hide}` : "";
-
-    return request<import("../types").Opinion[]>(
-      `/users/${userId}/opinions${qs}`,
-    );
-  },
-  setUserCategoryOption: (userId: number, categoryId: number, hide: boolean) =>
-    request<import("../types").Opinion>(`/users/${userId}/opinions`, {
-      method: "POST",
-      body: JSON.stringify({ category_id: categoryId, hide }),
-    }),
-  deleteUserCategoryOption: (userId: number, optionId: number) =>
-    request<void>(`/users/${userId}/opinions/${optionId}`, {
-      method: "DELETE",
-    }),
   // --- WEATHER & WEATHER-CATEGORY RULES ---
 
-  getAllWeathers: (activeOnly: boolean = false) =>
-    request<import("../types").Weather[]>(`/weather?active_only=${activeOnly}`),
   getWeatherLabels: () =>
     request<import("../types").WeatherLabelSummary[]>("/weather/labels"),
   linkLabelCategory: (label: number, categoryId: number) =>
@@ -484,11 +312,6 @@ export const api = {
     if (params?.offset !== undefined) query.append("offset", String(params.offset));
     return request<import("../types").WeatherPagedResponse>(`/weather/paged?${query.toString()}`);
   },
-  createWeather: (data: Partial<import("../types").Weather>) =>
-    request<import("../types").Weather>("/weather", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
   updateWeather: (
     weatherId: number,
     data: Partial<import("../types").Weather>,
@@ -523,6 +346,30 @@ export const api = {
     }),
   getMealTypes: (activeOnly: boolean = true) =>
     request<Array<{ id: number; code: string; name: string }>>(`/meal-types?active_only=${activeOnly}`),
+
+  // --- ALGORITHM CONFIG (CARS WEIGHTS & THRESHOLDS) ---
+  getAlgorithmConfig: () =>
+    request<import("../types").AlgorithmConfig>("/admin/algorithm-config"),
+  updateAlgorithmConfig: (
+    data: Omit<
+      import("../types").AlgorithmConfig,
+      "config_key" | "updated_at" | "allergen_rules" | "tag_keyword_rules"
+    > &
+      Partial<
+        Pick<
+          import("../types").AlgorithmConfig,
+          "allergen_rules" | "tag_keyword_rules"
+        >
+      >,
+  ) =>
+    request<import("../types").AlgorithmConfig>("/admin/algorithm-config", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  resetAlgorithmConfig: () =>
+    request<import("../types").AlgorithmConfig>("/admin/algorithm-config/reset", {
+      method: "POST",
+    }),
   // --- INGREDIENTS ---
   getIngredients: (params?: {
     skip?: number;
@@ -548,6 +395,7 @@ export const api = {
   },
   getIngredientDetail: (id: number) =>
     request<import("../types").IngredientDetail>(`/ingredients/${id}`),
+  getAllergenOptions: () => request<string[]>("/ingredients/allergens"),
   createIngredient: (data: {
     name: string;
     description?: string;
@@ -658,20 +506,6 @@ export const api = {
       method: "DELETE",
     });
   },
-  submitRestaurantReport: (
-    restaurantId: number,
-    data: { report_type?: string; note?: string; device_id?: string },
-  ) =>
-    request<{
-      success: boolean;
-      message: string;
-      restaurant_id: number;
-      pending_reports_count: number;
-      is_highlighted: boolean;
-    }>(`/restaurants/${restaurantId}/reports`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
 
   // --- NOTIFICATIONS (GLOBAL) ---
   getNotifications: (isActiveOnly: boolean = false, skip: number = 0, limit: number = 100) =>
@@ -695,4 +529,22 @@ export const api = {
     request<{ message: string; id: number }>(`/notifications/${notificationId}`, {
       method: "DELETE",
     }),
+
+  // --- ADMIN TAGS (ĐỘNG) ---
+  getAdminTags: () => request<import("../types").AdminTagItem[]>("/admin/tags"),
+  createAdminTag: (data: { name: string; keywords: string[] }) =>
+    request<import("../types").AdminTagItem>("/admin/tags", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateAdminTag: (data: { old_name: string; new_name: string; keywords: string[] }) =>
+    request<import("../types").AdminTagActionResponse>("/admin/tags", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deleteAdminTag: (name: string) =>
+    request<import("../types").AdminTagActionResponse>(
+      `/admin/tags?name=${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    ),
 };

@@ -372,8 +372,11 @@ def test_pick_diverse_curated_edge_pools_s1_s2():
 def test_expand_allergies_milk_alias_nfd_idempotency_and_errors_s1_s2_s6_s7():
     """Kiểm tra expand_allergies đồng bộ nhãn UI 'Sữa bò'/'Bột mì', NFC/NFD, idempotency và bắt lỗi kiểu (S1/S2/S6/S7)."""
     import unicodedata
-    from server.app.services.recommendation_constants import NAME_ALLERGEN_REGEX
-    from server.app.services.recommendation_service import expand_allergies
+    from server.app.services.recommendation_constants import DEFAULT_ALLERGEN_RULES
+    from server.app.services.recommendation_service import (
+        _compile_allergen_name_matchers,
+        expand_allergies,
+    )
 
     # Happy path: chọn "Sữa bò" trên OnboardingSurveyDialog bung đầy đủ nhóm Sữa và không bị liệt vào unverified
     expanded, unverified = expand_allergies(["Sữa bò"])
@@ -399,13 +402,17 @@ def test_expand_allergies_milk_alias_nfd_idempotency_and_errors_s1_s2_s6_s7():
     exp_twice, _ = expand_allergies(exp_dup)
     assert exp_twice == exp_dup
 
-    # S6: Chỉ chọn nhãn con "Phô mai" chỉ kéo nhãn cha "Sữa" (Pha 2), và regex "Sữa" chặn Trà sữa/kem cheese nhưng KHÔNG chặn nhầm sữa đậu nành
-    milk_regex = re.compile(NAME_ALLERGEN_REGEX["Sữa"], re.IGNORECASE)
-    assert milk_regex.search("Trà sữa trân châu hoàng gia đậm vị")
-    assert milk_regex.search("Trà ô long sen vàng kem cheese béo ngậy")
-    assert milk_regex.search("Sữa tươi trân châu đường đen")
-    assert not milk_regex.search("Sữa đậu nành nguyên chất")
-    assert not milk_regex.search("Há cảo tôm tươi hấp xửng tre")
+    # S6: Chỉ chọn nhãn con "Phô mai" chỉ kéo nhãn cha "Sữa" (Pha 2), và rule "Sữa" chặn Trà sữa/kem cheese nhưng KHÔNG chặn nhầm sữa đậu nành
+    milk_matchers = _compile_allergen_name_matchers(expanded, DEFAULT_ALLERGEN_RULES)
+    _matches_milk = lambda name: any(
+        pos_re.search(exc_re.sub(" ", name) if exc_re else name)
+        for pos_re, exc_re in milk_matchers
+    )
+    assert _matches_milk("Trà sữa trân châu hoàng gia đậm vị")
+    assert _matches_milk("Trà ô long sen vàng kem cheese béo ngậy")
+    assert _matches_milk("Sữa tươi trân châu đường đen")
+    assert not _matches_milk("Sữa đậu nành nguyên chất")
+    assert not _matches_milk("Há cảo tôm tươi hấp xửng tre")
 
     # Nhãn lạ chưa kiểm định vẫn được bóc riêng vào unverified
     exp_unknown, unv_unknown = expand_allergies(["Kiwi rừng"])

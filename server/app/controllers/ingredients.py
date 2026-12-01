@@ -96,9 +96,10 @@ def create_ingredient(
     summary="Lấy danh sách các dị ứng thực phẩm có trong hệ thống",
 )
 def get_allergen_options(
+    canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
     db: Session = Depends(get_db),
 ):
-    return IngredientService.get_allergen_options(db=db)
+    return IngredientService.get_allergen_options(db=db, canonical_only=canonical_only)
 
 
 # [POSTMAN GUIDE]
