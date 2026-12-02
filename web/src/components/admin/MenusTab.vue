@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import type { Restaurant, Category, Dish, MealType, Ingredient, IngredientGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
-import { normalizeText } from '../../utils/text';
+import { normalizeText, splitCommaList } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
@@ -23,27 +23,20 @@ import {
   UtensilsCrossed,
 } from 'lucide-vue-next';
 
-const props = withDefaults(
-  defineProps<{
-    restaurants: Restaurant[];
-    selectedRestaurantId: number | null;
-    categories: Category[];
-    masterCategories: Category[];
-    dishes: Dish[];
-    loading: boolean;
-    error?: string | null;
-  }>(),
-  {
-    error: null,
-  }
-);
+const props = defineProps<{
+  restaurants: Restaurant[];
+  selectedRestaurantId: number | null;
+  categories: Category[];
+  masterCategories: Category[];
+  dishes: Dish[];
+  loading: boolean;
+}>();
 
 const emit = defineEmits<{
   (e: 'selectRestaurant', restaurantId: number): void;
   (e: 'dishCreated', dish: Dish): void;
   (e: 'dishUpdated', dish: Dish): void;
   (e: 'dishDeleted', dishId: number): void;
-  (e: 'retry'): void;
 }>();
 
 const { showToast } = useToast();
@@ -179,6 +172,23 @@ const filteredDishes = computed(() => {
   });
 });
 
+const MEAL_TYPE_OPTIONS: { value: MealType; label: string }[] = [
+  { value: 'all_day', label: 'Cả ngày' },
+  { value: 'breakfast', label: 'Bữa sáng' },
+  { value: 'lunch', label: 'Bữa trưa' },
+  { value: 'dinner', label: 'Bữa tối' },
+  { value: 'snack', label: 'Ăn vặt' },
+];
+
+function toggleMealTypeSelection(list: MealType[], value: MealType): MealType[] {
+  if (value === 'all_day') return ['all_day'];
+  const withoutAllDay = list.filter((m) => m !== 'all_day');
+  const next = withoutAllDay.includes(value)
+    ? withoutAllDay.filter((m) => m !== value)
+    : [...withoutAllDay, value];
+  return next.length > 0 ? next : ['all_day'];
+}
+
 function getMealTypeLabel(code?: string | null): string {
   if (!code) return 'Cả ngày';
   const c = code.toLowerCase();
@@ -187,6 +197,11 @@ function getMealTypeLabel(code?: string | null): string {
   if (c.includes('din') || c.includes('tối')) return 'Bữa tối';
   if (c.includes('snack') || c.includes('vặt')) return 'Ăn vặt';
   return 'Cả ngày';
+}
+
+function getMealTypesSummary(d: Dish): string {
+  const list = d.meal_types && d.meal_types.length > 0 ? d.meal_types : [d.meal_type || 'all_day'];
+  return list.map((m) => getMealTypeLabel(m)).join(', ');
 }
 
 function getSpicyLabel(level?: number | null): string {
@@ -204,7 +219,7 @@ const newDishName = ref('');
 const newDishPrice = ref(35000);
 const newDishDesc = ref('');
 const newDishCategoryId = ref<number | null>(null);
-const newDishMealType = ref<MealType>('all_day');
+const newDishMealTypes = ref<MealType[]>(['all_day']);
 const newDishIngredients = ref('');
 const newDishTags = ref('');
 const newDishCalories = ref<number | null>(null);
@@ -226,7 +241,7 @@ function currentCreateDishState(): string {
     newDishPrice.value,
     newDishDesc.value,
     newDishCategoryId.value,
-    newDishMealType.value,
+    newDishMealTypes.value,
     newDishIngredients.value,
     newDishTags.value,
     newDishCalories.value,
@@ -255,7 +270,7 @@ function openCreateDish() {
       : availableCategories.value.length > 0
       ? availableCategories.value[0].id
       : null;
-  newDishMealType.value = 'all_day';
+  newDishMealTypes.value = ['all_day'];
   newDishIngredients.value = '';
   newDishTags.value = '';
   newDishCalories.value = null;
@@ -288,15 +303,8 @@ async function handleCreateDishSubmit() {
       return;
     }
 
-    const ingList = newDishIngredients.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    const tagsList = newDishTags.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+    const ingList = splitCommaList(newDishIngredients.value);
+    const tagsList = splitCommaList(newDishTags.value);
 
     const calNum = newDishCalories.value != null && String(newDishCalories.value).trim() !== ''
       ? Number(newDishCalories.value)
@@ -313,7 +321,7 @@ async function handleCreateDishSubmit() {
       price: priceNum,
       description: newDishDesc.value.trim() || undefined,
       category_id: newDishCategoryId.value ? Number(newDishCategoryId.value) : undefined,
-      meal_types: [newDishMealType.value],
+      meal_types: [...newDishMealTypes.value],
       ingredients: ingList,
       tags: tagsList,
       calories,
@@ -343,7 +351,7 @@ const editDishName = ref('');
 const editDishPrice = ref(0);
 const editDishDesc = ref('');
 const editDishCategoryId = ref<number | null>(null);
-const editDishMealType = ref<MealType>('all_day');
+const editDishMealTypes = ref<MealType[]>(['all_day']);
 const editDishIngredients = ref('');
 const editDishTags = ref('');
 const editDishCalories = ref<number | null>(null);
@@ -361,7 +369,7 @@ function currentEditDishState(): string {
     editDishPrice.value,
     editDishDesc.value,
     editDishCategoryId.value,
-    editDishMealType.value,
+    editDishMealTypes.value,
     editDishIngredients.value,
     editDishTags.value,
     editDishCalories.value,
@@ -382,7 +390,10 @@ function openEditDish(d: Dish) {
   editDishPrice.value = d.price;
   editDishDesc.value = d.description || '';
   editDishCategoryId.value = d.category_id != null ? Number(d.category_id) : null;
-  editDishMealType.value = (d.meal_types?.[0] as MealType) || d.meal_type || 'all_day';
+  editDishMealTypes.value =
+    d.meal_types && d.meal_types.length > 0
+      ? [...(d.meal_types as MealType[])]
+      : [((d.meal_type || 'all_day') as MealType)];
   editDishIngredients.value = (d.ingredients || []).join(', ');
   editDishTags.value = (d.tags || []).join(', ');
   editDishCalories.value = d.calories ?? null;
@@ -410,15 +421,8 @@ async function handleEditDishSubmit() {
 
   editDishSaving.value = true;
   try {
-    const ingList = editDishIngredients.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    const tagsList = editDishTags.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+    const ingList = splitCommaList(editDishIngredients.value);
+    const tagsList = splitCommaList(editDishTags.value);
 
     const calNum = editDishCalories.value != null && String(editDishCalories.value).trim() !== ''
       ? Number(editDishCalories.value)
@@ -435,7 +439,7 @@ async function handleEditDishSubmit() {
       price: priceNum,
       description: editDishDesc.value.trim() || undefined,
       category_id: editDishCategoryId.value ? Number(editDishCategoryId.value) : undefined,
-      meal_types: [editDishMealType.value],
+      meal_types: [...editDishMealTypes.value],
       ingredients: ingList,
       tags: tagsList,
       calories,
@@ -621,16 +625,8 @@ async function handleDeleteDishSubmit() {
             </label>
           </div>
 
-          <!-- Error State -->
-          <div v-if="error" class="error-detail-state">
-            <p>{{ error }}</p>
-            <button type="button" class="btn btn-secondary btn-sm" @click="emit('retry')">
-              <RefreshCw class="btn-icon" /> Thử lại
-            </button>
-          </div>
-
           <!-- Loading Skeleton -->
-          <div v-else-if="loading" class="dishes-skeleton-grid">
+          <div v-if="loading" class="dishes-skeleton-grid">
             <div v-for="i in 6" :key="i" class="skeleton-dish-card">
               <div class="skeleton-img"></div>
               <div class="skeleton-body">
@@ -705,7 +701,7 @@ async function handleDeleteDishSubmit() {
                 <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay -->
                 <div class="dish-chips-row">
                   <Chip>
-                    {{ getMealTypeLabel(d.meal_types?.[0] || d.meal_type) }}
+                    {{ getMealTypesSummary(d) }}
                   </Chip>
                   <Chip v-if="d.calories">
                     {{ d.calories }} kcal
@@ -799,13 +795,18 @@ async function handleDeleteDishSubmit() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Bữa ăn phục vụ</label>
-            <select v-model="newDishMealType" class="form-input">
-              <option value="all_day">Cả ngày</option>
-              <option value="breakfast">Bữa sáng</option>
-              <option value="lunch">Bữa trưa</option>
-              <option value="dinner">Bữa tối</option>
-              <option value="snack">Ăn vặt</option>
-            </select>
+            <div class="meal-pill-group">
+              <button
+                v-for="opt in MEAL_TYPE_OPTIONS"
+                :key="opt.value"
+                type="button"
+                class="meal-pill"
+                :class="{ active: newDishMealTypes.includes(opt.value) }"
+                @click="newDishMealTypes = toggleMealTypeSelection(newDishMealTypes, opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Lượng Calo (kcal)</label>
@@ -960,13 +961,18 @@ async function handleDeleteDishSubmit() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Bữa ăn phục vụ</label>
-            <select v-model="editDishMealType" class="form-input">
-              <option value="all_day">Cả ngày</option>
-              <option value="breakfast">Bữa sáng</option>
-              <option value="lunch">Bữa trưa</option>
-              <option value="dinner">Bữa tối</option>
-              <option value="snack">Ăn vặt</option>
-            </select>
+            <div class="meal-pill-group">
+              <button
+                v-for="opt in MEAL_TYPE_OPTIONS"
+                :key="opt.value"
+                type="button"
+                class="meal-pill"
+                :class="{ active: editDishMealTypes.includes(opt.value) }"
+                @click="editDishMealTypes = toggleMealTypeSelection(editDishMealTypes, opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Lượng Calo (kcal)</label>
@@ -1655,5 +1661,33 @@ async function handleDeleteDishSubmit() {
   font-size: 11px;
   font-weight: 600;
   color: #f59e0b;
+}
+
+.meal-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meal-pill {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.meal-pill:hover {
+  border-color: #94a3b8;
+}
+
+.meal-pill.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
 }
 </style>

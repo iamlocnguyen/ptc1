@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import type { AdminUser, AllergenRule, UserProfile, Category, FavouriteDish } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
-import { normalizeText } from '../../utils/text';
+import { normalizeText, formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -27,17 +27,14 @@ const props = withDefaults(
     users: AdminUser[];
     categories?: Category[];
     loading: boolean;
-    error?: string | null;
   }>(),
   {
     categories: () => [],
-    error: null,
   }
 );
 
 const emit = defineEmits<{
   (e: 'refresh'): void;
-  (e: 'retry'): void;
 }>();
 
 const { showToast } = useToast();
@@ -55,24 +52,6 @@ function getSafeAvatarUrl(raw?: string | null): string | null {
     return trimmed;
   } catch {
     return null;
-  }
-}
-
-// Format local date: dd/MM/yyyy HH:mm (day first, time after, local browser time, never UTC)
-function formatLocalDateTime(dateStr?: string | null): string {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const day = pad(d.getDate());
-    const month = pad(d.getMonth() + 1);
-    const year = d.getFullYear();
-    const hours = pad(d.getHours());
-    const minutes = pad(d.getMinutes());
-    return `${day}/${month}/${year} ${hours}:${minutes}`;
-  } catch {
-    return dateStr;
   }
 }
 
@@ -690,16 +669,18 @@ function toggleAllergy(key: string) {
 async function saveUserChanges() {
   if (!selectedUser.value) return;
 
+  const hasValue = (val: unknown) => val != null && String(val).trim() !== '';
+
   // Validation: numbers cannot be negative or NaN
-  if (editHeightCm.value != null && (isNaN(Number(editHeightCm.value)) || Number(editHeightCm.value) < 0)) {
+  if (hasValue(editHeightCm.value) && (isNaN(Number(editHeightCm.value)) || Number(editHeightCm.value) < 0)) {
     showToast('Chiều cao không hợp lệ');
     return;
   }
-  if (editWeightKg.value != null && (isNaN(Number(editWeightKg.value)) || Number(editWeightKg.value) < 0)) {
+  if (hasValue(editWeightKg.value) && (isNaN(Number(editWeightKg.value)) || Number(editWeightKg.value) < 0)) {
     showToast('Cân nặng không hợp lệ');
     return;
   }
-  if (editBirthYear.value != null && (isNaN(Number(editBirthYear.value)) || Number(editBirthYear.value) < 1900)) {
+  if (hasValue(editBirthYear.value) && (isNaN(Number(editBirthYear.value)) || Number(editBirthYear.value) < 1900)) {
     showToast('Năm sinh không hợp lệ');
     return;
   }
@@ -907,15 +888,9 @@ function getInitialLetter(name?: string | null, email?: string): string {
           </option>
         </select>
 
-        <!-- Trạng thái loading / error / list -->
+        <!-- Trạng thái loading / list -->
         <div v-if="loading && users.length === 0" class="master-empty">
           Đang tải danh sách...
-        </div>
-        <div v-else-if="error && users.length === 0" class="master-empty">
-          <p class="text-bad">{{ error }}</p>
-          <button type="button" class="btn btn-secondary btn-sm" @click="emit('retry')">
-            Thử lại
-          </button>
         </div>
         <div v-else class="master-list-scroll">
           <button

@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import type { AdminReviewItem } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -37,14 +38,6 @@ async function loadReviews() {
   } finally {
     loading.value = false;
   }
-}
-
-function formatLocalDateTime(dateStr?: string | null): string {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function confirmDelete(r: AdminReviewItem) {

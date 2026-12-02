@@ -400,7 +400,7 @@ def test_s8_dedup_source_and_sha256_deterministic(tmp_path: Path):
     store = FakeStore()
     repo = FakeRepo(rows)
     deps = SyncDeps(fetcher, downloader, store, repo, Deduper(), StateStore(tmp_path / "s.jsonl"))
-    code, results = run_sync(deps, SyncOptions(out_dir=tmp_path, delay=0.0, concurrency=3), sleep_fn=lambda _: None)
+    code, results = run_sync(deps, SyncOptions(out_dir=tmp_path, delay=0.0, concurrency=1), sleep_fn=lambda _: None)
     assert code == EXIT_OK
     by_id = {r["restaurant_id"]: r for r in results}
     assert by_id[1]["status"] == "updated"

@@ -15,6 +15,7 @@ import {
 import type { RestaurantReportGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import Chip from '../common/Chip.vue';
@@ -207,16 +208,7 @@ function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
   });
 }
 
-function formatDate(isoStr: string) {
-  if (!isoStr) return '';
-  return new Date(isoStr).toLocaleString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
+const formatDate = (isoStr: string) => formatLocalDateTime(isoStr, '');
 
 function formatRelativeTime(isoStr: string) {
   if (!isoStr) return '';

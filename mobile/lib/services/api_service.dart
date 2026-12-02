@@ -530,21 +530,6 @@ class ApiService {
     return [];
   }
 
-  Future<Opinion> setUserOpinion(int userId, int categoryId, bool hide) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/users/$userId/opinions');
-      return _client.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'category_id': categoryId, 'hide': hide}),
-      );
-    });
-    if (res.statusCode == 200 || res.statusCode == 201) {
-      return Opinion.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
-    }
-    _throwError(res);
-  }
-
   Future<Opinion> incrementUserOpinion({
     required int userId,
     required int categoryId,
@@ -572,9 +557,6 @@ class ApiService {
   // Alias tương thích ngược
   Future<List<Opinion>> getUserOptions(int userId, {bool? hide}) =>
       getUserOpinions(userId, hide: hide);
-
-  Future<Opinion> setUserOption(int userId, int categoryId, bool hide) =>
-      setUserOpinion(userId, categoryId, hide);
 
   Never _throwError(http.Response res) {
     String? message;

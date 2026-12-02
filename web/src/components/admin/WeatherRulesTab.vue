@@ -33,25 +33,21 @@ const props = withDefaults(
     selectedWeather: Weather | null;
     weatherCategoryIds: Set<number>;
     loading: boolean;
-    error?: string | null;
   }>(),
   {
     weatherLabels: () => [],
     weatherTotalCount: 0,
-    error: null,
   }
 );
 
 const emit = defineEmits<{
   (e: 'selectWeather', weather: Weather): void;
-  (e: 'weatherCreated', weather: Weather): void;
   (e: 'weatherUpdated', weather: Weather): void;
   (e: 'weatherDeleted', weatherId: number): void;
   (e: 'categoryCreated', category: Category): void;
   (e: 'categoryUpdated', category: Category): void;
   (e: 'categoryDeleted', categoryId: number): void;
   (e: 'refresh'): void;
-  (e: 'retry'): void;
 }>();
 
 const { showToast } = useToast();
@@ -217,7 +213,10 @@ const activeCategoryIdSet = computed<Set<number>>(() => {
   if (viewMode.value === 'labels') {
     return new Set(selectedLabel.value?.recommended_category_ids || []);
   }
-  return props.weatherCategoryIds;
+  const labelInfo = props.selectedWeather
+    ? props.weatherLabels.find((l) => l.label === props.selectedWeather?.label)
+    : undefined;
+  return labelInfo ? new Set(labelInfo.recommended_category_ids || []) : props.weatherCategoryIds;
 });
 
 const activeLinkedCount = computed(() => {
@@ -380,6 +379,10 @@ async function handleEditWeatherSubmit() {
     };
 
     const updated = await api.updateWeather(editingWeather.value.id, payload);
+    const sIdx = serverSamples.value.findIndex((item) => item.id === updated.id);
+    if (sIdx !== -1) {
+      serverSamples.value[sIdx] = { ...serverSamples.value[sIdx], ...updated };
+    }
     emit('weatherUpdated', updated);
     showToast(`Đã cập nhật kiểu thời tiết "${updated.name}"!`);
     showEditWeatherModal.value = false;
@@ -408,6 +411,8 @@ async function handleDeleteWeatherSubmit() {
   const target = deletingWeather.value;
   try {
     await api.deleteWeather(target.id);
+    serverSamples.value = serverSamples.value.filter((item) => item.id !== target.id);
+    serverTotal.value = Math.max(0, serverTotal.value - 1);
     emit('weatherDeleted', target.id);
     showToast(`Đã xóa kiểu thời tiết "${target.name}".`);
     showDeleteWeatherConfirm.value = false;
@@ -719,7 +724,10 @@ async function handleCreateCatSubmit() {
               </div>
             </button>
 
-            <div v-if="filteredLabels.length === 0" class="master-empty">
+            <div v-if="loading && filteredLabels.length === 0" class="master-empty">
+              Đang tải nhãn thời tiết...
+            </div>
+            <div v-else-if="filteredLabels.length === 0" class="master-empty">
               Không tìm thấy nhãn phù hợp
             </div>
           </div>
@@ -860,16 +868,8 @@ async function handleCreateCatSubmit() {
 
       <!-- Cột Phải: Thông tin chi tiết & danh mục liên kết -->
       <div class="card detail-pane">
-        <!-- Error State -->
-        <div v-if="error" class="error-detail-state">
-          <p>{{ error }}</p>
-          <button type="button" class="btn btn-secondary btn-sm" @click="emit('retry')">
-            <RefreshCw class="btn-icon" /> Thử lại
-          </button>
-        </div>
-
         <!-- Chi tiết 15 Nhãn (chế độ cấu hình chính - cho phép bật/tắt nhóm món) -->
-        <div v-else-if="viewMode === 'labels' && selectedLabel" class="detail-container">
+        <div v-if="viewMode === 'labels' && selectedLabel" class="detail-container">
           <div class="pad detail-header">
             <div class="header-top-row">
               <div class="detail-titles">
@@ -1081,14 +1081,14 @@ async function handleCreateCatSubmit() {
             </h4>
             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
               <Chip
-                v-for="cat in globalCategories.filter((c) => weatherCategoryIds.has(c.id))"
+                v-for="cat in globalCategories.filter((c) => activeCategoryIdSet.has(c.id))"
                 :key="cat.id"
                 variant="ok"
               >
                 {{ cat.name }}
               </Chip>
               <span
-                v-if="globalCategories.filter((c) => weatherCategoryIds.has(c.id)).length === 0"
+                v-if="globalCategories.filter((c) => activeCategoryIdSet.has(c.id)).length === 0"
                 style="color: var(--text-muted, #64748b); font-size: 13px;"
               >
                 Chưa có nhóm món gợi ý.

@@ -262,16 +262,6 @@ export interface AdminTagActionResponse {
   tag?: AdminTagItem | null;
 }
 
-export interface Opinion {
-  id: number;
-  user_id: number;
-  category_id: number;
-  hide: boolean;
-  score: number;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface SystemStats {
   total_restaurants: number;
   active_restaurants: number;

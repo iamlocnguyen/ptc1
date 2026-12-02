@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import type { Category, ContextRule } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { splitCommaList } from '../../utils/text';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import DataTable from '../common/DataTable.vue';
@@ -197,21 +198,26 @@ async function handleSave() {
     showToast('Vui lòng nhập mã luật và tên luật');
     return;
   }
-  if (formMinTemp.value > formMaxTemp.value) {
+  const minTempRaw = String(formMinTemp.value ?? '').trim();
+  const maxTempRaw = String(formMaxTemp.value ?? '').trim();
+  const minTemp = Number(minTempRaw);
+  const maxTemp = Number(maxTempRaw);
+  if (!minTempRaw || !maxTempRaw || isNaN(minTemp) || isNaN(maxTemp)) {
+    showToast('Vui lòng nhập đầy đủ nhiệt độ tối thiểu và tối đa hợp lệ');
+    return;
+  }
+  if (minTemp > maxTemp) {
     showToast('Nhiệt độ tối thiểu phải nhỏ hơn hoặc bằng tối đa');
     return;
   }
-  const tags = formTags.value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const tags = splitCommaList(formTags.value);
 
   const payload = {
     rule_code: formCode.value.trim(),
     rule_name: formName.value.trim(),
     weather_condition: formCondition.value.trim(),
-    min_temp: Number(formMinTemp.value),
-    max_temp: Number(formMaxTemp.value),
+    min_temp: minTemp,
+    max_temp: maxTemp,
     meal_type_id: formMealTypeId.value,
     suggested_tags: tags,
     suggested_categories: formSelectedCategories.value.length > 0 ? formSelectedCategories.value.join(', ') : null,

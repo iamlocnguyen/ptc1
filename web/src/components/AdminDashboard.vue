@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { ref, onMounted, watch, nextTick } from 'vue';
 import type {
   RoleLoginResponse,
   Weather,
@@ -166,17 +166,6 @@ const menuCategories = ref<Category[]>([]);
 const masterCategories = ref<Category[]>([]);
 const menuDishes = ref<Dish[]>([]);
 
-const availableDishCategories = computed(() => {
-  const map = new Map<number, Category>();
-  for (const c of masterCategories.value) {
-    map.set(c.id, c);
-  }
-  for (const c of menuCategories.value) {
-    map.set(c.id, c);
-  }
-  return Array.from(map.values()).sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name));
-});
-
 async function loadMasterCategories() {
   try {
     masterCategories.value = await api.getAllCategories(false);
@@ -185,12 +174,6 @@ async function loadMasterCategories() {
   }
 }
 const menuLoading = ref(false);
-
-// Create Dish Modal State
-
-// Edit Dish Modal State
-
-// Create Category Modal State
 
 // Weather Rules State
 const weathers = ref<Weather[]>([]);
@@ -237,24 +220,11 @@ const users = ref<AdminUser[]>([]);
 const accountsLoading = ref(false);
 
 
-// Notification Alert
-const errorMsg = ref<string | null>(null);
-
 function showError(msg: string) {
-  errorMsg.value = msg;
-  setTimeout(() => {
-    if (errorMsg.value === msg) errorMsg.value = null;
-  }, 5000);
+  showToast(msg, 4000);
 }
 
 // --- API ACTIONS ---
-
-function handleWeatherCreated(w: Weather) {
-  weathers.value.push(w);
-  selectedWeather.value = w;
-  weatherCategoryIds.value = new Set();
-  loadStats();
-}
 
 function handleWeatherUpdated(w: Weather) {
   const idx = weathers.value.findIndex(item => item.id === w.id);
@@ -383,6 +353,11 @@ async function loadAccounts() {
   }
 }
 
+function handleUsersRefresh() {
+  loadAccounts();
+  loadStats();
+}
+
 
 
 onMounted(() => {
@@ -420,7 +395,6 @@ onMounted(() => {
         :stats="stats"
         :behavior-stats="behaviorStats"
         :restaurants="restaurants"
-        :categories="availableDishCategories"
         :users="users"
         :report-count="reportCount"
         :flagged-report-count="flaggedReportCount"
@@ -459,7 +433,6 @@ onMounted(() => {
         @dish-created="handleDishCreated"
         @dish-updated="handleDishUpdated"
         @dish-deleted="handleDishDeleted"
-        @retry="loadMenuData"
       />
 
       <!-- ============================================== -->
@@ -486,8 +459,7 @@ onMounted(() => {
         :users="users"
         :categories="masterCategories"
         :loading="accountsLoading"
-        @refresh="loadAccounts"
-        @retry="loadAccounts"
+        @refresh="handleUsersRefresh"
       />
 
       <!-- ============================================== -->
@@ -503,14 +475,12 @@ onMounted(() => {
         :weather-category-ids="weatherCategoryIds"
         :loading="weatherRulesLoading"
         @select-weather="selectWeather"
-        @weather-created="handleWeatherCreated"
         @weather-updated="handleWeatherUpdated"
         @weather-deleted="handleWeatherDeleted"
         @category-created="handleGlobalCategoryCreated"
         @category-updated="handleCategoryUpdated"
         @category-deleted="handleCategoryDeleted"
         @refresh="loadWeatherRulesData"
-        @retry="loadWeatherRulesData"
       />
 
       <!-- ============================================== -->

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BRAND_NAME } from '../../constants/app';
+import { formatLocalDateTime } from '../../utils/text';
 import { computed, ref } from 'vue';
 import {
   Chart as ChartJS,
@@ -11,7 +12,7 @@ import {
   Legend,
 } from 'chart.js';
 import { Bar, Doughnut } from 'vue-chartjs';
-import type { SystemStats, BehaviorStatistics, Restaurant, Category, AdminUser } from '../../types';
+import type { SystemStats, BehaviorStatistics, Restaurant, AdminUser } from '../../types';
 import PageHeader from '../common/PageHeader.vue';
 import StatCard from '../common/StatCard.vue';
 import StatusPill from '../common/StatusPill.vue';
@@ -24,7 +25,6 @@ const props = withDefaults(
     stats: SystemStats | null;
     behaviorStats?: BehaviorStatistics | null;
     restaurants: Restaurant[];
-    categories: Category[];
     users?: AdminUser[];
     reportCount?: number;
     flaggedReportCount?: number;
@@ -127,22 +127,8 @@ const doughnutChartOptions = {
   },
 };
 
-function formatCreatedAt(dateStr?: string | null): string {
-  if (!dateStr) return 'Mới thêm gần đây';
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  } catch {
-    return dateStr;
-  }
-}
+const formatCreatedAt = (dateStr?: string | null) =>
+  formatLocalDateTime(dateStr, 'Mới thêm gần đây');
 </script>
 
 <template>

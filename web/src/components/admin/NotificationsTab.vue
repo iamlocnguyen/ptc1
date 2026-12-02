@@ -4,6 +4,7 @@ import { Bell, Plus, Pencil, Trash2, RefreshCw } from 'lucide-vue-next';
 import { api } from '../../services/api';
 import type { NotificationItem } from '../../types';
 import { useToast } from '../../composables/useToast';
+import { formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -139,13 +140,7 @@ async function confirmDelete() {
   }
 }
 
-function formatDate(iso: string) {
-  try {
-    return new Date(iso).toLocaleString('vi-VN');
-  } catch {
-    return iso;
-  }
-}
+const formatDate = (iso: string) => formatLocalDateTime(iso);
 
 onMounted(loadNotifications);
 </script>
@@ -176,53 +171,55 @@ onMounted(loadNotifications);
         <Bell :size="36" class="empty-icon" />
         <p>Chưa có thông báo nào trong hệ thống.</p>
       </div>
-      <table v-else class="notif-table">
-        <thead>
-          <tr>
-            <th style="width: 28%">Tiêu đề</th>
-            <th>Nội dung</th>
-            <th style="width: 140px">Trạng thái</th>
-            <th style="width: 165px">Ngày tạo</th>
-            <th style="width: 110px; text-align: right">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in notifications" :key="item.id">
-            <td class="font-semibold">{{ item.title }}</td>
-            <td class="msg-cell">{{ item.message }}</td>
-            <td>
-              <div style="display: inline-flex; align-items: center; gap: 8px;">
-                <SwitchToggle
-                  :model-value="item.is_active"
-                  @update:model-value="(val: boolean) => handleToggleActive(item, val)"
-                />
-                <span style="font-size: 12px; font-weight: 500;" :style="{ color: item.is_active ? 'var(--ok)' : 'var(--mut)' }">
-                  {{ item.is_active ? 'Đang hiện' : 'Đang ẩn' }}
-                </span>
-              </div>
-            </td>
-            <td class="text-muted">{{ formatDate(item.created_at) }}</td>
-            <td class="actions-cell">
-              <button
-                type="button"
-                class="icon-btn"
-                title="Chỉnh sửa"
-                @click="openEditModal(item)"
-              >
-                <Pencil :size="15" />
-              </button>
-              <button
-                type="button"
-                class="icon-btn danger"
-                title="Xóa"
-                @click="deletingItem = item"
-              >
-                <Trash2 :size="15" />
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table class="notif-table">
+          <thead>
+            <tr>
+              <th style="width: 24%">Tiêu đề</th>
+              <th>Nội dung</th>
+              <th style="width: 140px">Trạng thái</th>
+              <th style="width: 155px">Ngày tạo</th>
+              <th style="width: 100px; text-align: right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in notifications" :key="item.id">
+              <td class="font-semibold">{{ item.title }}</td>
+              <td class="msg-cell">{{ item.message }}</td>
+              <td>
+                <div style="display: inline-flex; align-items: center; gap: 8px;">
+                  <SwitchToggle
+                    :model-value="item.is_active"
+                    @update:model-value="(val: boolean) => handleToggleActive(item, val)"
+                  />
+                  <span style="font-size: 12px; font-weight: 500;" :style="{ color: item.is_active ? 'var(--ok)' : 'var(--mut)' }">
+                    {{ item.is_active ? 'Đang hiện' : 'Đang ẩn' }}
+                  </span>
+                </div>
+              </td>
+              <td class="text-muted">{{ formatDate(item.created_at) }}</td>
+              <td class="actions-cell">
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title="Chỉnh sửa"
+                  @click="openEditModal(item)"
+                >
+                  <Pencil :size="15" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  title="Xóa"
+                  @click="deletingItem = item"
+                >
+                  <Trash2 :size="15" />
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <BaseModal
@@ -280,7 +277,8 @@ onMounted(loadNotifications);
 <style scoped>
 .notif-tab { display: flex; flex-direction: column; gap: 16px; }
 .table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; }
-.notif-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table-scroll { width: 100%; overflow-x: auto; }
+.notif-table { width: 100%; table-layout: fixed; min-width: 720px; border-collapse: collapse; font-size: 13.5px; }
 .notif-table th { text-align: left; padding: 12px 14px; background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 1px solid #e2e8f0; }
 .notif-table td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: top; color: #0f172a; }
 .font-semibold { font-weight: 700; }

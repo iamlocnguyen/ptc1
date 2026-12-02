@@ -17,13 +17,6 @@ import {
 } from 'lucide-vue-next';
 import ToastNotification from './ToastNotification.vue';
 
-export interface NavItem {
-  key: string;
-  label: string;
-  icon: any;
-  count?: number | string;
-}
-
 withDefaults(
   defineProps<{
     currentTab: string;
@@ -57,9 +50,6 @@ const emit = defineEmits<{
 }>();
 
 function onTabClick(tab: string) {
-  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  document.documentElement.scrollTop = 0;
-  document.body.scrollTop = 0;
   emit('update:currentTab', tab);
 }
 </script>

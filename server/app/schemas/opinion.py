@@ -11,10 +11,6 @@ class OpinionCreate(OpinionBase):
     hide: bool = Field(True, description="Trạng thái ẩn (true: ẩn, false: hiển thị)")
 
 
-class OpinionUpdate(BaseModel):
-    hide: bool = Field(..., description="Cập nhật trạng thái ẩn (true/false)")
-
-
 class OpinionIncrementRequest(BaseModel):
     category_id: int = Field(..., gt=0, description="ID danh mục cần cộng điểm")
     delta: int = Field(default=1, ge=1, le=10, description="Số điểm cộng thêm mỗi lần (mặc định 1)")

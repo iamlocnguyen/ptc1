@@ -150,14 +150,14 @@ void main() {
       expect(maskPolygon.holePointsList!.first.length, MapScreen.haNoiBoundaryPolygon.length);
       expect(maskPolygon.color, const Color(0x99F1F5F9));
 
-      // Kiểm tra có PolylineLayer ranh giới màu Teal #0F766E
+      // Kiểm tra có PolylineLayer ranh giới màu Editorial #111816
       final polylineLayerFinder = find.byType(PolylineLayer);
       expect(polylineLayerFinder, findsOneWidget);
 
       final polylineLayer = tester.widget<PolylineLayer>(polylineLayerFinder);
       expect(polylineLayer.polylines.isNotEmpty, isTrue);
       final boundaryPolyline = polylineLayer.polylines.first;
-      expect(boundaryPolyline.color, const Color(0xFF0F766E));
+      expect(boundaryPolyline.color, const Color(0xFF111816));
       expect(boundaryPolyline.strokeWidth, 2.5);
     });
   });

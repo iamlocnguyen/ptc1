@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
-import { normalizeText } from '../../utils/text';
+import { normalizeText, splitCommaList } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
@@ -23,16 +23,10 @@ import {
   Store,
 } from 'lucide-vue-next';
 
-const props = withDefaults(
-  defineProps<{
-    restaurants: Restaurant[];
-    loading: boolean;
-    error?: string | null;
-  }>(),
-  {
-    error: null,
-  }
-);
+const props = defineProps<{
+  restaurants: Restaurant[];
+  loading: boolean;
+}>();
 
 const emit = defineEmits<{
   (e: 'selectRestaurantMenu', restaurantId: number): void;
@@ -486,6 +480,11 @@ async function handleSubmitForm() {
   try {
     const trimmedImageUrl = formImageUrl.value.trim();
     const effectiveImageUrl = trimmedImageUrl.startsWith('blob:') ? '' : trimmedImageUrl;
+    const parseOptionalNum = (val: unknown) => {
+      if (val === undefined || val === null || String(val).trim() === '') return undefined;
+      const num = Number(val);
+      return isNaN(num) ? undefined : num;
+    };
     const basePayload = {
       name: formName.value.trim(),
       address: formAddress.value.trim(),
@@ -496,20 +495,9 @@ async function handleSubmitForm() {
       latitude: latNum,
       longitude: lonNum,
       is_sponsor: formIsSponsor.value,
-      rating:
-        formRating.value !== undefined && formRating.value !== null && !isNaN(Number(formRating.value))
-          ? Number(formRating.value)
-          : undefined,
-      admin_rating:
-        formAdminRating.value !== undefined &&
-        formAdminRating.value !== null &&
-        !isNaN(Number(formAdminRating.value))
-          ? Number(formAdminRating.value)
-          : undefined,
-      service_licenses: formLicenses.value
-        .split(',')
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0),
+      rating: parseOptionalNum(formRating.value),
+      admin_rating: parseOptionalNum(formAdminRating.value),
+      service_licenses: splitCommaList(formLicenses.value),
     };
 
     if (mode.value === 'create') {
