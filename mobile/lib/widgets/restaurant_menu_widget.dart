@@ -176,7 +176,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
   Future<void> _toggleFavourite(Dish dish) async {
     if (widget.currentUser == null) {
       // Auth Gate: Yêu cầu đăng nhập
-      showDialog(
+      showEditorialDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -291,7 +291,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       userId: widget.currentUser?.id,
     );
     final formattedPrice = _formatVnd(dish.price);
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

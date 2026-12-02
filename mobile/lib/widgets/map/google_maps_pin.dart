@@ -83,6 +83,19 @@ class GoogleMapsPinPainter extends CustomPainter {
     final h = size.height;
     final r = w / 2;
 
+    if (isSelected) {
+      final haloFill = Paint()
+        ..color = pinColor.withValues(alpha: 0.18)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(r, r), r * 1.38, haloFill);
+
+      final haloRing = Paint()
+        ..color = pinColor.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4;
+      canvas.drawCircle(Offset(r, r), r * 1.38, haloRing);
+    }
+
     if (hasShadow) {
       // Đổ bóng chạm đất 2 tầng chuẩn Google Maps (không dùng MaskFilter.blur để giữ 60 FPS)
       final outerShadow = Paint()

@@ -1121,10 +1121,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     _buildTopBar(locationLabel),
                     const SizedBox(height: 14),
 
-                    // 2. Thẻ ngữ cảnh thời tiết gọn nhẹ, ít chữ
+                    // 2. Thẻ ngữ cảnh thời tiết gọn nhẹ, ít chữ (trôi parallax theo cuộn)
                     StaggeredFadeSlide(
                       index: 0,
-                      child: _buildWeatherContextBanner(isVi),
+                      child: ScrollParallaxBox(
+                        controller: widget.scrollController,
+                        maxOffset: 14,
+                        parallaxFactor: 0.16,
+                        minScale: 0.98,
+                        child: _buildWeatherContextBanner(isVi),
+                      ),
                     ),
                     const SizedBox(height: 12),
 
@@ -1176,10 +1182,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ] else ...[
                       for (int i = 0; i < curatedList.length; i++) ...[
-                        StaggeredFadeSlide(
-                          index: i + 2,
-                          child: _buildEditorialRestaurantCard(curatedList[i], isVi, index: i),
-                        ),
+                        if (i < 8)
+                          StaggeredFadeSlide(
+                            index: i + 2,
+                            child: _buildEditorialRestaurantCard(curatedList[i], isVi, index: i),
+                          )
+                        else
+                          _buildEditorialRestaurantCard(curatedList[i], isVi, index: i),
                         if (i < curatedList.length - 1) const SizedBox(height: 14),
                       ],
                     ],

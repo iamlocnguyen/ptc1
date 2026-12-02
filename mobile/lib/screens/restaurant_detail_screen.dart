@@ -147,7 +147,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // ============================================================================
   void _toggleSave() async {
     if (widget.currentUser == null) {
-      showDialog(
+      showEditorialDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -974,7 +974,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       api: widget.api,
       userId: widget.currentUser?.id,
     );
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,

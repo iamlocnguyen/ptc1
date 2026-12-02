@@ -14,6 +14,7 @@ import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../widgets/restaurant_menu_widget.dart';
+import '../widgets/app_animations.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
 import '../widgets/map/marker_legend_sheet.dart';
@@ -1242,32 +1243,37 @@ class _MapScreenState extends State<MapScreen> {
   }) {
     return Tooltip(
       message: tooltip,
-      child: Container(
-        key: key,
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: isActive ? const Color(0xFFE8F0FE) : Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isActive ? const Color(0xFF1A73E8) : const Color(0x18000000),
-            width: isActive ? 1.2 : 0.6,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x24000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
+      child: PressableScale(
+        scale: 0.91,
+        child: AnimatedContainer(
+          key: key,
+          duration: context.motion(const Duration(milliseconds: 180)),
+          curve: AppAnimationConfig.entranceCurve,
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: isActive ? const Color(0xFFE8F0FE) : Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isActive ? const Color(0xFF1A73E8) : const Color(0x18000000),
+              width: isActive ? 1.2 : 0.6,
             ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: Center(child: child),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x24000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Center(child: child),
+            ),
           ),
         ),
       ),
@@ -1278,7 +1284,7 @@ class _MapScreenState extends State<MapScreen> {
   // NHÓM 7: HỘP THOẠI & SHEET PHỤ (DIALOGS & MODAL SHEETS)
   // ============================================================================
   void _showMenuBottomSheet(Restaurant r) {
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1346,14 +1352,15 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _showRadiusPicker() {
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
+      builder: (ctx) => EditorialSheetEntrance(
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1467,39 +1474,43 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    StudentPreferencesSheet.saveRadius(_radiusKm).ignore();
-                    final target = _userLocation ?? _defaultLocationNguyenDang;
-                    final zoom = _getZoomForRadius(_radiusKm);
-                    setState(() {
-                      _currentCenter = target;
-                      _pinnedLocation = target;
-                      if (_userLocationName != null && _userLocationName!.isNotEmpty) {
-                        _searchCtrl.text = _userLocationName!;
+              PressableScale(
+                scale: 0.97,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      StudentPreferencesSheet.saveRadius(_radiusKm).ignore();
+                      final target = _userLocation ?? _defaultLocationNguyenDang;
+                      final zoom = _getZoomForRadius(_radiusKm);
+                      setState(() {
+                        _currentCenter = target;
+                        _pinnedLocation = target;
+                        if (_userLocationName != null && _userLocationName!.isNotEmpty) {
+                          _searchCtrl.text = _userLocationName!;
+                        }
+                        _selectedRestaurant = null;
+                      });
+                      _mapController.move(target, zoom);
+                      _loadNearby(target.latitude, target.longitude);
+                      if (_userLocation == null && !_detectingLocation) {
+                        _detectUserLocation(moveToUser: true);
                       }
-                      _selectedRestaurant = null;
-                    });
-                    _mapController.move(target, zoom);
-                    _loadNearby(target.latitude, target.longitude);
-                    if (_userLocation == null && !_detectingLocation) {
-                      _detectUserLocation(moveToUser: true);
-                    }
-                  },
-                  child: Text(tr('btn_apply')),
+                    },
+                    child: Text(tr('btn_apply')),
+                  ),
                 ),
               ),
             ],
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -1854,8 +1865,8 @@ class _MapScreenState extends State<MapScreen> {
                             enableInteractiveSelection: false,
                             onTap: () {
                               Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => SearchScreen(
+                                AppPageRoutes.fadeSlide(
+                                  SearchScreen(
                                     api: widget.api,
                                     currentUser: widget.currentUser,
                                     onRequireLogin: widget.onRequireLogin,
@@ -1915,28 +1926,36 @@ class _MapScreenState extends State<MapScreen> {
                               });
                             },
                           ),
-                        InkWell(
-                          onTap: _showRadiusPicker,
-                          borderRadius: BorderRadius.circular(20),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            child: Icon(Icons.tune, color: Color(0xFF334155), size: 20),
+                        PressableScale(
+                          scale: 0.9,
+                          child: InkWell(
+                            onTap: _showRadiusPicker,
+                            borderRadius: BorderRadius.circular(20),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              child: Icon(Icons.tune, color: Color(0xFF334155), size: 20),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  if (_error != null)
-                    Container(
+                  SmoothExpandCollapse(
+                    expanded: _error != null,
+                    child: Container(
                       margin: const EdgeInsets.only(top: 8),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: Colors.red.shade50,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(trArgs('err_with_detail', {'err': _error!}), style: const TextStyle(color: Colors.red)),
+                      child: Text(
+                        trArgs('err_with_detail', {'err': _error ?? ''}),
+                        style: const TextStyle(color: Colors.red),
+                      ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -2082,7 +2101,12 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                     child: SafeArea(
                       top: false,
-                      child: _buildRestaurantDetailsSheet(scrollController),
+                      child: SmoothContentSwitcher(
+                        child: KeyedSubtree(
+                          key: ValueKey<int>(_selectedRestaurant!.id),
+                          child: _buildRestaurantDetailsSheet(scrollController),
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -2355,8 +2379,8 @@ class _MapScreenState extends State<MapScreen> {
   void _openRestaurantDetail(Restaurant r) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => RestaurantDetailScreen(
+      AppPageRoutes.fadeSlide(
+        RestaurantDetailScreen(
           api: widget.api,
           restaurant: r,
           currentUser: widget.currentUser,

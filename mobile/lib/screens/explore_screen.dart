@@ -201,7 +201,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _openEatWhateverGacha() async {
     HapticFeedback.mediumImpact();
-    await showDialog(
+    await showEditorialDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.55),
@@ -569,7 +569,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
               child: const Center(
-                child: Dice3DArt(size: 28),
+                child: FloatingIdleMotion(
+                  offsetY: 2.5,
+                  minScale: 0.99,
+                  maxScale: 1.05,
+                  child: Dice3DArt(size: 28),
+                ),
               ),
             ),
             const SizedBox(width: 10),

@@ -13,23 +13,19 @@ import 'student_preferences_sheet.dart';
 // NHÓM 1: CUSTOM PAINTERS & BADGES (FOOD BOWL PAINTER)
 // ============================================================================
 class _FoodBowlBadge extends StatelessWidget {
-  const _FoodBowlBadge();
+  final double size;
+  const _FoodBowlBadge({this.size = 46});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 68,
-      height: 68,
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: kSurfaceWhite,
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x10000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: kBorderColor, width: 1),
+        boxShadow: kCardShadow,
       ),
       child: const CustomPaint(
         painter: _FoodBowlPainter(),
@@ -412,14 +408,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   // NHÓM 5: THAO TÁC LƯU HỒ SƠ KHẢO SÁT (SURVEY MUTATION)
   // ============================================================================
   Future<void> _handleSave() async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
     });
 
     try {
-      final heightText = _heightCtrl.text.trim();
-      final weightText = _weightCtrl.text.trim();
+      final heightText = _heightCtrl.text.trim().replaceAll(',', '.');
+      final weightText = _weightCtrl.text.trim().replaceAll(',', '.');
       final birthYearText = _birthYearCtrl.text.trim();
 
       String? heightErr;
@@ -516,6 +513,106 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   // ============================================================================
   // NHÓM 6: WIDGETS THÀNH PHẦN CON (STEP TABS, PILLS & BUDGET CARDS)
   // ============================================================================
+  Widget _buildSectionCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kSurfaceWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kBorderColor),
+        boxShadow: kCardShadow,
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildLiveBmiPreviewCard() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_heightCtrl, _weightCtrl]),
+      builder: (context, _) {
+        final h = double.tryParse(_heightCtrl.text.trim().replaceAll(',', '.'));
+        final w = double.tryParse(_weightCtrl.text.trim().replaceAll(',', '.'));
+        final isValid = h != null && w != null && h >= 50 && h <= 260 && w >= 10 && w <= 300;
+
+        if (!isValid) {
+          return Container(
+            key: const ValueKey('onboarding_bmi_preview'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: kSurfaceMuted,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: kBorderColor),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.monitor_weight_outlined, size: 16, color: kTextMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('bmi_preview_empty'),
+                    style: GoogleFonts.nunito(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: kTextMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final heightM = h / 100.0;
+        final bmi = w / (heightM * heightM);
+        final String statusLabel;
+        final Color statusColor;
+        if (bmi < 18.5) {
+          statusLabel = tr('bmi_skinny');
+          statusColor = kAmberGold;
+        } else if (bmi < 23.0) {
+          statusLabel = tr('bmi_normal_status');
+          statusColor = kBmiNormal;
+        } else if (bmi < 25.0) {
+          statusLabel = tr('bmi_overweight');
+          statusColor = kAmberGold;
+        } else {
+          statusLabel = tr('bmi_obese');
+          statusColor = kBadgeRed;
+        }
+
+        return Container(
+          key: const ValueKey('onboarding_bmi_preview'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: kSurfaceMuted,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: kBorderStrong),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'BMI ${bmi.toStringAsFixed(1)} · $statusLabel',
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildStepTab({
     required int index,
     required String label,
@@ -530,17 +627,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           _tabController.animateTo(index);
           setState(() {});
         },
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-          decoration: BoxDecoration(
-            color: isActive ? kPrimarySoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isActive ? kPrimary : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -552,57 +641,56 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   child: Text(testLabel),
                 ),
               ),
-              // Vòng tròn số thứ tự / dấu tích hoàn thành
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: (!isActive && isFilled)
-                      ? kPrimary
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: isActive
-                        ? kPrimary
-                        : (isFilled ? kPrimary : kBorderStrong),
-                    width: 1.5,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: (isActive || isFilled) ? kPrimary : kSurfaceMuted,
+                      border: Border.all(
+                        color: (isActive || isFilled) ? kPrimary : kBorderStrong,
+                      ),
+                    ),
+                    child: Center(
+                      child: (!isActive && isFilled)
+                          ? const Icon(Icons.check, size: 12, color: kBtnPrimaryFg)
+                          : Text(
+                              '${index + 1}',
+                              style: GoogleFonts.nunito(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: (isActive || isFilled) ? kBtnPrimaryFg : kTextMuted,
+                              ),
+                            ),
+                    ),
                   ),
-                ),
-                child: Center(
-                  child: (!isActive && isFilled)
-                      ? const Icon(Icons.check, size: 15, color: kBtnPrimaryFg)
-                      : Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: isActive ? kPrimary : kTextMuted,
-                          ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                          color: isActive ? kTextDark : kTextMuted,
                         ),
-                ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: isActive
-                      ? kPrimary
-                      : (isFilled ? kTextDark : kTextSecondary),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                isActive
-                    ? tr('step_selecting')
-                    : (isFilled ? tr('step_filled') : tr('step_empty')),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                  color: isActive
-                      ? kPrimary
-                      : (isFilled ? const Color(0xFF8A6420) : kTextMuted),
+              const SizedBox(height: 8),
+              AnimatedContainer(
+                duration: AppAnimationConfig.scaled(context, const Duration(milliseconds: 200)),
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: isActive ? kPrimary : kBorderColor,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ],
@@ -614,41 +702,48 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   Widget _buildGoalPill(String title, String val) {
     final selected = _targetGoal == val;
-    return InkWell(
-      onTap: () => setState(() => _targetGoal = val),
-      borderRadius: BorderRadius.circular(24),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
-        decoration: BoxDecoration(
-          color: selected ? kPrimary : kSurfaceWhite,
+    return AnimatedChipScale(
+      selected: selected,
+      child: PressableScale(
+        scale: 0.96,
+        child: InkWell(
+          onTap: () => setState(() => _targetGoal = val),
           borderRadius: BorderRadius.circular(24),
-          border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              title,
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? kBtnPrimaryFg : kTextDark,
-              ),
+          child: AnimatedContainer(
+            duration: context.motion(const Duration(milliseconds: 180)),
+            curve: AppAnimationConfig.entranceCurve,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
+            decoration: BoxDecoration(
+              color: selected ? kPrimary : kSurfaceWhite,
+              borderRadius: BorderRadius.circular(24),
+              border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? kBtnPrimaryFg : kTextDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   String? get _effectiveBodyStatus {
-    final h = double.tryParse(_heightCtrl.text.trim());
-    final w = double.tryParse(_weightCtrl.text.trim());
+    final h = double.tryParse(_heightCtrl.text.trim().replaceAll(',', '.'));
+    final w = double.tryParse(_weightCtrl.text.trim().replaceAll(',', '.'));
     if (h != null && w != null && h > 50) {
       final heightM = h / 100.0;
       final bmi = w / (heightM * heightM);
@@ -662,61 +757,68 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   Widget _buildBodyStatusPill(String title, String val) {
     final selected = _effectiveBodyStatus == val;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _bodyStatus = val;
-          final currentH = double.tryParse(_heightCtrl.text.trim()) ?? 165.0;
-          if (_heightCtrl.text.trim().isEmpty) {
-            _heightCtrl.text = '165';
-          }
-          final hM = currentH / 100.0;
-          double targetWeight;
-          switch (val) {
-            case 'underweight':
-              targetWeight = 17.5 * hM * hM;
-              break;
-            case 'normal':
-              targetWeight = 21.0 * hM * hM;
-              break;
-            case 'overweight':
-              targetWeight = 24.0 * hM * hM;
-              break;
-            case 'obese':
-            default:
-              targetWeight = 26.5 * hM * hM;
-              break;
-          }
-          _weightCtrl.text = targetWeight.toStringAsFixed(1);
-          if (_heightError != null) _heightError = null;
-          if (_weightError != null) _weightError = null;
-        });
-      },
-      borderRadius: BorderRadius.circular(24),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
-        decoration: BoxDecoration(
-          color: selected ? kPrimary : kSurfaceWhite,
+    return AnimatedChipScale(
+      selected: selected,
+      child: PressableScale(
+        scale: 0.96,
+        child: InkWell(
+          onTap: () {
+            setState(() {
+              _bodyStatus = val;
+              final currentH = double.tryParse(_heightCtrl.text.trim()) ?? 165.0;
+              if (_heightCtrl.text.trim().isEmpty) {
+                _heightCtrl.text = '165';
+              }
+              final hM = currentH / 100.0;
+              double targetWeight;
+              switch (val) {
+                case 'underweight':
+                  targetWeight = 17.5 * hM * hM;
+                  break;
+                case 'normal':
+                  targetWeight = 21.0 * hM * hM;
+                  break;
+                case 'overweight':
+                  targetWeight = 24.0 * hM * hM;
+                  break;
+                case 'obese':
+                default:
+                  targetWeight = 26.5 * hM * hM;
+                  break;
+              }
+              _weightCtrl.text = targetWeight.toStringAsFixed(1);
+              if (_heightError != null) _heightError = null;
+              if (_weightError != null) _weightError = null;
+            });
+          },
           borderRadius: BorderRadius.circular(24),
-          border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              title,
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? kBtnPrimaryFg : kTextDark,
-              ),
+          child: AnimatedContainer(
+            duration: context.motion(const Duration(milliseconds: 180)),
+            curve: AppAnimationConfig.entranceCurve,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
+            decoration: BoxDecoration(
+              color: selected ? kPrimary : kSurfaceWhite,
+              borderRadius: BorderRadius.circular(24),
+              border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? kBtnPrimaryFg : kTextDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -725,25 +827,32 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   Widget _buildSpicyPill(String title, String val) {
     final selected = _spicyTolerance == val;
     return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _spicyTolerance = val),
-        borderRadius: BorderRadius.circular(24),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? kPrimary : kSurfaceWhite,
+      child: AnimatedChipScale(
+        selected: selected,
+        child: PressableScale(
+          scale: 0.96,
+          child: InkWell(
+            onTap: () => setState(() => _spicyTolerance = val),
             borderRadius: BorderRadius.circular(24),
-            border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-          ),
-          child: Center(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? kBtnPrimaryFg : kTextDark,
+            child: AnimatedContainer(
+              duration: context.motion(const Duration(milliseconds: 180)),
+              curve: AppAnimationConfig.entranceCurve,
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: selected ? kPrimary : kSurfaceWhite,
+                borderRadius: BorderRadius.circular(24),
+                border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
+              ),
+              child: Center(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? kBtnPrimaryFg : kTextDark,
+                  ),
+                ),
               ),
             ),
           ),
@@ -759,32 +868,37 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   }) {
     final selected = _budgetRange == keyVal;
     return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _budgetRange = keyVal),
-        borderRadius: BorderRadius.circular(16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          decoration: BoxDecoration(
-            color: selected ? kPrimarySoft : kSurfaceWhite,
+      child: AnimatedChipScale(
+        selected: selected,
+        child: PressableScale(
+          scale: 0.96,
+          child: InkWell(
+            onTap: () => setState(() => _budgetRange = keyVal),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? kPrimary : kBorderStrong,
-              width: selected ? 1.5 : 1.2,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.nunito(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? kPrimary : kTextDark,
+            child: AnimatedContainer(
+              duration: context.motion(const Duration(milliseconds: 180)),
+              curve: AppAnimationConfig.entranceCurve,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+              decoration: BoxDecoration(
+                color: selected ? kPrimarySoft : kSurfaceWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected ? kPrimary : kBorderStrong,
+                  width: selected ? 1.5 : 1.2,
                 ),
               ),
-              const SizedBox(height: 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.nunito(
+                      fontSize: 13.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? kPrimary : kTextDark,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
               Text(
                 subtitle,
                 style: GoogleFonts.nunito(
@@ -793,7 +907,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   color: kTextMuted,
                 ),
               ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -821,43 +937,51 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         child: Container(
           width: double.infinity,
           constraints: const BoxConstraints(maxWidth: 480, maxHeight: 720),
-          child: Column(
+          child: LayoutBuilder(
+            builder: (context, boxConstraints) {
+              final compactHeight = boxConstraints.maxHeight < 400;
+              return Column(
             children: [
               // ================================================================
-              // HEADER BANNER (NGÀ ẤM EDITORIAL + BADGE BÁT MÓN ĂN + NÚT ĐÓNG X)
+              // HEADER BANNER (NGÀ ẤM EDITORIAL + BADGE TRÁI + NÚT ĐÓNG X)
               // ================================================================
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+                padding: EdgeInsets.fromLTRB(18, compactHeight ? 8 : 14, 12, compactHeight ? 8 : 14),
                 decoration: const BoxDecoration(
-                  color: kPrimarySoft,
+                  color: kSurfaceWhite,
                   border: Border(bottom: BorderSide(color: kBorderColor, width: 1)),
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    const _FoodBowlBadge(size: 44),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             tr('survey_title').replaceAll('\n', ' '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.nunito(
                               color: kTextDark,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
                               height: 1.25,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 3),
                           Text(
                             tr('survey_subtitle_plain'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.nunito(
-                              color: const Color(0xFF8A6420),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              color: kTextMuted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          // Thẻ phụ ẩn phục vụ test automation tương thích ngược
                           const Opacity(
                             opacity: 0.0,
                             child: SizedBox(
@@ -868,25 +992,14 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        GestureDetector(
-                          onTap: _saving ? null : _attemptClose,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.transparent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.close_rounded, size: 22, color: kTextSecondary),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const _FoodBowlBadge(),
-                      ],
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: const ValueKey('onboarding_close_btn'),
+                      onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.close_rounded, size: 22, color: kTextMuted),
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      padding: EdgeInsets.zero,
+                      tooltip: tr('close'),
                     ),
                   ],
                 ),
@@ -895,27 +1008,28 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               // ================================================================
               // DÒNG HƯỚNG DẪN DƯỚI HEADER
               // ================================================================
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    tr('onboarding_optional_hint'),
-                    style: GoogleFonts.nunito(
-                      color: kTextMuted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.35,
+              if (!compactHeight)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      tr('onboarding_optional_hint'),
+                      style: GoogleFonts.nunito(
+                        color: kTextMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ),
-              ),
 
               // ================================================================
-              // THANH 3 BƯỚC / 3 TAB THEO ĐÚNG THIẾT KẾ MẪU
+              // THANH 3 BƯỚC / 3 TAB EDITORIAL
               // ================================================================
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
                 child: Row(
                   children: [
                     _buildStepTab(
@@ -924,14 +1038,14 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       testLabel: '1. Thể Loại',
                       isFilled: _isTab1Filled,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     _buildStepTab(
                       index: 1,
                       label: tr('step_body'),
                       testLabel: '2. Thể Chất',
                       isFilled: _isTab2Filled,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     _buildStepTab(
                       index: 2,
                       label: tr('step_taste'),
@@ -943,27 +1057,36 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               ),
 
               const Divider(height: 1, color: kBorderColor),
+              AnimatedProgressBar(
+                value: (_tabController.index + 1) / 3.0,
+                height: 2.5,
+                backgroundColor: kSurfaceMuted,
+                fillColor: kPrimary,
+                borderRadius: BorderRadius.zero,
+              ),
 
-            if (_error != null)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFECACA)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline_rounded, size: 16, color: Color(0xFFDC2626)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5, fontWeight: FontWeight.w600),
+              SmoothExpandCollapse(
+                expanded: _error != null,
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error ?? '',
+                          style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
@@ -975,439 +1098,494 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 controller: _tabController,
                 children: [
                   // ----------------------------------------------------------
-                  // TAB 1: THỂ LOẠI (HÌNH 2)
+                  // TAB 1: THỂ LOẠI (NHÓM CARD EDITORIAL)
                   // ----------------------------------------------------------
                   ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     children: [
-                      Text(
-                        tr('tab_food_question'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: kTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tr('tab_food_multi_hint'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: kTextMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _selectedCategoryIds.isEmpty ? kSurfaceMuted : kAmberSoftBg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              _selectedCategoryIds.isEmpty
-                                  ? 'Chưa chọn thể loại nào'
-                                  : 'Đã chọn ${_selectedCategoryIds.length} thể loại',
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('tab_food_question'),
                               style: GoogleFonts.nunito(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _selectedCategoryIds.isEmpty
-                                    ? kTextMuted
-                                    : const Color(0xFF8A6420),
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
                               ),
                             ),
-                          ),
-                          const Spacer(),
-                          if (_selectedCategoryIds.isNotEmpty)
-                            TextButton(
-                              onPressed: () => setState(() => _selectedCategoryIds.clear()),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                'Bỏ chọn tất cả',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: kTextSecondary,
-                                ),
+                            const SizedBox(height: 3),
+                            Text(
+                              tr('tab_food_multi_hint'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: kTextMuted,
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      if (_loadingCategories && _categories.isEmpty)
-                        const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 9,
-                          children: _categories.map((cat) {
-                            final selected = _selectedCategoryIds.contains(cat.id);
-                            return InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedCategoryIds.remove(cat.id);
-                                  } else {
-                                    _selectedCategoryIds.add(cat.id);
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(24),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
-                                decoration: BoxDecoration(
-                                  color: selected ? kPrimary : kSurfaceWhite,
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: selected
-                                      ? null
-                                      : Border.all(color: kBorderStrong, width: 1.2),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (selected) ...[
-                                      Container(
-                                        width: 17,
-                                        height: 17,
-                                        decoration: const BoxDecoration(
-                                          color: kBtnPrimaryFg,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(Icons.check, size: 12, color: kPrimary),
-                                      ),
-                                      const SizedBox(width: 6),
-                                    ],
-                                    Text(
-                                      DisplayFormat.categoryLabel(cat.name),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: _selectedCategoryIds.isEmpty ? kSurfaceMuted : kAmberSoftBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      _selectedCategoryIds.isEmpty
+                                          ? 'Chưa chọn thể loại nào'
+                                          : 'Đã chọn ${_selectedCategoryIds.length} thể loại',
                                       style: GoogleFonts.nunito(
-                                        fontSize: 13.5,
-                                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                        color: selected ? kBtnPrimaryFg : kTextDark,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: _selectedCategoryIds.isEmpty
+                                            ? kTextMuted
+                                            : const Color(0xFF8A6420),
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      const SizedBox(height: 24),
-                      Text(
-                        AppLanguage.instance.isVietnamese
-                            ? 'Tag món ăn sinh viên yêu thích'
-                            : 'Favorite Food Tags',
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: kTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AppLanguage.instance.isVietnamese
-                            ? 'Chọn các tag bạn thích để nhận gợi ý quán ăn phù hợp hơn'
-                            : 'Select tags to personalize your food recommendations',
-                        style: GoogleFonts.nunito(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: kTextMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 9,
-                        children: _foodTags.map((tag) {
-                          final selected = _selectedDiets.contains(tag);
-                          return InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (selected) {
-                                  _selectedDiets.remove(tag);
-                                } else {
-                                  _selectedDiets.add(tag);
-                                }
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(20),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
-                              decoration: BoxDecoration(
-                                color: selected ? kPrimary : kSurfaceWhite,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: selected ? kPrimary : kBorderStrong,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (selected) ...[
-                                    const Icon(Icons.check, size: 14, color: kBtnPrimaryFg),
-                                    const SizedBox(width: 4),
-                                  ],
-                                  Text(
-                                    tag,
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 13,
-                                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                      color: selected ? kBtnPrimaryFg : kTextDark,
+                                if (_selectedCategoryIds.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: () => setState(() => _selectedCategoryIds.clear()),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      'Bỏ chọn tất cả',
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: kTextSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            if (_loadingCategories && _categories.isEmpty)
+                              const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                            else
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 9,
+                                children: _categories.map((cat) {
+                                  final selected = _selectedCategoryIds.contains(cat.id);
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        if (selected) {
+                                          _selectedCategoryIds.remove(cat.id);
+                                        } else {
+                                          _selectedCategoryIds.add(cat.id);
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 150),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
+                                      decoration: BoxDecoration(
+                                        color: selected ? kPrimary : kScaffoldBg,
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color: selected ? kPrimary : kBorderStrong,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (selected) ...[
+                                            Container(
+                                              width: 16,
+                                              height: 16,
+                                              decoration: const BoxDecoration(
+                                                color: kBtnPrimaryFg,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(Icons.check, size: 11, color: kPrimary),
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              DisplayFormat.categoryLabel(cat.name),
+                                              style: GoogleFonts.nunito(
+                                                fontSize: 13,
+                                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                                color: selected ? kBtnPrimaryFg : kTextDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppLanguage.instance.isVietnamese
+                                  ? 'Tag món ăn sinh viên yêu thích'
+                                  : 'Favorite Food Tags',
+                              style: GoogleFonts.nunito(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
                               ),
                             ),
-                          );
-                        }).toList(),
+                            const SizedBox(height: 3),
+                            Text(
+                              AppLanguage.instance.isVietnamese
+                                  ? 'Chọn các tag bạn thích để nhận gợi ý quán ăn phù hợp hơn'
+                                  : 'Select tags to personalize your food recommendations',
+                              style: GoogleFonts.nunito(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: kTextMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 9,
+                              children: _foodTags.map((tag) {
+                                final selected = _selectedDiets.contains(tag);
+                                return InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedDiets.remove(tag);
+                                      } else {
+                                        _selectedDiets.add(tag);
+                                      }
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: selected ? kPrimary : kScaffoldBg,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: selected ? kPrimary : kBorderStrong,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (selected) ...[
+                                          const Icon(Icons.check, size: 13, color: kBtnPrimaryFg),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Flexible(
+                                          child: Text(
+                                            tag,
+                                            style: GoogleFonts.nunito(
+                                              fontSize: 12.5,
+                                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                              color: selected ? kBtnPrimaryFg : kTextDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
 
                   // ----------------------------------------------------------
-                  // TAB 2: THỂ CHẤT (HÌNH 1)
+                  // TAB 2: THỂ CHẤT (NHÓM CARD EDITORIAL + PREVIEW BMI)
                   // ----------------------------------------------------------
                   ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     children: [
-                      // Tiêu đề phần 1: Chỉ số cơ thể
-                      Stack(
-                        children: [
-                          const Opacity(
-                            opacity: 0.0,
-                            child: SizedBox(
-                              height: 0,
-                              child: Text('Chỉ số thể chất cơ bản:'),
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                const Opacity(
+                                  opacity: 0.0,
+                                  child: SizedBox(
+                                    height: 0,
+                                    child: Text('Chỉ số thể chất cơ bản:'),
+                                  ),
+                                ),
+                                Text(
+                                  tr('body_metrics_title'),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: kTextDark,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          Text(
-                            tr('body_metrics_title'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF1E293B),
+                            const SizedBox(height: 12),
+
+                            // Hàng 1: Chiều cao & Cân nặng (giữ TextField.at(0) là Chiều cao)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(tr('survey_height_cm'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: kScaffoldBg,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: _heightError != null ? kBadgeRed : kBorderStrong,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: TextField(
+                                          key: const ValueKey('onboarding_height_field'),
+                                          controller: _heightCtrl,
+                                          scrollPadding: const EdgeInsets.only(bottom: 100),
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          decoration: InputDecoration(
+                                            hintText: '168',
+                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            suffixText: 'cm',
+                                            suffixStyle: GoogleFonts.nunito(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            filled: false,
+                                            isDense: true,
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                          ),
+                                          onChanged: (_) {
+                                            if (_heightError != null) setState(() => _heightError = null);
+                                            setState(() {});
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(tr('survey_weight_kg'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: kScaffoldBg,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: _weightError != null ? kBadgeRed : kBorderStrong,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: TextField(
+                                          key: const ValueKey('onboarding_weight_field'),
+                                          controller: _weightCtrl,
+                                          scrollPadding: const EdgeInsets.only(bottom: 100),
+                                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          decoration: InputDecoration(
+                                            hintText: '60',
+                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            suffixText: 'kg',
+                                            suffixStyle: GoogleFonts.nunito(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            filled: false,
+                                            isDense: true,
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                          ),
+                                          onChanged: (_) {
+                                            if (_weightError != null) setState(() => _weightError = null);
+                                            setState(() {});
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 12),
+
+                            // Thẻ xem trước BMI real-time
+                            _buildLiveBmiPreviewCard(),
+                            const SizedBox(height: 12),
+
+                            // Hàng 2: Năm sinh & Giới tính
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(tr('survey_birth_year'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: kScaffoldBg,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: _birthYearError != null ? kBadgeRed : kBorderStrong,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: TextField(
+                                          key: const ValueKey('onboarding_birth_year_field'),
+                                          controller: _birthYearCtrl,
+                                          scrollPadding: const EdgeInsets.only(bottom: 100),
+                                          keyboardType: TextInputType.number,
+                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          decoration: InputDecoration(
+                                            hintText: '2002',
+                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            filled: false,
+                                            isDense: true,
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                          ),
+                                          onChanged: (_) {
+                                            if (_birthYearError != null) setState(() => _birthYearError = null);
+                                            setState(() {});
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(tr('survey_gender_plain'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: kScaffoldBg,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: kBorderStrong, width: 1.2),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: DropdownButtonHideUnderline(
+                                          child: DropdownButton<String>(
+                                            value: _gender ?? 'male',
+                                            isExpanded: true,
+                                            dropdownColor: kSurfaceWhite,
+                                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kTextSecondary),
+                                            style: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark),
+                                            items: [
+                                              DropdownMenuItem(value: 'male', child: Text(tr('gender_male'))),
+                                              DropdownMenuItem(value: 'female', child: Text(tr('gender_female'))),
+                                              DropdownMenuItem(value: 'other', child: Text(tr('gender_other'))),
+                                            ],
+                                            onChanged: (val) => setState(() => _gender = val),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
 
-                      // Hàng 1: Chiều cao & Cân nặng
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('survey_nutrition_goal'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 9,
                               children: [
-                                Text(tr('survey_height_cm'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: _heightError != null ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  child: TextField(
-                                    controller: _heightCtrl,
-                                    keyboardType: TextInputType.number,
-                                    style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                    ),
-                                    onChanged: (_) {
-                                      if (_heightError != null) setState(() => _heightError = null);
-                                      setState(() {});
-                                    },
-                                  ),
-                                ),
+                                _buildGoalPill(tr('goal_maintain'), 'maintain'),
+                                _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
+                                _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
+                                _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 16),
+                            Text(
+                              tr('label_body_status'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 9,
                               children: [
-                                Text(tr('survey_weight_kg'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: _weightError != null ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  child: TextField(
-                                    controller: _weightCtrl,
-                                    keyboardType: TextInputType.number,
-                                    style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                    ),
-                                    onChanged: (_) {
-                                      if (_weightError != null) setState(() => _weightError = null);
-                                      setState(() {});
-                                    },
-                                  ),
-                                ),
+                                _buildBodyStatusPill(tr('bmi_skinny'), 'underweight'),
+                                _buildBodyStatusPill(tr('bmi_normal_status'), 'normal'),
+                                _buildBodyStatusPill(tr('bmi_overweight'), 'overweight'),
+                                _buildBodyStatusPill(tr('bmi_obese'), 'obese'),
                               ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+
                       const SizedBox(height: 14),
-
-                      // Hàng 2: Năm sinh & Giới tính
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(tr('survey_birth_year'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: _birthYearError != null ? const Color(0xFFDC2626) : const Color(0xFFCBD5E1),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  child: TextField(
-                                    controller: _birthYearCtrl,
-                                    keyboardType: TextInputType.number,
-                                    style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(vertical: 12),
-                                    ),
-                                    onChanged: (_) {
-                                      if (_birthYearError != null) setState(() => _birthYearError = null);
-                                      setState(() {});
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(tr('survey_gender_plain'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF475569))),
-                                const SizedBox(height: 6),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: _gender ?? 'male',
-                                      isExpanded: true,
-                                      icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF475569)),
-                                      style: GoogleFonts.nunito(fontSize: 15.5, fontWeight: FontWeight.w800, color: const Color(0xFF1E293B)),
-                                      items: [
-                                        DropdownMenuItem(value: 'male', child: Text(tr('gender_male'))),
-                                        DropdownMenuItem(value: 'female', child: Text(tr('gender_female'))),
-                                        DropdownMenuItem(value: 'other', child: Text(tr('gender_other'))),
-                                      ],
-                                      onChanged: (val) => setState(() => _gender = val),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Tiêu đề phần 2: Mục tiêu dinh dưỡng
-                      Text(
-                        tr('survey_nutrition_goal'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1E293B),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 9,
-                        children: [
-                          _buildGoalPill(tr('goal_maintain'), 'maintain'),
-                          _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
-                          _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
-                          _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
-                        ],
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // Tiêu đề phần: Thể trạng
-                      Text(
-                        tr('label_body_status'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1E293B),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 9,
-                        children: [
-                          _buildBodyStatusPill(tr('bmi_skinny'), 'underweight'),
-                          _buildBodyStatusPill(tr('bmi_normal_status'), 'normal'),
-                          _buildBodyStatusPill(tr('bmi_overweight'), 'overweight'),
-                          _buildBodyStatusPill(tr('bmi_obese'), 'obese'),
-                        ],
-                      ),
-
-                      const SizedBox(height: 18),
                       Text(
                         tr('privacy_note_survey'),
                         style: GoogleFonts.nunito(
                           fontSize: 12,
-                          color: const Color(0xFF94A3B8),
+                          color: kTextMuted,
                           height: 1.35,
                         ),
                       ),
@@ -1415,168 +1593,190 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   ),
 
                   // ----------------------------------------------------------
-                  // TAB 3: KHẨU VỊ (HÌNH 3)
+                  // TAB 3: KHẨU VỊ (NHÓM CARD EDITORIAL)
                   // ----------------------------------------------------------
                   ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     children: [
-                      // 1. Mức độ cay
-                      Stack(
-                        children: [
-                          const Opacity(
-                            opacity: 0.0,
-                            child: SizedBox(height: 0, child: Text('Mức độ ăn cay:')),
-                          ),
-                          Text(
-                            tr('survey_spicy_level'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _buildSpicyPill(tr('spicy.none'), 'none'),
-                          const SizedBox(width: 6),
-                          _buildSpicyPill(tr('spicy.mild'), 'mild'),
-                          const SizedBox(width: 6),
-                          _buildSpicyPill(tr('spicy.medium'), 'medium'),
-                          const SizedBox(width: 6),
-                          _buildSpicyPill(tr('spicy.hot'), 'hot'),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // 2. Dị ứng thực phẩm (nếu có)
-                      Stack(
-                        children: [
-                          const Opacity(
-                            opacity: 0.0,
-                            child: SizedBox(height: 0, child: Text('Dị ứng thực phẩm (nếu có):')),
-                          ),
-                          Text(
-                            tr('allergy_section_title'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF1E293B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      if (_loadingAllergens && _allergyOptions.isEmpty)
-                        const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
-                      else ...[
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 9,
-                          children: _displayedAllergies.map((alg) {
-                            final selected = _selectedAllergies.contains(alg);
-                            return InkWell(
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedAllergies.remove(alg);
-                                  } else {
-                                    _selectedAllergies.add(alg);
-                                  }
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(20),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 150),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7.5),
-                                decoration: BoxDecoration(
-                                  color: selected ? const Color(0xFFB91C1C) : const Color(0xFFFEF2F2),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: selected
-                                      ? null
-                                      : Border.all(color: const Color(0xFFFECACA), width: 1.2),
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                const Opacity(
+                                  opacity: 0.0,
+                                  child: SizedBox(height: 0, child: Text('Mức độ ăn cay:')),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (selected) ...[
-                                      const Icon(Icons.check, size: 14, color: Colors.white),
-                                      const SizedBox(width: 5),
-                                    ],
-                                    Text(
-                                      DisplayFormat.allergyItemLabel(alg),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 13,
-                                        fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-                                        color: selected ? Colors.white : const Color(0xFF991B1B),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        if (_allergyOptions.length > _kDefaultVisibleAllergies) ...[
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () => setState(() => _showAllAllergies = !_showAllAllergies),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                child: Text(
-                                  _showAllAllergies
-                                      ? tr('collapse')
-                                      : trArgs('see_more_allergies', {
-                                          'n': _allergyOptions.length - _displayedAllergies.length,
-                                        }),
+                                Text(
+                                  tr('survey_spicy_level'),
                                   style: GoogleFonts.nunito(
-                                    fontSize: 13,
+                                    fontSize: 15.5,
                                     fontWeight: FontWeight.w800,
-                                    color: const Color(0xFFB91C1C),
+                                    color: kTextDark,
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ],
-                      const SizedBox(height: 20),
-
-                      // 3. Ngân sách mỗi bữa
-                      Text(
-                        tr('survey_budget_per_meal'),
-                        style: GoogleFonts.nunito(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1E293B),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                _buildSpicyPill(tr('spicy.none'), 'none'),
+                                const SizedBox(width: 6),
+                                _buildSpicyPill(tr('spicy.mild'), 'mild'),
+                                const SizedBox(width: 6),
+                                _buildSpicyPill(tr('spicy.medium'), 'medium'),
+                                const SizedBox(width: 6),
+                                _buildSpicyPill(tr('spicy.hot'), 'hot'),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _buildBudgetCard(
-                            keyVal: 'budget',
-                            title: tr('budget_saving_short'),
-                            subtitle: tr('sub_under_40k'),
-                          ),
-                          const SizedBox(width: 8),
-                          _buildBudgetCard(
-                            keyVal: 'moderate',
-                            title: tr('budget_moderate_short'),
-                            subtitle: tr('sub_40k_80k'),
-                          ),
-                          const SizedBox(width: 8),
-                          _buildBudgetCard(
-                            keyVal: 'premium',
-                            title: tr('budget_comfortable_short'),
-                            subtitle: tr('sub_over_80k'),
-                          ),
-                        ],
+                      const SizedBox(height: 12),
+
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                const Opacity(
+                                  opacity: 0.0,
+                                  child: SizedBox(height: 0, child: Text('Dị ứng thực phẩm (nếu có):')),
+                                ),
+                                Text(
+                                  tr('allergy_section_title'),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: kTextDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (_loadingAllergens && _allergyOptions.isEmpty)
+                              const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+                            else ...[
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 9,
+                                children: _displayedAllergies.map((alg) {
+                                  final selected = _selectedAllergies.contains(alg);
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        if (selected) {
+                                          _selectedAllergies.remove(alg);
+                                        } else {
+                                          _selectedAllergies.add(alg);
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 150),
+                                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                      decoration: BoxDecoration(
+                                        color: selected ? kPrimary : kScaffoldBg,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: selected ? kPrimary : kBorderStrong,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (selected) ...[
+                                            const Icon(Icons.check, size: 13, color: kAmberGold),
+                                            const SizedBox(width: 5),
+                                          ],
+                                          Flexible(
+                                            child: Text(
+                                              DisplayFormat.allergyItemLabel(alg),
+                                              style: GoogleFonts.nunito(
+                                                fontSize: 12.5,
+                                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                                color: selected ? kBtnPrimaryFg : kTextDark,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                              if (_allergyOptions.length > _kDefaultVisibleAllergies) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => setState(() => _showAllAllergies = !_showAllAllergies),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                      child: Text(
+                                        _showAllAllergies
+                                            ? tr('collapse')
+                                            : trArgs('see_more_allergies', {
+                                                'n': _allergyOptions.length - _displayedAllergies.length,
+                                              }),
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: kPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      _buildSectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('survey_budget_per_meal'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: kTextDark,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                _buildBudgetCard(
+                                  keyVal: 'budget',
+                                  title: tr('budget_saving_short'),
+                                  subtitle: tr('sub_under_40k'),
+                                ),
+                                const SizedBox(width: 8),
+                                _buildBudgetCard(
+                                  keyVal: 'moderate',
+                                  title: tr('budget_moderate_short'),
+                                  subtitle: tr('sub_40k_80k'),
+                                ),
+                                const SizedBox(width: 8),
+                                _buildBudgetCard(
+                                  keyVal: 'premium',
+                                  title: tr('budget_comfortable_short'),
+                                  subtitle: tr('sub_over_80k'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1585,63 +1785,132 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
             ),
 
             // ================================================================
-            // FOOTER ACTIONS (NÚT "ĐỂ SAU" VÀ NÚT "LƯU & HOÀN TẤT")
+            // FOOTER ACTIONS (LƯU & HOÀN TẤT LUÔN BẤM ĐƯỢC + ĐỂ SAU / TIẾP TỤC)
             // ================================================================
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              padding: EdgeInsets.fromLTRB(16, compactHeight ? 6 : 10, 16, compactHeight ? 6 : 12),
               decoration: const BoxDecoration(
-                color: kScaffoldBg,
-                border: Border(top: BorderSide(color: kBorderColor, width: 1.2)),
+                color: kSurfaceWhite,
+                border: Border(top: BorderSide(color: kBorderColor, width: 1)),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextButton(
-                    onPressed: _saving ? null : _attemptClose,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    ),
-                    child: Text(
-                      tr('maybe_later'),
-                      style: GoogleFonts.nunito(
-                        color: kTextSecondary,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                  PressableScale(
+                    enabled: !_saving,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: compactHeight ? 40 : 44,
+                      child: FilledButton(
+                        key: const ValueKey('onboarding_save_btn'),
+                        onPressed: _saving ? null : _handleSave,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: kPrimary,
+                          foregroundColor: kBtnPrimaryFg,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(color: kBtnPrimaryFg, strokeWidth: 2),
+                              )
+                            : Text(
+                                tr('btn_save_complete'),
+                                style: GoogleFonts.nunito(
+                                  color: kBtnPrimaryFg,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  InkWell(
-                    onTap: _saving ? null : _handleSave,
-                    borderRadius: BorderRadius.circular(28),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
-                      decoration: BoxDecoration(
-                        color: kPrimary,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: kAuthCtaShadow,
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: TextButton(
+                          onPressed: _saving ? null : _attemptClose,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            foregroundColor: kTextSecondary,
+                          ),
+                          child: Text(
+                            tr('maybe_later'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              color: kTextSecondary,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
-                      child: _saving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(color: kBtnPrimaryFg, strokeWidth: 2),
-                            )
-                          : Text(
-                              tr('btn_save_complete'),
-                              style: GoogleFonts.nunito(
-                                color: kBtnPrimaryFg,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 14.5,
+                      const SizedBox(width: 8),
+                      if (_tabController.index < 2)
+                        Flexible(
+                          child: PressableScale(
+                            scale: 0.96,
+                            enabled: !_saving,
+                            child: OutlinedButton.icon(
+                              key: const ValueKey('onboarding_next_step_btn'),
+                              onPressed: _saving
+                                  ? null
+                                  : () {
+                                      _tabController.animateTo(_tabController.index + 1);
+                                      setState(() {});
+                                    },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(44, 36),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                foregroundColor: kPrimary,
+                                side: const BorderSide(color: kBorderStrong),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              iconAlignment: IconAlignment.end,
+                              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                              label: Text(
+                                tr('btn_next_step'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                    ),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: Text(
+                            '3 / 3',
+                            style: GoogleFonts.nunito(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: kTextMuted,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
             ),
           ],
-        ),
-      ),
+        );
+      },
+    ),
+  ),
     ),
     );
   }

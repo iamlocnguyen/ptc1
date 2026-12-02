@@ -184,7 +184,12 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         const SizedBox(height: 10),
                         // MINH HỌA ANIME CHIBI GIRL SALAD
                         const Center(
-                          child: AnimeHealthyGirlArt(size: 140),
+                          child: FloatingIdleMotion(
+                            offsetY: 3.5,
+                            minScale: 0.99,
+                            maxScale: 1.03,
+                            child: AnimeHealthyGirlArt(size: 140),
+                          ),
                         ),
                       ],
                     ),
@@ -238,24 +243,29 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                     runSpacing: 8,
                     children: _goals.map((goalCode) {
                       final isSelected = _selectedGoal == goalCode;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedGoal = goalCode),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
-                              width: 1.2,
+                      return AnimatedChipScale(
+                        selected: isSelected,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _selectedGoal = goalCode),
+                          child: AnimatedContainer(
+                            duration: context.motion(const Duration(milliseconds: 180)),
+                            curve: AppAnimationConfig.entranceCurve,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
+                                width: 1.2,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            DisplayFormat.goalLabel(goalCode),
-                            style: GoogleFonts.nunito(
-                              fontSize: 12.5,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                              color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
+                            child: Text(
+                              DisplayFormat.goalLabel(goalCode),
+                              style: GoogleFonts.nunito(
+                                fontSize: 12.5,
+                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
+                              ),
                             ),
                           ),
                         ),
@@ -473,31 +483,36 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
 
   Widget _buildBudgetChip(String keyVal, String label, String icon) {
     final isSelected = _budget == keyVal;
-    return GestureDetector(
-      onTap: () => setState(() => _budget = keyVal),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
-            width: 1.2,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(icon, style: const TextStyle(fontSize: 14)),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: GoogleFonts.nunito(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
-              ),
+    return AnimatedChipScale(
+      selected: isSelected,
+      child: GestureDetector(
+        onTap: () => setState(() => _budget = keyVal),
+        child: AnimatedContainer(
+          duration: context.motion(const Duration(milliseconds: 180)),
+          curve: AppAnimationConfig.entranceCurve,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
+              width: 1.2,
             ),
-          ],
+          ),
+          child: Column(
+            children: [
+              Text(icon, style: const TextStyle(fontSize: 14)),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: GoogleFonts.nunito(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -554,7 +569,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   void _editNumber(String title, int current, Function(int) onSaved, {int min = 1, int max = 300}) {
     final ctrl = TextEditingController(text: '$current');
     String? errorMsg;
-    showDialog(
+    showEditorialDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(

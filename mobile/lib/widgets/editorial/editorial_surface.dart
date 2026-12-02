@@ -113,29 +113,32 @@ class EditorialSectionHeader extends StatelessWidget {
             ),
             if (actionLabel != null && onActionTap != null) ...[
               const SizedBox(width: 8),
-              InkWell(
-                onTap: onActionTap,
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        actionLabel!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+              PressableScale(
+                scale: 0.95,
+                child: InkWell(
+                  onTap: onActionTap,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          actionLabel!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 17,
                           color: kPrimary,
                         ),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 17,
-                        color: kPrimary,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -177,7 +180,9 @@ class EditorialPillBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: context.motion(const Duration(milliseconds: 200)),
+      curve: AppAnimationConfig.entranceCurve,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: backgroundColor,

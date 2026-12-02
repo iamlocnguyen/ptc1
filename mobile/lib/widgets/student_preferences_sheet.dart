@@ -84,7 +84,7 @@ class StudentPreferencesSheet extends StatefulWidget {
     UserProfile? initialProfile,
     VoidCallback? onSaved,
   }) {
-    return showModalBottomSheet(
+    return showEditorialSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,

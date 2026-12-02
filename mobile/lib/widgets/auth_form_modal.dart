@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -237,25 +238,105 @@ class _AuthFormModalState extends State<AuthFormModal> {
   // NHÓM 4: TIỆN ÍCH TƯƠNG TÁC (FORGOT PASSWORD)
   // ============================================================================
   void _showForgotPassword() {
-    showDialog(
+    const supportEmail = 'hotro@ptc1.vn';
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    showEditorialDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: kBorderColor),
+        ),
         backgroundColor: kSurfaceWhite,
         title: Row(
           children: [
-            const Icon(Icons.lock_reset_rounded, color: kPrimary),
-            const SizedBox(width: 8),
-            Text(tr('forgot_pwd_title'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16, color: kTextDark)),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: kPrimarySoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.lock_reset_rounded, color: kPrimary, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('forgot_pwd_title'),
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16.5,
+                  color: kTextDark,
+                ),
+              ),
+            ),
           ],
         ),
-        content: Text(
-          tr('forgot_pwd_desc'),
-          style: GoogleFonts.nunito(fontSize: 13, height: 1.4, color: kTextSecondary),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tr('forgot_pwd_desc'),
+              style: GoogleFonts.nunito(
+                fontSize: 13.5,
+                height: 1.45,
+                color: kTextSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: kSurfaceMuted,
+                borderRadius: BorderRadius.circular(12),
+                border: const Border.fromBorderSide(BorderSide(color: kBorderColor)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.mail_outline_rounded, size: 18, color: kPrimary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      supportEmail,
+                      style: GoogleFonts.nunito(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: kTextDark,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('forgot_pwd_copy_email_btn'),
+                    icon: const Icon(Icons.copy_rounded, size: 18, color: kPrimary),
+                    tooltip: tr('copy_email'),
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                    padding: EdgeInsets.zero,
+                    onPressed: () async {
+                      await Clipboard.setData(const ClipboardData(text: supportEmail));
+                      if (ctx.mounted) {
+                        messenger?.showSnackBar(
+                          SnackBar(
+                            content: Text(tr('email_copied')),
+                            backgroundColor: kPrimary,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kPrimary, foregroundColor: kBtnPrimaryFg),
+            style: FilledButton.styleFrom(
+              backgroundColor: kPrimary,
+              foregroundColor: kBtnPrimaryFg,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('close')),
           ),
@@ -271,7 +352,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFFF8FAF8),
+        color: kScaffoldBg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -293,7 +374,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                   width: 44,
                   height: 4.5,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
+                    color: kBorderStrong,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -310,7 +391,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       style: GoogleFonts.nunito(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF1E293B),
+                        color: kTextDark,
                       ),
                     ),
                   ),
@@ -320,7 +401,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       width: 44,
                       height: 44,
                       child: IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 24, color: Color(0xFF64748B)),
+                        icon: const Icon(Icons.close_rounded, size: 24, color: kTextMuted),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                         onPressed: () => Navigator.of(context).pop(),
@@ -337,9 +418,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                 height: 44,
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
+                  color: kSurfaceMuted,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: kBorderColor),
                 ),
                 child: Row(
                   children: [
@@ -383,12 +464,16 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 const Icon(Icons.login_rounded, size: 16, color: kAuthCtaTeal),
                                 const SizedBox(width: 6),
                               ],
-                              Text(
-                                tr('tab_btn_login'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: !_isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  tr('tab_btn_login'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: !_isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -436,12 +521,16 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                 const Icon(Icons.person_add_alt_1_rounded, size: 16, color: kAuthCtaTeal),
                                 const SizedBox(width: 6),
                               ],
-                              Text(
-                                tr('tab_btn_register'),
-                                style: GoogleFonts.nunito(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: _isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  tr('tab_btn_register'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: _isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -454,21 +543,24 @@ class _AuthFormModalState extends State<AuthFormModal> {
               ),
 
               // Thông báo lỗi nếu có
-              if (_generalError != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red.shade200),
-                  ),
-                  child: Text(
-                    '⚠️ $_generalError',
-                    style: GoogleFonts.nunito(color: Colors.red.shade800, fontSize: 13, fontWeight: FontWeight.w600),
+              SmoothExpandCollapse(
+                expanded: _generalError != null,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Text(
+                      '⚠️ ${_generalError ?? ''}',
+                      style: GoogleFonts.nunito(color: Colors.red.shade800, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ),
-              ],
+              ),
               const SizedBox(height: 14),
 
               // 5. White Form Card chứa các trường nhập liệu
@@ -477,12 +569,10 @@ class _AuthFormModalState extends State<AuthFormModal> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: kSurfaceWhite,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 10, offset: const Offset(0, 3)),
-                  ],
+                  border: Border.all(color: kBorderColor),
+                  boxShadow: kCardShadow,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,7 +585,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const SizedBox(width: 6),
                           Text(
                             tr('label_fullname'),
-                            style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                            style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                           ),
                         ],
                       ),
@@ -588,30 +678,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
 
                     // D. Trường: Mật khẩu
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.vpn_key_outlined, size: 15, color: kPrimary),
-                            const SizedBox(width: 6),
-                            Text(
-                              tr('label_password'),
-                              style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
-                            ),
-                          ],
+                        const Icon(Icons.vpn_key_outlined, size: 15, color: kPrimary),
+                        const SizedBox(width: 6),
+                        Text(
+                          tr('label_password'),
+                          style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                         ),
-                        if (!_isRegister)
-                          InkWell(
-                            onTap: _showForgotPassword,
-                            child: Text(
-                              tr('forgot_pwd_link'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF0D9488),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -629,7 +702,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         icon: Icon(
                           _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                           size: 19,
-                          color: const Color(0xFF64748B),
+                          color: kTextMuted,
                         ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
@@ -674,7 +747,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             }
                           }
                           return Expanded(
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: context.motion(const Duration(milliseconds: 220)),
+                              curve: AppAnimationConfig.entranceCurve,
                               height: 4,
                               margin: EdgeInsets.only(right: i < 4 ? 4 : 0),
                               decoration: BoxDecoration(
@@ -728,11 +803,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             strengthIcon = Icons.shield_outlined;
                           }
 
-                          return Row(
+                          return Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 4,
+                            runSpacing: 2,
                             children: [
                               Text(tr('pwd_strength_label'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
                               Icon(strengthIcon, size: 12.5, color: strengthColor),
-                              const SizedBox(width: 4),
                               Text(
                                 strengthText,
                                 style: GoogleFonts.nunito(fontSize: 11.5, color: strengthColor, fontWeight: FontWeight.w700),
@@ -792,33 +869,78 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     ],
                     const SizedBox(height: 12),
 
-                    // F. Tùy chọn Ghi nhớ / Điều khoản
+                    // F. Tùy chọn Ghi nhớ & Quên mật khẩu / Điều khoản
                     if (!_isRegister)
-                      InkWell(
-                        onTap: () => setState(() => _rememberLogin = !_rememberLogin),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: _rememberLogin ? const Color(0xFF064E3B) : Colors.white,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(color: _rememberLogin ? const Color(0xFF064E3B) : const Color(0xFFCBD5E1)),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: InkWell(
+                              onTap: () => setState(() => _rememberLogin = !_rememberLogin),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 18,
+                                      height: 18,
+                                      decoration: BoxDecoration(
+                                        color: _rememberLogin ? kPrimary : kSurfaceWhite,
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: _rememberLogin ? kPrimary : kBorderStrong),
+                                      ),
+                                      child: _rememberLogin
+                                          ? const Icon(Icons.check, size: 13, color: kBtnPrimaryFg)
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        tr('remember_login'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: kTextSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              child: _rememberLogin
-                                  ? const Icon(Icons.check, size: 13, color: Colors.white)
-                                  : null,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              tr('remember_login'),
-                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                key: const ValueKey('auth_forgot_password_btn'),
+                                onPressed: _showForgotPassword,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  foregroundColor: kPrimary,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  textStyle: GoogleFonts.nunito(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: kBorderStrong,
+                                  ),
+                                ),
+                                child: Text(
+                                  tr('forgot_pwd_link'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       )
                     else
                       InkWell(
@@ -832,19 +954,19 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               height: 18,
                               margin: const EdgeInsets.only(top: 2),
                               decoration: BoxDecoration(
-                                color: _agreeTerms ? const Color(0xFF064E3B) : Colors.white,
+                                color: _agreeTerms ? kPrimary : kSurfaceWhite,
                                 borderRadius: BorderRadius.circular(5),
-                                border: Border.all(color: _agreeTerms ? const Color(0xFF064E3B) : const Color(0xFFCBD5E1)),
+                                border: Border.all(color: _agreeTerms ? kPrimary : kBorderStrong),
                               ),
                               child: _agreeTerms
-                                  ? const Icon(Icons.check, size: 13, color: Colors.white)
+                                  ? const Icon(Icons.check, size: 13, color: kBtnPrimaryFg)
                                   : null,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 tr('agree_terms_text'),
-                                style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF334155), height: 1.3, fontWeight: FontWeight.w500),
+                                style: GoogleFonts.nunito(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
                               ),
                             ),
                           ],
@@ -878,9 +1000,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
-                                      style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                                    Flexible(
+                                      child: Text(
+                                        _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
                                     const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
@@ -962,18 +1088,18 @@ class _AuthInputFieldState extends State<_AuthInputField> {
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: kSurfaceWhite,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: widget.hasError
-              ? Colors.red
-              : (isFocused ? kPrimary : const Color(0xFFCBD5E1)),
+              ? kBadgeRed
+              : (isFocused ? kPrimary : kBorderStrong),
           width: (widget.hasError || isFocused) ? 1.5 : 1.0,
         ),
       ),
       child: Row(
         children: [
-          Icon(widget.prefixIcon, size: 19, color: const Color(0xFF64748B)),
+          Icon(widget.prefixIcon, size: 19, color: kTextMuted),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
@@ -984,12 +1110,12 @@ class _AuthInputFieldState extends State<_AuthInputField> {
               onChanged: widget.onChanged,
               style: GoogleFonts.nunito(
                 fontSize: 13.5,
-                color: const Color(0xFF1E293B),
+                color: kTextDark,
               ),
               decoration: InputDecoration(
                 hintText: widget.hintText,
                 hintStyle: GoogleFonts.nunito(
-                  color: const Color(0xFF94A3B8),
+                  color: kBtnDisabledFg,
                   fontSize: 13.5,
                 ),
                 isDense: true,

@@ -126,9 +126,11 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
             ),
           ),
           Expanded(
-            child: _loading
-                ? ListView.separated(
-                    padding: const EdgeInsets.all(16),
+            child: SmoothContentSwitcher(
+              child: _loading
+                  ? ListView.separated(
+                      key: const ValueKey<String>('history_loading'),
+                      padding: const EdgeInsets.all(16),
                     itemCount: 4,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, __) => ShimmerLoadingWrapper(
@@ -145,6 +147,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                   )
                 : _error != null
                     ? EditorialSheetEntrance(
+                        key: const ValueKey<String>('history_error'),
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24),
@@ -166,6 +169,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                       )
                     : _items.isEmpty
                         ? EditorialSheetEntrance(
+                            key: const ValueKey<String>('history_empty'),
                             child: Center(
                               child: Text(
                                 isVi
@@ -176,6 +180,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                             ),
                           )
                         : RefreshIndicator(
+                            key: ValueKey<String>('history_list_${_filterAction ?? 'all'}'),
                             onRefresh: _loadHistory,
                             child: ListView.separated(
                               padding: const EdgeInsets.all(16),
@@ -300,6 +305,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                               },
                             ),
                           ),
+            ),
           ),
         ],
       ),

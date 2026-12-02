@@ -314,8 +314,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 3. NỘI DUNG TỪNG TAB (CHUYỂN CẢNH MƯỢT MÀ + GIỚI HẠN STAGGER ≤ 8 ITEM)
-              SmoothContentSwitcher(
+              // 3. NỘI DUNG TỪNG TAB (CHUYỂN CẢNH CÓ HƯỚNG MƯỢT MÀ + GIỚI HẠN STAGGER ≤ 8 ITEM)
+              AnimatedDirectionalSwitcher(
+                index: _selectedTabIndex,
                 child: Column(
                   key: ValueKey('fav_tab_${_selectedTabIndex}_${widget.currentUser != null}'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -754,7 +755,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     final kcalText = DisplayFormat.caloriesDisplay(dish.calories);
     final macro = dish.macroEstimate;
 
-    showModalBottomSheet<void>(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -763,7 +764,8 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
+          child: EditorialSheetEntrance(
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -886,21 +888,24 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          _openRestaurantById(dish.restaurantId);
-                        },
-                        icon: const Icon(Icons.storefront_rounded, size: 18),
-                        label: Text(
-                          isVi ? 'Xem quán bán món này' : 'View restaurant',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: kBtnPrimaryBg,
-                          foregroundColor: kBtnPrimaryFg,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: PressableScale(
+                        scale: 0.96,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _openRestaurantById(dish.restaurantId);
+                          },
+                          icon: const Icon(Icons.storefront_rounded, size: 18),
+                          label: Text(
+                            isVi ? 'Xem quán bán món này' : 'View restaurant',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kBtnPrimaryBg,
+                            foregroundColor: kBtnPrimaryFg,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
                         ),
                       ),
                     ),
@@ -908,6 +913,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

@@ -531,13 +531,24 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
 
-            // BODY: Lịch sử/Trending HOẶC Kết quả tìm kiếm
+            // BODY: Lịch sử/Trending HOẶC Kết quả tìm kiếm (chuyển trạng thái mượt)
             Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: kPrimary))
-                  : hasQuery
-                      ? _buildSearchResults()
-                      : _buildDefaultSuggestions(),
+              child: SmoothContentSwitcher(
+                child: _isLoading
+                    ? const Center(
+                        key: ValueKey<String>('search_loading'),
+                        child: CircularProgressIndicator(color: kPrimary),
+                      )
+                    : hasQuery
+                        ? KeyedSubtree(
+                            key: const ValueKey<String>('search_results'),
+                            child: _buildSearchResults(),
+                          )
+                        : KeyedSubtree(
+                            key: const ValueKey<String>('search_suggestions'),
+                            child: _buildDefaultSuggestions(),
+                          ),
+              ),
             ),
           ],
         ),

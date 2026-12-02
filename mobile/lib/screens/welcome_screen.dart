@@ -107,7 +107,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             color: const Color(0xFFC7ECE6).withAlpha(80),
                           ),
                         ),
-                        const NoodleBowlArt(size: 240),
+                        const FloatingIdleMotion(
+                          offsetY: 5.0,
+                          minScale: 0.99,
+                          maxScale: 1.03,
+                          child: NoodleBowlArt(size: 240),
+                        ),
                       ],
                     ),
                   ),

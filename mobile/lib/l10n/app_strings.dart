@@ -435,6 +435,8 @@ class AppStrings {
       'vi': 'Vui lòng liên hệ ban quản trị hệ thống ${AppConstants.brandName} hoặc gửi email hỗ trợ đến hotro@ptc1.vn để được hỗ trợ cấp lại mật khẩu an toàn.',
       'en': 'Please contact the ${AppConstants.brandName} administration team or email hotro@ptc1.vn for assistance with account password recovery.',
     },
+    'copy_email': {'vi': 'Sao chép email', 'en': 'Copy email'},
+    'email_copied': {'vi': 'Đã sao chép email hỗ trợ', 'en': 'Support email copied'},
 
     // ----------------------------------------------------
     // HOME SCREEN & SEARCH SCREEN & HISTORY
@@ -859,6 +861,13 @@ class AppStrings {
     'sub_40k_80k': {'vi': '40k – 80k', 'en': '40k – 80k'},
     'sub_over_80k': {'vi': 'Trên 80k', 'en': 'Over 80k'},
     'btn_save_complete': {'vi': 'Lưu & Hoàn tất', 'en': 'Save & Finish'},
+    'btn_next_step': {'vi': 'Tiếp tục', 'en': 'Continue'},
+    'bmi_preview_empty': {
+      'vi': 'Nhập chiều cao & cân nặng để xem nhanh BMI',
+      'en': 'Enter height & weight for a live BMI preview',
+    },
+    'profile_section_personal': {'vi': 'THÔNG TIN CÁ NHÂN', 'en': 'PERSONAL DETAILS'},
+    'profile_section_body': {'vi': 'CHỈ SỐ CƠ THỂ', 'en': 'BODY METRICS'},
     'range_height_err': {'vi': 'Từ 50 - 260 cm', 'en': '50 - 260 cm'},
     'range_weight_err': {'vi': 'Từ 10 - 300 kg', 'en': '10 - 300 kg'},
     'range_birth_year_err': {'vi': 'Từ 1920 - {y}', 'en': '1920 - {y}'},

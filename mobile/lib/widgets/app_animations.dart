@@ -24,6 +24,11 @@ class AppAnimationConfig {
   static const Duration routeDuration = Duration(milliseconds: 260);
   static const Duration heroRouteDuration = Duration(milliseconds: 320);
   static const Duration shimmerDuration = Duration(milliseconds: 1050);
+  static const Duration dialogDuration = Duration(milliseconds: 220);
+  static const Duration sheetDuration = Duration(milliseconds: 280);
+  static const Duration expandDuration = Duration(milliseconds: 240);
+  static const Duration burstDuration = Duration(milliseconds: 420);
+  static const Duration idleDuration = Duration(milliseconds: 2200);
 
   static const Curve entranceCurve = Curves.easeOutCubic;
   static const Curve switchInCurve = Curves.easeOutCubic;
@@ -54,6 +59,24 @@ class AppAnimationConfig {
 
   static Duration scaled(BuildContext context, Duration duration, {bool enabled = true}) =>
       shouldDisableAnimations(context, enabled: enabled) ? Duration.zero : duration;
+}
+
+/// Chuẩn hóa an toàn mọi giá trị số đưa vào animation (`NaN`, `Infinity`, âm hoặc vượt biên).
+double safeUnit(num? value, {double fallback = 0.0, double min = 0.0, double max = 1.0}) {
+  final raw = value?.toDouble();
+  final safeMin = min.isFinite ? min : 0.0;
+  final safeMax = (max.isFinite && max >= safeMin) ? max : safeMin;
+  final safeFallback = fallback.isFinite ? fallback.clamp(safeMin, safeMax).toDouble() : safeMin;
+  if (raw == null || raw.isNaN || raw.isInfinite) return safeFallback;
+  return raw.clamp(safeMin, safeMax).toDouble();
+}
+
+/// Tiện ích truy cập nhanh chính sách chuyển động từ `BuildContext`.
+extension AppMotionX on BuildContext {
+  bool get reduceMotion => AppAnimationConfig.shouldDisableAnimations(this);
+
+  Duration motion(Duration duration, {bool enabled = true}) =>
+      AppAnimationConfig.scaled(this, duration, enabled: enabled);
 }
 
 /// 1. STAGGERED FADE + SLIDE ENTRANCE
@@ -189,6 +212,8 @@ class AnimatedFavoriteHeart extends StatefulWidget {
   final Color inactiveColor;
   final IconData activeIcon;
   final IconData inactiveIcon;
+  final bool showBurst;
+  final Color? burstColor;
   final bool enabled;
 
   const AnimatedFavoriteHeart({
@@ -199,6 +224,8 @@ class AnimatedFavoriteHeart extends StatefulWidget {
     this.inactiveColor = const Color(0xFF94A3B8),
     this.activeIcon = Icons.favorite_rounded,
     this.inactiveIcon = Icons.favorite_border_rounded,
+    this.showBurst = true,
+    this.burstColor,
     this.enabled = true,
   });
 
@@ -219,29 +246,40 @@ class _AnimatedFavoriteHeartState extends State<AnimatedFavoriteHeart> {
 
   @override
   Widget build(BuildContext context) {
+    final safeSize = widget.size.isFinite ? widget.size.clamp(10.0, 64.0) : 20.0;
     final iconWidget = Icon(
       widget.isFavorite ? widget.activeIcon : widget.inactiveIcon,
       color: widget.isFavorite ? widget.activeColor : widget.inactiveColor,
-      size: widget.size.clamp(10.0, 64.0),
+      size: safeSize,
     );
 
-    if (_toggleCount == 0 ||
-        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
       return iconWidget;
     }
 
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<int>(_toggleCount),
-      tween: Tween<double>(begin: 0.62, end: 1.0),
-      duration: AppAnimationConfig.favoriteDuration,
-      curve: AppAnimationConfig.favoriteCurve,
-      builder: (context, scale, child) {
-        return Transform.scale(
-          scale: scale,
-          child: child,
-        );
-      },
-      child: iconWidget,
+    final bouncedIcon = _toggleCount == 0
+        ? iconWidget
+        : TweenAnimationBuilder<double>(
+            key: ValueKey<int>(_toggleCount),
+            tween: Tween<double>(begin: 0.62, end: 1.0),
+            duration: AppAnimationConfig.favoriteDuration,
+            curve: AppAnimationConfig.favoriteCurve,
+            builder: (context, scale, child) {
+              return Transform.scale(
+                scale: scale,
+                child: child,
+              );
+            },
+            child: iconWidget,
+          );
+
+    if (!widget.showBurst) return bouncedIcon;
+    return FavoriteBurstOverlay(
+      active: widget.isFavorite,
+      color: widget.burstColor ?? widget.activeColor,
+      radius: safeSize * 0.95,
+      enabled: widget.enabled,
+      child: bouncedIcon,
     );
   }
 }
@@ -875,10 +913,543 @@ class ShakeOnErrorState extends State<ShakeOnError> with SingleTickerProviderSta
   }
 }
 
+/// 14. FAVORITE BURST OVERLAY (VÒNG TỎA + HẠT NHẸ ONE-SHOT KHI CHỌN YÊU THÍCH)
+/// Tự động kích hoạt hiệu ứng tỏa tròn hữu hạn 1 lần khi `active` chuyển từ `false -> true`.
+class FavoriteBurstOverlay extends StatefulWidget {
+  final Widget child;
+  final bool active;
+  final Color color;
+  final double radius;
+  final Duration duration;
+  final bool enabled;
+
+  const FavoriteBurstOverlay({
+    super.key,
+    required this.child,
+    required this.active,
+    this.color = const Color(0xFFEF4444),
+    this.radius = 20.0,
+    this.duration = AppAnimationConfig.burstDuration,
+    this.enabled = true,
+  });
+
+  @override
+  State<FavoriteBurstOverlay> createState() => _FavoriteBurstOverlayState();
+}
+
+class _FavoriteBurstOverlayState extends State<FavoriteBurstOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  void didUpdateWidget(covariant FavoriteBurstOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.active && widget.active) {
+      if (AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+        _controller.value = 0.0;
+        return;
+      }
+      if (!AppAnimationConfig.isTestEnvironment) {
+        HapticFeedback.lightImpact();
+      }
+      _controller.duration = widget.duration;
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      return widget.child;
+    }
+
+    final safeRadius = safeUnit(widget.radius, fallback: 20.0, min: 8.0, max: 48.0);
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  if (_controller.value == 0.0 || _controller.value >= 1.0) {
+                    return const SizedBox.shrink();
+                  }
+                  return CustomPaint(
+                    painter: _FavoriteBurstPainter(
+                      progress: _controller.value,
+                      color: widget.color,
+                      maxRadius: safeRadius,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        widget.child,
+      ],
+    );
+  }
+}
+
+class _FavoriteBurstPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+  final double maxRadius;
+
+  const _FavoriteBurstPainter({
+    required this.progress,
+    required this.color,
+    required this.maxRadius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = safeUnit(progress);
+    if (t <= 0.0 || t >= 1.0) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final ease = Curves.easeOutCubic.transform(t);
+    final alpha = (1.0 - t).clamp(0.0, 1.0);
+
+    final ringPaint = Paint()
+      ..color = color.withValues(alpha: 0.34 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (1.8 * (1.0 - ease * 0.65)).clamp(0.5, 2.5);
+    canvas.drawCircle(center, maxRadius * (0.45 + 0.62 * ease), ringPaint);
+
+    const rayCount = 8;
+    final dotPaint = Paint()..style = PaintingStyle.fill;
+    for (int i = 0; i < rayCount; i++) {
+      final angle = (i * 2 * math.pi) / rayCount - math.pi / 2;
+      final dist = maxRadius * (0.42 + 0.68 * ease);
+      final dotPos = Offset(
+        center.dx + math.cos(angle) * dist,
+        center.dy + math.sin(angle) * dist,
+      );
+      final dotRadius = (2.3 - 1.5 * ease).clamp(0.6, 2.6);
+      dotPaint.color = color.withValues(alpha: (i.isEven ? 0.78 : 0.48) * alpha);
+      canvas.drawCircle(dotPos, dotRadius, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FavoriteBurstPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.maxRadius != maxRadius;
+}
+
+/// 15. ANIMATED DIRECTIONAL SWITCHER (TRƯỢT NGANG CÓ HƯỚNG KHI ĐỔI BƯỚC / TAB)
+class AnimatedDirectionalSwitcher extends StatefulWidget {
+  final int index;
+  final Widget child;
+  final double distance;
+  final Duration duration;
+  final bool enabled;
+
+  const AnimatedDirectionalSwitcher({
+    super.key,
+    required this.index,
+    required this.child,
+    this.distance = 0.08,
+    this.duration = AppAnimationConfig.switchDuration,
+    this.enabled = true,
+  });
+
+  @override
+  State<AnimatedDirectionalSwitcher> createState() => _AnimatedDirectionalSwitcherState();
+}
+
+class _AnimatedDirectionalSwitcherState extends State<AnimatedDirectionalSwitcher> {
+  int _direction = 1;
+
+  @override
+  void didUpdateWidget(covariant AnimatedDirectionalSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _direction = widget.index > oldWidget.index ? 1 : -1;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveDuration = context.motion(widget.duration, enabled: widget.enabled);
+    if (effectiveDuration == Duration.zero) {
+      return widget.child;
+    }
+
+    final safeDistance = safeUnit(widget.distance, fallback: 0.08, min: 0.0, max: 0.5);
+    final currentKey = ValueKey<int>(widget.index);
+
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: effectiveDuration,
+        reverseDuration: effectiveDuration,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        ),
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == currentKey;
+          final dx = (isIncoming ? _direction : -_direction) * safeDistance;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: AppAnimationConfig.switchInCurve,
+            reverseCurve: AppAnimationConfig.switchOutCurve,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(dx, 0.0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+        child: KeyedSubtree(
+          key: currentKey,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// 16. SMOOTH EXPAND COLLAPSE (MỞ RỘNG / THU GỌN BỘ LỌC, CHI TIẾT, THÔNG BÁO MƯỢT)
+class SmoothExpandCollapse extends StatelessWidget {
+  final bool expanded;
+  final Widget child;
+  final Duration duration;
+  final AlignmentGeometry alignment;
+  final bool enabled;
+
+  const SmoothExpandCollapse({
+    super.key,
+    required this.expanded,
+    required this.child,
+    this.duration = AppAnimationConfig.expandDuration,
+    this.alignment = Alignment.topCenter,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveDuration = context.motion(duration, enabled: enabled);
+    if (effectiveDuration == Duration.zero) {
+      return expanded ? child : const SizedBox.shrink();
+    }
+
+    return ClipRect(
+      child: AnimatedSize(
+        duration: effectiveDuration,
+        curve: AppAnimationConfig.entranceCurve,
+        alignment: alignment,
+        child: AnimatedSwitcher(
+          duration: effectiveDuration,
+          switchInCurve: AppAnimationConfig.switchInCurve,
+          switchOutCurve: AppAnimationConfig.switchOutCurve,
+          child: expanded
+              ? KeyedSubtree(key: const ValueKey<bool>(true), child: child)
+              : const SizedBox.shrink(key: ValueKey<bool>(false)),
+        ),
+      ),
+    );
+  }
+}
+
+/// 17. FLOATING IDLE MOTION (NHỊP NỔI NHẸ NHÀNG CHO ICON / MINH HỌA ĐIỂM NHẤN)
+/// Tự tắt hoàn toàn khi `shouldLoop == false` hoặc `TickerMode` bị tắt để `pumpAndSettle()` luôn sạch.
+class FloatingIdleMotion extends StatefulWidget {
+  final Widget child;
+  final double offsetY;
+  final double minScale;
+  final double maxScale;
+  final Duration duration;
+  final bool enabled;
+
+  const FloatingIdleMotion({
+    super.key,
+    required this.child,
+    this.offsetY = 4.0,
+    this.minScale = 1.0,
+    this.maxScale = 1.03,
+    this.duration = AppAnimationConfig.idleDuration,
+    this.enabled = true,
+  });
+
+  @override
+  State<FloatingIdleMotion> createState() => _FloatingIdleMotionState();
+}
+
+class _FloatingIdleMotionState extends State<FloatingIdleMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncLoop();
+  }
+
+  @override
+  void didUpdateWidget(covariant FloatingIdleMotion oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled || oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+      _syncLoop();
+    }
+  }
+
+  void _syncLoop() {
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (tickerEnabled && AppAnimationConfig.shouldLoop(context, enabled: widget.enabled)) {
+      if (!_controller.isAnimating) {
+        _controller.repeat(reverse: true);
+      }
+    } else {
+      _controller.stop();
+      _controller.value = 0.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppAnimationConfig.shouldLoop(context, enabled: widget.enabled)) {
+      return widget.child;
+    }
+
+    final safeOffsetY = safeUnit(widget.offsetY, fallback: 4.0, min: 0.0, max: 16.0);
+    final safeMinScale = safeUnit(widget.minScale, fallback: 1.0, min: 0.9, max: 1.05);
+    final safeMaxScale = safeUnit(
+      widget.maxScale,
+      fallback: 1.03,
+      min: safeMinScale,
+      max: 1.15,
+    );
+
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final wave = Curves.easeInOutSine.transform(_controller.value);
+          final dy = (0.5 - wave) * 2.0 * safeOffsetY;
+          final scale = safeMinScale + (safeMaxScale - safeMinScale) * wave;
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(
+              scale: scale,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 18. SCROLL PARALLAX BOX (HIỆU ỨNG TRÔI PARALLAX THEO SCROLL KHÔNG GÂY SETSTATE)
+class ScrollParallaxBox extends StatefulWidget {
+  final ScrollController? controller;
+  final Widget child;
+  final double maxOffset;
+  final double parallaxFactor;
+  final double minScale;
+  final bool enabled;
+
+  const ScrollParallaxBox({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.maxOffset = 18.0,
+    this.parallaxFactor = 0.22,
+    this.minScale = 0.975,
+    this.enabled = true,
+  });
+
+  @override
+  State<ScrollParallaxBox> createState() => _ScrollParallaxBoxState();
+}
+
+class _ScrollParallaxBoxState extends State<ScrollParallaxBox> {
+  final ValueNotifier<double> _scrollPixels = ValueNotifier<double>(0.0);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScrollParallaxBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_onScroll);
+      widget.controller?.addListener(_onScroll);
+      _onScroll();
+    }
+  }
+
+  void _onScroll() {
+    final c = widget.controller;
+    if (c == null || !c.hasClients) return;
+    final offset = c.offset;
+    if (offset.isFinite) {
+      _scrollPixels.value = offset.clamp(0.0, 480.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_onScroll);
+    _scrollPixels.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.controller == null ||
+        AppAnimationConfig.shouldDisableAnimations(context, enabled: widget.enabled)) {
+      return widget.child;
+    }
+
+    final safeMaxOffset = safeUnit(widget.maxOffset, fallback: 18.0, min: 0.0, max: 60.0);
+    final safeFactor = safeUnit(widget.parallaxFactor, fallback: 0.22, min: 0.0, max: 0.6);
+    final safeMinScale = safeUnit(widget.minScale, fallback: 0.975, min: 0.9, max: 1.0);
+
+    return RepaintBoundary(
+      child: ValueListenableBuilder<double>(
+        valueListenable: _scrollPixels,
+        child: widget.child,
+        builder: (context, pixels, child) {
+          final dy = safeUnit(pixels * safeFactor, fallback: 0.0, min: 0.0, max: safeMaxOffset);
+          final ratio = safeUnit(pixels / 260.0);
+          final scale = 1.0 - (1.0 - safeMinScale) * ratio;
+          return Transform.translate(
+            offset: Offset(0, dy),
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.topCenter,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 19. SHOW EDITORIAL DIALOG & BOTTOM SHEET HELPERS
+/// Chuẩn hóa chuyển cảnh bật/tắt đồng bộ cho toàn bộ dialog và bottom sheet trên Mobile.
+Future<T?> showEditorialDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color barrierColor = const Color(0x80000000),
+  bool useRootNavigator = true,
+  RouteSettings? routeSettings,
+}) {
+  final duration = context.motion(AppAnimationConfig.dialogDuration);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: barrierColor,
+    useRootNavigator: useRootNavigator,
+    routeSettings: routeSettings,
+    transitionDuration: duration,
+    pageBuilder: (ctx, animation, secondaryAnimation) => builder(ctx),
+    transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+      if (duration == Duration.zero) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppAnimationConfig.entranceCurve,
+        reverseCurve: AppAnimationConfig.switchOutCurve,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.93, end: 1.0).animate(curved),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.0, 0.025),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<T?> showEditorialSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useSafeArea = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  bool useRootNavigator = false,
+  Color? backgroundColor,
+  ShapeBorder? shape,
+  BoxConstraints? constraints,
+  RouteSettings? routeSettings,
+}) {
+  final duration = context.motion(AppAnimationConfig.sheetDuration);
+  final reverseDuration = context.motion(const Duration(milliseconds: 220));
+  return showModalBottomSheet<T>(
+    context: context,
+    builder: builder,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    useRootNavigator: useRootNavigator,
+    backgroundColor: backgroundColor,
+    shape: shape,
+    constraints: constraints,
+    routeSettings: routeSettings,
+    sheetAnimationStyle: AnimationStyle(
+      duration: duration,
+      reverseDuration: reverseDuration,
+      curve: AppAnimationConfig.entranceCurve,
+      reverseCurve: AppAnimationConfig.switchOutCurve,
+    ),
+  );
+}
+
 /// Hiển thị hộp thoại xác nhận hủy bỏ thay đổi nếu form đang chỉnh sửa dở.
 Future<bool> confirmDiscardChanges(BuildContext context, {required bool dirty}) async {
   if (!dirty) return true;
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showEditorialDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),

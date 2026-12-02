@@ -64,7 +64,7 @@ Future<void> showReportRestaurantDialog({
   RoleLoginResponse? currentUser,
   SubmitReportCallback? onSubmit,
 }) {
-  return showDialog<void>(
+  return showEditorialDialog<void>(
     context: context,
     builder: (ctx) => ReportRestaurantDialog(
       restaurant: restaurant,
@@ -250,7 +250,9 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                               }
                             });
                           },
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: context.motion(const Duration(milliseconds: 180)),
+                      curve: AppAnimationConfig.entranceCurve,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
                         color: selected ? kSurfaceMuted : kSurfaceWhite,

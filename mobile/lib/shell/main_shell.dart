@@ -220,7 +220,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     if (_surveyOpening || !mounted) return;
     _surveyOpening = true;
     try {
-      await showDialog<void>(
+      await showEditorialDialog<void>(
         context: context,
         barrierDismissible: true,
         builder: (_) => OnboardingSurveyDialog(
@@ -276,7 +276,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
   }
 
   void _openAuthModal({bool isRegister = false, bool showSkip = false, VoidCallback? onSuccess}) {
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

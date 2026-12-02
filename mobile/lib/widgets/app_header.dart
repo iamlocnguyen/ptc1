@@ -64,20 +64,27 @@ class AppUserAvatar extends StatelessWidget {
             ],
           ),
           alignment: Alignment.center,
-          child: isLoggedIn
-              ? Text(
-                  initial,
-                  style: GoogleFonts.nunito(
-                    fontSize: size * 0.42,
-                    fontWeight: FontWeight.w800,
+          child: AnimatedSwitcher(
+            duration: context.motion(const Duration(milliseconds: 200)),
+            switchInCurve: AppAnimationConfig.switchInCurve,
+            switchOutCurve: AppAnimationConfig.switchOutCurve,
+            child: isLoggedIn
+                ? Text(
+                    initial,
+                    key: ValueKey<String>('avatar_$initial'),
+                    style: GoogleFonts.nunito(
+                      fontSize: size * 0.42,
+                      fontWeight: FontWeight.w800,
+                      color: kPrimary,
+                    ),
+                  )
+                : Icon(
+                    Icons.person_rounded,
+                    key: const ValueKey<String>('avatar_guest'),
                     color: kPrimary,
+                    size: size * 0.52,
                   ),
-                )
-              : Icon(
-                  Icons.person_rounded,
-                  color: kPrimary,
-                  size: size * 0.52,
-                ),
+          ),
         ),
       ),
     );

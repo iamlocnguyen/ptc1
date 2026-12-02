@@ -90,24 +90,27 @@ class _NotificationScreenState extends State<NotificationScreen> {
             animation: _service,
             builder: (context, _) {
               if (_service.unreadCount == 0) return const SizedBox.shrink();
-              return TextButton(
-                onPressed: () async {
-                  await _service.markAllAsRead();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(tr('all_notifications_read')),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  }
-                },
-                child: Text(
-                  tr('mark_all_read'),
-                  style: GoogleFonts.nunito(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: kPrimaryTeal,
+              return PressableScale(
+                scale: 0.94,
+                child: TextButton(
+                  onPressed: () async {
+                    await _service.markAllAsRead();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(tr('all_notifications_read')),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(
+                    tr('mark_all_read'),
+                    style: GoogleFonts.nunito(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: kPrimaryTeal,
+                    ),
                   ),
                 ),
               );
@@ -157,17 +160,22 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: const BoxDecoration(
-                              color: kPrimarySoft,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.notifications_none_rounded,
-                              size: 40,
-                              color: kPrimaryTeal,
+                          FloatingIdleMotion(
+                            offsetY: 3.5,
+                            minScale: 1.0,
+                            maxScale: 1.04,
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              decoration: const BoxDecoration(
+                                color: kPrimarySoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.notifications_none_rounded,
+                                size: 40,
+                                color: kPrimaryTeal,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),

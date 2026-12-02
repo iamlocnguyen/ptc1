@@ -211,7 +211,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void _showAvatarEditor() {
     if (widget.currentUser == null) return;
     final user = widget.currentUser!;
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -269,7 +269,7 @@ class _AccountScreenState extends State<AccountScreen> {
   // NHÓM 5: CÁC HỘP THOẠI & MODAL SHEET (DIALOGS & MODAL SHEETS)
   // ============================================================================
   void _openAuthSheet(bool isRegister) {
-    showModalBottomSheet(
+    showEditorialSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -303,7 +303,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _confirmLogout() {
-    showDialog(
+    showEditorialDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -652,11 +652,11 @@ class _AccountScreenState extends State<AccountScreen> {
                 isVi: isVi,
                 bmi: null,
                 bmiValueText: '--',
-                bmiCategory: isVi ? 'Cần đăng nhập' : 'Login required',
+                bmiCategory: null,
                 goalText: '--',
-                goalSub: isVi ? 'Cần đăng nhập' : 'Login required',
+                goalSub: null,
                 allergyText: '--',
-                allergySub: isVi ? 'Cần đăng nhập' : 'Login required',
+                allergySub: null,
                 onTap: () => _promptLoginForFeature(isVi),
               ),
             ),
@@ -707,11 +707,11 @@ class _AccountScreenState extends State<AccountScreen> {
     required bool isVi,
     required double? bmi,
     required String bmiValueText,
-    required String bmiCategory,
+    String? bmiCategory,
     required String goalText,
-    required String goalSub,
+    String? goalSub,
     required String allergyText,
-    required String allergySub,
+    String? allergySub,
     required VoidCallback onTap,
   }) {
     return Row(
@@ -760,7 +760,6 @@ class _AccountScreenState extends State<AccountScreen> {
     required VoidCallback onFavourites,
     required VoidCallback onHistory,
   }) {
-    final guestHint = isVi ? 'Cần đăng nhập' : 'Login required';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -781,7 +780,6 @@ class _AccountScreenState extends State<AccountScreen> {
                 key: const ValueKey('account_edit_profile_link'),
                 icon: Icons.manage_accounts_outlined,
                 title: tr('edit_profile_btn'),
-                trailingText: isGuest ? guestHint : null,
                 onTap: onEditProfile,
               ),
               const Divider(height: 1, indent: 52, color: kBorderSubtle),
@@ -792,7 +790,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     ? 'Hồ sơ dinh dưỡng'
                     : 'Nutrition & Preferences',
                 trailingText: isGuest
-                    ? guestHint
+                    ? null
                     : (isOnboarded
                         ? (isVi ? 'Đã thiết lập' : 'Completed')
                         : (isVi ? 'Chưa thiết lập' : 'Not set')),
@@ -803,7 +801,6 @@ class _AccountScreenState extends State<AccountScreen> {
                 key: const ValueKey('account_favourites_link'),
                 icon: Icons.favorite_border_rounded,
                 title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                trailingText: isGuest ? guestHint : null,
                 onTap: onFavourites,
               ),
               const Divider(height: 1, indent: 52, color: kBorderSubtle),
@@ -811,7 +808,6 @@ class _AccountScreenState extends State<AccountScreen> {
                 key: const ValueKey('account_history_link'),
                 icon: Icons.history_rounded,
                 title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
-                trailingText: isGuest ? guestHint : null,
                 onTap: onHistory,
               ),
               const Divider(height: 1, indent: 52, color: kBorderSubtle),
@@ -865,7 +861,7 @@ class _AccountScreenState extends State<AccountScreen> {
       widget.onRequestSurvey!(_profile);
       return;
     }
-    showDialog(
+    showEditorialDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => OnboardingSurveyDialog(
@@ -883,7 +879,7 @@ class _AccountScreenState extends State<AccountScreen> {
     double? animatedNumericValue,
     int fractionDigits = 1,
     double? progressRatio,
-    required String sub,
+    String? sub,
     Color subColor = kTextSecondary,
     VoidCallback? onTap,
   }) {
@@ -937,18 +933,20 @@ class _AccountScreenState extends State<AccountScreen> {
               fillColor: subColor,
             ),
           ],
-          const SizedBox(height: 4),
-          Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: subColor,
+          if (sub != null && sub.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: subColor,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
