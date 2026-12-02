@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
@@ -159,7 +159,7 @@ class RestaurantImage extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               isDishOnly ? tr('dish_illustration_photo') : tr('photos'),
-              style: GoogleFonts.nunito(
+              style: appFont(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,

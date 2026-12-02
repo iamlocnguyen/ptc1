@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -419,9 +419,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       children: [
                         Text(
                           res.displayName,
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F2423),
                           ),
                         ),
@@ -433,8 +433,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             const SizedBox(width: 4),
                             Text(
                               res.rating != null ? rating : tr('badge_new'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 13.5,
+                              style: appFont(
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF334155),
                               ),
@@ -468,8 +468,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           const SizedBox(height: 8),
                           Text(
                             res.displayDescription!,
-                            style: GoogleFonts.nunito(
-                              fontSize: 13.5,
+                            style: appFont(
+                              fontSize: 14,
                               color: const Color(0xFF475569),
                               height: 1.4,
                             ),
@@ -491,8 +491,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       indicatorWeight: 3,
                       labelColor: kPrimaryTeal,
                       unselectedLabelColor: const Color(0xFF64748B),
-                      labelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800),
-                      unselectedLabelStyle: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w600),
+                      labelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w700),
+                      unselectedLabelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w600),
                       tabs: [
                         Tab(text: tr('menu_tab')),
                         Tab(text: tr('reviews_tab')),
@@ -519,8 +519,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                       const SizedBox(height: 10),
                                       Text(
                                         tr('no_menu_updated'),
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 14.5,
+                                        style: appFont(
+                                          fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: const Color(0xFF64748B),
                                         ),
@@ -638,11 +638,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     const SizedBox(width: 6),
                                     Text(
                                       _isSaved ? tr('saved_place') : tr('save_place'),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 14.5,
+                                      style: appFont(
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w700,
                                         color: _isSaved ? const Color(0xFFDC2626) : const Color(0xFF1E293B),
-                                        letterSpacing: -0.2,
+                                        letterSpacing: 0,
                                       ),
                                     ),
                                   ],
@@ -712,11 +712,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     const SizedBox(width: 6),
                                     Text(
                                       tr('directions_to'),
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
+                                      style: appFont(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
                                         color: Colors.white,
-                                        letterSpacing: -0.2,
+                                        letterSpacing: 0,
                                       ),
                                     ),
                                   ],
@@ -790,7 +790,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           const SizedBox(width: 4.5),
           Text(
             label,
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: color,
@@ -890,7 +890,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         Expanded(
           child: Text(
             text,
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: onTap != null ? const Color(0xFF0F172A) : const Color(0xFF475569),
@@ -936,20 +936,25 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.nunito(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF475569),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF475569),
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 6),
             Text(
               value,
-              style: GoogleFonts.nunito(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
+              maxLines: 1,
+              style: appFont(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
                 color: const Color(0xFF0F172A),
               ),
             ),
@@ -1033,9 +1038,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 dish.displayName,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.nunito(
-                                  fontSize: 17.5,
-                                  fontWeight: FontWeight.w900,
+                                style: appFont(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
                                   color: const Color(0xFF0F172A),
                                   height: 1.2,
                                 ),
@@ -1048,9 +1053,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 children: [
                                   Text(
                                     _formatCurrency(dish.price),
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w800,
+                                    style: appFont(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
                                       color: kPrimaryTeal,
                                     ),
                                   ),
@@ -1074,9 +1079,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                           const SizedBox(width: 3),
                                           Text(
                                             calLabel,
-                                            style: GoogleFonts.nunito(
+                                            style: appFont(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w700,
                                               color: const Color(0xFFC2410C),
                                             ),
                                           ),
@@ -1111,7 +1116,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         dish.displayDescription!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.nunito(
+                        style: appFont(
                           fontSize: 13,
                           color: const Color(0xFF475569),
                           height: 1.35,
@@ -1229,7 +1234,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 '${tr("allergy_warning")}: ${dish.allergens.map(DisplayFormat.allergyItemLabel).join(", ")}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.nunito(
+                                style: appFont(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF92400E),
@@ -1303,9 +1308,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   children: [
                     Text(
                       dish.displayName,
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFF0F2423),
                       ),
                       maxLines: 2,
@@ -1316,12 +1321,16 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       children: [
                         const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFEF4444)),
                         const SizedBox(width: 3),
-                        Text(
-                          '${dish.calories ?? 320} kcal',
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF64748B),
+                        Flexible(
+                          child: Text(
+                            '${dish.calories ?? 320} kcal',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: appFont(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF64748B),
+                            ),
                           ),
                         ),
                       ],
@@ -1332,9 +1341,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               // Giá tiền
               Text(
                 _formatCurrency(dish.price),
-                style: GoogleFonts.nunito(
+                style: appFont(
                   fontSize: 15,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F2423),
                 ),
               ),

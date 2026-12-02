@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../theme/app_typography.dart';
 
 /// Bộ họa hình Vector phong cách Anime / Foodie theo đúng bản thiết kế
 class NoodleBowlArt extends StatelessWidget {
@@ -1050,10 +1051,10 @@ class _CuteCatHeartPainter extends CustomPainter {
         text: 'Lưu món ngon,\nđừng bỏ lỡ nhé!',
         style: TextStyle(
           color: Color(0xFF0F766E),
-          fontSize: 11.5,
-          fontWeight: FontWeight.w800,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
           height: 1.25,
-          fontFamily: 'Nunito',
+          fontFamily: kAppFontFamily,
         ),
       ),
       textAlign: TextAlign.center,

@@ -453,7 +453,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 54,
+            height: 56,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 const tabCount = 4;
@@ -505,15 +505,15 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
                                       isActive: _currentIndex == idx,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 1),
                                   Text(
                                     label,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 12,
                                       height: 1.15,
-                                      letterSpacing: -0.1,
+                                      letterSpacing: 0,
                                       fontWeight: _currentIndex == idx ? FontWeight.w700 : FontWeight.w500,
                                       color: _currentIndex == idx ? kPrimary : const Color(0xFF8A8A8E),
                                     ),

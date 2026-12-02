@@ -55,7 +55,7 @@ class EditorialEmptyState extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: kTextDark,
                     letterSpacing: -0.2,
@@ -69,7 +69,7 @@ class EditorialEmptyState extends StatelessWidget {
                   subtitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     color: kTextSecondary,
                     height: 1.45,
                   ),

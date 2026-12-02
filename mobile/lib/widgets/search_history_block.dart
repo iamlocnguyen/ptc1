@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../utils/display_format.dart';
@@ -136,9 +136,9 @@ class SearchHistoryBlock extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       tr('search_history'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                      style: appFont(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFF1E293B),
                       ),
                     ),
@@ -151,7 +151,7 @@ class SearchHistoryBlock extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
                       tr('clear_history'),
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFFEF4444),
@@ -181,8 +181,8 @@ class SearchHistoryBlock extends StatelessWidget {
                       ),
                       child: Text(
                         displayLabel,
-                        style: GoogleFonts.nunito(
-                          fontSize: 12.5,
+                        style: appFont(
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF334155),
                         ),

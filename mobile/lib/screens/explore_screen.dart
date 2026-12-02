@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/app_illustrations.dart';
@@ -265,7 +265,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           color: kTextSecondary,
                         ),
                       ),
@@ -583,22 +583,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 3,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
-                        child: Text(
-                          isVi ? 'Chọn ngẫu nhiên' : 'Surprise me',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: kTextDark,
-                            letterSpacing: -0.3,
-                          ),
+                      Text(
+                        isVi ? 'Chọn ngẫu nhiên' : 'Surprise me',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
+                          letterSpacing: 0,
                         ),
                       ),
-                      const SizedBox(width: 5),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -612,8 +612,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         child: const Text(
                           'AI',
                           style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                             color: kPrimary,
                             letterSpacing: 0.4,
                           ),
@@ -629,7 +629,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: kTextSecondary,
                     ),
                   ),
@@ -637,38 +637,44 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: kBtnPrimaryBg,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: kBtnPrimaryBg.withValues(alpha: 0.22),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.auto_awesome_rounded, size: 13, color: Colors.white),
-                  const SizedBox(width: 5),
-                  Text(
-                    isVi ? 'Lắc ngay' : 'Spin now',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      letterSpacing: -0.1,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 118),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: kBtnPrimaryBg,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      width: 0.8,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: kBtnPrimaryBg.withValues(alpha: 0.22),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.auto_awesome_rounded, size: 13, color: Colors.white),
+                      const SizedBox(width: 5),
+                      Text(
+                        isVi ? 'Lắc ngay' : 'Spin now',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -752,7 +758,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
                             ),
@@ -768,7 +774,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
-                          letterSpacing: -0.2,
+                          letterSpacing: 0,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -780,7 +786,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             Text(
                               ratingVal,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFFF5B74F),
                               ),
@@ -792,7 +798,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w500,
                                     color: Colors.white.withValues(alpha: 0.85),
                                   ),
@@ -811,7 +817,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                   color: Colors.white.withValues(alpha: 0.9),
                                 ),
@@ -879,7 +885,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           badgeOverride,
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ),
                     )
@@ -895,7 +901,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           '${dish!.calories} kcal',
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ),
                     ),
@@ -946,7 +952,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w500,
                                 color: kTextSecondary,
                               ),
@@ -1009,7 +1015,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           badgeOverride,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                       ),
                     )
@@ -1025,7 +1031,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                         child: Text(
                           '${dish!.calories} kcal',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                       ),
                     ),
@@ -1054,7 +1060,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 13,
                       color: kTextSecondary,
                     ),
                   ),
@@ -1067,7 +1073,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         Text(
                           ratingVal,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFFF5B74F),
                           ),
@@ -1165,10 +1171,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: kTextDark,
-                      letterSpacing: -0.2,
+                      letterSpacing: 0,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1185,42 +1191,48 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: kBtnPrimaryBg,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: kBtnPrimaryBg.withValues(alpha: 0.22),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    buttonLabel ?? tr('btn_login'),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                      letterSpacing: -0.1,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 124),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: kBtnPrimaryBg,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      width: 0.8,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: kBtnPrimaryBg.withValues(alpha: 0.22),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 13,
-                    color: Colors.white,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        buttonLabel ?? tr('btn_login'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -1380,9 +1392,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                             tr('gacha_title'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF0F172A),
                             ),
                           ),
@@ -1489,16 +1501,16 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           const SizedBox(height: 24),
           Text(
             tr('gacha_spinning_title'),
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: const Color(0xFF1E293B),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             tr('gacha_spinning_sub'),
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF64748B),
@@ -1564,9 +1576,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           const SizedBox(width: 4),
                           Text(
                             tr('gacha_badge_for_you'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                            style: appFont(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                           ),
@@ -1583,9 +1595,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                   children: [
                     Text(
                       dish?.displayName ?? r.displayName,
-                      style: GoogleFonts.nunito(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                      style: appFont(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFF0F172A),
                       ),
                       maxLines: 1,
@@ -1594,7 +1606,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                     const SizedBox(height: 3),
                     Text(
                       r.displayName,
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFF64748B),
@@ -1608,9 +1620,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         if (dish != null && dish.price > 0) ...[
                           Text(
                             DisplayFormat.priceShort(dish.price),
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               fontSize: 14,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: kPrimary,
                             ),
                           ),
@@ -1620,7 +1632,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         const SizedBox(width: 2),
                         Text(
                           dist,
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF475569),
@@ -1630,8 +1642,8 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           const SizedBox(width: 8),
                           Text(
                             '🔥 ${dish!.calories} kcal',
-                            style: GoogleFonts.nunito(
-                              fontSize: 11.5,
+                            style: appFont(
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFD97706),
                             ),
@@ -1648,8 +1660,8 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         Expanded(
                           child: Text(
                             _pickResponse?.quote ?? tr('gacha_quote_default'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11.5,
+                            style: appFont(
+                              fontSize: 12,
                               fontStyle: FontStyle.italic,
                               color: const Color(0xFF64748B),
                             ),
@@ -1670,9 +1682,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                                 children: [
                                   Text(
                                     tr('btn_view_menu'),
-                                    style: GoogleFonts.nunito(
+                                    style: appFont(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
                                   ),
@@ -1701,9 +1713,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             icon: const Icon(Icons.refresh_rounded, size: 18),
             label: Text(
               tr('btn_spin_again'),
-              style: GoogleFonts.nunito(
+              style: appFont(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -1736,7 +1748,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         const SizedBox(height: 12),
         Text(
           tr('gacha_empty_msg'),
-          style: GoogleFonts.nunito(fontSize: 14, fontWeight: FontWeight.w700),
+          style: appFont(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 16),
         ElevatedButton(

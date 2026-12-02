@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../../theme/app_typography.dart';
 import '../../l10n/app_language.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/display_format.dart';
@@ -56,9 +56,9 @@ void showMarkerLegendBottomSheet(BuildContext context) {
                         const SizedBox(width: 8),
                         Text(
                           tr('legend_modal_title'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
+                          style: appFont(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
                             color: kTextDark,
                           ),
                         ),
@@ -98,8 +98,8 @@ void showMarkerLegendBottomSheet(BuildContext context) {
                           Expanded(
                             child: Text(
                               item.label,
-                              style: GoogleFonts.nunito(
-                                fontSize: 13.5,
+                              style: appFont(
+                                fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: kTextDark,
                               ),

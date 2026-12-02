@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
@@ -78,9 +78,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ),
         title: Text(
           tr('notifications_title'),
-          style: GoogleFonts.nunito(
+          style: appFont(
             fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: const Color(0xFF0F172A),
           ),
         ),
@@ -106,7 +106,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   },
                   child: Text(
                     tr('mark_all_read'),
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: kPrimaryTeal,
@@ -181,9 +181,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           const SizedBox(height: 16),
                           Text(
                             tr('no_notifications'),
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF0F172A),
                             ),
                           ),
@@ -193,7 +193,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             child: Text(
                               tr('no_notifications_desc'),
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.nunito(
+                              style: appFont(
                                 fontSize: 13,
                                 color: const Color(0xFF64748B),
                               ),
@@ -272,9 +272,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                     Expanded(
                                       child: Text(
                                         item.title,
-                                        style: GoogleFonts.nunito(
+                                        style: appFont(
                                           fontSize: 15,
-                                          fontWeight: isRead ? FontWeight.w700 : FontWeight.w800,
+                                          fontWeight: isRead ? FontWeight.w700 : FontWeight.w700,
                                           color: const Color(0xFF0F172A),
                                         ),
                                       ),
@@ -295,8 +295,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   item.message,
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 13.5,
+                                  style: appFont(
+                                    fontSize: 14,
                                     color: const Color(0xFF334155),
                                     height: 1.35,
                                   ),
@@ -304,8 +304,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   _formatTime(item.createdAt),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 11.5,
+                                  style: appFont(
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFF94A3B8),
                                   ),

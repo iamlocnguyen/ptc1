@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -77,9 +77,9 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
         elevation: 0,
         title: Text(
           isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
-          style: GoogleFonts.nunito(
+          style: appFont(
             fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: kTextDark,
           ),
         ),
@@ -175,7 +175,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                 isVi
                                     ? 'Bạn chưa có lịch sử xem hoặc chỉ đường nào.'
                                     : 'No viewed or routed history yet.',
-                                style: GoogleFonts.nunito(color: kTextMuted, fontSize: 15),
+                                style: appFont(color: kTextMuted, fontSize: 15),
                               ),
                             ),
                           )
@@ -236,9 +236,9 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                               children: [
                                                 Text(
                                                   DisplayFormat.restaurantName(item.restaurantName),
-                                                  style: GoogleFonts.nunito(
+                                                  style: appFont(
                                                     fontSize: 15,
-                                                    fontWeight: FontWeight.w800,
+                                                    fontWeight: FontWeight.w700,
                                                     color: kTextDark,
                                                   ),
                                                 ),
@@ -248,8 +248,8 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                                     item.restaurantAddress,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
-                                                    style: GoogleFonts.nunito(
-                                                      fontSize: 12.5,
+                                                    style: appFont(
+                                                      fontSize: 13,
                                                       color: kTextMuted,
                                                     ),
                                                   ),
@@ -269,8 +269,8 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                                         isRoute
                                                             ? (isVi ? 'Đã chỉ đường' : 'Routed')
                                                             : (isVi ? 'Đã xem' : 'Viewed'),
-                                                        style: GoogleFonts.nunito(
-                                                          fontSize: 11,
+                                                        style: appFont(
+                                                          fontSize: 12,
                                                           fontWeight: FontWeight.w700,
                                                           color: isRoute ? kPrimaryTeal : kPrimary,
                                                         ),
@@ -282,8 +282,8 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                                                         _formatDate(item.createdAt),
                                                         maxLines: 1,
                                                         overflow: TextOverflow.ellipsis,
-                                                        style: GoogleFonts.nunito(
-                                                          fontSize: 11.5,
+                                                        style: appFont(
+                                                          fontSize: 12,
                                                           color: kTextMuted,
                                                         ),
                                                       ),
@@ -340,7 +340,7 @@ class _FilterChipBtn extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.nunito(
+          style: appFont(
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: selected ? Colors.white : kTextDark,

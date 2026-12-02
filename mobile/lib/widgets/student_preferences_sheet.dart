@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -311,9 +311,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                     children: [
                       Text(
                         isVi ? 'Cài đặt sở thích' : 'Preferences Settings',
-                        style: GoogleFonts.nunito(
-                          fontSize: 19.5,
-                          fontWeight: FontWeight.w900,
+                        style: appFont(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                           color: const Color(0xFF1E293B),
                         ),
                       ),
@@ -321,8 +321,8 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                         isVi
                             ? 'Tùy chỉnh ngân sách, bán kính & món yêu thích'
                             : 'Customize budget, radius & favorite tags',
-                        style: GoogleFonts.nunito(
-                          fontSize: 13.5,
+                        style: appFont(
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF334155),
                         ),
@@ -341,9 +341,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
             // 1. MỨC NGÂN SÁCH TỐI ĐA
             Text(
               isVi ? '1. Mức ngân sách tối đa mỗi bữa' : '1. Maximum Budget per Meal',
-              style: GoogleFonts.nunito(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
+              style: appFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
                 color: const Color(0xFF1E293B),
               ),
             ),
@@ -370,9 +370,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                     isVi ? '2. Bán kính tìm kiếm quanh trường' : '2. Search Radius',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.nunito(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
+                    style: appFont(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                       color: const Color(0xFF1E293B),
                     ),
                   ),
@@ -386,9 +386,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                   ),
                   child: Text(
                     '${_searchRadiusKm.toStringAsFixed(1)} km',
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: const Color(0xFF0D7A65),
                     ),
                   ),
@@ -420,9 +420,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
             // 3. CÁC TAG MÓN ĂN YÊU THÍCH
             Text(
               isVi ? '3. Tag món ăn sinh viên yêu thích' : '3. Favorite Food Tags',
-              style: GoogleFonts.nunito(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
+              style: appFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
                 color: const Color(0xFF1E293B),
               ),
             ),
@@ -431,8 +431,8 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               isVi
                   ? 'Chọn các tag bạn quan tâm để gợi ý món ăn chuẩn xác hơn'
                   : 'Select tags to personalize your food recommendations',
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
+              style: appFont(
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF334155),
               ),
@@ -458,9 +458,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                       });
                     },
                     selectedColor: const Color(0xFF0D7A65),
-                    labelStyle: GoogleFonts.nunito(
+                    labelStyle: appFont(
                       fontSize: 14,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                       color: isSelected ? Colors.white : const Color(0xFF1E293B),
                     ),
                     backgroundColor: const Color(0xFFF8FAFC),
@@ -505,9 +505,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                     _saving
                         ? (isVi ? 'Đang lưu...' : 'Saving...')
                         : (isVi ? 'Lưu cài đặt sở thích' : 'Save Preferences'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
+                    style: appFont(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -530,9 +530,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         selected: isSelected,
         onSelected: (_) => setState(() => _maxBudget = value),
         selectedColor: const Color(0xFF0D7A65),
-        labelStyle: GoogleFonts.nunito(
-          fontSize: 13.5,
-          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+        labelStyle: appFont(
+          fontSize: 14,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           color: isSelected ? Colors.white : const Color(0xFF1E293B),
         ),
         backgroundColor: Colors.white,
@@ -555,9 +555,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         selected: isSelected,
         onSelected: (_) => setState(() => _searchRadiusKm = value),
         selectedColor: const Color(0xFF0D7A65),
-        labelStyle: GoogleFonts.nunito(
-          fontSize: 13.5,
-          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+        labelStyle: appFont(
+          fontSize: 14,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           color: isSelected ? Colors.white : const Color(0xFF1E293B),
         ),
         backgroundColor: Colors.white,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../painters/app_illustrations.dart';
 import '../theme/app_colors.dart';
@@ -56,18 +56,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       children: [
                         TextSpan(
                           text: tr('welcome_find'),
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 32,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F2423),
                             letterSpacing: -0.5,
                           ),
                         ),
                         TextSpan(
                           text: tr('welcome_places'),
-                          style: GoogleFonts.playfairDisplay(
+                          style: appFont(
                             fontSize: 48,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontStyle: FontStyle.italic,
                             color: kPrimaryTeal,
                             letterSpacing: -0.5,
@@ -83,8 +83,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   child: Text(
                     tr('welcome_tagline'),
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 16.5,
+                    style: appFont(
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF134E48),
                       height: 1.3,
@@ -161,9 +161,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             Text(
                               tr('btn_get_started'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -194,9 +194,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ),
                         child: Text(
                           tr('btn_login'),
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),

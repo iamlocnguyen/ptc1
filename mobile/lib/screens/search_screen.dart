@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -473,15 +473,15 @@ class _SearchScreenState extends State<SearchScreen> {
                               controller: _searchController,
                               focusNode: _focusNode,
                               autofocus: true,
-                              style: GoogleFonts.nunito(
-                                fontSize: 14.5,
+                              style: appFont(
+                                fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: const Color(0xFF0F172A),
                               ),
                               decoration: InputDecoration(
                                 hintText: tr('search_place_dish'),
-                                hintStyle: GoogleFonts.nunito(
-                                  fontSize: 14.5,
+                                hintStyle: appFont(
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF94A3B8),
                                 ),
@@ -520,9 +520,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     child: Text(
                       tr('btn_search'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                      style: appFont(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: kPrimary,
                       ),
                     ),
@@ -573,19 +573,25 @@ class _SearchScreenState extends State<SearchScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.history_rounded, size: 18, color: Color(0xFF64748B)),
-                    const SizedBox(width: 6),
-                    Text(
-                      tr('search_history'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0F172A),
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.history_rounded, size: 18, color: Color(0xFF64748B)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          tr('search_history'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 InkWell(
                   onTap: () {
@@ -598,8 +604,8 @@ class _SearchScreenState extends State<SearchScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     child: Text(
                       tr('clear_all'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 12.5,
+                      style: appFont(
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFFEF4444),
                       ),
@@ -630,12 +636,16 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              displayItem,
-                              style: GoogleFonts.nunito(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF334155),
+                            Flexible(
+                              child: Text(
+                                displayItem,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: appFont(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF334155),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -663,12 +673,16 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               const Icon(Icons.workspace_premium_rounded, size: 18, color: Color(0xFF8A6420)),
               const SizedBox(width: 6),
-              Text(
-                tr('search_top_sponsors_title'),
-                style: GoogleFonts.nunito(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  tr('search_top_sponsors_title'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
@@ -689,7 +703,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   Expanded(
                     child: Text(
                       tr('search_load_error'),
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF64748B),
@@ -706,7 +720,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     child: Text(
                       tr('search_retry'),
-                      style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w800),
+                      style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -715,7 +729,7 @@ class _SearchScreenState extends State<SearchScreen> {
           else if (_topSponsorRestaurants.isEmpty)
             Text(
               tr('search_no_sponsors'),
-              style: GoogleFonts.nunito(
+              style: appFont(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF64748B),
@@ -754,7 +768,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               restaurant.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.nunito(
+                              style: appFont(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF1E293B),
@@ -767,7 +781,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             const SizedBox(width: 2),
                             Text(
                               restaurant.rating!.toStringAsFixed(1),
-                              style: GoogleFonts.nunito(
+                              style: appFont(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: const Color(0xFF64748B),
@@ -806,9 +820,9 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(height: 14),
               Text(
                 tr('search_no_results'),
-                style: GoogleFonts.nunito(
+                style: appFont(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: const Color(0xFF1E293B),
                 ),
               ),
@@ -816,8 +830,8 @@ class _SearchScreenState extends State<SearchScreen> {
               Text(
                 tr('search_try_another'),
                 textAlign: TextAlign.center,
-                style: GoogleFonts.nunito(
-                  fontSize: 13.5,
+                style: appFont(
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: const Color(0xFF64748B),
                 ),
@@ -837,8 +851,8 @@ class _SearchScreenState extends State<SearchScreen> {
             _filteredRestaurants.length == 1
                 ? trArgs('search_found_one', {'n': 1})
                 : trArgs('search_found_other', {'n': _filteredRestaurants.length}),
-            style: GoogleFonts.nunito(
-              fontSize: 13.5,
+            style: appFont(
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: const Color(0xFF64748B),
             ),
@@ -911,9 +925,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   Text(
                     restaurant.displayName,
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: const Color(0xFF0F172A),
                     ),
                     maxLines: 1,
@@ -923,8 +937,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   if (restaurant.address != null && restaurant.address!.isNotEmpty)
                     Text(
                       restaurant.address!,
-                      style: GoogleFonts.nunito(
-                        fontSize: 12.5,
+                      style: appFont(
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF64748B),
                       ),
@@ -939,9 +953,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         const SizedBox(width: 2),
                         Text(
                           rating,
-                          style: GoogleFonts.nunito(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                          style: appFont(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F172A),
                           ),
                         ),
@@ -952,7 +966,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         const SizedBox(width: 2),
                         Text(
                           distanceText,
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF64748B),
@@ -968,8 +982,8 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         child: Text(
                           open ? tr('status_open') : tr('status_closed'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 10.5,
+                          style: appFont(
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: open ? const Color(0xFF059669) : const Color(0xFFDC2626),
                           ),

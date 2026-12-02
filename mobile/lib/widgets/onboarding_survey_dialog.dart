@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -550,10 +550,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 Expanded(
                   child: Text(
                     tr('bmi_preview_empty'),
-                    style: GoogleFonts.nunito(
-                      fontSize: 12.5,
+                    style: appFont(
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: kTextMuted,
+                      height: 1.2,
                     ),
                   ),
                 ),
@@ -599,10 +600,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
               Expanded(
                 child: Text(
                   'BMI ${bmi.toStringAsFixed(1)} · $statusLabel',
-                  style: GoogleFonts.nunito(
+                  style: appFont(
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: statusColor,
+                    height: 1.2,
                   ),
                 ),
               ),
@@ -659,9 +661,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ? const Icon(Icons.check, size: 12, color: kBtnPrimaryFg)
                           : Text(
                               '${index + 1}',
-                              style: GoogleFonts.nunito(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                                 color: (isActive || isFilled) ? kBtnPrimaryFg : kTextMuted,
                               ),
                             ),
@@ -674,9 +676,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       child: Text(
                         label,
                         maxLines: 1,
-                        style: GoogleFonts.nunito(
+                        style: appFont(
                           fontSize: 13,
-                          fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
                           color: isActive ? kTextDark : kTextMuted,
                         ),
                       ),
@@ -712,7 +714,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           child: AnimatedContainer(
             duration: context.motion(const Duration(milliseconds: 180)),
             curve: AppAnimationConfig.entranceCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: selected ? kPrimary : kSurfaceWhite,
               borderRadius: BorderRadius.circular(24),
@@ -725,12 +727,17 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  title,
-                  style: GoogleFonts.nunito(
-                    fontSize: 13.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected ? kBtnPrimaryFg : kTextDark,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected ? kBtnPrimaryFg : kTextDark,
+                      height: 1.2,
+                    ),
                   ),
                 ),
               ],
@@ -795,7 +802,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           child: AnimatedContainer(
             duration: context.motion(const Duration(milliseconds: 180)),
             curve: AppAnimationConfig.entranceCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9.5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: selected ? kPrimary : kSurfaceWhite,
               borderRadius: BorderRadius.circular(24),
@@ -808,12 +815,17 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  title,
-                  style: GoogleFonts.nunito(
-                    fontSize: 13.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    color: selected ? kBtnPrimaryFg : kTextDark,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected ? kBtnPrimaryFg : kTextDark,
+                      height: 1.2,
+                    ),
                   ),
                 ),
               ],
@@ -847,9 +859,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 child: Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  style: appFont(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: selected ? kBtnPrimaryFg : kTextDark,
                   ),
                 ),
@@ -892,17 +904,17 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.nunito(
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    style: appFont(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                       color: selected ? kPrimary : kTextDark,
                     ),
                   ),
                   const SizedBox(height: 3),
               Text(
                 subtitle,
-                style: GoogleFonts.nunito(
-                  fontSize: 11,
+                style: appFont(
+                  fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: kTextMuted,
                 ),
@@ -964,10 +976,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             tr('survey_title').replaceAll('\n', ' '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               color: kTextDark,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                               height: 1.25,
                             ),
                           ),
@@ -976,10 +988,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             tr('survey_subtitle_plain'),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               color: kTextMuted,
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
+                              height: 1.2,
                             ),
                           ),
                           const Opacity(
@@ -1015,11 +1028,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                     alignment: Alignment.centerLeft,
                     child: Text(
                       tr('onboarding_optional_hint'),
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         color: kTextMuted,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        height: 1.35,
+                        height: 1.2,
                       ),
                     ),
                   ),
@@ -1082,7 +1095,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       Expanded(
                         child: Text(
                           _error ?? '',
-                          style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5, fontWeight: FontWeight.w600),
+                          style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -1110,17 +1123,17 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           children: [
                             Text(
                               tr('tab_food_question'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                                 color: kTextDark,
                               ),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               tr('tab_food_multi_hint'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
+                              style: appFont(
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: kTextMuted,
                               ),
@@ -1140,7 +1153,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       _selectedCategoryIds.isEmpty
                                           ? 'Chưa chọn thể loại nào'
                                           : 'Đã chọn ${_selectedCategoryIds.length} thể loại',
-                                      style: GoogleFonts.nunito(
+                                      style: appFont(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: _selectedCategoryIds.isEmpty
@@ -1161,7 +1174,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     ),
                                     child: Text(
                                       'Bỏ chọn tất cả',
-                                      style: GoogleFonts.nunito(
+                                      style: appFont(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: kTextSecondary,
@@ -1220,9 +1233,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                           Flexible(
                                             child: Text(
                                               DisplayFormat.categoryLabel(cat.name),
-                                              style: GoogleFonts.nunito(
+                                              style: appFont(
                                                 fontSize: 13,
-                                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                                                 color: selected ? kBtnPrimaryFg : kTextDark,
                                               ),
                                             ),
@@ -1245,9 +1258,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               AppLanguage.instance.isVietnamese
                                   ? 'Tag món ăn sinh viên yêu thích'
                                   : 'Favorite Food Tags',
-                              style: GoogleFonts.nunito(
+                              style: appFont(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: kTextDark,
                               ),
                             ),
@@ -1256,8 +1269,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               AppLanguage.instance.isVietnamese
                                   ? 'Chọn các tag bạn thích để nhận gợi ý quán ăn phù hợp hơn'
                                   : 'Select tags to personalize your food recommendations',
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
+                              style: appFont(
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: kTextMuted,
                               ),
@@ -1300,9 +1313,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                         Flexible(
                                           child: Text(
                                             tag,
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 12.5,
-                                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                            style: appFont(
+                                              fontSize: 13,
+                                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                                               color: selected ? kBtnPrimaryFg : kTextDark,
                                             ),
                                           ),
@@ -1341,15 +1354,16 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 ),
                                 Text(
                                   tr('body_metrics_title'),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
+                                  style: appFont(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
                                     color: kTextDark,
+                                    height: 1.2,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
 
                             // Hàng 1: Chiều cao & Cân nặng (giữ TextField.at(0) là Chiều cao)
                             Row(
@@ -1358,7 +1372,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_height_cm'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      Text(tr('survey_height_cm'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1375,12 +1389,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                           controller: _heightCtrl,
                                           scrollPadding: const EdgeInsets.only(bottom: 100),
                                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
                                           decoration: InputDecoration(
                                             hintText: '168',
-                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            hintStyle: appFont(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
                                             suffixText: 'cm',
-                                            suffixStyle: GoogleFonts.nunito(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                            suffixStyle: appFont(color: kTextMuted, fontSize: 13, fontWeight: FontWeight.w700),
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
                                             focusedBorder: InputBorder.none,
@@ -1402,7 +1416,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_weight_kg'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      Text(tr('survey_weight_kg'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1419,12 +1433,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                           controller: _weightCtrl,
                                           scrollPadding: const EdgeInsets.only(bottom: 100),
                                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
                                           decoration: InputDecoration(
                                             hintText: '60',
-                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            hintStyle: appFont(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
                                             suffixText: 'kg',
-                                            suffixStyle: GoogleFonts.nunito(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                            suffixStyle: appFont(color: kTextMuted, fontSize: 13, fontWeight: FontWeight.w700),
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
                                             focusedBorder: InputBorder.none,
@@ -1443,11 +1457,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
 
                             // Thẻ xem trước BMI real-time
                             _buildLiveBmiPreviewCard(),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
 
                             // Hàng 2: Năm sinh & Giới tính
                             Row(
@@ -1456,7 +1470,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_birth_year'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      Text(tr('survey_birth_year'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1473,10 +1487,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                           controller: _birthYearCtrl,
                                           scrollPadding: const EdgeInsets.only(bottom: 100),
                                           keyboardType: TextInputType.number,
-                                          style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
+                                          style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
                                           decoration: InputDecoration(
                                             hintText: '2002',
-                                            hintStyle: GoogleFonts.nunito(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
+                                            hintStyle: appFont(color: kBtnDisabledFg, fontWeight: FontWeight.w600),
                                             border: InputBorder.none,
                                             enabledBorder: InputBorder.none,
                                             focusedBorder: InputBorder.none,
@@ -1498,7 +1512,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_gender_plain'), style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSecondary)),
+                                      Text(tr('survey_gender_plain'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1513,7 +1527,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                             isExpanded: true,
                                             dropdownColor: kSurfaceWhite,
                                             icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kTextSecondary),
-                                            style: GoogleFonts.nunito(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark),
+                                            style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
                                             items: [
                                               DropdownMenuItem(value: 'male', child: Text(tr('gender_male'))),
                                               DropdownMenuItem(value: 'female', child: Text(tr('gender_female'))),
@@ -1531,7 +1545,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
                       _buildSectionCard(
                         child: Column(
@@ -1539,10 +1553,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           children: [
                             Text(
                               tr('survey_nutrition_goal'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                                 color: kTextDark,
+                                height: 1.25,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1556,13 +1571,14 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
                               ],
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             Text(
                               tr('label_body_status'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                                 color: kTextDark,
+                                height: 1.25,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -1583,7 +1599,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       const SizedBox(height: 14),
                       Text(
                         tr('privacy_note_survey'),
-                        style: GoogleFonts.nunito(
+                        style: appFont(
                           fontSize: 12,
                           color: kTextMuted,
                           height: 1.35,
@@ -1611,9 +1627,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 ),
                                 Text(
                                   tr('survey_spicy_level'),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
+                                  style: appFont(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
                                     color: kTextDark,
                                   ),
                                 ),
@@ -1634,7 +1650,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
                       _buildSectionCard(
                         child: Column(
@@ -1648,9 +1664,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 ),
                                 Text(
                                   tr('allergy_section_title'),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
+                                  style: appFont(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
                                     color: kTextDark,
                                   ),
                                 ),
@@ -1697,9 +1713,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                           Flexible(
                                             child: Text(
                                               DisplayFormat.allergyItemLabel(alg),
-                                              style: GoogleFonts.nunito(
-                                                fontSize: 12.5,
-                                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                              style: appFont(
+                                                fontSize: 13,
+                                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                                                 color: selected ? kBtnPrimaryFg : kTextDark,
                                               ),
                                             ),
@@ -1725,9 +1741,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                             : trArgs('see_more_allergies', {
                                                 'n': _allergyOptions.length - _displayedAllergies.length,
                                               }),
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
+                                        style: appFont(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
                                           color: kPrimary,
                                         ),
                                       ),
@@ -1739,7 +1755,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
 
                       _buildSectionCard(
                         child: Column(
@@ -1747,9 +1763,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           children: [
                             Text(
                               tr('survey_budget_per_meal'),
-                              style: GoogleFonts.nunito(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                                 color: kTextDark,
                               ),
                             ),
@@ -1819,10 +1835,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               )
                             : Text(
                                 tr('btn_save_complete'),
-                                style: GoogleFonts.nunito(
+                                style: appFont(
                                   color: kBtnPrimaryFg,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
                                 ),
                               ),
                       ),
@@ -1844,9 +1860,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             tr('maybe_later'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               color: kTextSecondary,
-                              fontSize: 13.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1881,7 +1897,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 tr('btn_next_step'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.nunito(
+                                style: appFont(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -1894,8 +1910,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                           child: Text(
                             '3 / 3',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12.5,
+                            style: appFont(
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: kTextMuted,
                             ),

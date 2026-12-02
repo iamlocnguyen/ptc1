@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/app_illustrations.dart';
@@ -164,9 +164,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         Text(
                           tr('survey_title'),
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F2423),
                             height: 1.2,
                           ),
@@ -175,8 +175,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         Text(
                           tr('survey_subtitle_heart'),
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.nunito(
-                            fontSize: 13.5,
+                          style: appFont(
+                            fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF64748B),
                           ),
@@ -261,9 +261,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                             ),
                             child: Text(
                               DisplayFormat.goalLabel(goalCode),
-                              style: GoogleFonts.nunito(
-                                fontSize: 12.5,
-                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              style: appFont(
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                                 color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
                               ),
                             ),
@@ -347,9 +347,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         children: [
                           Text(
                             tr('btn_continue'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
+                            style: appFont(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -373,9 +373,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   Widget _buildSectionHeader(String title) {
     return Text(
       title,
-      style: GoogleFonts.nunito(
-        fontSize: 14.5,
-        fontWeight: FontWeight.w800,
+      style: appFont(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
         color: const Color(0xFF1E293B),
       ),
     );
@@ -403,8 +403,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: GoogleFonts.nunito(
-                fontSize: 10.5,
+              style: appFont(
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF64748B),
                 height: 1.1,
@@ -413,9 +413,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             const SizedBox(height: 6),
             Text(
               value,
-              style: GoogleFonts.nunito(
+              style: appFont(
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: const Color(0xFF0F2423),
               ),
             ),
@@ -440,8 +440,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
           Text(
             tr('survey_gender'),
             textAlign: TextAlign.center,
-            style: GoogleFonts.nunito(
-              fontSize: 10.5,
+            style: appFont(
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF64748B),
               height: 1.1,
@@ -456,8 +456,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 child: Text(
                   '♂',
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     color: _gender == 'male' ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
                   ),
                 ),
@@ -468,8 +468,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 child: Text(
                   '♀',
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     color: _gender == 'female' ? const Color(0xFFEC4899) : const Color(0xFFCBD5E1),
                   ),
                 ),
@@ -505,9 +505,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               const SizedBox(height: 4),
               Text(
                 label,
-                style: GoogleFonts.nunito(
+                style: appFont(
                   fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
                 ),
               ),
@@ -573,7 +573,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(trArgs('enter_prefix', {'title': title}), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+          title: Text(trArgs('enter_prefix', {'title': title}), style: appFont(fontSize: 18, fontWeight: FontWeight.bold)),
           content: TextField(
             controller: ctrl,
             keyboardType: TextInputType.number,

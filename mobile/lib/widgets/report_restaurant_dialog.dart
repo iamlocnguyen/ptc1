@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -168,7 +168,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
               Expanded(
                 child: Text(
                   msg,
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
+                  style: appFont(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -206,9 +206,9 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
           Expanded(
             child: Text(
               tr('report_closed_title'),
-              style: GoogleFonts.nunito(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
+              style: appFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
                 color: kTextDark,
               ),
             ),
@@ -226,8 +226,8 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
               children: [
               Text(
                 trArgs('report_closed_confirm_msg', {'name': widget.restaurant.name}),
-                style: GoogleFonts.nunito(
-                  fontSize: 13.5,
+                style: appFont(
+                  fontSize: 14,
                   color: kTextMuted,
                   height: 1.4,
                 ),
@@ -273,9 +273,9 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                           Expanded(
                             child: Text(
                               tr(opt.labelKey),
-                              style: GoogleFonts.nunito(
+                              style: appFont(
                                 fontSize: 13,
-                                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                                 color: kTextDark,
                               ),
                             ),
@@ -305,10 +305,10 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                     setState(() => _errorText = null);
                   }
                 },
-                style: GoogleFonts.nunito(fontSize: 13, color: kTextDark),
+                style: appFont(fontSize: 13, color: kTextDark),
                 decoration: InputDecoration(
                   hintText: tr(isOther ? 'report_note_hint_required' : 'report_note_hint'),
-                  hintStyle: GoogleFonts.nunito(fontSize: 12, color: kTextSecondary),
+                  hintStyle: appFont(fontSize: 12, color: kTextSecondary),
                   errorText: _errorText,
                   errorMaxLines: 2,
                   filled: true,
@@ -340,7 +340,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
           child: Text(
             tr('report_btn_cancel'),
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontSize: 13,
               fontWeight: FontWeight.w700,
               color: kTextMuted,
@@ -366,9 +366,9 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                   )
                 : Text(
                     tr('report_closed_submit'),
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
           ),

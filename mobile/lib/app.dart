@@ -9,6 +9,7 @@ import 'screens/welcome_screen.dart';
 import 'services/api_service.dart';
 import 'shell/main_shell.dart';
 import 'theme/app_colors.dart';
+import 'theme/app_typography.dart';
 
 class Ptc1App extends StatelessWidget {
   final ApiService? apiService;
@@ -62,7 +63,8 @@ class Ptc1App extends StatelessWidget {
               primary: kPrimaryGreen,
               surface: Colors.white,
             ),
-            fontFamily: 'BeVietnamPro',
+            fontFamily: kAppFontFamily,
+            textTheme: buildAppTextTheme(),
             appBarTheme: const AppBarTheme(
               centerTitle: false,
               elevation: 0,
@@ -70,10 +72,11 @@ class Ptc1App extends StatelessWidget {
               surfaceTintColor: Colors.transparent,
               foregroundColor: kTextDark,
               titleTextStyle: TextStyle(
+                fontFamily: kAppFontFamily,
                 color: kTextDark,
-                fontSize: 19.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
+                fontSize: kFontTitle,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
               ),
               iconTheme: IconThemeData(color: kTextDark),
             ),
@@ -82,7 +85,11 @@ class Ptc1App extends StatelessWidget {
                 backgroundColor: kBtnPrimaryBg,
                 foregroundColor: kBtnPrimaryFg,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                textStyle: const TextStyle(
+                  fontFamily: kAppFontFamily,
+                  fontSize: kFontBody,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             outlinedButtonTheme: OutlinedButtonThemeData(
@@ -90,7 +97,11 @@ class Ptc1App extends StatelessWidget {
                 foregroundColor: kBtnPrimaryBg,
                 side: const BorderSide(color: kBtnPrimaryBg),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                textStyle: const TextStyle(
+                  fontFamily: kAppFontFamily,
+                  fontSize: kFontBody,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             inputDecorationTheme: InputDecorationTheme(

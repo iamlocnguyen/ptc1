@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import 'package:image_picker/image_picker.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
@@ -307,7 +307,7 @@ class _AccountScreenState extends State<AccountScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(tr('confirm_logout_title'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+        title: Text(tr('confirm_logout_title'), style: appFont(fontSize: 18, fontWeight: FontWeight.bold)),
         content: Text(tr('confirm_logout_desc')),
         actions: [
           TextButton(
@@ -459,7 +459,7 @@ class _AccountScreenState extends State<AccountScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 17,
+                                fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: kTextDark,
                                 letterSpacing: -0.2,
@@ -533,7 +533,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: Text(
                     tr('btn_logout'),
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: kTerracotta,
                     ),
@@ -611,7 +611,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     tr('guest_sub'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       color: kTextSecondary,
                       height: 1.4,
                     ),
@@ -636,7 +636,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: Text(
                         tr('btn_login_register'),
                         style: const TextStyle(
-                          fontSize: 14.5,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -884,10 +884,10 @@ class _AccountScreenState extends State<AccountScreen> {
     VoidCallback? onTap,
   }) {
     const valueStyle = TextStyle(
-      fontSize: 15.5,
+      fontSize: 16,
       fontWeight: FontWeight.w700,
       color: kTextDark,
-      letterSpacing: -0.2,
+      letterSpacing: 0,
     );
     return EditorialSurface(
       borderRadius: 16,
@@ -901,7 +901,7 @@ class _AccountScreenState extends State<AccountScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: kTextSecondary,
             ),
@@ -941,7 +941,7 @@ class _AccountScreenState extends State<AccountScreen> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: subColor,
               ),
@@ -978,7 +978,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w500,
                     color: kTextDark,
                   ),
@@ -989,7 +989,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 Text(
                   trailingText,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: kTextSecondary,
                   ),
@@ -1158,8 +1158,8 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
             const SizedBox(height: 16),
             Text(
               tr('avatar_edit_title'),
-              style: GoogleFonts.nunito(
-                fontWeight: FontWeight.w800,
+              style: appFont(
+                fontWeight: FontWeight.w700,
                 fontSize: 18,
                 color: const Color(0xFF1E293B),
               ),
@@ -1175,7 +1175,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                     label: Text(
                       tr('avatar_pick_gallery'),
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13),
+                      style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: kTextDark,
@@ -1195,7 +1195,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                       label: Text(
                         tr('avatar_pick_camera'),
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13),
+                        style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: kTextDark,
@@ -1256,7 +1256,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: Text(tr('avatar_remove_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                      child: Text(tr('avatar_remove_btn'), style: appFont(fontWeight: FontWeight.w700)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1269,7 +1269,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    child: Text(tr('avatar_save_btn'), style: GoogleFonts.nunito(fontWeight: FontWeight.w800)),
+                    child: Text(tr('avatar_save_btn'), style: appFont(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

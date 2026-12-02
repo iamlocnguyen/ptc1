@@ -258,7 +258,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         Text(
                           subtitleText,
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 14,
                             color: kTextSecondary,
                           ),
                         ),
@@ -553,7 +553,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         Text(
                           ratingVal,
                           style: const TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: kTextDark,
                           ),
@@ -593,7 +593,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: kTextSecondary,
                             ),
@@ -692,7 +692,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: kTextDark,
                         height: 1.25,
@@ -797,8 +797,8 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 Text(
                   dish.displayName,
                   style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
                     color: kTextDark,
                   ),
                 ),
@@ -810,7 +810,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         priceText,
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: kPrimary,
                         ),
                       ),
@@ -825,7 +825,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       Text(
                         kcalText,
                         style: const TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: kTextSecondary,
                         ),
@@ -864,7 +864,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   const SizedBox(height: 10),
                   Text(
                     dish.description!.trim(),
-                    style: const TextStyle(fontSize: 13.5, color: kTextSecondary, height: 1.4),
+                    style: const TextStyle(fontSize: 14, color: kTextSecondary, height: 1.4),
                   ),
                 ],
                 const SizedBox(height: 18),

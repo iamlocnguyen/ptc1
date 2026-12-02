@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -263,9 +263,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
             Expanded(
               child: Text(
                 tr('forgot_pwd_title'),
-                style: GoogleFonts.nunito(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16.5,
+                style: appFont(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
                   color: kTextDark,
                 ),
               ),
@@ -278,8 +278,8 @@ class _AuthFormModalState extends State<AuthFormModal> {
           children: [
             Text(
               tr('forgot_pwd_desc'),
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
+              style: appFont(
+                fontSize: 14,
                 height: 1.45,
                 color: kTextSecondary,
               ),
@@ -299,9 +299,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                   Expanded(
                     child: Text(
                       supportEmail,
-                      style: GoogleFonts.nunito(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
+                      style: appFont(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
                         color: kTextDark,
                       ),
                     ),
@@ -388,9 +388,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                   Center(
                     child: Text(
                       !_isRegister ? tr('modal_login_title') : tr('modal_register_title'),
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: kTextDark,
                       ),
                     ),
@@ -469,9 +469,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                   tr('tab_btn_login'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(
+                                  style: appFont(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: !_isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -526,9 +526,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                   tr('tab_btn_register'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.nunito(
+                                  style: appFont(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: _isRegister ? kAuthCtaTeal : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -556,7 +556,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     ),
                     child: Text(
                       '⚠️ ${_generalError ?? ''}',
-                      style: GoogleFonts.nunito(color: Colors.red.shade800, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: appFont(color: Colors.red.shade800, fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -585,7 +585,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const SizedBox(width: 6),
                           Text(
                             tr('label_fullname'),
-                            style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
+                            style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                           ),
                         ],
                       ),
@@ -603,7 +603,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       ),
                       if (_nameError != null) ...[
                         const SizedBox(height: 4),
-                        Text(_nameError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                        Text(_nameError!, style: appFont(color: Colors.red, fontSize: 12)),
                       ],
                       const SizedBox(height: 12),
                     ],
@@ -615,7 +615,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         const SizedBox(width: 6),
                         Text(
                           tr('label_email'),
-                          style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                          style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                         ),
                       ],
                     ),
@@ -640,7 +640,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     ),
                     if (_emailError != null) ...[
                       const SizedBox(height: 4),
-                      Text(_emailError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                      Text(_emailError!, style: appFont(color: Colors.red, fontSize: 12)),
                     ],
                     const SizedBox(height: 12),
 
@@ -652,7 +652,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const SizedBox(width: 6),
                           Text(
                             tr('label_phone'),
-                            style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                            style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
                       ),
@@ -671,7 +671,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       ),
                       if (_phoneError != null) ...[
                         const SizedBox(height: 4),
-                        Text(_phoneError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                        Text(_phoneError!, style: appFont(color: Colors.red, fontSize: 12)),
                       ],
                       const SizedBox(height: 12),
                     ],
@@ -683,7 +683,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         const SizedBox(width: 6),
                         Text(
                           tr('label_password'),
-                          style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
+                          style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                         ),
                       ],
                     ),
@@ -711,7 +711,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     ),
                     if (_passwordError != null) ...[
                       const SizedBox(height: 4),
-                      Text(_passwordError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                      Text(_passwordError!, style: appFont(color: Colors.red, fontSize: 12)),
                     ],
 
                     // Thanh đo độ mạnh mật khẩu (chỉ khi đăng ký)
@@ -808,11 +808,11 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             spacing: 4,
                             runSpacing: 2,
                             children: [
-                              Text(tr('pwd_strength_label'), style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF64748B))),
+                              Text(tr('pwd_strength_label'), style: appFont(fontSize: 12, color: const Color(0xFF64748B))),
                               Icon(strengthIcon, size: 12.5, color: strengthColor),
                               Text(
                                 strengthText,
-                                style: GoogleFonts.nunito(fontSize: 11.5, color: strengthColor, fontWeight: FontWeight.w700),
+                                style: appFont(fontSize: 12, color: strengthColor, fontWeight: FontWeight.w700),
                               ),
                             ],
                           );
@@ -827,7 +827,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const SizedBox(width: 6),
                           Text(
                             tr('label_confirm_pwd_plain'),
-                            style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
+                            style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
                       ),
@@ -864,7 +864,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       ),
                       if (_confirmPasswordError != null) ...[
                         const SizedBox(height: 4),
-                        Text(_confirmPasswordError!, style: GoogleFonts.nunito(color: Colors.red, fontSize: 11)),
+                        Text(_confirmPasswordError!, style: appFont(color: Colors.red, fontSize: 12)),
                       ],
                     ],
                     const SizedBox(height: 12),
@@ -900,8 +900,8 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                         tr('remember_login'),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 12.5,
+                                        style: appFont(
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: kTextSecondary,
                                         ),
@@ -925,7 +925,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                   foregroundColor: kPrimary,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  textStyle: GoogleFonts.nunito(
+                                  textStyle: appFont(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     decoration: TextDecoration.underline,
@@ -966,7 +966,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             Expanded(
                               child: Text(
                                 tr('agree_terms_text'),
-                                style: GoogleFonts.nunito(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
+                                style: appFont(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
                               ),
                             ),
                           ],
@@ -1005,7 +1005,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                         _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                                        style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -1108,15 +1108,15 @@ class _AuthInputFieldState extends State<_AuthInputField> {
               obscureText: widget.obscureText,
               keyboardType: widget.keyboardType,
               onChanged: widget.onChanged,
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
+              style: appFont(
+                fontSize: 14,
                 color: kTextDark,
               ),
               decoration: InputDecoration(
                 hintText: widget.hintText,
-                hintStyle: GoogleFonts.nunito(
+                hintStyle: appFont(
                   color: kBtnDisabledFg,
-                  fontSize: 13.5,
+                  fontSize: 14,
                 ),
                 isDense: true,
                 filled: false,

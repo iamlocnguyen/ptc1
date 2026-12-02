@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -174,9 +174,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       labelText: label,
       hintText: hint,
       suffixText: suffixText,
-      suffixStyle: GoogleFonts.nunito(
+      suffixStyle: appFont(
         color: kTextMuted,
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: FontWeight.w700,
       ),
       labelStyle: const TextStyle(color: kTextSecondary, fontSize: 13),
@@ -215,9 +215,9 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         children: [
           Text(
             sectionTitle,
-            style: GoogleFonts.nunito(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
+            style: appFont(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
               letterSpacing: 0.7,
               color: kTextSecondary,
             ),
@@ -252,7 +252,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                 Expanded(
                   child: Text(
                     tr('bmi_preview_empty'),
-                    style: GoogleFonts.nunito(fontSize: 12, fontWeight: FontWeight.w600, color: kTextMuted),
+                    style: appFont(fontSize: 12, fontWeight: FontWeight.w600, color: kTextMuted),
                   ),
                 ),
               ],
@@ -291,7 +291,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
               Expanded(
                 child: Text(
                   'BMI ${bmi.toStringAsFixed(1)} · $label',
-                  style: GoogleFonts.nunito(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+                  style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: color),
                 ),
               ),
             ],
@@ -390,17 +390,17 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                         children: [
                           Text(
                             tr('edit_profile_title'),
-                            style: GoogleFonts.nunito(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18.5,
+                            style: appFont(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
                               color: kTextDark,
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             tr('edit_profile_subtitle'),
-                            style: GoogleFonts.nunito(
-                              fontSize: 12.5,
+                            style: appFont(
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: kTextSecondary,
                             ),
@@ -622,8 +622,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                             )
                           : Text(
                               tr('profile_save_btn'),
-                              style: GoogleFonts.nunito(
-                                fontWeight: FontWeight.w800,
+                              style: appFont(
+                                fontWeight: FontWeight.w700,
                                 fontSize: 15,
                               ),
                             ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
 import '../services/notification_service.dart';
@@ -72,9 +72,9 @@ class AppUserAvatar extends StatelessWidget {
                 ? Text(
                     initial,
                     key: ValueKey<String>('avatar_$initial'),
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: size * 0.42,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: kPrimary,
                     ),
                   )
@@ -282,8 +282,8 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                       const Text(
                         AppConstants.brandName,
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                           color: kPrimary,
                           letterSpacing: 0.6,
                         ),
@@ -292,7 +292,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                         title ?? '',
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFF111827),
                         ),
                         maxLines: 1,

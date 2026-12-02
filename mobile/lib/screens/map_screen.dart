@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -1148,7 +1148,7 @@ class _MapScreenState extends State<MapScreen> {
                               textScaler: TextScaler.noScaling,
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 height: 1.0,
                               ),
@@ -1179,15 +1179,16 @@ class _MapScreenState extends State<MapScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            r.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            textScaler: TextScaler.noScaling,
-                            style: TextStyle(
-                              fontSize: isSelected ? 11.5 : 10.2,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: Text(
+                              r.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              textScaler: TextScaler.noScaling,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                               color: _isSatelliteMode
                                   ? (isSelected ? const Color(0xFFFDE047) : Colors.white)
                                   : (isSelected
@@ -1205,9 +1206,10 @@ class _MapScreenState extends State<MapScreen> {
                                       Shadow(offset: Offset(-1.2, -1.2), color: Colors.white, blurRadius: 2.2),
                                       Shadow(offset: Offset(1.2, -1.2), color: Colors.white, blurRadius: 2.2),
                                       Shadow(offset: Offset(1.2, 1.2), color: Colors.white, blurRadius: 2.2),
-                                      Shadow(offset: Offset(-1.2, 1.2), color: Colors.white, blurRadius: 2.2),
-                                      Shadow(offset: Offset(0, 1), color: Colors.white, blurRadius: 3.0),
-                                    ],
+                                        Shadow(offset: Offset(-1.2, 1.2), color: Colors.white, blurRadius: 2.2),
+                                        Shadow(offset: Offset(0, 1), color: Colors.white, blurRadius: 3.0),
+                                      ],
+                              ),
                             ),
                           ),
                           if (ratingText != null) ...[
@@ -1828,7 +1830,9 @@ class _MapScreenState extends State<MapScreen> {
                       height: 0,
                       child: Text(
                         tr('map_title'),
-                        style: const TextStyle(fontSize: 0, color: Colors.transparent),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: const TextStyle(fontSize: 12, color: Colors.transparent),
                       ),
                     ),
                   ),
@@ -1890,15 +1894,15 @@ class _MapScreenState extends State<MapScreen> {
                                 ),
                               );
                             },
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF1E293B),
                             ),
                             decoration: InputDecoration(
                               hintText: _selectedRestaurant?.name ?? 'Tìm kiếm nhà hàng gần bạn...',
-                              hintStyle: GoogleFonts.nunito(
-                                fontSize: 13.5,
+                              hintStyle: appFont(
+                                fontSize: 14,
                                 color: const Color(0xFF94A3B8),
                                 fontWeight: FontWeight.w600,
                               ),
@@ -2154,7 +2158,7 @@ class _MapScreenState extends State<MapScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 19,
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1E293B),
                 ),
@@ -2303,7 +2307,7 @@ class _MapScreenState extends State<MapScreen> {
                         tr('start'),
                         maxLines: 1,
                         softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                     ],
                   ),
@@ -2333,7 +2337,7 @@ class _MapScreenState extends State<MapScreen> {
                         AppLanguage.instance.isVietnamese ? 'Thực đơn' : 'Menu',
                         maxLines: 1,
                         softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                     ],
                   ),
@@ -2363,7 +2367,7 @@ class _MapScreenState extends State<MapScreen> {
                         AppLanguage.instance.isVietnamese ? 'Chi tiết quán' : 'Details',
                         maxLines: 1,
                         softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                     ],
                   ),
@@ -2448,8 +2452,8 @@ class _MapScreenState extends State<MapScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: Text(
                     r.displayName,
-                    style: GoogleFonts.nunito(
-                      fontWeight: FontWeight.w800,
+                    style: appFont(
+                      fontWeight: FontWeight.w700,
                       fontSize: 16,
                       color: const Color(0xFF0F291E),
                     ),
@@ -2485,7 +2489,7 @@ class _MapScreenState extends State<MapScreen> {
                     r.address!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF64748B),
@@ -2509,7 +2513,7 @@ class _MapScreenState extends State<MapScreen> {
                   Text(
                     isVi ? 'Khoảng cách: $distKmText' : 'Distance: $distKmText',
                     key: const ValueKey('restaurant_distance_km_text'),
-                    style: GoogleFonts.nunito(
+                    style: appFont(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                       color: const Color(0xFF1E293B),
@@ -2543,9 +2547,9 @@ class _MapScreenState extends State<MapScreen> {
                       isCurrentlyOpen
                           ? (isVi ? 'Đang mở cửa' : 'Open now')
                           : (isVi ? 'Đã đóng cửa' : 'Closed'),
-                      style: GoogleFonts.nunito(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                      style: appFont(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                         color: isCurrentlyOpen ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
                       ),
                     ),
@@ -2560,9 +2564,9 @@ class _MapScreenState extends State<MapScreen> {
                     const SizedBox(width: 2),
                     Text(
                       r.rating!.toStringAsFixed(1),
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFF1E293B),
                       ),
                     ),
@@ -2576,14 +2580,18 @@ class _MapScreenState extends State<MapScreen> {
               children: [
                 const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF64748B)),
                 const SizedBox(width: 4),
-                Text(
-                  isVi
-                      ? 'Giờ mở cửa: ${r.openTime} – ${r.closeTime}'
-                      : 'Hours: ${r.openTime} – ${r.closeTime}',
-                  style: GoogleFonts.nunito(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF64748B),
+                Expanded(
+                  child: Text(
+                    isVi
+                        ? 'Giờ mở cửa: ${r.openTime} – ${r.closeTime}'
+                        : 'Hours: ${r.openTime} – ${r.closeTime}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF64748B),
+                    ),
                   ),
                 ),
               ],
@@ -2592,7 +2600,7 @@ class _MapScreenState extends State<MapScreen> {
           const SizedBox(height: 10),
           Text(
             isVi ? 'Di chuyển bằng:' : 'Travel by:',
-            style: GoogleFonts.nunito(
+            style: appFont(
               fontWeight: FontWeight.w700,
               fontSize: 12,
               color: const Color(0xFF64748B),
@@ -2634,22 +2642,32 @@ class _MapScreenState extends State<MapScreen> {
             children: [
               Expanded(
                 flex: 3,
-                child: FilledButton.icon(
+                child: FilledButton(
                   onPressed: () => _openRestaurantDetail(r),
                   style: FilledButton.styleFrom(
                     backgroundColor: kBtnPrimaryBg,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-                  label: Text(
-                    isVi ? 'Xem thực đơn & Chi tiết' : 'Menu & Details',
-                    style: GoogleFonts.nunito(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.restaurant_menu_rounded, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          isVi ? 'Xem thực đơn & Chi tiết' : 'Menu & Details',
+                          maxLines: 1,
+                          style: appFont(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -2657,22 +2675,32 @@ class _MapScreenState extends State<MapScreen> {
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   onPressed: () => _fetchWalkingRoute(r),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: kBtnPrimaryBg,
                     side: const BorderSide(color: kBtnPrimaryBg),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  icon: const Icon(Icons.directions_rounded, size: 18),
-                  label: Text(
-                    isVi ? 'Chỉ đường' : 'Directions',
-                    style: GoogleFonts.nunito(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.directions_rounded, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          isVi ? 'Chỉ đường' : 'Directions',
+                          maxLines: 1,
+                          style: appFont(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -2741,8 +2769,8 @@ class _MapScreenState extends State<MapScreen> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.nunito(
-                    fontWeight: FontWeight.w800,
+                  style: appFont(
+                    fontWeight: FontWeight.w700,
                     fontSize: 14,
                     color: isSelected ? Colors.white : const Color(0xFF1E293B),
                   ),
@@ -2869,7 +2897,7 @@ class _MarkerStarBadge extends StatelessWidget {
               maxLines: 1,
               textScaler: TextScaler.noScaling,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 height: 1.1,
               ),

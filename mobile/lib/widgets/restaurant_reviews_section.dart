@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
@@ -177,18 +177,18 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
               AnimatedCounter(
                 value: avgRating,
                 fractionDigits: 1,
-                style: GoogleFonts.nunito(
+                style: appFont(
                   fontSize: 32,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: kPrimaryTeal,
                 ),
               )
             else
               Text(
                 '--',
-                style: GoogleFonts.nunito(
+                style: appFont(
                   fontSize: 32,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: kPrimaryTeal,
                 ),
               ),
@@ -213,7 +213,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                         : tr('diner_reviews'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF64748B)),
+                    style: appFont(fontSize: 13, color: const Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -235,8 +235,8 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       width: 24,
                       child: Text(
                         '$starLevel★',
-                        style: GoogleFonts.nunito(
-                          fontSize: 11.5,
+                        style: appFont(
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF64748B),
                         ),
@@ -257,8 +257,8 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       child: Text(
                         '$count',
                         textAlign: TextAlign.right,
-                        style: GoogleFonts.nunito(
-                          fontSize: 11,
+                        style: appFont(
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF64748B),
                         ),
@@ -288,7 +288,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     Expanded(
                       child: Text(
                         tr('review_prompt'),
-                        style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF475569)),
+                        style: appFont(fontSize: 13, color: const Color(0xFF475569)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -301,7 +301,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       onPressed: widget.onRequireLogin,
                       child: Text(
                         tr('btn_login'),
-                        style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -319,9 +319,9 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                                 : (isVi ? 'Viết đánh giá của bạn' : 'Write your review'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.nunito(
+                            style: appFont(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF0F172A),
                             ),
                           ),
@@ -337,7 +337,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                             ),
                             child: Text(
                               isVi ? 'Xóa' : 'Delete',
-                              style: GoogleFonts.nunito(fontSize: 12.5, fontWeight: FontWeight.w700),
+                              style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
                             ),
                           ),
                       ],
@@ -381,10 +381,10 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                         hintText: isVi
                             ? 'Chia sẻ cảm nhận về món ăn, không gian, phục vụ...'
                             : 'Share your thoughts about food, service, atmosphere...',
-                        hintStyle: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF94A3B8)),
+                        hintStyle: appFont(fontSize: 13, color: const Color(0xFF94A3B8)),
                         filled: true,
                         fillColor: Colors.white,
-                        counterStyle: GoogleFonts.nunito(fontSize: 11, color: const Color(0xFF94A3B8)),
+                        counterStyle: appFont(fontSize: 12, color: const Color(0xFF94A3B8)),
                         contentPadding: const EdgeInsets.all(12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -407,7 +407,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                               : (_myReview != null
                                   ? (isVi ? 'Cập nhật đánh giá' : 'Update review')
                                   : (isVi ? 'Gửi đánh giá' : 'Submit review')),
-                          style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13),
+                          style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                         ),
                       ),
                     ),
@@ -445,7 +445,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                 isVi
                     ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
                     : 'No written reviews yet. Be the first to share your experience!',
-                style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF64748B)),
+                style: appFont(fontSize: 13, color: const Color(0xFF64748B)),
               ),
             ),
           )
@@ -470,9 +470,9 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                         backgroundColor: kPrimarySoft,
                         child: Text(
                           rev.userName.isNotEmpty ? rev.userName[0].toUpperCase() : 'U',
-                          style: GoogleFonts.nunito(
+                          style: appFont(
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: kPrimaryTeal,
                           ),
                         ),
@@ -481,9 +481,9 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       Expanded(
                         child: Text(
                           rev.userName,
-                          style: GoogleFonts.nunito(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                          style: appFont(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
@@ -492,7 +492,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       ),
                       Text(
                         _formatDate(rev.updatedAt),
-                        style: GoogleFonts.nunito(fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                        style: appFont(fontSize: 12, color: const Color(0xFF94A3B8)),
                       ),
                     ],
                   ),
@@ -511,7 +511,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     const SizedBox(height: 6),
                     Text(
                       rev.comment!,
-                      style: GoogleFonts.nunito(
+                      style: appFont(
                         fontSize: 13,
                         color: const Color(0xFF334155),
                         height: 1.4,
