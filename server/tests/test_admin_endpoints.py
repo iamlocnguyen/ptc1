@@ -146,3 +146,56 @@ def test_admin_delete_user(client: TestClient) -> None:
     # 3. Xoá lại lần nữa -> 404
     del_resp_again = client.delete(f"/api/v1/admin/users/{user_id}")
     assert del_resp_again.status_code == 404
+
+
+def test_admin_statistics_overview_and_behavior(client: TestClient) -> None:
+    reg = client.post(
+        "/api/v1/auth/user/register",
+        json={"email": "stats_behavior@example.com", "password": "pass123stats"},
+    )
+    assert reg.status_code == 201
+    user_id = reg.json()["id"]
+
+    r1 = client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Quán Thống Kê A",
+            "address": "10 Đường A, Hà Nội",
+            "latitude": 21.0285,
+            "longitude": 105.8542,
+        },
+    ).json()["id"]
+    r2 = client.post(
+        "/api/v1/restaurants",
+        json={
+            "name": "Quán Thống Kê B",
+            "address": "20 Đường B, Hà Nội",
+            "latitude": 21.0295,
+            "longitude": 105.8552,
+        },
+    ).json()["id"]
+
+    # Record view & click_route with weather_label
+    assert client.post(
+        "/api/v1/history",
+        json={"user_id": user_id, "restaurant_id": r1, "action_type": "click_route", "weather_label": "Mưa rào"},
+    ).status_code == 201
+    assert client.post(
+        "/api/v1/history",
+        json={"user_id": user_id, "restaurant_id": r2, "action_type": "view", "weather_label": "Nắng nóng"},
+    ).status_code == 201
+
+    ov = client.get("/api/v1/admin/statistics/overview")
+    assert ov.status_code == 200
+    ov_data = ov.json()
+    assert ov_data["total_route_clicks"] >= 1
+    assert "total_reviews" in ov_data
+    assert "average_rating" in ov_data
+
+    bh = client.get("/api/v1/admin/statistics/behavior")
+    assert bh.status_code == 200
+    bh_data = bh.json()
+    assert any(item["restaurant_id"] == r1 for item in bh_data["top_route_restaurants"])
+    assert any(item["restaurant_id"] == r2 for item in bh_data["top_viewed_restaurants"])
+    assert len(bh_data["by_time_slot"]) == 4
+    assert any(item["label"] == "Mưa rào" for item in bh_data["by_weather"])

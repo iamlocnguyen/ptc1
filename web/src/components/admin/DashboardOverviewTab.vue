@@ -1,15 +1,28 @@
 <script setup lang="ts">
 import { BRAND_NAME } from '../../constants/app';
-import { computed } from 'vue';
-import type { SystemStats, Restaurant, Category, AdminUser } from '../../types';
+import { computed, ref } from 'vue';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  ArcElement,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Bar, Doughnut } from 'vue-chartjs';
+import type { SystemStats, BehaviorStatistics, Restaurant, Category, AdminUser } from '../../types';
 import PageHeader from '../common/PageHeader.vue';
 import StatCard from '../common/StatCard.vue';
 import StatusPill from '../common/StatusPill.vue';
 import { RefreshCw, UtensilsCrossed, AlertTriangle, Store, CloudSun, Bell, ArrowRight } from 'lucide-vue-next';
 
+ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
+
 const props = withDefaults(
   defineProps<{
     stats: SystemStats | null;
+    behaviorStats?: BehaviorStatistics | null;
     restaurants: Restaurant[];
     categories: Category[];
     users?: AdminUser[];
@@ -18,6 +31,7 @@ const props = withDefaults(
     loading: boolean;
   }>(),
   {
+    behaviorStats: null,
     users: () => [],
     reportCount: 0,
     flaggedReportCount: 0,
@@ -41,64 +55,77 @@ const newestRestaurants = computed(() => {
     .slice(0, 5);
 });
 
-// Top categories sorted by dish count
-const topCategories = computed(() => {
-  return [...props.categories]
-    .sort((a, b) => (b.dish_count || 0) - (a.dish_count || 0))
-    .slice(0, 6);
+const distributionMode = ref<'time_slot' | 'weather'>('time_slot');
+
+const topRouteChartData = computed(() => {
+  const items = props.behaviorStats?.top_route_restaurants ?? [];
+  return {
+    labels: items.map((r) =>
+      r.restaurant_name.length > 22 ? r.restaurant_name.slice(0, 20) + '…' : r.restaurant_name
+    ),
+    datasets: [
+      {
+        label: 'Lượt bấm chỉ đường',
+        data: items.map((r) => r.count),
+        backgroundColor: '#0d9488',
+        borderRadius: 6,
+        maxBarThickness: 38,
+      },
+    ],
+  };
 });
 
-const maxCategoryDishes = computed(() => {
-  if (topCategories.value.length === 0) return 1;
-  const max = Math.max(...topCategories.value.map((c) => c.dish_count || 0));
-  return max > 0 ? max : 1;
+const barChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+  },
+  scales: {
+    y: {
+      beginAtZero: true,
+      ticks: { precision: 0 },
+    },
+  },
+};
+
+const distributionChartData = computed(() => {
+  const raw =
+    distributionMode.value === 'time_slot'
+      ? props.behaviorStats?.by_time_slot ?? []
+      : props.behaviorStats?.by_weather ?? [];
+  const palette = ['#0d9488', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
+  return {
+    labels: raw.map((i) => i.label),
+    datasets: [
+      {
+        data: raw.map((i) => i.count),
+        backgroundColor: raw.map((_, idx) => palette[idx % palette.length]),
+        borderWidth: 2,
+        borderColor: '#ffffff',
+      },
+    ],
+  };
 });
 
-// Weekly user chart calculation (grouping strictly by local date getFullYear/getMonth/getDate, avoiding UTC conversion)
-const weeklyChartData = computed(() => {
-  const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  const now = new Date();
-  const buckets: { dateKey: string; label: string; count: number }[] = [];
-
-  // Generate 7 consecutive local days ending today
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const dayOfWeek = dayNames[d.getDay()];
-    buckets.push({
-      dateKey,
-      label: dayOfWeek,
-      count: 0,
-    });
-  }
-
-  // Count users per local date if users list is available
-  if (props.users && props.users.length > 0) {
-    for (const u of props.users) {
-      if (!u.created_at) continue;
-      const uDate = new Date(u.created_at);
-      if (isNaN(uDate.getTime())) continue;
-      // Extract local year, month, date
-      const uKey = `${uDate.getFullYear()}-${String(uDate.getMonth() + 1).padStart(2, '0')}-${String(uDate.getDate()).padStart(2, '0')}`;
-      const bucket = buckets.find((b) => b.dateKey === uKey);
-      if (bucket) {
-        bucket.count++;
-      }
-    }
-  }
-
-  const maxVal = Math.max(...buckets.map((b) => b.count), 1);
-  return buckets.map((b, idx) => ({
-    day: b.label,
-    value: b.count,
-    height: maxVal > 0 && b.count > 0 ? (b.count / maxVal) * 105 : 4,
-    isPeak: idx === 6 || (b.count === maxVal && b.count > 0),
-  }));
+const hasDistributionData = computed(() => {
+  const raw =
+    distributionMode.value === 'time_slot'
+      ? props.behaviorStats?.by_time_slot ?? []
+      : props.behaviorStats?.by_weather ?? [];
+  return raw.some((i) => i.count > 0);
 });
 
-const totalWeeklyUsers = computed(() =>
-  weeklyChartData.value.reduce((sum, item) => sum + item.value, 0)
-);
+const doughnutChartOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom' as const,
+      labels: { boxWidth: 12, padding: 12 },
+    },
+  },
+};
 
 function formatCreatedAt(dateStr?: string | null): string {
   if (!dateStr) return 'Mới thêm gần đây';
@@ -138,37 +165,37 @@ function formatCreatedAt(dateStr?: string | null): string {
       </template>
     </PageHeader>
 
-    <!-- 4 Stats Cards (bấm để chuyển nhanh sang mục quản lý tương ứng) -->
+    <!-- 4 KPI Cards -->
     <div class="stats-grid">
       <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'restaurants')" @keyup.enter="emit('switchTab', 'restaurants')">
         <StatCard
-          title="Cơ sở quán ăn"
+          title="Tổng số quán ăn"
           :value="stats?.total_restaurants ?? 0"
           :sub="`${stats?.active_restaurants ?? 0} đang mở · ${stats?.inactive_restaurants ?? 0} tạm tắt`"
           :loading="loading"
         />
       </div>
-      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'menus')" @keyup.enter="emit('switchTab', 'menus')">
-        <StatCard
-          title="Món ăn"
-          :value="stats?.total_dishes ?? 0"
-          :sub="`${stats?.total_categories ?? categories.length} nhóm danh mục`"
-          :loading="loading"
-        />
-      </div>
       <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'accounts')" @keyup.enter="emit('switchTab', 'accounts')">
         <StatCard
-          title="Người dùng app"
+          title="Tổng tài khoản sinh viên"
           :value="stats?.total_users ?? 0"
           sub="Đăng ký từ Mobile App"
           :loading="loading"
         />
       </div>
-      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'weather_rules')" @keyup.enter="emit('switchTab', 'weather_rules')">
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'restaurants')" @keyup.enter="emit('switchTab', 'restaurants')">
         <StatCard
-          title="Tổng danh mục"
-          :value="stats?.total_categories ?? categories.length"
-          sub="Nhóm món dùng cho gợi ý"
+          title="Tổng lượt tìm đường"
+          :value="stats?.total_route_clicks ?? 0"
+          sub="Tương tác click_route"
+          :loading="loading"
+        />
+      </div>
+      <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'reviews')" @keyup.enter="emit('switchTab', 'reviews')">
+        <StatCard
+          title="Điểm đánh giá trung bình"
+          :value="`${(stats?.average_rating ?? 0).toFixed(2)} ★`"
+          :sub="`Từ ${stats?.total_reviews ?? 0} lượt đánh giá`"
           :loading="loading"
         />
       </div>
@@ -235,76 +262,51 @@ function formatCreatedAt(dateStr?: string | null): string {
       </div>
     </div>
 
-    <!-- 2 Column Chart & Category Breakdown Grid -->
+    <!-- 2 Column Chart.js Grid -->
     <div class="grid2">
-      <!-- Handcrafted SVG Bar Chart -->
+      <!-- Bar Chart: Top 5 quán được tìm đường nhiều nhất -->
       <div class="card pad editorial-card-lift">
-        <h3>Người dùng mới</h3>
-        <p>
-          Phân bổ hoạt động 7 ngày gần nhất
-          <span v-if="!loading && totalWeeklyUsers === 0"> · Chưa có lượt đăng ký mới trong tuần qua</span>
-        </p>
-        <div class="chart-wrapper">
-          <svg
-            viewBox="0 0 420 170"
-            class="svg-chart"
-            role="img"
-            aria-label="Biểu đồ phân bổ người dùng mới 7 ngày qua"
-          >
-            <g v-for="(item, i) in weeklyChartData" :key="item.day">
-              <!-- Bar -->
-              <rect
-                :x="14 + i * 58"
-                :y="140 - Math.max(item.height, 4)"
-                width="36"
-                :height="Math.max(item.height, 4)"
-                rx="6"
-                :fill="item.isPeak ? 'var(--pri)' : 'var(--pri-s)'"
-              />
-              <!-- Value text -->
-              <text
-                :x="32 + i * 58"
-                :y="132 - Math.max(item.height, 4)"
-                text-anchor="middle"
-                font-size="11"
-                fill="var(--mut)"
-              >
-                {{ item.value }}
-              </text>
-              <!-- Day text -->
-              <text
-                :x="32 + i * 58"
-                y="160"
-                text-anchor="middle"
-                font-size="11"
-                fill="var(--mut)"
-              >
-                {{ item.day }}
-              </text>
-            </g>
-          </svg>
+        <h3>Top 5 quán ăn được tìm đường nhiều nhất</h3>
+        <p>Xếp hạng theo số lượt bấm chỉ đường (click_route)</p>
+        <div v-if="(behaviorStats?.top_route_restaurants?.length ?? 0) > 0" class="chartjs-box">
+          <Bar :data="topRouteChartData" :options="barChartOptions" />
+        </div>
+        <div v-else class="empty-cats">
+          <span>Chưa có dữ liệu lượt tìm đường.</span>
         </div>
       </div>
 
-      <!-- Categories Distribution Bar Rows -->
+      <!-- Doughnut Chart: Phân bố tương tác theo thời tiết / buổi trong ngày -->
       <div class="card pad editorial-card-lift">
-        <h3>Món theo danh mục</h3>
-        <p>Tổng cộng {{ stats?.total_dishes ?? 0 }} món ăn trên hệ thống</p>
-        <div v-if="topCategories.length > 0" class="category-bars">
-          <div v-for="cat in topCategories" :key="cat.id" class="hb">
-            <span class="cat-name" :title="cat.name">{{ cat.name }}</span>
-            <span class="bar-track">
-              <i
-                :style="{
-                  width: `${Math.round(((cat.dish_count || 0) / maxCategoryDishes) * 100)}%`,
-                }"
-              ></i>
-            </span>
-            <span>{{ cat.dish_count || 0 }}</span>
+        <div class="chart-head-row">
+          <div>
+            <h3>Phân bố tương tác</h3>
+            <p>{{ distributionMode === 'time_slot' ? 'Theo buổi trong ngày' : 'Theo điều kiện thời tiết' }}</p>
+          </div>
+          <div class="chart-toggle">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="distributionMode === 'time_slot' ? 'btn-primary' : 'btn-secondary'"
+              @click="distributionMode = 'time_slot'"
+            >
+              Buổi trong ngày
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="distributionMode === 'weather' ? 'btn-primary' : 'btn-secondary'"
+              @click="distributionMode = 'weather'"
+            >
+              Thời tiết
+            </button>
           </div>
         </div>
+        <div v-if="hasDistributionData" class="chartjs-box">
+          <Doughnut :data="distributionChartData" :options="doughnutChartOptions" />
+        </div>
         <div v-else class="empty-cats">
-          <span>Chưa có dữ liệu danh mục.</span>
+          <span>Chưa có dữ liệu tương tác.</span>
         </div>
       </div>
     </div>
@@ -523,50 +525,6 @@ function formatCreatedAt(dateStr?: string | null): string {
   gap: 14px;
 }
 
-.chart-wrapper {
-  margin-top: 8px;
-}
-
-.svg-chart {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.category-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cat-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 500;
-}
-
-.bar-track {
-  background: var(--off-s, #f1f5f9);
-  border-radius: 4px;
-  height: 8px;
-  overflow: hidden;
-  display: block;
-}
-
-.bar-track i {
-  display: block;
-  height: 100%;
-  background: var(--pri);
-  border-radius: 4px;
-  transition: width 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
-}
-
-.chart-bar-rect {
-  transition: height 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1)),
-              y 0.4s var(--ease-out-cubic, cubic-bezier(0.33, 1, 0.68, 1));
-}
-
 .empty-cats {
   color: var(--mut);
   font-size: 13px;
@@ -584,6 +542,25 @@ function formatCreatedAt(dateStr?: string | null): string {
 .text-mut {
   color: var(--mut);
   font-size: 13px;
+}
+
+.chartjs-box {
+  position: relative;
+  height: 240px;
+  margin-top: 12px;
+}
+
+.chart-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-toggle {
+  display: flex;
+  gap: 6px;
 }
 
 @media (max-width: 860px) {

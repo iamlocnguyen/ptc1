@@ -377,6 +377,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       controller: _commentController,
                       maxLines: 3,
                       maxLength: 1000,
+                      scrollPadding: const EdgeInsets.only(bottom: 120),
                       decoration: InputDecoration(
                         hintText: isVi
                             ? 'Chia sẻ cảm nhận về món ăn, không gian, phục vụ...'

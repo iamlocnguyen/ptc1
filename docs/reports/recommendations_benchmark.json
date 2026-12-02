@@ -1,0 +1,92 @@
+[
+  {
+    "id": "KB-01",
+    "name": "Mưa lạnh buổi tối",
+    "endpoint": "/api/v1/recommendations/contextual",
+    "status_code": 200,
+    "elapsed_ms": 55.09,
+    "under_500ms": true,
+    "top5": [
+      "Nem nướng nông nghiệp Hải Anh (score=?)",
+      "Dan Dan | Hong Kong BBQ Kitchen | Trâu Quỳ, Gia Lâm (score=?)",
+      "Nhắng nướng Xuân Lan (score=?)",
+      "Bún cá Trâu Quỳ (score=?)",
+      "Vua ngan 39 (score=?)"
+    ]
+  },
+  {
+    "id": "KB-02",
+    "name": "Trưa nắng gắt",
+    "endpoint": "/api/v1/recommendations/contextual",
+    "status_code": 200,
+    "elapsed_ms": 44.86,
+    "under_500ms": true,
+    "top5": [
+      "Dan Dan | Hong Kong BBQ Kitchen | Trâu Quỳ, Gia Lâm (score=?)",
+      "Hiệp Huy - Đặc Sản Nem Nướng Nha Trang ⊂((・⊥・))⊃ (score=?)",
+      "Nhà hàng ABEO - Kiều Văn Thái (score=?)",
+      "Vua ngan 39 (score=?)",
+      "Mi sushi (score=?)"
+    ]
+  },
+  {
+    "id": "KB-03",
+    "name": "Sáng sớm mát mẻ",
+    "endpoint": "/api/v1/recommendations/contextual",
+    "status_code": 200,
+    "elapsed_ms": 45.59,
+    "under_500ms": true,
+    "top5": [
+      "Nem nướng nông nghiệp Hải Anh (score=?)",
+      "Dan Dan | Hong Kong BBQ Kitchen | Trâu Quỳ, Gia Lâm (score=?)",
+      "Nhắng nướng Xuân Lan (score=?)",
+      "Bún cá Trâu Quỳ (score=?)",
+      "Vua ngan 39 (score=?)"
+    ]
+  },
+  {
+    "id": "KB-04",
+    "name": "Khu vực Ocean Park 1 (trời lạnh khô)",
+    "endpoint": "/api/v1/recommendations/contextual",
+    "status_code": 200,
+    "elapsed_ms": 44.23,
+    "under_500ms": true,
+    "top5": [
+      "Lavish The Multi Cuisine Restaurant (score=?)",
+      "Bún Chả Thường - Ocean Park Chuyên Ship (score=?)",
+      "Bún cá Trâu Quỳ (score=?)",
+      "Lẩu Nấm Osakado Vinhomes Ocean Park 1 (score=?)",
+      "Mi sushi (score=?)"
+    ]
+  },
+  {
+    "id": "KB-05",
+    "name": "Tìm quán bán kính gần (< 500m)",
+    "endpoint": "/api/v1/restaurants/nearby",
+    "status_code": 200,
+    "elapsed_ms": 19.44,
+    "under_500ms": true,
+    "top5": [
+      "Nem nướng Nha Trang Bà Tươi (0.03 km)",
+      "Ốc Liên - CN Trâu Quỳ, Gia Lâm, Hà Nội (0.04 km)",
+      "Phở Trộn - Bún Trộn - Cơm Trộn Bảo An (0.09 km)",
+      "Soymel Dessert (0.09 km)",
+      "Quán Ăn 1 Giá (0.18 km)"
+    ]
+  },
+  {
+    "id": "KB-06",
+    "name": "Thời tiết nồm ẩm (độ ẩm > 90%)",
+    "endpoint": "/api/v1/recommendations/contextual",
+    "status_code": 200,
+    "elapsed_ms": 73.66,
+    "under_500ms": true,
+    "top5": [
+      "Nem nướng nông nghiệp Hải Anh (score=?)",
+      "Dan Dan | Hong Kong BBQ Kitchen | Trâu Quỳ, Gia Lâm (score=?)",
+      "Nhắng nướng Xuân Lan (score=?)",
+      "Bún cá Trâu Quỳ (score=?)",
+      "Vua ngan 39 (score=?)"
+    ]
+  }
+]

@@ -283,6 +283,28 @@ export interface SystemStats {
   flagged_restaurants_count?: number;
   total_ingredients?: number;
   total_notifications?: number;
+  total_reviews?: number;
+  total_route_clicks?: number;
+  average_rating?: number;
+}
+
+export interface TopRestaurantStatItem {
+  restaurant_id: number;
+  restaurant_name: string;
+  count: number;
+  rating?: number | null;
+}
+
+export interface InteractionDistributionItem {
+  label: string;
+  count: number;
+}
+
+export interface BehaviorStatistics {
+  top_route_restaurants: TopRestaurantStatItem[];
+  top_viewed_restaurants: TopRestaurantStatItem[];
+  by_time_slot: InteractionDistributionItem[];
+  by_weather: InteractionDistributionItem[];
 }
 
 export interface AdminUser {

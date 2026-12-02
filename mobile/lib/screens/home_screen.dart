@@ -54,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================================
   List<Restaurant> _restaurants = [];
   bool _isLoading = true;
-  static const double _nearbyRadiusKm = 5.0;
+  double _nearbyRadiusKm = 5.0;
   CurrentWeather? _currentWeather;
   ContextualRecommendation? _contextualRec;
   double? _userLat;
@@ -91,6 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     FavoriteRestaurantsService().addListener(_onFavRestaurantsChanged);
+    ApiService.ratingOverrides.addListener(_onRatingOverridesChanged);
     _loadData();
     _loadWeatherAndLocation();
     _loadSavedRestaurants();
@@ -107,7 +108,21 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     FavoriteRestaurantsService().removeListener(_onFavRestaurantsChanged);
+    ApiService.ratingOverrides.removeListener(_onRatingOverridesChanged);
     super.dispose();
+  }
+
+  void _onRatingOverridesChanged() {
+    if (!mounted) return;
+    final overrides = ApiService.ratingOverrides.value;
+    if (overrides.isEmpty) return;
+    setState(() {
+      _restaurants = _restaurants.map((r) {
+        final ov = overrides[r.id];
+        if (ov == null) return r;
+        return r.copyWith(rating: ov.rating ?? r.rating, reviewsCount: ov.reviewsCount);
+      }).toList();
+    });
   }
 
   void _onFavRestaurantsChanged() {
@@ -1173,12 +1188,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ] else if (curatedList.isEmpty) ...[
                       EditorialEmptyState(
                         icon: Icons.storefront_outlined,
-                        title: isVi ? 'Chưa có gợi ý quán ăn' : 'No recommendations yet',
+                        title: isVi ? 'Không tìm thấy quán phù hợp' : 'No matching restaurants found',
                         subtitle: isVi
-                            ? 'Kéo xuống để tải lại danh sách quán ăn quanh Gia Lâm.'
-                            : 'Pull down to refresh nearby restaurants around Gia Lam.',
-                        actionLabel: isVi ? 'Khám phá ngay' : 'Explore now',
-                        onAction: widget.onNavigateToExplore,
+                            ? 'Không có quán ăn nào khớp bộ lọc trong bán kính ${_nearbyRadiusKm.toStringAsFixed(0)} km.'
+                            : 'No restaurants match your filter within ${_nearbyRadiusKm.toStringAsFixed(0)} km.',
+                        actionLabel: isVi ? 'Mở rộng bán kính (+5 km)' : 'Expand radius (+5 km)',
+                        onAction: () {
+                          setState(() {
+                            _nearbyRadiusKm += 5.0;
+                          });
+                          _loadData();
+                        },
                       ),
                     ] else ...[
                       for (int i = 0; i < curatedList.length; i++) ...[

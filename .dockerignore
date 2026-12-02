@@ -1,0 +1,12 @@
+.git
+.venv
+.pytest_cache
+.vscode
+.basedpyright
+__pycache__
+*.pyc
+mobile/
+web/node_modules/
+docs/
+*.bat
+*.ps1

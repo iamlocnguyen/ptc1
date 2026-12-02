@@ -9,5 +9,20 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/chart.js') || id.includes('node_modules/vue-chartjs')) {
+            return 'vendor-charts'
+          }
+          if (id.includes('node_modules/leaflet')) {
+            return 'vendor-leaflet'
+          }
+          if (id.includes('node_modules/vue')) {
+            return 'vendor-vue'
+          }
+        },
+      },
+    },
   },
 })

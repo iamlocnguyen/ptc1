@@ -553,6 +553,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         currentUser: widget.currentUser,
                         onRequireLogin: widget.onRequireLogin,
                         onRatingUpdated: (newRating, newCount) {
+                          ApiService.updateRatingOverride(_res.id, newRating, newCount);
                           if (mounted) {
                             setState(() {
                               _res = _res.copyWith(

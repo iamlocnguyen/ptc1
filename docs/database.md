@@ -307,6 +307,7 @@ erDiagram
         int user_id FK "Khóa ngoại trỏ về USERS(id) ON DELETE CASCADE (Index)"
         int restaurant_id FK "Khóa ngoại trỏ về RESTAURANTS(id) ON DELETE CASCADE (Index)"
         string action_type "Loại hành động: view, click_route, check_in"
+        string weather_label "Nhãn thời tiết tại thời điểm tương tác (Nullable)"
         timestamp created_at "Thời điểm phát sinh tương tác (UTC)"
     }
 
@@ -798,6 +799,7 @@ Model ORM: `server/app/models/user_history.py` (`UserHistory`).
 | `user_id` | `INTEGER` | `NOT NULL`, `FK(users.id ON DELETE CASCADE)`, `INDEX` | Người dùng thực hiện tương tác |
 | `restaurant_id` | `INTEGER` | `NOT NULL`, `FK(restaurants.id ON DELETE CASCADE)`, `INDEX` | Quán ăn được tương tác |
 | `action_type` | `VARCHAR(30)` | `NOT NULL`, `CHECK (ck_user_history_action_type)` | Loại tương tác: `view`, `click_route`, `check_in` |
+| `weather_label` | `VARCHAR(100)` | `NULL` | Nhãn thời tiết tại thời điểm tương tác |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL`, Default: `NOW()` | Thời điểm ghi nhận tương tác (UTC) |
 
 - **Chỉ mục tổng hợp:** `ix_user_history_user_created` trên `(user_id, created_at)`.

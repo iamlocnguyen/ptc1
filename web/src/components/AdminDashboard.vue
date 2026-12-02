@@ -8,6 +8,7 @@ import type {
   Category,
   Dish,
   SystemStats,
+  BehaviorStatistics,
   AdminUser,
 } from '../types';
 import { api } from '../services/api';
@@ -154,6 +155,7 @@ function handleRestaurantDeleted(id: number) {
 
 // --- DATA STATES ---
 const stats = ref<SystemStats | null>(null);
+const behaviorStats = ref<BehaviorStatistics | null>(null);
 const statsLoading = ref(false);
 
 const restaurants = ref<Restaurant[]>([]);
@@ -290,8 +292,12 @@ function handleGlobalCategoryCreated(cat: Category) {
 async function loadStats() {
   statsLoading.value = true;
   try {
-    const s = await api.getAdminStats();
+    const [s, b] = await Promise.all([
+      api.getAdminStats(),
+      api.getBehaviorStats().catch(() => null),
+    ]);
     stats.value = s;
+    behaviorStats.value = b;
     if (s) {
       if (s.total_ingredients !== undefined) {
         ingredientCount.value = s.total_ingredients;
@@ -412,6 +418,7 @@ onMounted(() => {
       <DashboardOverviewTab
         v-if="currentTab === 'dashboard'"
         :stats="stats"
+        :behavior-stats="behaviorStats"
         :restaurants="restaurants"
         :categories="availableDishCategories"
         :users="users"

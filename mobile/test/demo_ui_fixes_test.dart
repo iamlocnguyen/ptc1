@@ -119,6 +119,7 @@ class _DemoUiMockApi extends Fake implements ApiService {
     required int userId,
     required int restaurantId,
     required String actionType,
+    String? weatherLabel,
   }) async {}
 
   @override

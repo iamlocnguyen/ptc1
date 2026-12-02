@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import '../config/env.dart';
@@ -8,6 +8,22 @@ import '../models/models.dart';
 
 class ApiService {
   final http.Client _client;
+
+  /// Callback toàn cục khi JWT hết hạn (HTTP 401 ngoài endpoint auth).
+  static VoidCallback? onUnauthorized;
+
+  /// Nhãn thời tiết gần nhất để tự động đính kèm khi ghi nhận user_history.
+  static String? latestWeatherLabel;
+
+  /// Đồng bộ điểm đánh giá mới ngay lập tức giữa Chi tiết quán, Trang chủ và Bản đồ.
+  static final ValueNotifier<Map<int, ({double? rating, int reviewsCount})>>
+      ratingOverrides = ValueNotifier({});
+
+  static void updateRatingOverride(int restaurantId, double? rating, int reviewsCount) {
+    final next = Map<int, ({double? rating, int reviewsCount})>.from(ratingOverrides.value);
+    next[restaurantId] = (rating: rating, reviewsCount: reviewsCount);
+    ratingOverrides.value = next;
+  }
 
   // In-memory cache cho master data ít biến động nhằm tối ưu độ trễ (0ms)
   static List<Category>? _cachedCategories;
@@ -31,8 +47,9 @@ class ApiService {
   Future<http.Response> _requestWithFallback(
     Future<http.Response> Function(String baseUrl) makeRequest,
   ) async {
+    http.Response res;
     try {
-      return await makeRequest(Env.baseUrl);
+      res = await makeRequest(Env.baseUrl);
     } catch (e) {
       final errStr = e.toString().toLowerCase();
       final isConnError = errStr.contains('failed to fetch') ||
@@ -43,14 +60,22 @@ class ApiService {
         final originalPort = Env.activePort;
         Env.switchPort();
         try {
-          return await makeRequest(Env.baseUrl);
+          res = await makeRequest(Env.baseUrl);
         } catch (_) {
           Env.activePort = originalPort;
           rethrow;
         }
+      } else {
+        rethrow;
       }
-      rethrow;
     }
+    if (res.statusCode == 401) {
+      final path = res.request?.url.path ?? '';
+      if (!path.contains('/auth/')) {
+        onUnauthorized?.call();
+      }
+    }
+    return res;
   }
 
   // ============================================================================
@@ -372,7 +397,14 @@ class ApiService {
 
     if (res.statusCode == 200) {
       final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
-      return CurrentWeather.fromJson(data);
+      final weather = CurrentWeather.fromJson(data);
+      final label = weather.description.trim().isNotEmpty
+          ? weather.description.trim()
+          : weather.condition.trim();
+      if (label.isNotEmpty) {
+        latestWeatherLabel = label;
+      }
+      return weather;
     }
     throw Exception(tr('err_fetch_weather'));
   }
@@ -938,8 +970,10 @@ class ApiService {
     required int userId,
     required int restaurantId,
     required String actionType,
+    String? weatherLabel,
   }) async {
     try {
+      final effectiveWeather = (weatherLabel ?? latestWeatherLabel)?.trim();
       await _requestWithFallback((base) {
         final uri = Uri.parse('$base/history');
         return _client.post(
@@ -949,6 +983,8 @@ class ApiService {
             'user_id': userId,
             'restaurant_id': restaurantId,
             'action_type': actionType,
+            if (effectiveWeather != null && effectiveWeather.isNotEmpty)
+              'weather_label': effectiveWeather,
           }),
         ).timeout(const Duration(seconds: 6));
       });

@@ -9,6 +9,9 @@ class UserHistoryCreate(BaseModel):
     action_type: Literal["view", "click_route", "check_in"] = Field(
         ..., description="Loại tương tác: view, click_route, check_in"
     )
+    weather_label: Optional[str] = Field(
+        default=None, max_length=100, description="Nhãn thời tiết tại thời điểm tương tác"
+    )
 
 
 class UserHistoryItem(BaseModel):
@@ -16,6 +19,7 @@ class UserHistoryItem(BaseModel):
     user_id: int
     restaurant_id: int
     action_type: str
+    weather_label: Optional[str] = None
     created_at: datetime
     restaurant_name: str
     restaurant_address: str

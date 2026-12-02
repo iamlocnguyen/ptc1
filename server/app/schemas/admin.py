@@ -51,6 +51,28 @@ class SystemStatsResponse(BaseModel):
     flagged_restaurants_count: int = Field(0, description="Số lượng quán ăn bị gắn cờ cảnh báo (>= 10 báo cáo)")
     total_ingredients: int = Field(0, description="Tổng số nguyên liệu trong hệ thống")
     total_notifications: int = Field(0, description="Tổng số thông báo hệ thống")
+    total_reviews: int = Field(0, description="Tổng số lượt đánh giá trên hệ thống")
+    total_route_clicks: int = Field(0, description="Tổng lượt bấm chỉ đường")
+    average_rating: float = Field(0.0, description="Điểm đánh giá trung bình toàn hệ thống")
+
+
+class TopRestaurantStatItem(BaseModel):
+    restaurant_id: int
+    restaurant_name: str
+    count: int
+    rating: Optional[float] = None
+
+
+class InteractionDistributionItem(BaseModel):
+    label: str
+    count: int
+
+
+class BehaviorStatisticsResponse(BaseModel):
+    top_route_restaurants: List[TopRestaurantStatItem] = Field(default_factory=list)
+    top_viewed_restaurants: List[TopRestaurantStatItem] = Field(default_factory=list)
+    by_time_slot: List[InteractionDistributionItem] = Field(default_factory=list)
+    by_weather: List[InteractionDistributionItem] = Field(default_factory=list)
 
 
 class AdminUserItem(BaseModel):

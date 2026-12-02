@@ -228,6 +228,7 @@ def build_tables() -> Dict[str, Table]:
                 Column("user_id", "int", "FK"),
                 Column("restaurant_id", "int", "FK"),
                 Column("action_type", "varchar"),
+                Column("weather_label", "varchar"),
                 Column("created_at", "timestamptz"),
             ],
         ),

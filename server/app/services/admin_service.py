@@ -1,5 +1,5 @@
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy import select, func
@@ -15,6 +15,8 @@ from server.app.models.context_rule import ContextRule
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.ingredient import Ingredient
 from server.app.models.notification import Notification
+from server.app.models.review import Review
+from server.app.models.user_history import UserHistory
 
 
 # Lớp dịch vụ quản trị hệ thống, thống kê và kiểm soát quyền admin
@@ -85,6 +87,12 @@ class AdminService:
         ) or 0
         total_ingredients = db.scalar(select(func.count(Ingredient.id))) or 0
         total_notifications = db.scalar(select(func.count(Notification.id))) or 0
+        total_reviews = db.scalar(select(func.count(Review.id))) or 0
+        total_route_clicks = db.scalar(
+            select(func.count(UserHistory.id)).where(UserHistory.action_type == "click_route")
+        ) or 0
+        avg_rating_raw = db.scalar(select(func.avg(Review.rating)))
+        average_rating = round(float(avg_rating_raw), 2) if avg_rating_raw is not None else 0.0
 
         # 5. Trả về đối tượng dictionary thống kê
         return {
@@ -98,6 +106,88 @@ class AdminService:
             "flagged_restaurants_count": flagged_restaurants,
             "total_ingredients": total_ingredients,
             "total_notifications": total_notifications,
+            "total_reviews": total_reviews,
+            "total_route_clicks": total_route_clicks,
+            "average_rating": average_rating,
+        }
+
+    @staticmethod
+    def _top_restaurants_by_action(
+        db: Session, action_type: str, limit: int = 5
+    ) -> List[Dict[str, Any]]:
+        """Thống kê Top quán ăn theo loại hành vi tương tác trong user_history."""
+        rows = db.execute(
+            select(
+                Restaurant.id,
+                Restaurant.name,
+                Restaurant.rating,
+                func.count(UserHistory.id).label("cnt"),
+            )
+            .join(Restaurant, Restaurant.id == UserHistory.restaurant_id)
+            .where(UserHistory.action_type == action_type)
+            .group_by(Restaurant.id, Restaurant.name, Restaurant.rating)
+            .order_by(func.count(UserHistory.id).desc(), Restaurant.id.asc())
+            .limit(limit)
+        ).all()
+        return [
+            {
+                "restaurant_id": r.id,
+                "restaurant_name": r.name,
+                "count": int(r.cnt or 0),
+                "rating": float(r.rating) if r.rating is not None else None,
+            }
+            for r in rows
+        ]
+
+    @staticmethod
+    def get_behavior_statistics(db: Session) -> Dict[str, Any]:
+        """Phân tích hành vi từ bảng user_history: Top 5 route/view, phân bố khung giờ & thời tiết."""
+        top_route = AdminService._top_restaurants_by_action(db, "click_route", limit=5)
+        top_viewed = AdminService._top_restaurants_by_action(db, "view", limit=5)
+
+        vn_tz = timezone(timedelta(hours=7))
+        slot_counts: Dict[str, int] = {
+            "Sáng (05-10h)": 0,
+            "Trưa (10-14h)": 0,
+            "Chiều (14-18h)": 0,
+            "Tối (18-05h)": 0,
+        }
+        weather_counts: Dict[str, int] = {}
+
+        history_rows = db.execute(
+            select(UserHistory.created_at, UserHistory.weather_label)
+        ).all()
+        for created_at, weather_label in history_rows:
+            if created_at is not None:
+                dt = created_at
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                hour = dt.astimezone(vn_tz).hour
+                if 5 <= hour < 10:
+                    slot_counts["Sáng (05-10h)"] += 1
+                elif 10 <= hour < 14:
+                    slot_counts["Trưa (10-14h)"] += 1
+                elif 14 <= hour < 18:
+                    slot_counts["Chiều (14-18h)"] += 1
+                else:
+                    slot_counts["Tối (18-05h)"] += 1
+
+            w_key = (weather_label or "").strip() or "Chưa ghi nhận"
+            weather_counts[w_key] = weather_counts.get(w_key, 0) + 1
+
+        by_time_slot = [
+            {"label": label, "count": count} for label, count in slot_counts.items()
+        ]
+        by_weather = [
+            {"label": label, "count": count}
+            for label, count in sorted(weather_counts.items(), key=lambda x: -x[1])
+        ]
+
+        return {
+            "top_route_restaurants": top_route,
+            "top_viewed_restaurants": top_viewed,
+            "by_time_slot": by_time_slot,
+            "by_weather": by_weather,
         }
 
     # Lấy danh sách người dùng đã đăng ký trong hệ thống theo phân trang

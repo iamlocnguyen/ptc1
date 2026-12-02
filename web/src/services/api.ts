@@ -3,6 +3,7 @@ import type {
   GeocodePlace,
   RoleLoginResponse,
   SystemStats,
+  BehaviorStatistics,
   AdminUser,
   AdminReviewsResponse,
   UserProfile,
@@ -84,7 +85,8 @@ export const api = {
   },
   // --- ADMIN OPERATIONS ---
 
-  getAdminStats: () => request<SystemStats>("/admin/stats"),
+  getAdminStats: () => request<SystemStats>("/admin/statistics/overview"),
+  getBehaviorStats: () => request<BehaviorStatistics>("/admin/statistics/behavior"),
   getAdminUsers: () => request<AdminUser[]>("/admin/users"),
   updateUserStatus: (userId: number, status: 'active' | 'banned') =>
     request<AdminUser>(`/admin/users/${userId}/status`, {

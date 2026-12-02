@@ -343,6 +343,7 @@ class _MapScreenState extends State<MapScreen> {
     _loadAllRestaurants();
     _loadFavoriteRestaurants();
     FavoriteRestaurantsService().addListener(_onFavServiceChanged);
+    ApiService.ratingOverrides.addListener(_onRatingOverridesChanged);
     if (widget.initialLat != null && widget.initialLon != null) {
       _currentCenter = LatLng(widget.initialLat!, widget.initialLon!);
       if (widget.initialRestaurant != null) {
@@ -439,10 +440,34 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _tileRetryTimer?.cancel();
     FavoriteRestaurantsService().removeListener(_onFavServiceChanged);
+    ApiService.ratingOverrides.removeListener(_onRatingOverridesChanged);
     _draggableSheetController.dispose();
     _searchCtrl.dispose();
     _tileProvider.dispose();
     super.dispose();
+  }
+
+  void _onRatingOverridesChanged() {
+    if (!mounted) return;
+    final overrides = ApiService.ratingOverrides.value;
+    if (overrides.isEmpty) return;
+    setState(() {
+      _allRestaurants = _allRestaurants.map((r) {
+        final ov = overrides[r.id];
+        return ov == null ? r : r.copyWith(rating: ov.rating ?? r.rating, reviewsCount: ov.reviewsCount);
+      }).toList();
+      _nearbyRestaurants = _nearbyRestaurants.map((r) {
+        final ov = overrides[r.id];
+        return ov == null ? r : r.copyWith(rating: ov.rating ?? r.rating, reviewsCount: ov.reviewsCount);
+      }).toList();
+      if (_selectedRestaurant != null && overrides.containsKey(_selectedRestaurant!.id)) {
+        final ov = overrides[_selectedRestaurant!.id]!;
+        _selectedRestaurant = _selectedRestaurant!.copyWith(
+          rating: ov.rating ?? _selectedRestaurant!.rating,
+          reviewsCount: ov.reviewsCount,
+        );
+      }
+    });
   }
 
 
@@ -2088,11 +2113,11 @@ class _MapScreenState extends State<MapScreen> {
             DraggableScrollableSheet(
               key: const ValueKey('restaurant_details_sheet'),
               controller: _draggableSheetController,
-              initialChildSize: 0.35,
+              initialChildSize: 0.46,
               minChildSize: 0.18,
-              maxChildSize: 0.52,
+              maxChildSize: 0.58,
               snap: true,
-              snapSizes: const [0.18, 0.35, 0.52],
+              snapSizes: const [0.18, 0.46, 0.58],
               builder: (context, scrollController) {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),

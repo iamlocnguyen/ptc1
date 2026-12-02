@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from server.app.db.session import get_db
 from server.app.schemas.admin import (
     SystemStatsResponse,
+    BehaviorStatisticsResponse,
     AdminUserItem,
     RestaurantStatusUpdate,
     UserStatusUpdate,
@@ -100,6 +101,26 @@ def get_system_stats(db: Session = Depends(get_db)) -> SystemStatsResponse:
     stats = AdminService.get_system_stats(db=db)
     # 2. Đóng gói vào SystemStatsResponse
     return SystemStatsResponse(**stats)
+
+
+@router.get(
+    "/statistics/overview",
+    response_model=SystemStatsResponse,
+    summary="API Thống kê tổng quan toàn hệ thống",
+)
+def get_statistics_overview(db: Session = Depends(get_db)) -> SystemStatsResponse:
+    stats = AdminService.get_system_stats(db=db)
+    return SystemStatsResponse(**stats)
+
+
+@router.get(
+    "/statistics/behavior",
+    response_model=BehaviorStatisticsResponse,
+    summary="API Phân tích hành vi người dùng từ bảng user_history",
+)
+def get_statistics_behavior(db: Session = Depends(get_db)) -> BehaviorStatisticsResponse:
+    behavior = AdminService.get_behavior_statistics(db=db)
+    return BehaviorStatisticsResponse(**behavior)
 
 
 # [POSTMAN GUIDE]

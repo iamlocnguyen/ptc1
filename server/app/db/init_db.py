@@ -1112,6 +1112,13 @@ def apply_3nf_migration(conn) -> None:
             ADD COLUMN IF NOT EXISTS tag_keyword_rules JSONB NOT NULL DEFAULT '{}'::jsonb;
         """))
 
+    # 8. user_history: bổ sung cột weather_label phục vụ thống kê tương tác theo thời tiết
+    if conn.execute(text("SELECT to_regclass('public.user_history') IS NOT NULL")).scalar():
+        conn.execute(text("""
+            ALTER TABLE public.user_history
+            ADD COLUMN IF NOT EXISTS weather_label VARCHAR(100);
+        """))
+
 
 def init_database() -> None:
     """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""

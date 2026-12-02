@@ -36,6 +36,7 @@ class UserHistory(Base, table=True):
         sa_column=Column(ForeignKey("restaurants.id", ondelete="CASCADE"), index=True, nullable=False),
     )
     action_type: str = Field(sa_column=Column(String(30), nullable=False))
+    weather_label: Optional[str] = Field(default=None, sa_column=Column(String(100), nullable=True))
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(

@@ -91,7 +91,17 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, 3);
+    ApiService.onUnauthorized = _handleSessionExpired;
     _restoreSavedSession();
+  }
+
+  void _handleSessionExpired() {
+    if (!mounted) return;
+    if (_currentUser != null) {
+      _onLogout();
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openAuthModal();
   }
 
   // ============================================================================
@@ -104,9 +114,14 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         final Map<String, dynamic> data = jsonDecode(raw);
         final user = RoleLoginResponse.fromJson(data);
 
-        // Kiểm tra hết hạn phiên an toàn (7 ngày)
+        // Kiểm tra hết hạn phiên session_id an toàn (7 ngày) -> xóa session và điều hướng về Đăng nhập
         if (user.expiresAt != null && DateTime.now().isAfter(user.expiresAt!)) {
           await _secureStorage.delete(key: _secureStorageKey);
+          if (mounted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _openAuthModal();
+            });
+          }
           return;
         }
 

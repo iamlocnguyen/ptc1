@@ -19,6 +19,7 @@ class UserHistoryService:
             user_id=record.user_id,
             restaurant_id=record.restaurant_id,
             action_type=record.action_type,
+            weather_label=record.weather_label,
             created_at=record.created_at,
             restaurant_name=rest.name if rest else "Quán ăn",
             restaurant_address=rest.address if rest else "",
@@ -59,6 +60,8 @@ class UserHistoryService:
         )
         if recent:
             recent.created_at = now
+            if data.weather_label:
+                recent.weather_label = data.weather_label
             db.add(recent)
             db.commit()
             db.refresh(recent)
@@ -69,6 +72,7 @@ class UserHistoryService:
             user_id=data.user_id,
             restaurant_id=data.restaurant_id,
             action_type=data.action_type,
+            weather_label=data.weather_label,
             created_at=now,
         )
         db.add(record)

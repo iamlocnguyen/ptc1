@@ -114,12 +114,12 @@ def pick_signature_dish(restaurant: Restaurant, dishes: Iterable[Dish]) -> Optio
         if any(k in d_raw_lower or k in d_norm for k in MAIN_KEYWORDS):
             score += 40
 
-        # 3. Phạt món phụ / món kèm nếu quán không phải quán nước (-80đ)
+        # 3. Phạt món phụ / món kèm nếu quán không phải quán nước (-160đ)
         if not is_beverage_shop and any(k in d_raw_lower or k in d_norm for k in SIDE_KEYWORDS):
-            score -= 80
+            score -= 160
 
         # Phạt các món thuộc category đồ uống / ăn vặt nếu quán không phải quán nước
-        if not is_beverage_shop and dish.category in ["Đồ uống", "Đồ ăn vặt", "Món ăn kèm"]:
+        if not is_beverage_shop and getattr(dish, "category", None) in ["Đồ uống", "Đồ ăn vặt", "Món ăn kèm"]:
             score -= 50
 
         price = float(dish.price or 0)
