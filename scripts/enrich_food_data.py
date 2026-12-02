@@ -12,16 +12,23 @@ import re
 import unicodedata
 from typing import Dict, List, Optional, Set, Tuple
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
+from sqlmodel import col
 
 from server.app.db.session import SessionLocal
-from server.app.models.category import Category
 from server.app.models.dish import Dish
 from server.app.models.ingredient import DishIngredient, Ingredient
 from server.app.models.meal_type import DishMealType, MealType
 from server.app.models.seed_meta import SeedMeta
 from server.app.services.algorithm_config_service import AlgorithmConfigService
+
+
+def require_id(value: Optional[int], what: str) -> int:
+    """Bảo đảm khóa chính đã có giá trị int (đã flush/commit) trước khi gán FK."""
+    if value is None:
+        raise RuntimeError(f"{what} is None (chưa flush/commit?)")
+    return value
 
 
 def norm(val: Optional[str]) -> str:
@@ -462,7 +469,7 @@ NAME_TO_INGREDIENT_KWS: List[Tuple[str, List[str]]] = [
 def ensure_ingredients_catalog(db: Session) -> Dict[str, Ingredient]:
     # Xóa các nguyên liệu rác từ test nếu còn sót
     for junk_name in ("Nguyên liệu B", "Nguyên liệu C mới", "Nguyên liệu Cascade X"):
-        junk = db.scalar(select(Ingredient).where(Ingredient.name == junk_name))
+        junk = db.scalar(select(Ingredient).where(col(Ingredient.name) == junk_name))
         if junk:
             db.delete(junk)
     db.flush()
@@ -619,7 +626,8 @@ def distribute_unused_ingredients(
 
     added = 0
     for idx_ing, ing in enumerate(ing_map.values()):
-        if ing.id in used_ing_ids:
+        ing_id = require_id(ing.id, f"ingredient({ing.name}).id")
+        if ing_id in used_ing_ids:
             continue
         target_cats = rule_map.get(norm(ing.name).strip()) or group_cat_fallback.get(ing.group_id or 0, [2, 6, 1])
         candidates: List[Dish] = []
@@ -632,11 +640,12 @@ def distribute_unused_ingredients(
         step = max(1, len(candidates) // 4)
         picked = [candidates[(idx_ing + i * step) % len(candidates)] for i in range(min(4, len(candidates)))]
         for d in picked:
-            linked = existing_links.setdefault(d.id, set())
-            if ing.id not in linked:
-                db.add(DishIngredient(dish_id=d.id, ingredient_id=ing.id, is_main=False))
-                linked.add(ing.id)
-                used_ing_ids.add(ing.id)
+            dish_id = require_id(d.id, f"dish({d.name}).id")
+            linked = existing_links.setdefault(dish_id, set())
+            if ing_id not in linked:
+                db.add(DishIngredient(dish_id=dish_id, ingredient_id=ing_id, is_main=False))
+                linked.add(ing_id)
+                used_ing_ids.add(ing_id)
                 added += 1
     return added
 
@@ -672,16 +681,18 @@ def run():
         db.flush()
 
         for d in dishes:
+            dish_id = require_id(d.id, f"dish({d.name}).id")
             new_cat_id = classify_dish_category(d.name, d.category_id)
             d.category_id = new_cat_id
             cat_counts[new_cat_id] = cat_counts.get(new_cat_id, 0) + 1
 
-            primary_meal, meal_codes = assign_meal_types(d.name, new_cat_id)
+            _, meal_codes = assign_meal_types(d.name, new_cat_id)
 
-            for idx, mcode in enumerate(meal_codes):
+            for mcode in meal_codes:
                 mt = meal_by_code.get(mcode)
                 if mt:
-                    db.add(DishMealType(dish_id=d.id, meal_type_id=mt.id, is_primary=(idx == 0)))
+                    mt_id = require_id(mt.id, f"meal_type({mcode}).id")
+                    db.add(DishMealType(dish_id=dish_id, meal_type_id=mt_id))
                     meal_counts[mcode] = meal_counts.get(mcode, 0) + 1
 
             # Làm giàu tags
@@ -689,20 +700,23 @@ def run():
 
             # Bổ sung dish_ingredients theo tên món nếu còn thiếu
             n_dish = f" {norm(d.name)} "
-            linked = existing_links.setdefault(d.id, set())
+            linked = existing_links.setdefault(dish_id, set())
             for ing_name_key, kws in NAME_TO_INGREDIENT_KWS:
                 ing_obj = ing_map.get(norm(ing_name_key).strip())
-                if not ing_obj or ing_obj.id in linked:
+                if not ing_obj:
+                    continue
+                ing_obj_id = require_id(ing_obj.id, f"ingredient({ing_obj.name}).id")
+                if ing_obj_id in linked:
                     continue
                 if any(kw in n_dish for kw in kws):
-                    db.add(DishIngredient(dish_id=d.id, ingredient_id=ing_obj.id, is_main=True))
-                    linked.add(ing_obj.id)
+                    db.add(DishIngredient(dish_id=dish_id, ingredient_id=ing_obj_id, is_main=True))
+                    linked.add(ing_obj_id)
                     added_ing_links += 1
 
         added_ing_links += distribute_unused_ingredients(db, dishes, ing_map, existing_links)
 
         # Đánh dấu đã chuẩn hóa menu để init_db() không ghi đè lại khi server restart
-        if not db.query(SeedMeta).filter(SeedMeta.key == "initial_menu_aligned_v1").first():
+        if not db.scalar(select(SeedMeta).where(col(SeedMeta.key) == "initial_menu_aligned_v1")):
             db.add(SeedMeta(key="initial_menu_aligned_v1", version=1))
 
         db.commit()

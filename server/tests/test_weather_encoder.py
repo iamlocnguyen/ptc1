@@ -1,12 +1,10 @@
-"""Kiểm thử unit & integration cho module tính ngầm điểm thời tiết -> 15 mã nhãn số (0..14)
-(`weather_encoder`) và backfill cột `weather.label` trên PostgreSQL test DB (`ptc1_test_db`).
+"""Kiểm thử unit cho module tính ngầm điểm thời tiết -> 15 mã nhãn số (0..14)
+(`weather_encoder`).
+(Gỡ phần test backfill_weather_numeric vì script legacy đã bị xóa ở commit d3800fd.)
 """
 
 import math
-from sqlalchemy import text
-from sqlalchemy.orm import Session
 
-from scripts.backfill_weather_numeric import backfill_weather_labels
 from server.app.core.weather_encoder import (
     CONDITION_SCORE_MAP,
     DEFAULT_CONDITION_SCORE,
@@ -26,7 +24,6 @@ from server.app.core.weather_encoder import (
     normalize_to_db_condition,
     predict_weather_label,
 )
-from server.app.models.weather import Weather
 
 
 def test_encode_all_db_conditions_and_seasons_happy_path():
@@ -152,56 +149,6 @@ def test_s4_unknown_strings_wmo_fallback_and_injection_safe():
     assert encode_season("Mùa Đông") == 1.0
     assert encode_season("<script>alert(1)</script>") == DEFAULT_SEASON_SCORE
     assert compute_weather_label(temperature=26.0, humidity=70.0, precipitation=0.0, condition="'; DROP TABLE weather;--", weather_code=63) == 2
-
-
-def test_s8_s9_backfill_weather_labels_idempotent_and_preserves_data(db_session: Session):
-    """S8 & S9 (DB Integrity & Idempotency): Backfill ghi đúng `label` số (0..14), giữ nguyên dữ liệu gốc và idempotent."""
-    w1 = Weather(
-        code="TEST_LBL_SUNNY_01",
-        pattern_code="TEST_LBL",
-        hour=6,
-        name="Test Sunny Morning",
-        temperature=28.5,
-        humidity=60.0,
-        precipitation=0.0,
-        weather_code=0,
-        condition="SUNNY",
-        season="summer",
-    )
-    w2 = Weather(
-        code="TEST_LBL_RAIN_02",
-        pattern_code="TEST_LBL",
-        hour=19,
-        name="Test Heavy Rain Evening",
-        temperature=16.0,
-        humidity=92.0,
-        precipitation=12.5,
-        weather_code=65,
-        condition="HEAVY_RAIN",
-        season="winter",
-    )
-    db_session.add_all([w1, w2])
-    db_session.flush()
-
-    count1 = backfill_weather_labels(db_session, batch_size=100)
-    assert count1 >= 2
-
-    row1 = db_session.execute(
-        text("SELECT name, temperature, label FROM weather WHERE code = :c"),
-        {"c": "TEST_LBL_SUNNY_01"},
-    ).fetchone()
-    assert row1.name == "Test Sunny Morning"
-    assert row1.temperature == 28.5
-    assert row1.label == 12  # hot_sunny
-
-    count2 = backfill_weather_labels(db_session, batch_size=100)
-    assert count2 == count1
-
-    row2 = db_session.execute(
-        text("SELECT label FROM weather WHERE code = :c"),
-        {"c": "TEST_LBL_RAIN_02"},
-    ).fetchone()
-    assert row2.label == 0  # heavy_rain_storm
 
 
 def test_normalize_to_db_condition_and_predict_label():

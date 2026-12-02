@@ -1,0 +1,53 @@
+{
+  "include": [
+    "server/app",
+    "server/tests",
+    "scripts"
+  ],
+  "exclude": [
+    "**/__pycache__",
+    "**/.venv",
+    "**/node_modules",
+    "web",
+    "mobile",
+    "**/alembic/versions",
+    ".git",
+    ".tmp",
+    "uploads",
+    "docs"
+  ],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.9",
+  "typeCheckingMode": "standard",
+  "useLibraryCodeForTypes": true,
+  "reportMissingImports": "error",
+  "reportMissingModuleSource": "warning",
+  "reportCallIssue": "error",
+  "reportArgumentType": "error",
+  "reportAttributeAccessIssue": "error",
+  "reportUndefinedVariable": "error",
+  "reportPossiblyUnboundVariable": "error",
+  "reportUnusedImport": "none",
+  "reportUnusedVariable": "none",
+  "executionEnvironments": [
+    {
+      "root": "server",
+      "extraPaths": [
+        "server",
+        "."
+      ]
+    },
+    {
+      "root": "scripts",
+      "extraPaths": [
+        "scripts",
+        "server",
+        "."
+      ]
+    },
+    {
+      "root": "."
+    }
+  ]
+}
