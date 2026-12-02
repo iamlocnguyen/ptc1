@@ -84,8 +84,8 @@ def _to_uml_attr(item: str) -> str:
 
 
 def build_classes() -> Dict[str, ClassBox]:
-    C1, C2, C3, C4, C5, C6, C7 = 40, 380, 720, 1060, 1400, 1760, 2120
-    W1, W2, W3, W4, W5, W6, W7 = 240, 240, 240, 240, 240, 270, 230
+    C1, C2, C3, C4, C5, C6, C7 = 40, 380, 720, 1060, 1400, 1760, 2180
+    W1, W2, W3, W4, W5, W6, W7 = 240, 240, 240, 240, 240, 330, 230
 
     classes = [
         # --- COL 1: Auth, Config & System ---
@@ -97,7 +97,7 @@ def build_classes() -> Dict[str, ClassBox]:
         ClassBox(
             "User", "entity", C1, 200, W1,
             [
-                "+int id", "+str email", "+str full_name", "+str phone",
+                "+int id", "+str email", "+str status", "+str full_name", "+str phone",
                 "+float height_cm", "+float weight_kg", "+str gender", "+int birth_year",
                 "+str activity_level", "+str target_goal", "+List<str> dietary_preferences",
                 "+str spicy_tolerance", "+List<str> allergies", "+str budget_range",
@@ -119,7 +119,7 @@ def build_classes() -> Dict[str, ClassBox]:
             "AlgorithmConfig", "entity", C1, 775, W1,
             [
                 "+int id", "+str config_key", "+dict weights_personalized",
-                "+dict weights_cold_start", "+float weather_blend_pct",
+                "+dict weights_cold_start", "+float weather_blend_category_pct",
                 "+dict budget_ceilings", "+dict bonuses",
                 "+List<dict> allergen_rules", "+dict tag_keyword_rules",
             ],
@@ -263,22 +263,22 @@ def build_classes() -> Dict[str, ClassBox]:
         ClassBox(
             "UserService", "service", C6, 40, W6,
             [],
-            ["+register(db, payload): User", "+authenticate(db, email, pw): User", "+get_user_by_id(db, id): User"],
+            ["+create_user(db, user_in): User", "+authenticate_user(db, email, pw): User", "+get_user_by_email(db, email): User"],
         ),
         ClassBox(
             "AdminService", "service", C6, 155, W6,
             [],
-            ["+authenticate(db, email, pw): Admin", "+get_platform_stats(db): dict"],
+            ["+authenticate_admin(db, email, pw): Admin", "+get_system_stats(db): dict"],
         ),
         ClassBox(
             "RestaurantService", "service", C6, 255, W6,
             [],
-            ["+create_restaurant(db, data): Restaurant", "+find_nearby(db, lat, lon, r): List", "+update_restaurant(db, id, data): Restaurant"],
+            ["+create_restaurant(db, data): Restaurant", "+get_nearby_restaurants(db, lat, lon, r): List", "+update_restaurant(db, id, data): Restaurant"],
         ),
         ClassBox(
             "DishService", "service", C6, 370, W6,
             [],
-            ["+create_dish(db, rid, data): Dish", "+get_dishes_by_rest(db, rid): List", "+add_favourite_dish(db, u, d): FavouriteDish"],
+            ["+create_dish(db, rid, data): Dish", "+get_dishes_by_restaurant(db, rid): List", "+add_to_favourites(db, uid, did): FavouriteDish"],
         ),
         ClassBox(
             "CategoryService", "service", C6, 485, W6,
@@ -288,12 +288,12 @@ def build_classes() -> Dict[str, ClassBox]:
         ClassBox(
             "RecommendationService", "service", C6, 600, W6,
             [],
-            ["+recommend_dishes(db, ctx): List", "+score_context_rules(db, w): float"],
+            ["+get_contextual_recommendations(db, lat, lon)", "+get_curated_hub(db, lat, lon): CuratedHub"],
         ),
         ClassBox(
             "WeatherService", "service", C6, 700, W6,
             [],
-            ["+fetch_current_weather(lat, lon): dict", "+get_weather_list(db): List"],
+            ["+fetch_current_weather(db, lat, lon)", "+get_all_weathers(db): List"],
         ),
         ClassBox(
             "HubPrecomputeService", "service", C6, 800, W6,
@@ -303,7 +303,7 @@ def build_classes() -> Dict[str, ClassBox]:
         ClassBox(
             "MapService", "service", C6, 900, W6,
             [],
-            ["+search_places(query, limit): List", "+reverse_geocode(lat, lon): dict"],
+            ["+search(query, limit): MapSearchResponse", "+reverse(lat, lon): MapReverseResponse", "+get_walking_route_to_restaurant(...): Route"],
         ),
 
         # --- COL 7: Schemas / DTOs ---
@@ -394,14 +394,14 @@ def build_relations() -> List[UmlRelation]:
         UmlRelation("IngredientGroup", "Ingredient", "aggr", "R", "R", 0.5, 0.5, waypoints=[(1675, 820), (1675, 670)], src_mult="0..1", dst_mult="0..*"),
 
         # --- COL 6 -> COL 7 (Services -> DTOs) ---
-        UmlRelation("UserService", "RoleLoginResponse", "dep", "R", "L", 0.5, 0.35, waypoints=[(2070, 88), (2070, 102)]),
-        UmlRelation("AdminService", "RoleLoginResponse", "dep", "R", "L", 0.5, 0.7, waypoints=[(2085, 195), (2085, 140)]),
-        UmlRelation("RestaurantService", "RestaurantCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2070, 290), (2070, 275)]),
-        UmlRelation("RestaurantService", "RestaurantResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2085, 325), (2085, 395)]),
-        UmlRelation("DishService", "DishCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2070, 405), (2070, 525)]),
-        UmlRelation("DishService", "DishResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2085, 440), (2085, 655)]),
-        UmlRelation("CategoryService", "CategoryCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2070, 520), (2070, 777)]),
-        UmlRelation("CategoryService", "CategoryResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2085, 555), (2085, 897)]),
+        UmlRelation("UserService", "RoleLoginResponse", "dep", "R", "L", 0.5, 0.35, waypoints=[(2130, 88), (2130, 102)]),
+        UmlRelation("AdminService", "RoleLoginResponse", "dep", "R", "L", 0.5, 0.7, waypoints=[(2145, 195), (2145, 140)]),
+        UmlRelation("RestaurantService", "RestaurantCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2130, 290), (2130, 275)]),
+        UmlRelation("RestaurantService", "RestaurantResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2145, 325), (2145, 395)]),
+        UmlRelation("DishService", "DishCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2130, 405), (2130, 525)]),
+        UmlRelation("DishService", "DishResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2145, 440), (2145, 655)]),
+        UmlRelation("CategoryService", "CategoryCreate", "dep", "R", "L", 0.35, 0.5, waypoints=[(2130, 520), (2130, 777)]),
+        UmlRelation("CategoryService", "CategoryResponse", "dep", "R", "L", 0.7, 0.5, waypoints=[(2145, 555), (2145, 897)]),
     ]
 
 
@@ -496,7 +496,7 @@ def uml_marker_svg(
 def generate_svg() -> str:
     classes = build_classes()
     relations = build_relations()
-    width, height = 2380, 1080
+    width, height = 2440, 1080
 
     palette = {
         "entity": ("#F8FAFC", "#334155", "#E2E8F0"),
@@ -521,7 +521,7 @@ def generate_svg() -> str:
         f'<rect x="0" y="0" width="{width}" height="{height}" class="bg"/>',
         '<rect x="20" y="10" width="1690" height="1055" rx="8" fill="#FAFAFA" stroke="#E2E8F0" stroke-dasharray="6 4"/>',
         '<text x="36" y="30" class="zone-lbl">DOMAIN MODELS (25 BẢNG CSDL - 3NF)</text>',
-        '<rect x="1730" y="10" width="630" height="1055" rx="8" fill="#F8FAFF" stroke="#DBEAFE" stroke-dasharray="6 4"/>',
+        '<rect x="1730" y="10" width="690" height="1055" rx="8" fill="#F8FAFF" stroke="#DBEAFE" stroke-dasharray="6 4"/>',
         '<text x="1750" y="30" class="zone-lbl">SERVICE LAYER &amp; SCHEMAS (DTOs)</text>',
     ]
 
@@ -565,7 +565,7 @@ def generate_svg() -> str:
 
     # Legend bottom-right
     svg_parts.append(
-        '<g transform="translate(2120, 965)">'
+        '<g transform="translate(2180, 965)">'
         '<rect x="0" y="0" width="230" height="88" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>'
         '<rect x="0" y="0" width="230" height="24" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.1"/>'
         '<text x="10" y="16" class="legend-title">CHÚ GIẢI UML CLASS (41 LỚP)</text>'
@@ -596,7 +596,7 @@ def render_class_diagram():
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)
-        page = browser.new_page(viewport={"width": 2380, "height": 1080}, device_scale_factor=2)
+        page = browser.new_page(viewport={"width": 2440, "height": 1080}, device_scale_factor=2)
         page.set_content(html_doc)
         page.wait_for_timeout(300)
         png_bytes = page.locator("svg").screenshot()

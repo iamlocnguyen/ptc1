@@ -13,7 +13,7 @@ Tài liệu này mô tả chi tiết các luồng xử lý tuần tự (Sequence
 
 ### 1.2. Các Thành phần Hệ thống (System Participants)
 - 🚪 **FastAPI APIRouter:** Tầng Controller tiếp nhận HTTP Request, xác thực schema Pydantic và điều phối.
-- ⚙️ **Service Layer (`UserService`, `RestaurantService`, `MapService`, `CategoryService`, `DishService`, `MealTypeService`, `WeatherService`):** Tầng xử lý logic nghiệp vụ.
+- ⚙️ **Service Layer (`UserService`, `RestaurantService`, `MapService`, `CategoryService`, `DishService`, `MealTypeService`, `WeatherService`, `RecommendationService`, `UserProfileService`, `ReviewService`, `RestaurantReportService`):** Tầng xử lý logic nghiệp vụ.
 - 🔐 **Security Utils (`server.app.core.security`):** Băm và xác thực mật khẩu bằng thuật toán chuẩn PBKDF2-HMAC-SHA256 (100.000 vòng lặp).
 - 🗄️ **Database Layer (PostgreSQL 14 & PostGIS Engine):** Lưu trữ dữ liệu quan hệ, mảng Postgres (`ARRAY(Text)`), chỉ mục GIN, và thực thi các truy vấn không gian (`ST_DWithin`, `ST_Distance`).
 
@@ -39,7 +39,7 @@ sequenceDiagram
 
     User->>API: POST /api/v1/auth/user/register {email, password, full_name}
     activate API
-    API->>Svc: register(db, payload)
+    API->>Svc: get_user_by_email(db, email) & create_user(db, user_in)
     activate Svc
     Svc->>DB: select(User).where(User.email == email)
     DB-->>Svc: None (chưa tồn tại)
@@ -55,7 +55,7 @@ sequenceDiagram
     Note over User, DB: Luồng Đăng nhập (Login)
     User->>API: POST /api/v1/auth/user/login {email, password}
     activate API
-    API->>Svc: authenticate(db, email, password)
+    API->>Svc: authenticate_user(db, email, password)
     activate Svc
     Svc->>DB: select(User).where(User.email == email)
     DB-->>Svc: User record
@@ -71,13 +71,13 @@ sequenceDiagram
 ### Diễn giải chi tiết:
 1. **Đăng ký:**
    - Client gửi `email`, `password`, `full_name`.
-   - `UserService` kiểm tra sự tồn tại của `email` trong bảng `users`. Nếu đã tồn tại -> Trả về `400 Bad Request`.
-   - Nếu hợp lệ -> Gọi `security.hash_password` sinh chuỗi muối ngẫu nhiên và băm qua PBKDF2-HMAC-SHA256.
+   - `UserService.get_user_by_email` kiểm tra sự tồn tại của `email` trong bảng `users`. Nếu đã tồn tại -> Trả về `400 Bad Request`.
+   - Nếu hợp lệ -> `UserService.create_user` gọi `security.hash_password` sinh chuỗi muối ngẫu nhiên và băm qua PBKDF2-HMAC-SHA256.
    - Thêm bản ghi vào DB, `commit`, và trả về `UserResponse` (HTTP 201).
 2. **Đăng nhập:**
    - Client gửi `email` và `password`.
-   - `UserService` tìm user trong DB -> Kiểm tra chuỗi băm bằng `verify_password`. Nếu sai -> Trả về `401 Unauthorized`.
-   - Kiểm tra `is_active` -> Trả về `RoleLoginResponse` với thông tin User, `role: "user"` và mã phiên `session_id` (UUID4 hex ngẫu nhiên 32 ký tự).
+   - `UserService.authenticate_user` tìm user trong DB -> Kiểm tra chuỗi băm bằng `verify_password`. Nếu sai -> Trả về `401 Unauthorized`.
+   - Kiểm tra `status != 'banned'` (nếu bị khóa trả về `403 Forbidden`) -> Trả về `RoleLoginResponse` với thông tin User, `role: "user"` và mã phiên `session_id` (UUID4 hex ngẫu nhiên 32 ký tự).
 
 ---
 
@@ -141,13 +141,13 @@ sequenceDiagram
     participant Svc as RestaurantService (restaurant_service.py)
     participant DB as PostgreSQL (PostGIS Engine)
 
-    Guest->>API: GET /api/v1/restaurants/nearby?lat=10.77&lon=106.69&radius_meters=3000
+    Guest->>API: GET /api/v1/restaurants/nearby?lat=21.0046&lon=105.9387&radius=2000
     activate API
-    API->>Svc: find_nearby(db, lat=10.77, lon=106.69, radius=3000)
+    API->>Svc: get_nearby_restaurants(db, lat=21.0046, lon=105.9387, radius_km=2.0, auto_expand=True)
     activate Svc
-    Svc->>DB: SELECT *, ST_Distance(location, user_point) FROM restaurants<br/>WHERE ST_DWithin(location, user_point, 3000)<br/>ORDER BY distance ASC
+    Svc->>DB: SELECT *, ST_Distance(location, user_point) FROM restaurants<br/>WHERE ST_DWithin(location, user_point, 2000)<br/>ORDER BY distance ASC
     activate DB
-    Note right of DB: Sử dụng Spatial GiST Index trên cột location<br/>Độ phức tạp O(log N)
+    Note right of DB: Sử dụng Spatial GiST Index trên cột location<br/>Tự động mở rộng 5km / 10km nếu ít hơn 5 quán
     DB-->>Svc: Danh sách quán trong bán kính + khoảng cách mét (Float)
     deactivate DB
     Svc-->>API: List[NearbyRestaurantResponse] (gồm distance_meters & distance_km)
@@ -158,9 +158,9 @@ sequenceDiagram
 </details>
 
 ### Diễn giải chi tiết:
-1. Khách hàng hoặc khách vãng lai gửi tọa độ hiện tại (`latitude`, `longitude`) kèm bán kính tìm kiếm (mặc định 5000 mét, tối đa 50000 mét).
+1. Khách hàng hoặc khách vãng lai gửi tọa độ hiện tại (`lat`, `lon`) kèm tham số `radius` (mặc định `2.0` km; nếu truyền `> 100` hệ thống tự quy đổi từ mét sang km).
 2. Service khởi tạo điểm vị trí người dùng dưới dạng `Geography POINT(SRID 4326)`.
-3. Câu lệnh SQL sử dụng hàm không gian `ST_DWithin` kết hợp **Spatial GiST Index** trên cột `location` để quét nhanh các quán trong bán kính mà không cần quét toàn bộ bảng (table scan).
+3. Câu lệnh SQL sử dụng hàm không gian `ST_DWithin` kết hợp **Spatial GiST Index** trên cột `location` để quét nhanh các quán trong bán kính mà không cần quét toàn bộ bảng (table scan), tự động nới sang 5km / 10km nếu kết quả ban đầu ít hơn 5 quán (`auto_expand=True`).
 4. Hàm `ST_Distance` tính toán chính xác khoảng cách trắc địa đường cong mặt cầu (WGS84 ellipsoid).
 5. Trả về danh sách quán đã sắp xếp theo khoảng cách tăng dần kèm cả số mét (`distance_meters`) và km (`distance_km`).
 
@@ -185,7 +185,7 @@ sequenceDiagram
 
     Client->>API: GET /api/v1/map/search?q=Chợ Bến Thành&limit=5
     activate API
-    API->>Svc: search_places(query="Chợ Bến Thành", limit=5)
+    API->>Svc: search(query="Chợ Bến Thành", limit=5)
     activate Svc
     Svc->>OSM: HTTP GET /search?q=Chợ Bến Thành&format=jsonv2&countrycodes=vn
     activate OSM
@@ -225,7 +225,7 @@ sequenceDiagram
     participant Svc as DishService (dish_service.py)
     participant DB as PostgreSQL (dishes, dish_meal_types, dish_ingredients)
 
-    Admin->>API: POST /api/v1/restaurants/{id}/dishes {name, price, category_id, spicy_level, dietary_tags, meal_type_ids, allergens, ingredient_ids}
+    Admin->>API: POST /api/v1/restaurants/{id}/dishes {name, price, category_id, spicy_level, dietary_tags, meal_types, allergens, ingredients}
     activate API
     API->>Svc: create_dish(db, restaurant_id, data)
     activate Svc
@@ -262,7 +262,7 @@ sequenceDiagram
 </details>
 
 ### Diễn giải chi tiết:
-1. Quản trị viên gửi yêu cầu tạo món ăn kèm các thông số đa chiều: tên, giá tiền, ID danh mục toàn cục (`category_id`), độ cay (`spicy_level`: 0..3), mảng chế độ ăn (`dietary_tags`), danh sách `meal_type_ids`, mảng chất gây dị ứng (`allergens`), và danh sách `ingredient_ids`.
+1. Quản trị viên gửi yêu cầu tạo món ăn kèm các thông số đa chiều: tên, giá tiền, ID danh mục toàn cục (`category_id`), độ cay (`spicy_level`: 0..3), mảng chế độ ăn (`dietary_tags`), danh sách mã/tên bữa ăn (`meal_types`), mảng chất gây dị ứng (`allergens`), và danh sách tên nguyên liệu (`ingredients`).
 2. Tầng Controller Pydantic xác thực dữ liệu: `price >= 0`, `spicy_level` từ 0 đến 3.
 3. `DishService` thực hiện kiểm tra:
    - Kiểm tra quán ăn tồn tại trong DB.
@@ -342,7 +342,7 @@ sequenceDiagram
     Note over User, DB: Thao tác 1: Thêm món vào danh sách yêu thích (Idempotent)
     User->>API: POST /api/v1/users/{user_id}/favourites/{dish_id}
     activate API
-    API->>Svc: add_favourite_dish(db, user_id, dish_id)
+    API->>Svc: add_to_favourites(db, user_id, dish_id)
     activate Svc
     
     Svc->>DB: db.get(User, user_id)
@@ -375,7 +375,7 @@ sequenceDiagram
     Note over User, DB: Thao tác 2: Bỏ yêu thích món ăn
     User->>API: DELETE /api/v1/users/{user_id}/favourites/{dish_id}
     activate API
-    API->>Svc: remove_favourite_dish(db, user_id, dish_id)
+    API->>Svc: remove_from_favourites(db, user_id, dish_id)
     activate Svc
     Svc->>DB: SELECT * FROM favourite_dishes WHERE user_id = :uid AND dish_id = :did
     DB-->>Svc: FavouriteDish record
@@ -457,7 +457,7 @@ sequenceDiagram
         Note right of DB: Ràng buộc ON DELETE SET NULL:<br/>Mọi dishes.category_id trỏ tới danh mục này<br/>được tự động cập nhật về NULL (Không mất món ăn)
         DB-->>Svc: commit() thành công
         deactivate DB
-        Svc-->>API: True
+        Svc-->>API: None
         API-->>Admin: HTTP 200 OK {"message": "Xóa danh mục thành công"}
     end
     deactivate Svc
@@ -552,20 +552,20 @@ sequenceDiagram
     participant Wth as WeatherService
     participant DB as PostgreSQL (algorithm_configs, context_rules, dishes, opinion)
 
-    User->>API: POST /api/v1/recommendations {lat, lon, user_id, meal_type, budget}
+    User->>API: GET /api/v1/recommendations/contextual?lat=21.0062&lon=105.9341&user_id=1
     activate API
-    API->>Svc: recommend_dishes(db, request)
+    API->>Svc: get_contextual_recommendations(db, lat, lon, user_id, ...)
     activate Svc
-    Svc->>Wth: fetch_current_weather(lat, lon)
-    Wth-->>Svc: Nhiệt độ, độ ẩm, mã thời tiết & weather_label (0..14)
+    Svc->>Wth: fetch_current_weather(db, lat, lon)
+    Wth-->>Svc: CurrentWeatherResponse (nhiệt độ, độ ẩm, weather_label 0..14)
     Svc->>DB: Nạp AlgorithmConfig ('default'), ContextRule, Opinion (user_id)
     DB-->>Svc: Trọng số CARS, luật ngữ cảnh & điểm quan tâm danh mục
-    Svc->>DB: Truy vấn ứng viên Dish + Restaurant (kèm PrecomputedHubRestaurant / PostGIS)
-    DB-->>Svc: Danh sách món ăn ứng viên
-    Svc->>Svc: Lọc cứng dị ứng (allergens) & Chấm điểm đa yếu tố (CARS)
-    Svc-->>API: RecommendationResponse (ranked dishes + context summary)
+    Svc->>DB: Truy vấn ứng viên Dish + Restaurant (PostGIS ST_DWithin / ST_Distance)
+    DB-->>Svc: Danh sách món ăn & quán ứng viên
+    Svc->>Svc: Lọc dị ứng 3 lớp & Chấm điểm CARS + Chọn Hero Softmax
+    Svc-->>API: ContextualRecommendationResponse (hero, items, context)
     deactivate Svc
-    API-->>User: HTTP 200 OK (Danh sách món & quán gợi ý tối ưu)
+    API-->>User: HTTP 200 OK (Tương tự /curated-hub & /lucky-pick)
     deactivate API
 ```
 
@@ -588,21 +588,28 @@ sequenceDiagram
     actor User as Khách hàng (User)
     actor Admin as Quản trị viên (Admin)
     participant API as Reviews / Reports Router
+    participant Svc as ReviewService / RestaurantReportService
     participant DB as PostgreSQL (reviews, restaurant_reports, restaurants)
 
     Note over User, DB: Luồng 1: Gửi đánh giá quán ăn (1-5 sao)
-    User->>API: POST /api/v1/restaurants/{id}/reviews {rating, comment}
-    API->>DB: UPSERT reviews (user_id, restaurant_id) & cập nhật restaurants.rating
-    DB-->>API: Review + điểm trung bình mới
-    API-->>User: HTTP 201 Created / 200 OK
-
-    Note over User, DB: Luồng 2: Báo cáo quán đóng cửa & Admin duyệt
-    User->>API: POST /api/v1/restaurants/{id}/reports {report_type: "CLOSED", note}
-    API->>DB: INSERT INTO restaurant_reports (status='PENDING') & tăng closure_reports_count
+    User->>API: POST /api/v1/restaurants/{restaurant_id}/reviews {user_id, rating, comment}
+    API->>Svc: upsert_review(db, restaurant_id, data)
+    Svc->>DB: UPSERT reviews (user_id, restaurant_id) & cập nhật restaurants.rating
+    DB-->>Svc: Review + average_rating + reviews_count
+    Svc-->>API: ReviewMutationResponse
     API-->>User: HTTP 201 Created
 
-    Admin->>API: PATCH /api/v1/admin/restaurant-reports/{report_id} {status: "APPROVED"}
-    API->>DB: UPDATE restaurant_reports (resolved_by=admin_id) & cập nhật restaurants.is_active
+    Note over User, DB: Luồng 2: Báo cáo quán đóng cửa & Admin duyệt
+    User->>API: POST /api/v1/restaurants/{restaurant_id}/reports {report_type: "CLOSED", note}
+    API->>Svc: submit_report(db, restaurant_id, payload, user_id, client_ip)
+    Svc->>DB: INSERT INTO restaurant_reports (status='PENDING') & tăng closure_reports_count
+    Svc-->>API: Kết quả lưu báo cáo (highlight nếu >= 10)
+    API-->>User: HTTP 201 Created
+
+    Admin->>API: POST /api/v1/admin/restaurant-reports/{restaurant_id}/resolve {action: "APPROVE"}
+    API->>Svc: resolve_reports(db, restaurant_id, action="APPROVE", admin_id=None)
+    Svc->>DB: UPDATE restaurant_reports & cập nhật restaurants.is_active
+    Svc-->>API: Kết quả xử lý báo cáo
     API-->>Admin: HTTP 200 OK
 ```
 

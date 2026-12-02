@@ -107,6 +107,7 @@ def build_tables() -> Dict[str, Table]:
                 Column("id", "int", "PK"),
                 Column("email", "varchar", "UK"),
                 Column("hashed_password", "varchar"),
+                Column("status", "varchar"),
                 Column("full_name", "varchar"),
                 Column("phone", "varchar"),
                 Column("avatar_url", "varchar"),

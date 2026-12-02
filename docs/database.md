@@ -28,6 +28,7 @@ erDiagram
         int id PK "Khóa chính tự tăng"
         string email UK "Email đăng nhập (Unique, Index)"
         string hashed_password "Mật khẩu băm PBKDF2"
+        string status "Trạng thái tài khoản: active, banned (Default: active)"
         string full_name "Họ tên người dùng (Nullable)"
         string phone "Số điện thoại liên hệ (Nullable)"
         string avatar_url "URL ảnh đại diện người dùng (Nullable, http/https, max 1000)"
@@ -364,6 +365,7 @@ Model ORM: `server/app/models/user.py` kế thừa `AccountMixin`. Bảng tích 
 | `id` | `SERIAL` / `INTEGER` | `PRIMARY KEY`, `INDEX` | Định danh người dùng |
 | `email` | `VARCHAR(255)` | `NOT NULL`, `UNIQUE`, `INDEX` | Email đăng nhập |
 | `hashed_password` | `VARCHAR(255)` | `NOT NULL` | Mật khẩu băm chuẩn PBKDF2-HMAC-SHA256 |
+| `status` | `VARCHAR(20)` | `NOT NULL`, Default: `'active'`, `CHECK (ck_users_status: active / banned)` | Trạng thái hoạt động/khóa của tài khoản người dùng |
 | `full_name` | `VARCHAR(255)` | `NULLABLE`, Default: `NULL` | Họ tên khách hàng |
 | `phone` | `VARCHAR(50)` | `NULLABLE`, Default: `NULL` | Số điện thoại liên hệ |
 | `avatar_url` | `VARCHAR(1000)` | `NULLABLE`, Default: `NULL`, `CHECK (ck_users_avatar_url_format)` | URL ảnh đại diện người dùng (`http`/`https`) |
@@ -453,7 +455,7 @@ Quan hệ: Danh mục toàn cục dùng chung hệ thống (Master Catalog). Mó
 
 ---
 
-### 3.6. Bảng `dishes` (Món ăn / Thực đơn của Quán)
+### 3.5. Bảng `dishes` (Món ăn / Thực đơn của Quán)
 Model ORM: `server/app/models/dish.py`.
 Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên kết tùy chọn với 1 Nhóm danh mục (N Dishes - 1 Category).
 
@@ -477,7 +479,7 @@ Quan hệ: Thuộc sở hữu của 1 Quán ăn (1 Restaurant - N Dishes), liên
 
 ---
 
-### 3.6b. Bảng `opinion` (Ý kiến, Điểm quan tâm & Tùy chọn Danh Mục của Người dùng)
+### 3.6. Bảng `opinion` (Ý kiến, Điểm quan tâm & Tùy chọn Danh Mục của Người dùng)
 Model ORM: `server/app/models/opinion.py` (đổi tên từ `option_users`).
 Quan hệ: N-N giữa `users` và `categories` (`users ||--o{ opinion`, `categories ||--o{ opinion`), có khóa ngoại `user_id` và `category_id` kèm `ON DELETE CASCADE`, ràng buộc duy nhất `uq_opinion_user_cat (user_id, category_id)`.
 
@@ -537,7 +539,7 @@ Bảng độc lập lưu trữ 96,000 bản ghi điều kiện thời tiết ph�
 
 ---
 
-### 3.8. Bảng `favourite_dishes` (Món ăn yêu thích của User - Pure Junction Table)
+### 3.9. Bảng `favourite_dishes` (Món ăn yêu thích của User - Pure Junction Table)
 Quan hệ:
 - 1 User có nhiều món ăn yêu thích (`users ||--o{ favourite_dishes`, 1-N).
 - 1 Món ăn có thể được nhiều User yêu thích (`dishes ||--o{ favourite_dishes`, 1-N).
@@ -552,7 +554,7 @@ Quan hệ:
 
 ---
 
-### 3.9. Bảng `seasons` (5 Mùa chuẩn hóa: Xuân - Hạ - Thu - Đông - Quanh năm)
+### 3.10. Bảng `seasons` (5 Mùa chuẩn hóa: Xuân - Hạ - Thu - Đông - Quanh năm)
 Model ORM: `server/app/models/season.py`.
 Bảng chuẩn hóa 5 mùa cố định (`1..5`) làm nguồn sự thật (Single Source of Truth) phân loại thời tiết (`weather`) và mùa nguyên liệu (`ingredients`):
 
@@ -870,12 +872,13 @@ Model ORM: `server/app/models/algorithm_config.py` (`AlgorithmConfig`).
    - `idx_restaurants_location` GiST Index trên cột `location`.
 6. **Chỉ mục tra cứu món ăn & nhóm món:**
    - `ix_dishes_restaurant_id` trên cột `restaurant_id`.
-   - `ix_dishes_restaurant_category` trên `(restaurant_id, category)`.
-   - `ix_dishes_ingredients_gin` GIN Index trên mảng `ingredients` (`USING GIN (ingredients)`) giúp tối ưu toán tử lọc nguyên liệu `@>`.
+   - `ix_dishes_restaurant_category_id` trên `(restaurant_id, category_id)`.
+   - `ix_dishes_restaurant_best_seller` (partial index trên `restaurant_id WHERE best_seller = true`).
+   - `ix_dishes_dietary_tags_gin` (`USING GIN (dietary_tags)`) & `ix_dishes_allergens_gin` (`USING GIN (allergens)`).
 7. **Chỉ mục tra cứu món yêu thích của User:**
    - `ix_favourite_dishes_user_id`: Tối ưu câu lệnh lấy danh sách món yêu thích của 1 user.
    - `ix_favourite_dishes_dish_id`: Tối ưu câu lệnh kiểm tra trạng thái yêu thích của món.
-9. **Cột tính toán tự sinh (Stored Generated Column):**
+8. **Cột tính toán tự sinh (Stored Generated Column):**
    - Cột `location` được sinh tự động ngay trong PostgreSQL mỗi khi `longitude` hoặc `latitude` được thêm mới hoặc chỉnh sửa:
      ```sql
      ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography

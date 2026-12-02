@@ -112,7 +112,7 @@
 - **`TC-MAN-API-01`**: Tải trang tài liệu OpenAPI Swagger UI.
 - **`TC-MAN-API-02`**: API Đăng nhập Quản trị viên cấp Session ID (`POST /api/v1/auth/admin/login`).
 - **`TC-MAN-API-03`**: API Đăng nhập Thực khách cấp Session ID (`POST /api/v1/auth/user/login`).
-- **`TC-MAN-API-04`**: API Định vị toạ độ IP Internet không fallback HVNN (`GET /api/v1/map/ip-location`).
+- **`TC-MAN-API-04`**: API Tra cứu địa chỉ ngược từ toạ độ GPS (`GET /api/v1/map/reverse`).
 - **`TC-MAN-API-05`**: API Tra cứu toạ độ từ địa chỉ chuỗi (`GET /api/v1/map/search`).
 - **`TC-MAN-API-06`**: API Truy vấn không gian PostGIS Radius `ST_DWithin` (`GET /api/v1/restaurants/nearby`).
 - **`TC-MAN-API-07`**: API Tính khoảng cách trực tiếp từ người dùng đến quán `ST_Distance` (`GET /api/v1/restaurants/{id}/distance`).
@@ -138,7 +138,7 @@ Khi tester phát hiện defect, ghi nhận vào **Sheet 8 (`Báo Cáo Lỗi (Bug
 
 ## 5. Kịch bản Kiểm thử Bổ sung (CARS, Báo cáo Quán, Nguyên liệu & Thông báo)
 
-- **TC-WEB-13 — Cấu hình CARS & Context Rules:** Mở tab Luật Thời tiết / Cấu hình Thuật toán trên Web Admin, chỉnh `weather_blend_category_pct` hoặc `suggested_tags`, lưu lại và kiểm tra kết quả gọi `POST /api/v1/recommendations`.
+- **TC-WEB-13 — Cấu hình CARS & Context Rules:** Mở tab Luật Thời tiết / Cấu hình Thuật toán trên Web Admin, chỉnh `weather_blend_category_pct` hoặc `suggested_tags`, lưu lại và kiểm tra kết quả gọi `GET /api/v1/recommendations/contextual`.
 - **TC-WEB-14 — Duyệt Báo cáo Đóng cửa & Đánh giá:** Mở tab Báo cáo Quán ăn (`RestaurantReportsTab`), duyệt `APPROVED` / `REJECTED` một báo cáo `PENDING` và xác minh cập nhật trạng thái quán.
 - **TC-WEB-15 — Nguyên liệu 3NF & Thông báo:** Thêm/sửa nguyên liệu kèm `group_id` / `weather_season_id` và phát thông báo mới ở `NotificationsTab`, kiểm tra hiển thị trên Mobile App.
-- **TC-API-05 & TC-API-06 — Swagger API:** Kiểm thử trực tiếp `POST /api/v1/recommendations`, `POST /api/v1/restaurants/{id}/reviews`, và `POST /api/v1/restaurants/{id}/reports` trên `http://localhost:8001/docs`.
+- **TC-API-05 & TC-API-06 — Swagger API:** Kiểm thử trực tiếp `GET /api/v1/recommendations/contextual`, `POST /api/v1/restaurants/{id}/reviews`, và `POST /api/v1/restaurants/{id}/reports` trên `http://localhost:8001/docs`.

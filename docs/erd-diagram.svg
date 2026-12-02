@@ -249,7 +249,7 @@
 <text x="330" y="171.5" text-anchor="end" class="col-type">boolean</text>
 <text x="84" y="190.5" class="col-name">created_at</text>
 <text x="330" y="190.5" text-anchor="end" class="col-type">timestamptz</text>
-<rect x="50" y="230" width="290" height="416" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
+<rect x="50" y="230" width="290" height="435" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
 <rect x="50" y="230" width="290" height="30" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.2"/>
 <line x1="50" y1="260" x2="340" y2="260" stroke="#334155" stroke-width="1.2"/>
 <text x="60" y="250" class="tbl-title">USERS</text>
@@ -261,40 +261,42 @@
 <text x="330" y="294.5" text-anchor="end" class="col-type">varchar</text>
 <text x="84" y="313.5" class="col-name">hashed_password</text>
 <text x="330" y="313.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="332.5" class="col-name">full_name</text>
+<text x="84" y="332.5" class="col-name">status</text>
 <text x="330" y="332.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="351.5" class="col-name">phone</text>
+<text x="84" y="351.5" class="col-name">full_name</text>
 <text x="330" y="351.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="370.5" class="col-name">avatar_url</text>
+<text x="84" y="370.5" class="col-name">phone</text>
 <text x="330" y="370.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="389.5" class="col-name">height_cm</text>
-<text x="330" y="389.5" text-anchor="end" class="col-type">float</text>
-<text x="84" y="408.5" class="col-name">weight_kg</text>
+<text x="84" y="389.5" class="col-name">avatar_url</text>
+<text x="330" y="389.5" text-anchor="end" class="col-type">varchar</text>
+<text x="84" y="408.5" class="col-name">height_cm</text>
 <text x="330" y="408.5" text-anchor="end" class="col-type">float</text>
-<text x="84" y="427.5" class="col-name">gender</text>
-<text x="330" y="427.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="446.5" class="col-name">birth_year</text>
-<text x="330" y="446.5" text-anchor="end" class="col-type">int</text>
-<text x="84" y="465.5" class="col-name">activity_level</text>
-<text x="330" y="465.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="484.5" class="col-name">target_goal</text>
+<text x="84" y="427.5" class="col-name">weight_kg</text>
+<text x="330" y="427.5" text-anchor="end" class="col-type">float</text>
+<text x="84" y="446.5" class="col-name">gender</text>
+<text x="330" y="446.5" text-anchor="end" class="col-type">varchar</text>
+<text x="84" y="465.5" class="col-name">birth_year</text>
+<text x="330" y="465.5" text-anchor="end" class="col-type">int</text>
+<text x="84" y="484.5" class="col-name">activity_level</text>
 <text x="330" y="484.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="503.5" class="col-name">dietary_preferences</text>
-<text x="330" y="503.5" text-anchor="end" class="col-type">text[]</text>
-<text x="84" y="522.5" class="col-name">spicy_tolerance</text>
-<text x="330" y="522.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="541.5" class="col-name">allergies</text>
-<text x="330" y="541.5" text-anchor="end" class="col-type">text[]</text>
-<text x="84" y="560.5" class="col-name">budget_range</text>
-<text x="330" y="560.5" text-anchor="end" class="col-type">varchar</text>
-<text x="84" y="579.5" class="col-name">is_onboarded</text>
-<text x="330" y="579.5" text-anchor="end" class="col-type">boolean</text>
-<text x="84" y="598.5" class="col-name">onboarded_at</text>
-<text x="330" y="598.5" text-anchor="end" class="col-type">timestamptz</text>
-<text x="84" y="617.5" class="col-name">created_at</text>
+<text x="84" y="503.5" class="col-name">target_goal</text>
+<text x="330" y="503.5" text-anchor="end" class="col-type">varchar</text>
+<text x="84" y="522.5" class="col-name">dietary_preferences</text>
+<text x="330" y="522.5" text-anchor="end" class="col-type">text[]</text>
+<text x="84" y="541.5" class="col-name">spicy_tolerance</text>
+<text x="330" y="541.5" text-anchor="end" class="col-type">varchar</text>
+<text x="84" y="560.5" class="col-name">allergies</text>
+<text x="330" y="560.5" text-anchor="end" class="col-type">text[]</text>
+<text x="84" y="579.5" class="col-name">budget_range</text>
+<text x="330" y="579.5" text-anchor="end" class="col-type">varchar</text>
+<text x="84" y="598.5" class="col-name">is_onboarded</text>
+<text x="330" y="598.5" text-anchor="end" class="col-type">boolean</text>
+<text x="84" y="617.5" class="col-name">onboarded_at</text>
 <text x="330" y="617.5" text-anchor="end" class="col-type">timestamptz</text>
-<text x="84" y="636.5" class="col-name">updated_at</text>
+<text x="84" y="636.5" class="col-name">created_at</text>
 <text x="330" y="636.5" text-anchor="end" class="col-type">timestamptz</text>
+<text x="84" y="655.5" class="col-name">updated_at</text>
+<text x="330" y="655.5" text-anchor="end" class="col-type">timestamptz</text>
 <rect x="50" y="690" width="290" height="131" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
 <rect x="50" y="690" width="290" height="30" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.2"/>
 <line x1="50" y1="720" x2="340" y2="720" stroke="#334155" stroke-width="1.2"/>

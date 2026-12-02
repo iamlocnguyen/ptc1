@@ -37,6 +37,7 @@ classDiagram
         +int id
         +str email
         +str hashed_password
+        +str status
         +str full_name
         +str phone
         +str avatar_url
@@ -358,18 +359,18 @@ classDiagram
         +int restaurant_id
         +int category_id
         +str name
-        +int price
+        +float price
         +str description
         +str image_url
         +bool is_available
         +bool best_seller
         +int spicy_level
+        +List~str~ tags
         +List~str~ dietary_tags
         +List~str~ meal_types
         +List~str~ allergens
         +List~str~ ingredients
         +datetime created_at
-        +datetime updated_at
     }
 
     class RestaurantCreate {
@@ -377,8 +378,9 @@ classDiagram
         +str address
         +float latitude
         +float longitude
-        +str phone_number
+        +str phone
         +str description
+        +str image_url
         +time open_time
         +time close_time
         +bool is_sponsor
@@ -390,7 +392,6 @@ classDiagram
         +Optional~bool~ is_open
         +str open_status
         +str open_status_raw
-        +bool is_active
     }
 
     class RestaurantResponse {
@@ -399,8 +400,9 @@ classDiagram
         +str address
         +float latitude
         +float longitude
-        +str phone_number
+        +str phone
         +str description
+        +str image_url
         +time open_time
         +time close_time
         +bool is_sponsor
@@ -414,7 +416,6 @@ classDiagram
         +str open_status_raw
         +bool is_active
         +datetime created_at
-        +datetime updated_at
     }
 
     class CategoryCreate {
@@ -432,58 +433,65 @@ classDiagram
         +bool is_active
         +int dish_count
         +datetime created_at
-        +datetime updated_at
     }
 
     class UserService {
-        +register(db, payload) User
-        +authenticate(db, email, password) User
-        +get_user_by_id(db, user_id) User
-        +get_all_users(db, skip, limit) List~User~
+        +create_user(db, user_in) User
+        +authenticate_user(db, email, password) User
+        +get_user_by_email(db, email) User
+        +seed_default_user(db) User
     }
 
     class AdminService {
-        +authenticate(db, email, password) Admin
-        +get_platform_stats(db) dict
+        +authenticate_admin(db, email, password) Admin
+        +get_system_stats(db) dict
+        +get_all_users(db, skip, limit) List~User~
     }
 
     class RestaurantService {
         +create_restaurant(db, data) Restaurant
-        +get_restaurant_by_id(db, id) Restaurant
-        +get_restaurants(db, skip, limit, active_only) List~Restaurant~
-        +find_nearby(db, lat, lon, radius) List~dict~
-        +update_restaurant(db, id, data) Restaurant
-        +delete_restaurant(db, id) bool
+        +get_restaurant_by_id(db, restaurant_id) Restaurant
+        +get_all_active_restaurants(db, skip, limit, active_only) List~Restaurant~
+        +get_nearby_restaurants(db, lat, lon, radius_km) List~dict~
+        +update_restaurant(db, restaurant_id, data) Restaurant
+        +delete_restaurant(db, restaurant_id) bool
     }
 
     class DishService {
         +create_dish(db, restaurant_id, data) Dish
-        +get_dishes_by_restaurant(db, restaurant_id, filters) List~Dish~
-        +get_dish_by_id(db, id) Dish
-        +update_dish(db, id, data) Dish
-        +delete_dish(db, id) bool
-        +add_favourite_dish(db, user_id, dish_id) FavouriteDish
-        +remove_favourite_dish(db, user_id, dish_id) bool
+        +get_dishes_by_restaurant(db, restaurant_id, ...) List~Dish~
+        +get_dish_by_id(db, dish_id) Dish
+        +update_dish(db, dish_id, data) Dish
+        +delete_dish(db, dish_id) bool
+        +add_to_favourites(db, user_id, dish_id) FavouriteDish
+        +remove_from_favourites(db, user_id, dish_id) bool
     }
 
     class CategoryService {
-        +create_category(db, data) Category
-        +get_categories(db, is_active_only) List~Category~
-        +get_category_by_id(db, id) Category
-        +update_category(db, id, data) Category
-        +delete_category(db, id) bool
+        +create_category(db, data) CategoryResponse
+        +get_categories(db, is_active_only) List~CategoryResponse~
+        +get_category_by_id(db, category_id) CategoryResponse
+        +update_category(db, category_id, data) CategoryResponse
+        +delete_category(db, category_id) None
+    }
+
+    class RecommendationService {
+        +get_contextual_recommendations(db, lat, lon, user_id, ...) ContextualRecommendationResponse
+        +get_curated_hub(db, lat, lon, user_id, ...) CuratedHubResponse
+        +get_lucky_pick(db, lat, lon, user_id, ...) LuckyPickResponse
     }
 
     class MapService {
-        +search_places(query, limit) MapSearchResponse
-        +reverse_geocode(lat, lon) ReverseGeocodeResponse
-        +get_ip_location(client_ip) IpLocationResponse
+        +search(query, limit) MapSearchResponse
+        +reverse(lat, lon) MapReverseResponse
+        +get_walking_route_to_restaurant(...) RestaurantRouteResponse
     }
 
     class WeatherService {
-        +fetch_current_weather(lat, lon) CurrentWeatherResponse
-        +map_condition_to_code(condition) str
-        +get_weather_list(db) List~Weather~
+        +fetch_current_weather(db, lat, lon) CurrentWeatherResponse
+        +map_condition_to_code(temp, condition_main, ...) str
+        +get_all_weathers(db, active_only, ...) List~Weather~
+        +get_weathers_paged(db, ...) WeatherPagedResponse
     }
 
     class HubPrecomputeService {
@@ -551,6 +559,7 @@ classDiagram
   - `+id: int`: Định danh duy nhất (Primary Key).
   - `+email: str`: Email đăng nhập (Unique Index).
   - `+hashed_password: str`: Mật khẩu băm an toàn PBKDF2-HMAC-SHA256.
+  - `+status: str`: Trạng thái tài khoản (`active` / `banned`, `ck_users_status`).
   - `+full_name: str`, `+phone: str`, `+avatar_url: str`: Thông tin liên hệ và ảnh đại diện.
   - `+height_cm: float`, `+weight_kg: float`, `+gender: str`, `+birth_year: int`: Chỉ số nhân trắc học.
   - `+activity_level: str`, `+target_goal: str`: Mức độ vận động và mục tiêu dinh dưỡng.
@@ -597,8 +606,10 @@ classDiagram
 - **`RestaurantService`:** Thêm, sửa, xóa quán ăn; tìm kiếm lân cận qua hàm không gian PostGIS `ST_DWithin` và sắp xếp theo `ST_Distance`.
 - **`DishService`:** Thêm món ăn mới với mảng nhãn đa chiều; tìm kiếm và lọc món ăn đa tiêu chí (`category_id`, `spicy_level`, `meal_type`, `dietary_tag`, `ingredient`); quản lý món ăn yêu thích Idempotent.
 - **`CategoryService`:** Quản lý danh mục toàn cục, kiểm tra trùng tên không phân biệt hoa thường, dọn dẹp khóa ngoại SET NULL khi xóa.
-- **`MapService`:** Định vị trực tuyến qua IP (Zero GPS permission); Geocoding chuyển đổi địa chỉ qua OpenStreetMap Nominatim.
-- **`WeatherService`:** Tích hợp OpenWeatherMap API, ánh xạ điều kiện khí hậu về 4 mã chuẩn (`rainy`, `cold`, `hot`, `mild`) và truy vấn danh mục món ăn gợi ý tương ứng.
+- **`RecommendationService`:** Bộ não gợi ý đa tầng CARS (`get_contextual_recommendations`, `get_curated_hub`, `get_lucky_pick`) kết hợp PostGIS, thời tiết 15 nhãn, `context_rules`, `algorithm_configs`, dinh dưỡng & phòng vệ dị ứng 3 lớp.
+- **`HubPrecomputeService`:** Tiền tính toán cự ly đi bộ OSRM quanh trung tâm (`sync_hub_presets`, `get_preset_restaurants`).
+- **`MapService`:** Tìm kiếm địa điểm (`search`), tra cứu địa chỉ ngược (`reverse`) qua OpenStreetMap Nominatim và tính tuyến đường đi bộ OSRM (`get_walking_route_to_restaurant`).
+- **`WeatherService`:** Tích hợp OpenWeatherMap API (`fetch_current_weather` cache 20 phút), ánh xạ điều kiện khí hậu và quản lý kho mẫu thời tiết (`get_all_weathers`, `get_weathers_paged`).
 
 ---
 

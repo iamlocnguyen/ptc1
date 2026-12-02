@@ -90,7 +90,7 @@ flowchart TD
     ReadSession --> HasToken{"Tồn tại phiên hợp lệ?"}
 
     HasToken -->|"Không"| SetGuest["Thiết lập State: currentUser = null<br>(Chế độ Khách vãng lai)"]
-    HasToken -->|"Có"| LoadProfile["Gọi GET /api/v1/auth/user/me<br>Nạp hồ sơ thể trạng, BMI, Dị ứng"]
+    HasToken -->|"Có"| LoadProfile["Gọi GET /api/v1/users/{user_id}/profile<br>Nạp hồ sơ thể trạng, BMI, Dị ứng"]
     LoadProfile --> SetUser["Thiết lập State: currentUser != null<br>(Chế độ Thực khách)"]
 
     SetGuest --> RenderShell["Render MainShell (Giao diện 4 Tab Navigation)"]
@@ -277,7 +277,7 @@ flowchart TD
     ClassifyBMI -->|"23.0 <= BMI < 25.0"| Overweight["Thừa cân<br>(Gợi ý: Giảm béo, tăng chất xơ)"]
     ClassifyBMI -->|"BMI >= 25.0"| Obese["Béo phì<br>(Gợi ý: Hạn chế Calo <= 500 kcal, ít dầu mỡ)"]
 
-    Underweight --> SaveProfile["Gửi PUT /api/v1/users/profile<br>Lưu trữ BMI, Dị ứng, Khẩu vị vào CSDL"]
+    Underweight --> SaveProfile["Gửi PUT /api/v1/users/{user_id}/profile<br>Lưu trữ BMI, Dị ứng, Khẩu vị vào CSDL"]
     Normal --> SaveProfile
     Overweight --> SaveProfile
     Obese --> SaveProfile
@@ -322,7 +322,7 @@ flowchart TD
     RestManage --> RestAction{"Hành động"}
     RestAction -->|"Thêm / Sửa quán"| RestForm["Điền thông tin: Tên, Tọa độ, Giờ mở cửa, Tài trợ"]
     RestAction -->|"Bật/Tắt hoạt động"| ToggleRest["Click 1 chạm Toggle Active Status"]
-    RestForm --> SaveRest["Gửi POST/PUT /api/v1/restaurants"] --> RefreshRest["Làm mới danh sách quán"]
+    RestForm --> SaveRest["Gửi POST /api/v1/restaurants hoặc PUT /api/v1/restaurants/{restaurant_id}"] --> RefreshRest["Làm mới danh sách quán"]
 
     %% Tab Thực đơn
     AdminTabs -->|"Tab Thực đơn (Dishes)"| DishManage["Xem danh sách món ăn & Lọc theo quán"]
@@ -334,13 +334,13 @@ flowchart TD
     CloudinaryCheck -->|"Không (Offline)"| LocalSave["Lưu ảnh vào thư mục server /uploads tĩnh"]
     CloudinarySave --> FillDishForm["Điền thông tin món: Tên, Giá, Calo, Độ cay, Dị ứng"]
     LocalSave --> FillDishForm
-    FillDishForm --> SaveDish["Gửi POST/PUT /api/v1/dishes"] --> RefreshDish["Cập nhật danh sách thực đơn"]
+    FillDishForm --> SaveDish["Gửi POST /api/v1/restaurants/{restaurant_id}/dishes hoặc PUT /api/v1/dishes/{dish_id}"] --> RefreshDish["Cập nhật danh sách thực đơn"]
 
     %% Tab Luật thời tiết
     AdminTabs -->|"Tab Luật thời tiết"| WeatherManage["Xem danh sách Luật ánh xạ Mùa - Nhiệt độ - Danh mục"]
     WeatherManage --> RuleAction{"Cấu hình luật"}
     RuleAction -->|"Thêm luật mới"| RuleForm["Chọn Mùa (Xuân/Hạ/Thu/Đông), Khoảng nhiệt độ, Category đề xuất"]
-    RuleForm --> SaveRule["Gửi POST /api/v1/weather-rules"] --> RefreshRules["Cập nhật luật hệ thống"]
+    RuleForm --> SaveRule["Gửi POST /api/v1/context-rules"] --> RefreshRules["Cập nhật luật hệ thống"]
 
     %% Điểm kết thúc
     RefreshRest --> EndAdmin((◉))

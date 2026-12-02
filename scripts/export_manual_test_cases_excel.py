@@ -525,7 +525,7 @@ def build_manual_test_excel():
             "preconditions": "Mở Tab Luật Thời tiết / Cấu hình Thuật toán trên Web Admin",
             "data": "Cập nhật weather_blend_category_pct = 0.65, sửa suggested_tags cho ContextRule",
             "steps": "1. Mở panel AlgorithmConfigPanel và ContextRulesPanel.\n2. Điều chỉnh trọng số và lưu thay đổi.\n3. Tải lại trang và kiểm tra.",
-            "expected": "Cấu hình lưu thành công vào bảng algorithm_configs / context_rules, áp dụng ngay cho API /recommendations."
+            "expected": "Cấu hình lưu thành công vào bảng algorithm_configs / context_rules, áp dụng ngay cho API GET /api/v1/recommendations/contextual."
         },
         {
             "id": "TC-WEB-14",
@@ -566,12 +566,12 @@ def build_manual_test_excel():
         {
             "id": "TC-API-02",
             "module": "Map & Geolocation",
-            "name": "API Định vị toạ độ IP Internet không fallback HVNN",
+            "name": "API Tra cứu địa chỉ ngược từ toạ độ GPS (Reverse Geocoding)",
             "priority": "High",
-            "preconditions": "Truy cập endpoint GET /api/v1/map/ip-location",
-            "data": "Client IP Request thực tế",
-            "steps": "1. Tại Swagger, tìm endpoint GET /api/v1/map/ip-location.\n2. Bấm 'Try it out' -> 'Execute'.",
-            "expected": "HTTP 200 OK. JSON trả về toạ độ latitude, longitude thực tế của kết nối Internet, trường is_fallback=false."
+            "preconditions": "Truy cập endpoint GET /api/v1/map/reverse",
+            "data": "lat: 21.0046, lon: 105.9387",
+            "steps": "1. Tại Swagger, tìm endpoint GET /api/v1/map/reverse.\n2. Nhập lat=21.0046, lon=105.9387 rồi bấm 'Try it out' -> 'Execute'.",
+            "expected": "HTTP 200 OK. JSON trả về MapReverseResponse gồm display_name và địa chỉ thực tế từ OpenStreetMap Nominatim."
         },
         {
             "id": "TC-API-03",
@@ -579,8 +579,8 @@ def build_manual_test_excel():
             "name": "API Truy vấn không gian PostGIS Radius ST_DWithin",
             "priority": "High",
             "preconditions": "Truy cập endpoint GET /api/v1/restaurants/nearby",
-            "data": "lat: 21.0184, lon: 105.8461, radius_km: 30",
-            "steps": "1. Nhập lat=21.0184, lon=105.8461, radius_km=30.\n2. Bấm 'Execute'.",
+            "data": "lat: 21.0184, lon: 105.8461, radius: 5.0",
+            "steps": "1. Nhập lat=21.0184, lon=105.8461, radius=5.0.\n2. Bấm 'Execute'.",
             "expected": "HTTP 200 OK, trả về danh sách các quán ăn lân cận sắp xếp tăng dần theo trường distance_meters."
         },
         {
@@ -599,9 +599,9 @@ def build_manual_test_excel():
             "name": "Kiểm thử API Gợi ý Món ăn Ngữ cảnh CARS",
             "priority": "High",
             "preconditions": "Có dữ liệu món ăn, thời tiết và context_rules trong DB",
-            "data": "POST /api/v1/recommendations\nBody: {lat: 21.0, lon: 105.93, meal_type: \"lunch\"}",
-            "steps": "1. Gửi request tới POST /api/v1/recommendations.\n2. Kiểm tra danh sách món gợi ý và điểm số ngữ cảnh.",
-            "expected": "HTTP 200 OK, trả về danh sách món ăn xếp hạng theo thời tiết, bữa ăn và không chứa chất dị ứng của User."
+            "data": "GET /api/v1/recommendations/contextual?lat=21.0&lon=105.93&user_id=1",
+            "steps": "1. Gửi request tới GET /api/v1/recommendations/contextual.\n2. Kiểm tra danh sách quán & món gợi ý, điểm số ngữ cảnh và ContextInfo.",
+            "expected": "HTTP 200 OK, trả về ContextualRecommendationResponse gồm hero, danh sách xếp hạng theo thời tiết/bữa ăn và không chứa chất dị ứng của User."
         },
         {
             "id": "TC-API-06",

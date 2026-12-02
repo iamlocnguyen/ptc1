@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2380" height="1080" viewBox="0 0 2380 1080">
+<svg xmlns="http://www.w3.org/2000/svg" width="2440" height="1080" viewBox="0 0 2440 1080">
 <defs>
   <style>
     .bg { fill: #FFFFFF; }
@@ -11,10 +11,10 @@
     .legend-txt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #334155; }
   </style>
 </defs>
-<rect x="0" y="0" width="2380" height="1080" class="bg"/>
+<rect x="0" y="0" width="2440" height="1080" class="bg"/>
 <rect x="20" y="10" width="1690" height="1055" rx="8" fill="#FAFAFA" stroke="#E2E8F0" stroke-dasharray="6 4"/>
 <text x="36" y="30" class="zone-lbl">DOMAIN MODELS (25 BẢNG CSDL - 3NF)</text>
-<rect x="1730" y="10" width="630" height="1055" rx="8" fill="#F8FAFF" stroke="#DBEAFE" stroke-dasharray="6 4"/>
+<rect x="1730" y="10" width="690" height="1055" rx="8" fill="#F8FAFF" stroke="#DBEAFE" stroke-dasharray="6 4"/>
 <text x="1750" y="30" class="zone-lbl">SERVICE LAYER &amp; SCHEMAS (DTOs)</text>
 <g id="relations">
 <path d="M 294.0 107.0 L 299.5 107.0 Q 300.0 107.0 300.0 107.5 L 300.0 107.5 Q 300.0 108.0 300.0 107.5 L 300.0 95.0 Q 300.0 91.0 304.0 91.0 L 362.0 91.0 Q 366.0 91.0 366.0 87.0 L 366.0 81.0" fill="none" stroke="#334155" stroke-width="1.2"/>
@@ -25,50 +25,50 @@
 <line x1="380" y1="81.0" x2="373" y2="77.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="81.0" x2="373" y2="85.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="75.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 256.8 L 361.0 257.0 Q 365.0 257.0 365.0 253.0 L 365.0 142.5 Q 365.0 142.0 365.5 142.0 L 365.5 142.0 Q 366.0 142.0 366.0 141.5 L 366.0 122.0" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="256.8" x2="294" y2="256.8" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,256.8 286.0,260.8 292.0,256.8 286.0,252.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="250.8" text-anchor="start" class="mult-txt">0..1</text>
+<path d="M 294.0 259.8 L 363.6 259.8 Q 365.0 259.8 365.0 258.4 L 365.0 258.4 Q 365.0 257.0 365.0 255.6 L 365.0 142.5 Q 365.0 142.0 365.5 142.0 L 365.5 142.0 Q 366.0 142.0 366.0 141.5 L 366.0 122.0" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="259.8" x2="294" y2="259.8" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,259.8 286.0,263.8 292.0,259.8 286.0,255.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="253.8" text-anchor="start" class="mult-txt">0..1</text>
 <line x1="380" y1="122.0" x2="366" y2="122.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="122.0" x2="373" y2="118.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="122.0" x2="373" y2="126.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="116.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 299.4 L 355.0 299.4 L 355.0 300.0 L 355.0 303.5 Q 355.0 307.0 358.5 307.0 L 366.0 307.0" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="299.4" x2="294" y2="299.4" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,299.4 286.0,303.4 292.0,299.4 286.0,295.4" fill="#334155" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="293.4" text-anchor="start" class="mult-txt">1</text>
+<path d="M 294.0 304.6 L 352.7 304.6 Q 355.0 304.6 355.0 302.3 L 355.0 302.3 Q 355.0 300.0 355.0 302.3 L 355.0 303.5 Q 355.0 307.0 358.5 307.0 L 366.0 307.0" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="304.65" x2="294" y2="304.65" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,304.6 286.0,308.6 292.0,304.6 286.0,300.6" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="298.6" text-anchor="start" class="mult-txt">1</text>
 <line x1="380" y1="307.0" x2="366" y2="307.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="307.0" x2="373" y2="303.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="307.0" x2="373" y2="311.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="301.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 342.0 L 344.5 342.0 Q 345.0 342.0 345.0 342.5 L 345.0 342.5 Q 345.0 343.0 345.0 343.5 L 345.0 454.0 Q 345.0 458.0 349.0 458.0 L 365.5 458.0 Q 366.0 458.0 366.0 457.5 L 366.0 457.0" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="342.0" x2="294" y2="342.0" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,342.0 286.0,346.0 292.0,342.0 286.0,338.0" fill="#334155" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="336.0" text-anchor="start" class="mult-txt">1</text>
+<path d="M 294.0 349.5 L 341.8 349.5 Q 345.0 349.5 345.0 346.2 L 345.0 346.2 Q 345.0 343.0 345.0 346.2 L 345.0 454.0 Q 345.0 458.0 349.0 458.0 L 365.5 458.0 Q 366.0 458.0 366.0 457.5 L 366.0 457.0" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="349.5" x2="294" y2="349.5" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,349.5 286.0,353.5 292.0,349.5 286.0,345.5" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="343.5" text-anchor="start" class="mult-txt">1</text>
 <line x1="380" y1="457.0" x2="366" y2="457.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="457.0" x2="373" y2="453.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="457.0" x2="373" y2="461.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="451.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 384.6 L 334.3 384.6 Q 335.0 384.6 335.0 385.3 L 335.0 385.3 Q 335.0 386.0 335.0 386.7 L 335.0 603.0 Q 335.0 607.0 339.0 607.0 L 366.0 607.0" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="384.6" x2="294" y2="384.6" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,384.6 286.0,388.6 292.0,384.6 286.0,380.6" fill="#334155" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="378.6" text-anchor="start" class="mult-txt">1</text>
+<path d="M 294.0 394.4 L 331.0 394.4 Q 335.0 394.4 335.0 390.4 L 335.0 390.0 Q 335.0 386.0 335.0 390.0 L 335.0 603.0 Q 335.0 607.0 339.0 607.0 L 366.0 607.0" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="394.35" x2="294" y2="394.35" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,394.4 286.0,398.4 292.0,394.4 286.0,390.4" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="388.4" text-anchor="start" class="mult-txt">1</text>
 <line x1="380" y1="607.0" x2="366" y2="607.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="607.0" x2="373" y2="603.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="607.0" x2="373" y2="611.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="601.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 427.2 L 325.0 427.2 L 325.0 428.0 L 325.0 754.0 Q 325.0 758.0 329.0 758.0 L 365.5 758.0 Q 366.0 758.0 366.0 757.5 L 366.0 757.0" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="427.20000000000005" x2="294" y2="427.20000000000005" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,427.2 286.0,431.2 292.0,427.2 286.0,423.2" fill="#334155" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="421.2" text-anchor="start" class="mult-txt">1</text>
+<path d="M 294.0 439.2 L 321.0 439.2 Q 325.0 439.2 325.0 435.2 L 325.0 432.0 Q 325.0 428.0 325.0 432.0 L 325.0 754.0 Q 325.0 758.0 329.0 758.0 L 365.5 758.0 Q 366.0 758.0 366.0 757.5 L 366.0 757.0" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="439.20000000000005" x2="294" y2="439.20000000000005" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,439.2 286.0,443.2 292.0,439.2 286.0,435.2" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="433.2" text-anchor="start" class="mult-txt">1</text>
 <line x1="380" y1="757.0" x2="366" y2="757.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="757.0" x2="373" y2="753.0" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="757.0" x2="373" y2="761.0" stroke="#334155" stroke-width="1.2"/>
 <text x="371.0" y="751.0" text-anchor="end" class="mult-txt">0..*</text>
-<path d="M 294.0 461.3 L 314.1 461.3 Q 315.0 461.3 315.0 462.1 L 315.0 462.1 Q 315.0 463.0 315.0 463.9 L 315.0 897.0 Q 315.0 901.0 319.0 901.0 L 365.2 901.0 Q 366.0 901.0 366.0 900.2 L 366.0 899.5" fill="none" stroke="#334155" stroke-width="1.2"/>
-<line x1="280" y1="461.28000000000003" x2="294" y2="461.28000000000003" stroke="#334155" stroke-width="1.2"/>
-<polygon points="280.0,461.3 286.0,465.3 292.0,461.3 286.0,457.3" fill="#334155" stroke="#334155" stroke-width="1.2"/>
-<text x="289.0" y="455.3" text-anchor="start" class="mult-txt">1</text>
+<path d="M 294.0 475.1 L 311.0 475.1 Q 315.0 475.1 315.0 471.1 L 315.0 467.0 Q 315.0 463.0 315.0 467.0 L 315.0 897.0 Q 315.0 901.0 319.0 901.0 L 365.2 901.0 Q 366.0 901.0 366.0 900.2 L 366.0 899.5" fill="none" stroke="#334155" stroke-width="1.2"/>
+<line x1="280" y1="475.08" x2="294" y2="475.08" stroke="#334155" stroke-width="1.2"/>
+<polygon points="280.0,475.1 286.0,479.1 292.0,475.1 286.0,471.1" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+<text x="289.0" y="469.1" text-anchor="start" class="mult-txt">1</text>
 <line x1="380" y1="899.5" x2="366" y2="899.5" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="899.5" x2="373" y2="895.5" stroke="#334155" stroke-width="1.2"/>
 <line x1="380" y1="899.5" x2="373" y2="903.5" stroke="#334155" stroke-width="1.2"/>
@@ -233,46 +233,46 @@
 <line x1="1640" y1="669.5" x2="1647" y2="673.5" stroke="#334155" stroke-width="1.2"/>
 <line x1="1640" y1="669.5" x2="1647" y2="665.5" stroke="#334155" stroke-width="1.2"/>
 <text x="1649.0" y="663.5" text-anchor="start" class="mult-txt">0..*</text>
-<path d="M 2044.0 95.0 L 2066.5 95.0 Q 2070.0 95.0 2070.0 91.5 L 2070.0 91.5 Q 2070.0 88.0 2070.0 91.5 L 2070.0 98.0 Q 2070.0 102.0 2074.0 102.0 L 2106.0 102.0 L 2106.0 101.4" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="95.0" x2="2044" y2="95.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="101.4" x2="2106" y2="101.4" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="101.4" x2="2113" y2="97.4" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="101.4" x2="2113" y2="105.4" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 202.5 L 2081.2 202.5 Q 2085.0 202.5 2085.0 198.8 L 2085.0 198.8 Q 2085.0 195.0 2085.0 191.2 L 2085.0 144.0 Q 2085.0 140.0 2089.0 140.0 L 2104.9 140.0 Q 2106.0 140.0 2106.0 138.9 L 2106.0 137.8" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="202.5" x2="2044" y2="202.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="137.8" x2="2106" y2="137.8" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="137.8" x2="2113" y2="133.8" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="137.8" x2="2113" y2="141.8" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 293.5 L 2068.2 293.5 Q 2070.0 293.5 2070.0 291.8 L 2070.0 291.8 Q 2070.0 290.0 2070.0 288.2 L 2070.0 279.0 Q 2070.0 275.0 2074.0 274.9 L 2106.0 274.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="293.5" x2="2044" y2="293.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="274.5" x2="2106" y2="274.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="274.5" x2="2113" y2="270.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="274.5" x2="2113" y2="278.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 332.0 L 2081.5 332.0 Q 2085.0 332.0 2085.0 328.5 L 2085.0 328.5 Q 2085.0 325.0 2085.0 328.5 L 2085.0 391.0 Q 2085.0 395.0 2089.0 394.9 L 2106.0 394.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="332.0" x2="2044" y2="332.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="394.5" x2="2106" y2="394.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="394.5" x2="2113" y2="390.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="394.5" x2="2113" y2="398.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 408.5 L 2068.2 408.5 Q 2070.0 408.5 2070.0 406.8 L 2070.0 406.8 Q 2070.0 405.0 2070.0 406.8 L 2070.0 521.0 Q 2070.0 525.0 2074.0 524.9 L 2106.0 524.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="408.5" x2="2044" y2="408.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="524.5" x2="2106" y2="524.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="524.5" x2="2113" y2="520.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="524.5" x2="2113" y2="528.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 447.0 L 2081.5 447.0 Q 2085.0 447.0 2085.0 443.5 L 2085.0 443.5 Q 2085.0 440.0 2085.0 443.5 L 2085.0 651.0 Q 2085.0 655.0 2089.0 654.9 L 2106.0 654.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="447.0" x2="2044" y2="447.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="654.5" x2="2106" y2="654.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="654.5" x2="2113" y2="650.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="654.5" x2="2113" y2="658.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 523.5 L 2068.2 523.5 Q 2070.0 523.5 2070.0 521.8 L 2070.0 521.8 Q 2070.0 520.0 2070.0 521.8 L 2070.0 773.0 Q 2070.0 777.0 2074.0 777.0 L 2106.0 777.0" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="523.5" x2="2044" y2="523.5" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="777.0" x2="2106" y2="777.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="777.0" x2="2113" y2="773.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="777.0" x2="2113" y2="781.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<path d="M 2044.0 562.0 L 2081.5 562.0 Q 2085.0 562.0 2085.0 558.5 L 2085.0 558.5 Q 2085.0 555.0 2085.0 558.5 L 2085.0 893.0 Q 2085.0 897.0 2089.0 897.0 L 2106.0 897.0" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
-<line x1="2030" y1="562.0" x2="2044" y2="562.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="897.0" x2="2106" y2="897.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="897.0" x2="2113" y2="893.0" stroke="#1D4ED8" stroke-width="1.2"/>
-<line x1="2120" y1="897.0" x2="2113" y2="901.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 95.0 L 2126.5 95.0 Q 2130.0 95.0 2130.0 91.5 L 2130.0 91.5 Q 2130.0 88.0 2130.0 91.5 L 2130.0 98.0 Q 2130.0 102.0 2134.0 102.0 L 2166.0 102.0 L 2166.0 101.4" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="95.0" x2="2104" y2="95.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="101.4" x2="2166" y2="101.4" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="101.4" x2="2173" y2="97.4" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="101.4" x2="2173" y2="105.4" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 202.5 L 2141.2 202.5 Q 2145.0 202.5 2145.0 198.8 L 2145.0 198.8 Q 2145.0 195.0 2145.0 191.2 L 2145.0 144.0 Q 2145.0 140.0 2149.0 140.0 L 2164.9 140.0 Q 2166.0 140.0 2166.0 138.9 L 2166.0 137.8" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="202.5" x2="2104" y2="202.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="137.8" x2="2166" y2="137.8" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="137.8" x2="2173" y2="133.8" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="137.8" x2="2173" y2="141.8" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 293.5 L 2128.2 293.5 Q 2130.0 293.5 2130.0 291.8 L 2130.0 291.8 Q 2130.0 290.0 2130.0 288.2 L 2130.0 279.0 Q 2130.0 275.0 2134.0 274.9 L 2166.0 274.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="293.5" x2="2104" y2="293.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="274.5" x2="2166" y2="274.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="274.5" x2="2173" y2="270.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="274.5" x2="2173" y2="278.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 332.0 L 2141.5 332.0 Q 2145.0 332.0 2145.0 328.5 L 2145.0 328.5 Q 2145.0 325.0 2145.0 328.5 L 2145.0 391.0 Q 2145.0 395.0 2149.0 394.9 L 2166.0 394.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="332.0" x2="2104" y2="332.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="394.5" x2="2166" y2="394.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="394.5" x2="2173" y2="390.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="394.5" x2="2173" y2="398.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 408.5 L 2128.2 408.5 Q 2130.0 408.5 2130.0 406.8 L 2130.0 406.8 Q 2130.0 405.0 2130.0 406.8 L 2130.0 521.0 Q 2130.0 525.0 2134.0 524.9 L 2166.0 524.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="408.5" x2="2104" y2="408.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="524.5" x2="2166" y2="524.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="524.5" x2="2173" y2="520.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="524.5" x2="2173" y2="528.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 447.0 L 2141.5 447.0 Q 2145.0 447.0 2145.0 443.5 L 2145.0 443.5 Q 2145.0 440.0 2145.0 443.5 L 2145.0 651.0 Q 2145.0 655.0 2149.0 654.9 L 2166.0 654.5" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="447.0" x2="2104" y2="447.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="654.5" x2="2166" y2="654.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="654.5" x2="2173" y2="650.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="654.5" x2="2173" y2="658.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 523.5 L 2128.2 523.5 Q 2130.0 523.5 2130.0 521.8 L 2130.0 521.8 Q 2130.0 520.0 2130.0 521.8 L 2130.0 773.0 Q 2130.0 777.0 2134.0 777.0 L 2166.0 777.0" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="523.5" x2="2104" y2="523.5" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="777.0" x2="2166" y2="777.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="777.0" x2="2173" y2="773.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="777.0" x2="2173" y2="781.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<path d="M 2104.0 562.0 L 2141.5 562.0 Q 2145.0 562.0 2145.0 558.5 L 2145.0 558.5 Q 2145.0 555.0 2145.0 558.5 L 2145.0 893.0 Q 2145.0 897.0 2149.0 897.0 L 2166.0 897.0" fill="none" stroke="#1D4ED8" stroke-width="1.2" stroke-dasharray="5 3"/>
+<line x1="2090" y1="562.0" x2="2104" y2="562.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="897.0" x2="2166" y2="897.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="897.0" x2="2173" y2="893.0" stroke="#1D4ED8" stroke-width="1.2"/>
+<line x1="2180" y1="897.0" x2="2173" y2="901.0" stroke="#1D4ED8" stroke-width="1.2"/>
 </g>
 <g id="classes">
 <rect x="40" y="40" width="240" height="134" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
@@ -285,26 +285,27 @@
 <text x="48" y="137" class="cls-item">+full_name: str</text>
 <text x="48" y="152" class="cls-item">+is_active: bool</text>
 <text x="48" y="167" class="cls-item">+created_at: datetime</text>
-<rect x="40" y="200" width="240" height="284" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
+<rect x="40" y="200" width="240" height="299" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
 <rect x="40" y="200" width="240" height="38" rx="3" fill="#E2E8F0" stroke="#334155" stroke-width="1.2"/>
 <text x="160.0" y="213" text-anchor="middle" class="stereo">&lt;&lt;entity&gt;&gt;</text>
 <text x="160.0" y="229" text-anchor="middle" class="cls-title">User</text>
 <text x="48" y="252" class="cls-item">+id: int</text>
 <text x="48" y="267" class="cls-item">+email: str</text>
-<text x="48" y="282" class="cls-item">+full_name: str</text>
-<text x="48" y="297" class="cls-item">+phone: str</text>
-<text x="48" y="312" class="cls-item">+height_cm: float</text>
-<text x="48" y="327" class="cls-item">+weight_kg: float</text>
-<text x="48" y="342" class="cls-item">+gender: str</text>
-<text x="48" y="357" class="cls-item">+birth_year: int</text>
-<text x="48" y="372" class="cls-item">+activity_level: str</text>
-<text x="48" y="387" class="cls-item">+target_goal: str</text>
-<text x="48" y="402" class="cls-item">+dietary_preferences: List&lt;str&gt;</text>
-<text x="48" y="417" class="cls-item">+spicy_tolerance: str</text>
-<text x="48" y="432" class="cls-item">+allergies: List&lt;str&gt;</text>
-<text x="48" y="447" class="cls-item">+budget_range: str</text>
-<text x="48" y="462" class="cls-item">+is_onboarded: bool</text>
-<text x="48" y="477" class="cls-item">+created_at: datetime</text>
+<text x="48" y="282" class="cls-item">+status: str</text>
+<text x="48" y="297" class="cls-item">+full_name: str</text>
+<text x="48" y="312" class="cls-item">+phone: str</text>
+<text x="48" y="327" class="cls-item">+height_cm: float</text>
+<text x="48" y="342" class="cls-item">+weight_kg: float</text>
+<text x="48" y="357" class="cls-item">+gender: str</text>
+<text x="48" y="372" class="cls-item">+birth_year: int</text>
+<text x="48" y="387" class="cls-item">+activity_level: str</text>
+<text x="48" y="402" class="cls-item">+target_goal: str</text>
+<text x="48" y="417" class="cls-item">+dietary_preferences: List&lt;str&gt;</text>
+<text x="48" y="432" class="cls-item">+spicy_tolerance: str</text>
+<text x="48" y="447" class="cls-item">+allergies: List&lt;str&gt;</text>
+<text x="48" y="462" class="cls-item">+budget_range: str</text>
+<text x="48" y="477" class="cls-item">+is_onboarded: bool</text>
+<text x="48" y="492" class="cls-item">+created_at: datetime</text>
 <rect x="40" y="515" width="240" height="119" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.2"/>
 <rect x="40" y="515" width="240" height="38" rx="3" fill="#E2E8F0" stroke="#334155" stroke-width="1.2"/>
 <text x="160.0" y="528" text-anchor="middle" class="stereo">&lt;&lt;entity&gt;&gt;</text>
@@ -329,7 +330,7 @@
 <text x="48" y="842" class="cls-item">+config_key: str</text>
 <text x="48" y="857" class="cls-item">+weights_personalized: dict</text>
 <text x="48" y="872" class="cls-item">+weights_cold_start: dict</text>
-<text x="48" y="887" class="cls-item">+weather_blend_pct: float</text>
+<text x="48" y="887" class="cls-item">+weather_blend_category_pct: float</text>
 <text x="48" y="902" class="cls-item">+budget_ceilings: dict</text>
 <text x="48" y="917" class="cls-item">+bonuses: dict</text>
 <text x="48" y="932" class="cls-item">+allergen_rules: List&lt;dict&gt;</text>
@@ -546,133 +547,134 @@
 <text x="1408" y="842" class="cls-item">+description: str</text>
 <text x="1408" y="857" class="cls-item">+display_order: int</text>
 <text x="1408" y="872" class="cls-item">+is_active: bool</text>
-<rect x="1760" y="40" width="270" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="40" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="53" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="69" text-anchor="middle" class="cls-title">UserService</text>
-<line x1="1760" y1="99" x2="2030" y2="99" stroke="#1D4ED8" stroke-width="0.9"/>
-<text x="1768" y="113" class="cls-item">+register(db, payload): User</text>
-<text x="1768" y="128" class="cls-item">+authenticate(db, email, pw): User</text>
-<text x="1768" y="143" class="cls-item">+get_user_by_id(db, id): User</text>
-<rect x="1760" y="155" width="270" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="155" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="168" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="184" text-anchor="middle" class="cls-title">AdminService</text>
-<line x1="1760" y1="214" x2="2030" y2="214" stroke="#1D4ED8" stroke-width="0.9"/>
-<text x="1768" y="228" class="cls-item">+authenticate(db, email, pw): Admin</text>
-<text x="1768" y="243" class="cls-item">+get_platform_stats(db): dict</text>
-<rect x="1760" y="255" width="270" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="255" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="268" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="284" text-anchor="middle" class="cls-title">RestaurantService</text>
-<line x1="1760" y1="314" x2="2030" y2="314" stroke="#1D4ED8" stroke-width="0.9"/>
+<rect x="1760" y="40" width="330" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="40" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="53" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="69" text-anchor="middle" class="cls-title">UserService</text>
+<line x1="1760" y1="99" x2="2090" y2="99" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="113" class="cls-item">+create_user(db, user_in): User</text>
+<text x="1768" y="128" class="cls-item">+authenticate_user(db, email, pw): User</text>
+<text x="1768" y="143" class="cls-item">+get_user_by_email(db, email): User</text>
+<rect x="1760" y="155" width="330" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="155" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="168" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="184" text-anchor="middle" class="cls-title">AdminService</text>
+<line x1="1760" y1="214" x2="2090" y2="214" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="228" class="cls-item">+authenticate_admin(db, email, pw): Admin</text>
+<text x="1768" y="243" class="cls-item">+get_system_stats(db): dict</text>
+<rect x="1760" y="255" width="330" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="255" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="268" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="284" text-anchor="middle" class="cls-title">RestaurantService</text>
+<line x1="1760" y1="314" x2="2090" y2="314" stroke="#1D4ED8" stroke-width="0.9"/>
 <text x="1768" y="328" class="cls-item">+create_restaurant(db, data): Restaurant</text>
-<text x="1768" y="343" class="cls-item">+find_nearby(db, lat, lon, r): List</text>
+<text x="1768" y="343" class="cls-item">+get_nearby_restaurants(db, lat, lon, r): List</text>
 <text x="1768" y="358" class="cls-item">+update_restaurant(db, id, data): Restaurant</text>
-<rect x="1760" y="370" width="270" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="370" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="383" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="399" text-anchor="middle" class="cls-title">DishService</text>
-<line x1="1760" y1="429" x2="2030" y2="429" stroke="#1D4ED8" stroke-width="0.9"/>
+<rect x="1760" y="370" width="330" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="370" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="383" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="399" text-anchor="middle" class="cls-title">DishService</text>
+<line x1="1760" y1="429" x2="2090" y2="429" stroke="#1D4ED8" stroke-width="0.9"/>
 <text x="1768" y="443" class="cls-item">+create_dish(db, rid, data): Dish</text>
-<text x="1768" y="458" class="cls-item">+get_dishes_by_rest(db, rid): List</text>
-<text x="1768" y="473" class="cls-item">+add_favourite_dish(db, u, d): FavouriteDish</text>
-<rect x="1760" y="485" width="270" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="485" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="498" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="514" text-anchor="middle" class="cls-title">CategoryService</text>
-<line x1="1760" y1="544" x2="2030" y2="544" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="458" class="cls-item">+get_dishes_by_restaurant(db, rid): List</text>
+<text x="1768" y="473" class="cls-item">+add_to_favourites(db, uid, did): FavouriteDish</text>
+<rect x="1760" y="485" width="330" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="485" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="498" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="514" text-anchor="middle" class="cls-title">CategoryService</text>
+<line x1="1760" y1="544" x2="2090" y2="544" stroke="#1D4ED8" stroke-width="0.9"/>
 <text x="1768" y="558" class="cls-item">+create_category(db, data): Category</text>
 <text x="1768" y="573" class="cls-item">+get_categories(db): List</text>
 <text x="1768" y="588" class="cls-item">+update_category(db, id, data): Category</text>
-<rect x="1760" y="600" width="270" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="600" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="613" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="629" text-anchor="middle" class="cls-title">RecommendationService</text>
-<line x1="1760" y1="659" x2="2030" y2="659" stroke="#1D4ED8" stroke-width="0.9"/>
-<text x="1768" y="673" class="cls-item">+recommend_dishes(db, ctx): List</text>
-<text x="1768" y="688" class="cls-item">+score_context_rules(db, w): float</text>
-<rect x="1760" y="700" width="270" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="700" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="713" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="729" text-anchor="middle" class="cls-title">WeatherService</text>
-<line x1="1760" y1="759" x2="2030" y2="759" stroke="#1D4ED8" stroke-width="0.9"/>
-<text x="1768" y="773" class="cls-item">+fetch_current_weather(lat, lon): dict</text>
-<text x="1768" y="788" class="cls-item">+get_weather_list(db): List</text>
-<rect x="1760" y="800" width="270" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="800" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="813" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="829" text-anchor="middle" class="cls-title">HubPrecomputeService</text>
-<line x1="1760" y1="859" x2="2030" y2="859" stroke="#1D4ED8" stroke-width="0.9"/>
+<rect x="1760" y="600" width="330" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="600" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="613" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="629" text-anchor="middle" class="cls-title">RecommendationService</text>
+<line x1="1760" y1="659" x2="2090" y2="659" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="673" class="cls-item">+get_contextual_recommendations(db, lat, lon)</text>
+<text x="1768" y="688" class="cls-item">+get_curated_hub(db, lat, lon): CuratedHub</text>
+<rect x="1760" y="700" width="330" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="700" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="713" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="729" text-anchor="middle" class="cls-title">WeatherService</text>
+<line x1="1760" y1="759" x2="2090" y2="759" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="773" class="cls-item">+fetch_current_weather(db, lat, lon)</text>
+<text x="1768" y="788" class="cls-item">+get_all_weathers(db): List</text>
+<rect x="1760" y="800" width="330" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="800" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="813" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="829" text-anchor="middle" class="cls-title">HubPrecomputeService</text>
+<line x1="1760" y1="859" x2="2090" y2="859" stroke="#1D4ED8" stroke-width="0.9"/>
 <text x="1768" y="873" class="cls-item">+sync_hub_presets(db, force): dict</text>
 <text x="1768" y="888" class="cls-item">+get_preset_restaurants(db, hub): List</text>
-<rect x="1760" y="900" width="270" height="95" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
-<rect x="1760" y="900" width="270" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
-<text x="1895.0" y="913" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
-<text x="1895.0" y="929" text-anchor="middle" class="cls-title">MapService</text>
-<line x1="1760" y1="959" x2="2030" y2="959" stroke="#1D4ED8" stroke-width="0.9"/>
-<text x="1768" y="973" class="cls-item">+search_places(query, limit): List</text>
-<text x="1768" y="988" class="cls-item">+reverse_geocode(lat, lon): dict</text>
-<rect x="2120" y="65" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="65" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="78" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="94" text-anchor="middle" class="cls-title">RoleLoginResponse</text>
-<text x="2128" y="117" class="cls-item">+message: str</text>
-<text x="2128" y="132" class="cls-item">+role: str</text>
-<text x="2128" y="147" class="cls-item">+session_id: str</text>
-<text x="2128" y="162" class="cls-item">+data: dict</text>
-<rect x="2120" y="215" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="215" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="228" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="244" text-anchor="middle" class="cls-title">RestaurantCreate</text>
-<text x="2128" y="267" class="cls-item">+name: str</text>
-<text x="2128" y="282" class="cls-item">+address: str</text>
-<text x="2128" y="297" class="cls-item">+latitude: float</text>
-<text x="2128" y="312" class="cls-item">+longitude: float</text>
-<text x="2128" y="327" class="cls-item">+is_sponsor: bool</text>
-<rect x="2120" y="335" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="335" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="348" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="364" text-anchor="middle" class="cls-title">RestaurantResponse</text>
-<text x="2128" y="387" class="cls-item">+id: int</text>
-<text x="2128" y="402" class="cls-item">+name: str</text>
-<text x="2128" y="417" class="cls-item">+rating: float</text>
-<text x="2128" y="432" class="cls-item">+is_open: bool</text>
-<text x="2128" y="447" class="cls-item">+created_at: datetime</text>
-<rect x="2120" y="465" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="465" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="478" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="494" text-anchor="middle" class="cls-title">DishCreate</text>
-<text x="2128" y="517" class="cls-item">+name: str</text>
-<text x="2128" y="532" class="cls-item">+price: float</text>
-<text x="2128" y="547" class="cls-item">+category_id: int</text>
-<text x="2128" y="562" class="cls-item">+spicy_level: int</text>
-<text x="2128" y="577" class="cls-item">+best_seller: bool</text>
-<rect x="2120" y="595" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="595" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="608" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="624" text-anchor="middle" class="cls-title">DishResponse</text>
-<text x="2128" y="647" class="cls-item">+id: int</text>
-<text x="2128" y="662" class="cls-item">+restaurant_id: int</text>
-<text x="2128" y="677" class="cls-item">+name: str</text>
-<text x="2128" y="692" class="cls-item">+price: float</text>
-<text x="2128" y="707" class="cls-item">+is_available: bool</text>
-<rect x="2120" y="725" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="725" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="738" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="754" text-anchor="middle" class="cls-title">CategoryCreate</text>
-<text x="2128" y="777" class="cls-item">+name: str</text>
-<text x="2128" y="792" class="cls-item">+description: str</text>
-<text x="2128" y="807" class="cls-item">+display_order: int</text>
-<text x="2128" y="822" class="cls-item">+is_active: bool</text>
-<rect x="2120" y="845" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
-<rect x="2120" y="845" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
-<text x="2235.0" y="858" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
-<text x="2235.0" y="874" text-anchor="middle" class="cls-title">CategoryResponse</text>
-<text x="2128" y="897" class="cls-item">+id: int</text>
-<text x="2128" y="912" class="cls-item">+name: str</text>
-<text x="2128" y="927" class="cls-item">+display_order: int</text>
-<text x="2128" y="942" class="cls-item">+dish_count: int</text>
+<rect x="1760" y="900" width="330" height="110" rx="3" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="1.2"/>
+<rect x="1760" y="900" width="330" height="38" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.2"/>
+<text x="1925.0" y="913" text-anchor="middle" class="stereo">&lt;&lt;service&gt;&gt;</text>
+<text x="1925.0" y="929" text-anchor="middle" class="cls-title">MapService</text>
+<line x1="1760" y1="959" x2="2090" y2="959" stroke="#1D4ED8" stroke-width="0.9"/>
+<text x="1768" y="973" class="cls-item">+search(query, limit): MapSearchResponse</text>
+<text x="1768" y="988" class="cls-item">+reverse(lat, lon): MapReverseResponse</text>
+<text x="1768" y="1003" class="cls-item">+get_walking_route_to_restaurant(...): Route</text>
+<rect x="2180" y="65" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="65" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="78" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="94" text-anchor="middle" class="cls-title">RoleLoginResponse</text>
+<text x="2188" y="117" class="cls-item">+message: str</text>
+<text x="2188" y="132" class="cls-item">+role: str</text>
+<text x="2188" y="147" class="cls-item">+session_id: str</text>
+<text x="2188" y="162" class="cls-item">+data: dict</text>
+<rect x="2180" y="215" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="215" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="228" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="244" text-anchor="middle" class="cls-title">RestaurantCreate</text>
+<text x="2188" y="267" class="cls-item">+name: str</text>
+<text x="2188" y="282" class="cls-item">+address: str</text>
+<text x="2188" y="297" class="cls-item">+latitude: float</text>
+<text x="2188" y="312" class="cls-item">+longitude: float</text>
+<text x="2188" y="327" class="cls-item">+is_sponsor: bool</text>
+<rect x="2180" y="335" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="335" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="348" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="364" text-anchor="middle" class="cls-title">RestaurantResponse</text>
+<text x="2188" y="387" class="cls-item">+id: int</text>
+<text x="2188" y="402" class="cls-item">+name: str</text>
+<text x="2188" y="417" class="cls-item">+rating: float</text>
+<text x="2188" y="432" class="cls-item">+is_open: bool</text>
+<text x="2188" y="447" class="cls-item">+created_at: datetime</text>
+<rect x="2180" y="465" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="465" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="478" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="494" text-anchor="middle" class="cls-title">DishCreate</text>
+<text x="2188" y="517" class="cls-item">+name: str</text>
+<text x="2188" y="532" class="cls-item">+price: float</text>
+<text x="2188" y="547" class="cls-item">+category_id: int</text>
+<text x="2188" y="562" class="cls-item">+spicy_level: int</text>
+<text x="2188" y="577" class="cls-item">+best_seller: bool</text>
+<rect x="2180" y="595" width="230" height="119" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="595" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="608" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="624" text-anchor="middle" class="cls-title">DishResponse</text>
+<text x="2188" y="647" class="cls-item">+id: int</text>
+<text x="2188" y="662" class="cls-item">+restaurant_id: int</text>
+<text x="2188" y="677" class="cls-item">+name: str</text>
+<text x="2188" y="692" class="cls-item">+price: float</text>
+<text x="2188" y="707" class="cls-item">+is_available: bool</text>
+<rect x="2180" y="725" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="725" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="738" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="754" text-anchor="middle" class="cls-title">CategoryCreate</text>
+<text x="2188" y="777" class="cls-item">+name: str</text>
+<text x="2188" y="792" class="cls-item">+description: str</text>
+<text x="2188" y="807" class="cls-item">+display_order: int</text>
+<text x="2188" y="822" class="cls-item">+is_active: bool</text>
+<rect x="2180" y="845" width="230" height="104" rx="3" fill="#FFFFFF" stroke="#15803D" stroke-width="1.2"/>
+<rect x="2180" y="845" width="230" height="38" rx="3" fill="#DCFCE7" stroke="#15803D" stroke-width="1.2"/>
+<text x="2295.0" y="858" text-anchor="middle" class="stereo">&lt;&lt;DTO&gt;&gt;</text>
+<text x="2295.0" y="874" text-anchor="middle" class="cls-title">CategoryResponse</text>
+<text x="2188" y="897" class="cls-item">+id: int</text>
+<text x="2188" y="912" class="cls-item">+name: str</text>
+<text x="2188" y="927" class="cls-item">+display_order: int</text>
+<text x="2188" y="942" class="cls-item">+dish_count: int</text>
 </g>
-<g transform="translate(2120, 965)"><rect x="0" y="0" width="230" height="88" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/><rect x="0" y="0" width="230" height="24" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.1"/><text x="10" y="16" class="legend-title">CHÚ GIẢI UML CLASS (41 LỚP)</text><text x="10" y="42" class="legend-txt">◆──  Composition (1 - 0..*)</text><text x="10" y="59" class="legend-txt">◇──  Aggregation (0..1 - 0..*)</text><text x="10" y="76" class="legend-txt">- - &gt; Dependency (Service ..&gt; DTO)</text></g>
+<g transform="translate(2180, 965)"><rect x="0" y="0" width="230" height="88" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/><rect x="0" y="0" width="230" height="24" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.1"/><text x="10" y="16" class="legend-title">CHÚ GIẢI UML CLASS (41 LỚP)</text><text x="10" y="42" class="legend-txt">◆──  Composition (1 - 0..*)</text><text x="10" y="59" class="legend-txt">◇──  Aggregation (0..1 - 0..*)</text><text x="10" y="76" class="legend-txt">- - &gt; Dependency (Service ..&gt; DTO)</text></g>
 </svg>
