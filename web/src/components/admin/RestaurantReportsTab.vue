@@ -245,7 +245,7 @@ onMounted(() => {
   <div class="reports-tab">
     <PageHeader
       title="Kiểm duyệt báo cáo"
-      subtitle="Tiếp nhận và xử lý phản ánh quán ăn từ cộng đồng người dùng"
+      subtitle="Tiếp nhận và xử lý báo cáo quán ăn"
     >
       <template #actions>
         <button

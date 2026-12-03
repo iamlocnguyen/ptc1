@@ -4,6 +4,7 @@ import { Bell, Plus, Pencil, Trash2, RefreshCw } from 'lucide-vue-next';
 import { api } from '../../services/api';
 import type { NotificationItem } from '../../types';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import BaseModal from '../common/BaseModal.vue';
@@ -42,6 +43,19 @@ async function loadNotifications() {
 
 const modalSnapshot = ref('');
 
+const {
+  capture: captureNotifDirty,
+  dirtyMap: notifDirtyMap,
+  changedLabels: notifChangedLabels,
+} = useDirtyFields(
+  () => ({
+    title: { label: 'Tiêu đề', value: formTitle.value },
+    message: { label: 'Nội dung', value: formMessage.value },
+    active: { label: 'Trạng thái', value: formActive.value },
+  }),
+  () => showFormModal.value && editingId.value != null,
+);
+
 const isModalDirty = computed(
   () => showFormModal.value && JSON.stringify([formTitle.value, formMessage.value, formActive.value]) !== modalSnapshot.value
 );
@@ -52,6 +66,7 @@ function openCreateModal() {
   formMessage.value = '';
   formActive.value = true;
   modalSnapshot.value = JSON.stringify([formTitle.value, formMessage.value, formActive.value]);
+  captureNotifDirty();
   showFormModal.value = true;
 }
 
@@ -61,6 +76,7 @@ function openEditModal(item: NotificationItem) {
   formMessage.value = item.message;
   formActive.value = item.is_active;
   modalSnapshot.value = JSON.stringify([formTitle.value, formMessage.value, formActive.value]);
+  captureNotifDirty();
   showFormModal.value = true;
 }
 
@@ -149,7 +165,7 @@ onMounted(loadNotifications);
   <section class="notif-tab">
     <PageHeader
       title="Quản lý Thông báo"
-      subtitle="Phát thông báo chung toàn hệ thống tới người dùng ứng dụng Mobile"
+      subtitle="Gửi thông báo tới người dùng ứng dụng"
     >
       <template #actions>
         <button type="button" class="btn btn-secondary" :disabled="loading" @click="loadNotifications">
@@ -235,6 +251,7 @@ onMounted(loadNotifications);
             v-model="formTitle"
             type="text"
             maxlength="200"
+            :class="{ 'is-dirty-input': notifDirtyMap.title }"
             placeholder="Ví dụ: Cập nhật quán ăn mới tại Gia Lâm..."
           />
         </label>
@@ -244,6 +261,7 @@ onMounted(loadNotifications);
             v-model="formMessage"
             rows="4"
             maxlength="1000"
+            :class="{ 'is-dirty-input': notifDirtyMap.message }"
             placeholder="Nhập nội dung thông báo gửi tới người dùng..."
           ></textarea>
           <small class="char-count">{{ formMessage.length }}/1000</small>
@@ -251,6 +269,9 @@ onMounted(loadNotifications);
         <div class="toggle-row">
           <span>Kích hoạt hiển thị ngay trên ứng dụng</span>
           <SwitchToggle v-model="formActive" />
+        </div>
+        <div v-if="notifChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ notifChangedLabels.length }}):</b> {{ notifChangedLabels.join(', ') }}
         </div>
       </div>
       <template #footer="{ close }">

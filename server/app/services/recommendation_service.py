@@ -990,16 +990,12 @@ class RecommendationService:
                 )
             )
 
-        active_context_tags, raw_rule_categories = get_active_context_bundle(
+        active_context_tags, _ = get_active_context_bundle(
             db=db,
             temp=eff_temp,
             period_name=period_info.get("name", ""),
             weather_condition=eff_cond,
         )
-        # Bổ sung các danh mục gợi ý từ `context_rules.suggested_categories` vào tập danh mục hợp thời tiết
-        rule_category_ids = _resolve_context_rule_category_ids(db, raw_rule_categories)
-        if rule_category_ids:
-            weather_category_ids.update(rule_category_ids)
 
         return {
             "current_season_id": current_season.id if current_season else None,
@@ -1280,6 +1276,7 @@ class RecommendationService:
                     current_season_id=weather_ctx["current_season_id"],
                     category_id=d["category_id"],
                     season_category_ids=weather_ctx["season_category_ids"],
+                    bonuses_cfg=bonuses_cfg,
                 )
                 d["is_exact_season"] = is_exact_season
 
@@ -1528,14 +1525,18 @@ class RecommendationService:
         current_season_id: Optional[int],
         category_id: Optional[int],
         season_category_ids: Set[int],
+        bonuses_cfg: Optional[Dict[str, float]] = None,
     ) -> Tuple[float, bool]:
         """Thưởng mùa nguyên liệu chính: đúng mùa (+4.5), quanh năm (+1.5), fallback danh mục (+2.0)."""
+        b_exact = bonuses_cfg.get("season_exact", 4.5) if bonuses_cfg else 4.5
+        b_all_year = bonuses_cfg.get("season_all_year", 1.5) if bonuses_cfg else 1.5
+        b_fallback = bonuses_cfg.get("season_category_fallback", 2.0) if bonuses_cfg else 2.0
         if current_season_id is not None and current_season_id in main_seasons:
-            return 4.5, True
+            return b_exact, True
         if 5 in main_seasons:
-            return 1.5, False
+            return b_all_year, False
         if not main_seasons and category_id is not None and category_id in season_category_ids:
-            return 2.0, False
+            return b_fallback, False
         return 0.0, False
 
     @staticmethod

@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import type { Ingredient, IngredientDetail, IngredientGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import DataTable from '../common/DataTable.vue';
@@ -57,8 +58,48 @@ const formName = ref('');
 const formDescription = ref('');
 const formGroupId = ref<number | null>(null);
 const formAllergenGroup = ref('');
+const isCustomAllergen = ref(false);
+const availableAllergenSelectOptions = computed(() => {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const raw of [...allergenOptions.value, formAllergenGroup.value]) {
+    const clean = (raw || '').trim();
+    if (!clean) continue;
+    const cf = clean.toLowerCase();
+    if (!seen.has(cf)) {
+      seen.add(cf);
+      list.push(clean);
+    }
+  }
+  return list;
+});
+
+function handleAllergenSelectChange(e: Event) {
+  const val = (e.target as HTMLSelectElement).value;
+  if (val === '__CUSTOM__') {
+    isCustomAllergen.value = true;
+    formAllergenGroup.value = '';
+  isCustomAllergen.value = false;
+  } else {
+    isCustomAllergen.value = false;
+    formAllergenGroup.value = val;
+  }
+}
+const formWeatherSeasonId = ref<number | null>(5);
 const formIsActive = ref(true);
 const formSaving = ref(false);
+
+const SEASON_OPTIONS = [
+  { id: 1, label: 'Mùa Xuân' },
+  { id: 2, label: 'Mùa Hạ' },
+  { id: 3, label: 'Mùa Thu' },
+  { id: 4, label: 'Mùa Đông' },
+  { id: 5, label: 'Quanh năm' },
+];
+
+function getSeasonName(id?: number | null): string {
+  return SEASON_OPTIONS.find((s) => s.id === id)?.label || '';
+}
 
 // Modal Xem danh sách món ăn đang sử dụng
 const showDishesModal = ref(false);
@@ -153,7 +194,35 @@ async function refreshAll() {
 
 async function fetchAllergenOptions() {
   try {
-    allergenOptions.value = (await api.getAllergenOptions()) || [];
+    const [optsRes, cfgRes] = await Promise.allSettled([
+      api.getAllergenOptions(),
+      api.getAlgorithmConfig(),
+    ]);
+    const seen = new Set<string>();
+    const merged: string[] = [];
+    const pushUnique = (raw?: string) => {
+      const clean = (raw || '').trim();
+      if (!clean) return;
+      const cf = clean.toLowerCase();
+      if (!seen.has(cf)) {
+        seen.add(cf);
+        merged.push(clean);
+      }
+    };
+    if (cfgRes.status === 'fulfilled' && cfgRes.value?.allergen_rules) {
+      for (const r of cfgRes.value.allergen_rules) {
+        pushUnique(r.name);
+        for (const ch of r.children || []) {
+          pushUnique(ch);
+        }
+      }
+    }
+    if (optsRes.status === 'fulfilled' && Array.isArray(optsRes.value)) {
+      for (const opt of optsRes.value) {
+        pushUnique(opt);
+      }
+    }
+    allergenOptions.value = merged;
   } catch (_) {
     // fallback an toàn nếu chưa tải được danh sách gợi ý
   }
@@ -198,12 +267,29 @@ function resetFilters() {
 
 const modalSnapshot = ref('');
 
+const {
+  capture: captureIngDirty,
+  dirtyMap: ingDirtyMap,
+  changedLabels: ingChangedLabels,
+} = useDirtyFields(
+  () => ({
+    name: { label: 'Tên nguyên liệu', value: formName.value },
+    groupId: { label: 'Nhóm nguyên liệu', value: formGroupId.value },
+    seasonId: { label: 'Mùa nguyên liệu', value: formWeatherSeasonId.value },
+    allergenGroup: { label: 'Nhãn dị ứng', value: formAllergenGroup.value },
+    description: { label: 'Mô tả', value: formDescription.value },
+    isActive: { label: 'Trạng thái', value: formIsActive.value },
+  }),
+  () => showModal.value && isEditing.value,
+);
+
 function currentModalState(): string {
   return JSON.stringify([
     formName.value,
     formDescription.value,
     formGroupId.value,
     formAllergenGroup.value,
+    formWeatherSeasonId.value,
     formIsActive.value,
   ]);
 }
@@ -219,8 +305,11 @@ function openCreateModal() {
   // Nếu đang chọn một nhóm cụ thể thì mặc định gán vào nhóm đó
   formGroupId.value = typeof selectedGroupId.value === 'number' ? selectedGroupId.value : null;
   formAllergenGroup.value = '';
+  isCustomAllergen.value = false;
+  formWeatherSeasonId.value = 5;
   formIsActive.value = true;
   modalSnapshot.value = currentModalState();
+  captureIngDirty();
   showModal.value = true;
 }
 
@@ -232,8 +321,11 @@ function openEditModal(ing: Ingredient) {
   formDescription.value = ing.description || '';
   formGroupId.value = ing.group_id ?? null;
   formAllergenGroup.value = ing.allergen_group || '';
+  isCustomAllergen.value = false;
+  formWeatherSeasonId.value = ing.weather_season_id ?? 5;
   formIsActive.value = ing.is_active;
   modalSnapshot.value = currentModalState();
+  captureIngDirty();
   showModal.value = true;
 }
 
@@ -254,6 +346,7 @@ async function saveIngredient() {
         description: formDescription.value.trim() || undefined,
         group_id: formGroupId.value,
         allergen_group: cleanAllergen,
+        weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
       const idx = ingredients.value.findIndex((i) => i.id === editId.value);
@@ -267,6 +360,7 @@ async function saveIngredient() {
         description: formDescription.value.trim() || undefined,
         group_id: formGroupId.value,
         allergen_group: cleanAllergen || undefined,
+        weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
       ingredients.value.unshift(created);
@@ -470,7 +564,7 @@ onMounted(() => {
   <div class="ingredients-tab">
     <PageHeader
       title="Nguyên liệu &amp; Quy tắc Dị ứng"
-      subtitle="Quản lý danh mục nguyên liệu món ăn và thiết lập quy tắc tự động cảnh báo dị ứng trên ứng dụng."
+      subtitle="Quản lý nguyên liệu, mùa và quy tắc dị ứng"
     >
       <template #actions>
         <button
@@ -805,6 +899,12 @@ onMounted(() => {
                   >
                     Dị ứng: {{ ing.allergen_group }}
                   </span>
+                  <span
+                    v-if="ing.weather_season_id"
+                    style="font-size: 11px; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 999px; padding: 1px 7px;"
+                  >
+                    {{ getSeasonName(ing.weather_season_id) }}
+                  </span>
                 </div>
               </td>
 
@@ -888,6 +988,7 @@ onMounted(() => {
             v-model="formName"
             type="text"
             class="form-input"
+            :class="{ 'is-dirty-input': ingDirtyMap.name }"
             placeholder="Ví dụ: Tôm sú, Cua đồng, Sữa đặc, Bò Wagyu..."
             required
             autofocus
@@ -896,7 +997,7 @@ onMounted(() => {
 
         <div class="form-group">
           <label class="form-label">Nhóm nguyên liệu</label>
-          <select v-model="formGroupId" class="form-input">
+          <select v-model="formGroupId" class="form-input" :class="{ 'is-dirty-input': ingDirtyMap.groupId }">
             <option :value="null">-- Chưa phân nhóm --</option>
             <option v-for="g in groups" :key="g.id" :value="g.id">
               {{ g.name }}
@@ -905,17 +1006,39 @@ onMounted(() => {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Nhãn dị ứng (allergen_group)</label>
+          <label class="form-label">Mùa nguyên liệu</label>
+          <select v-model="formWeatherSeasonId" class="form-input" :class="{ 'is-dirty-input': ingDirtyMap.seasonId }">
+            <option :value="null">-- Chưa gán mùa --</option>
+            <option v-for="s in SEASON_OPTIONS" :key="s.id" :value="s.id">
+              {{ s.label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Nhãn dị ứng</label>
+          <select
+            :value="isCustomAllergen ? '__CUSTOM__' : formAllergenGroup"
+            class="form-input"
+            :class="{ 'is-dirty-input': ingDirtyMap.allergenGroup }"
+            @change="handleAllergenSelectChange"
+          >
+            <option value="">-- Không có / Tự động đoán --</option>
+            <option v-for="opt in availableAllergenSelectOptions" :key="opt" :value="opt">
+              {{ opt }}
+            </option>
+            <option value="__CUSTOM__">+ Nhập nhãn dị ứng mới...</option>
+          </select>
           <input
+            v-if="isCustomAllergen"
             v-model="formAllergenGroup"
             type="text"
-            list="allergenGroupOptions"
             class="form-input"
-            placeholder="Để trống tự đoán, hoặc chọn/gõ (vd: Hải sản, Sữa, Mù tạt...)"
+            :class="{ 'is-dirty-input': ingDirtyMap.allergenGroup }"
+            style="margin-top: 6px;"
+            placeholder="Nhập tên nhãn dị ứng mới (vd: Mù tạt, Cần tây...)"
+            autofocus
           />
-          <datalist id="allergenGroupOptions">
-            <option v-for="opt in allergenOptions" :key="opt" :value="opt" />
-          </datalist>
         </div>
 
         <div class="form-group">
@@ -923,6 +1046,7 @@ onMounted(() => {
           <textarea
             v-model="formDescription"
             class="form-input"
+            :class="{ 'is-dirty-input': ingDirtyMap.description }"
             rows="3"
             placeholder="Nguồn gốc, cách sơ chế, lưu ý (nếu có)..."
           ></textarea>
@@ -936,6 +1060,10 @@ onMounted(() => {
               {{ formIsActive ? 'Kích hoạt (cho phép chọn khi tạo món ăn)' : 'Tạm ẩn' }}
             </span>
           </label>
+        </div>
+
+        <div v-if="ingChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ ingChangedLabels.length }}):</b> {{ ingChangedLabels.join(', ') }}
         </div>
       </form>
 

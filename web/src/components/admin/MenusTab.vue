@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import type { Restaurant, Category, Dish, MealType, Ingredient, IngredientGroup } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { normalizeText, splitCommaList } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
@@ -363,6 +364,28 @@ const editDishSaving = ref(false);
 
 const editDishSnapshot = ref('');
 
+const {
+  capture: captureEditDishDirty,
+  dirtyMap: editDishDirtyMap,
+  changedLabels: editDishChangedLabels,
+} = useDirtyFields(
+  () => ({
+    name: { label: 'Tên món', value: editDishName.value },
+    price: { label: 'Đơn giá', value: Number(editDishPrice.value) },
+    categoryId: { label: 'Nhóm món', value: editDishCategoryId.value },
+    mealTypes: { label: 'Bữa ăn', value: editDishMealTypes.value },
+    calories: { label: 'Calo', value: editDishCalories.value },
+    spicyLevel: { label: 'Độ cay', value: editDishSpicyLevel.value },
+    isAvailable: { label: 'Tình trạng', value: editDishIsAvailable.value },
+    bestSeller: { label: 'Bán chạy', value: editDishBestSeller.value },
+    imageUrl: { label: 'Ảnh món', value: editDishImageUrl.value },
+    ingredients: { label: 'Nguyên liệu', value: editDishIngredients.value },
+    tags: { label: 'Thẻ đặc tính', value: editDishTags.value },
+    desc: { label: 'Mô tả món', value: editDishDesc.value },
+  }),
+  () => showEditDishModal.value,
+);
+
 function currentEditDishState(): string {
   return JSON.stringify([
     editDishName.value,
@@ -402,6 +425,7 @@ function openEditDish(d: Dish) {
   editDishIsAvailable.value = d.is_available ?? true;
   editDishBestSeller.value = Boolean(d.best_seller);
   editDishSnapshot.value = currentEditDishState();
+  captureEditDishDirty();
   loadMasterIngredients();
   loadIngredientGroups();
   showEditDishModal.value = true;
@@ -495,7 +519,7 @@ async function handleDeleteDishSubmit() {
   <div class="menus-tab">
     <PageHeader
       title="Thực đơn &amp; Món ăn"
-      subtitle="Quản lý thực đơn và phân nhóm theo từng cơ sở ẩm thực"
+      subtitle="Quản lý thực đơn theo từng quán ăn"
     >
       <template #actions>
         <button
@@ -927,6 +951,7 @@ async function handleDeleteDishSubmit() {
             v-model="editDishName"
             type="text"
             class="form-input"
+            :class="{ 'is-dirty-input': editDishDirtyMap.name }"
             required
           />
         </div>
@@ -940,12 +965,13 @@ async function handleDeleteDishSubmit() {
               min="0"
               step="1000"
               class="form-input"
+              :class="{ 'is-dirty-input': editDishDirtyMap.price }"
               required
             />
           </div>
           <div class="form-group">
             <label class="form-label">Nhóm món</label>
-            <select v-model="editDishCategoryId" class="form-input">
+            <select v-model="editDishCategoryId" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.categoryId }">
               <option :value="null">-- Chưa phân loại --</option>
               <option
                 v-for="c in availableCategories"
@@ -981,6 +1007,7 @@ async function handleDeleteDishSubmit() {
               type="number"
               min="0"
               class="form-input"
+              :class="{ 'is-dirty-input': editDishDirtyMap.calories }"
             />
           </div>
         </div>
@@ -988,7 +1015,7 @@ async function handleDeleteDishSubmit() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Mức độ cay</label>
-            <select v-model.number="editDishSpicyLevel" class="form-input">
+            <select v-model.number="editDishSpicyLevel" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.spicyLevel }">
               <option :value="0">Không cay</option>
               <option :value="1">Cay nhẹ</option>
               <option :value="2">Cay vừa</option>
@@ -997,7 +1024,7 @@ async function handleDeleteDishSubmit() {
           </div>
           <div class="form-group">
             <label class="form-label">Tình trạng phục vụ</label>
-            <select v-model="editDishIsAvailable" class="form-input">
+            <select v-model="editDishIsAvailable" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.isAvailable }">
               <option :value="true">Còn hàng (Sẵn sàng)</option>
               <option :value="false">Hết món (Tạm hết)</option>
             </select>
@@ -1053,8 +1080,13 @@ async function handleDeleteDishSubmit() {
           <textarea
             v-model="editDishDesc"
             class="form-input"
+            :class="{ 'is-dirty-input': editDishDirtyMap.desc }"
             rows="2"
           ></textarea>
+        </div>
+
+        <div v-if="editDishChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ editDishChangedLabels.length }}):</b> {{ editDishChangedLabels.join(', ') }}
         </div>
       </form>
 

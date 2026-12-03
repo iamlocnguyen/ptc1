@@ -48,6 +48,9 @@ class AlgorithmBonusesSchema(BaseModel):
     sponsor: float = Field(..., ge=0.0, le=20.0)
     high_rating: float = Field(..., ge=0.0, le=20.0)
     low_rating_penalty: float = Field(..., ge=0.0, le=20.0)
+    season_exact: float = Field(4.5, ge=0.0, le=20.0)
+    season_all_year: float = Field(1.5, ge=0.0, le=20.0)
+    season_category_fallback: float = Field(2.0, ge=0.0, le=20.0)
 
 
 class AllergenRuleSchema(BaseModel):

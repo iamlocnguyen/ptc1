@@ -183,6 +183,9 @@ export interface AlgorithmBonuses {
   sponsor: number;
   high_rating: number;
   low_rating_penalty: number;
+  season_exact?: number;
+  season_all_year?: number;
+  season_category_fallback?: number;
 }
 
 export interface AllergenRule {
@@ -238,6 +241,14 @@ export interface FavouriteDish {
   dish_id: number;
   created_at: string;
   dish?: Dish;
+}
+
+export interface FavouriteRestaurant {
+  id: number;
+  user_id: number;
+  restaurant_id: number;
+  created_at: string;
+  restaurant?: Restaurant;
 }
 
 export interface DishTagsResponse {

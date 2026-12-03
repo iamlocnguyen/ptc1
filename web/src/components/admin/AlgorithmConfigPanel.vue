@@ -28,7 +28,16 @@ const form = ref({
   weights_cold_start: { time: 0.30, nutrition: 0.25, distance: 0.30, personal: 0.00, weather: 0.15 },
   weather_blend_category_pct: 0.65,
   budget_ceilings: { budget: 40000, moderate: 80000, premium: 300000 },
-  bonuses: { best_seller: 4.5, attp: 5.0, sponsor: 3.0, high_rating: 4.0, low_rating_penalty: 5.0 },
+  bonuses: {
+    best_seller: 4.5,
+    attp: 5.0,
+    sponsor: 3.0,
+    high_rating: 4.0,
+    low_rating_penalty: 5.0,
+    season_exact: 4.5,
+    season_all_year: 1.5,
+    season_category_fallback: 2.0,
+  },
 });
 const lastUpdatedAt = ref<string | null>(null);
 
@@ -75,7 +84,12 @@ function applyResponse(res: AlgorithmConfig) {
     weights_cold_start: { ...res.weights_cold_start },
     weather_blend_category_pct: res.weather_blend_category_pct,
     budget_ceilings: { ...res.budget_ceilings },
-    bonuses: { ...res.bonuses },
+    bonuses: {
+      ...res.bonuses,
+      season_exact: res.bonuses.season_exact ?? 4.5,
+      season_all_year: res.bonuses.season_all_year ?? 1.5,
+      season_category_fallback: res.bonuses.season_category_fallback ?? 2.0,
+    },
   };
   lastUpdatedAt.value = res.updated_at || null;
 }
@@ -390,6 +404,36 @@ onMounted(fetchConfig);
             </div>
             <div class="unit-input med">
               <input v-model.number="form.bonuses.high_rating" type="number" step="0.5" min="0" max="20" />
+              <span>+đ</span>
+            </div>
+          </div>
+          <div class="param-row">
+            <div class="param-info">
+              <b>Nguyên liệu chính đúng mùa</b>
+              <small>Thưởng khi nguyên liệu chính của món đúng mùa hiện tại</small>
+            </div>
+            <div class="unit-input med">
+              <input v-model.number="form.bonuses.season_exact" type="number" step="0.5" min="0" max="20" />
+              <span>+đ</span>
+            </div>
+          </div>
+          <div class="param-row">
+            <div class="param-info">
+              <b>Nguyên liệu chính quanh năm</b>
+              <small>Thưởng nhẹ khi nguyên liệu chính có mùa Quanh năm</small>
+            </div>
+            <div class="unit-input med">
+              <input v-model.number="form.bonuses.season_all_year" type="number" step="0.5" min="0" max="20" />
+              <span>+đ</span>
+            </div>
+          </div>
+          <div class="param-row">
+            <div class="param-info">
+              <b>Fallback danh mục hợp mùa</b>
+              <small>Thưởng khi món chưa gắn mùa nguyên liệu nhưng danh mục hợp mùa</small>
+            </div>
+            <div class="unit-input med">
+              <input v-model.number="form.bonuses.season_category_fallback" type="number" step="0.5" min="0" max="20" />
               <span>+đ</span>
             </div>
           </div>

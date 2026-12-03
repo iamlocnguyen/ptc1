@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import type { AdminUser, AllergenRule, UserProfile, Category, FavouriteDish } from '../../types';
+import type { AdminUser, UserProfile, Category, FavouriteDish, FavouriteRestaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { normalizeText, formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
@@ -19,7 +20,7 @@ import {
   Trash2,
   Lock,
   Unlock,
-  Check,
+  Store,
 } from 'lucide-vue-next';
 
 const props = withDefaults(
@@ -393,10 +394,26 @@ async function handleRefreshClick() {
 // ====================================================
 // FAVOURITES CACHING & FETCHING
 // ====================================================
+const FAV_PREVIEW_LIMIT = 4;
 const favouritesCache = new Map<number, FavouriteDish[]>();
 const favouritesLoading = ref(false);
 const favouritesError = ref<string | null>(null);
 const userFavourites = ref<FavouriteDish[]>([]);
+const showAllFavDishes = ref(false);
+
+const favRestaurantsCache = new Map<number, FavouriteRestaurant[]>();
+const favRestaurantsLoading = ref(false);
+const favRestaurantsError = ref<string | null>(null);
+const userFavRestaurants = ref<FavouriteRestaurant[]>([]);
+const showAllFavRestaurants = ref(false);
+
+const visibleFavDishes = computed(() =>
+  showAllFavDishes.value ? userFavourites.value : userFavourites.value.slice(0, FAV_PREVIEW_LIMIT),
+);
+
+const visibleFavRestaurants = computed(() =>
+  showAllFavRestaurants.value ? userFavRestaurants.value : userFavRestaurants.value.slice(0, FAV_PREVIEW_LIMIT),
+);
 
 async function fetchUserFavourites(userId: number) {
   if (favouritesCache.has(userId)) {
@@ -417,6 +434,25 @@ async function fetchUserFavourites(userId: number) {
   }
 }
 
+async function fetchUserFavRestaurants(userId: number) {
+  if (favRestaurantsCache.has(userId)) {
+    userFavRestaurants.value = favRestaurantsCache.get(userId) || [];
+    return;
+  }
+
+  favRestaurantsLoading.value = true;
+  favRestaurantsError.value = null;
+  try {
+    const list = await api.getUserFavouriteRestaurants(userId);
+    favRestaurantsCache.set(userId, list || []);
+    userFavRestaurants.value = list || [];
+  } catch (err: any) {
+    favRestaurantsError.value = err?.message || 'Không thể nạp danh sách quán yêu thích';
+  } finally {
+    favRestaurantsLoading.value = false;
+  }
+}
+
 // ====================================================
 // USER PROFILE EDIT STATE & METHODS
 // ====================================================
@@ -426,194 +462,32 @@ const showCancelEditConfirm = ref(false);
 
 const editFullName = ref('');
 const editPhone = ref('');
-const editHeightCm = ref<number | null>(null);
-const editWeightKg = ref<number | null>(null);
-const editBirthYear = ref<number | null>(null);
-const editGender = ref<string>('');
-const editActivityLevel = ref<string>('');
-const editTargetGoal = ref<string>('');
-const editSpicyTolerance = ref<string>('');
-const editBudgetRange = ref<string>('');
-const editDietaryPreferences = ref<string[]>([]);
-const editAllergies = ref<string[]>([]);
-
 let initialEditSnapshot = '';
 
-const AVAILABLE_DIETS = [
-  { key: 'clean_eating', label: 'Ăn sạch' },
-  { key: 'light', label: 'Ăn thanh đạm' },
-  { key: 'less_oil', label: 'Ít dầu mỡ' },
-  { key: 'low_carb', label: 'Ít tinh bột' },
-  { key: 'keto', label: 'Chế độ Keto' },
-  { key: 'vegetarian', label: 'Ăn chay' },
-  { key: 'vegan', label: 'Thuần chay' },
-  { key: 'high_protein', label: 'Nhiều đạm' },
-];
-
-const allergenRules = ref<AllergenRule[]>([]);
-const allergySearch = ref('');
-const dynamicDietaryTags = ref<string[]>([]);
-
-async function loadDynamicAllergens() {
-  try {
-    const [cfgRes, tagsRes] = await Promise.allSettled([
-      api.getAlgorithmConfig(),
-      api.getDishTags(),
-    ]);
-    if (tagsRes.status === 'fulfilled' && tagsRes.value?.dietary_tags) {
-      dynamicDietaryTags.value = tagsRes.value.dietary_tags;
-    }
-    if (cfgRes.status === 'fulfilled' && cfgRes.value?.allergen_rules?.length) {
-      allergenRules.value = cfgRes.value.allergen_rules;
-      return;
-    }
-  } catch {
-    // fallback bên dưới
-  }
-  try {
-    const names = (await api.getAllergenOptions()) || [];
-    allergenRules.value = names.map((name) => ({
-      name,
-      aliases: [],
-      children: [],
-      name_keywords: [],
-      exclude_keywords: [],
-    }));
-  } catch {
-    // ignore
-  }
-}
-
-onMounted(loadDynamicAllergens);
-
-const availableDiets = computed(() => {
-  const seen = new Set<string>();
-  const list: Array<{ key: string; label: string }> = [];
-  for (const d of AVAILABLE_DIETS) {
-    seen.add(d.key.toLowerCase());
-    list.push(d);
-  }
-  for (const raw of [...dynamicDietaryTags.value, ...editDietaryPreferences.value]) {
-    const clean = (raw || '').trim();
-    if (!clean) continue;
-    const cf = clean.toLowerCase();
-    if (!seen.has(cf)) {
-      seen.add(cf);
-      list.push({ key: clean, label: DIETARY_MAP[clean] || clean });
-    }
-  }
-  return list;
-});
-
-const groupedAllergies = computed(() => {
-  const q = normalizeText(allergySearch.value);
-  const groups: Array<{ key: string; label: string; hint?: string }> = [];
-  const items: Array<{ key: string; label: string; hint?: string }> = [];
-  const knownLower = new Set<string>();
-  const hiddenNestedLower = new Set<string>();
-  const childrenMap = new Map<string, Set<string>>();
-
-  // Ẩn nhãn con thuộc nhóm cha khác và nhóm nhỏ nằm gọn trong nhóm lớn hơn để tránh trùng lặp
-  for (const r of allergenRules.value) {
-    const clean = (r.name || '').trim();
-    const cf = clean.toLowerCase();
-    if (!cf) continue;
-    for (const al of r.aliases || []) {
-      const alCf = (al || '').trim().toLowerCase();
-      if (alCf && alCf !== cf) hiddenNestedLower.add(alCf);
-    }
-    const chSet = new Set<string>();
-    for (const ch of r.children || []) {
-      const chCf = (ch || '').trim().toLowerCase();
-      if (chCf && chCf !== cf) {
-        hiddenNestedLower.add(chCf);
-        chSet.add(chCf);
-      }
-    }
-    if (chSet.size > 0) childrenMap.set(cf, chSet);
-  }
-
-  for (const [subName, subSet] of childrenMap.entries()) {
-    for (const [supName, supSet] of childrenMap.entries()) {
-      if (subName === supName) continue;
-      const isSubset = [...subSet].every((x) => supSet.has(x));
-      if (isSubset && (subSet.size < supSet.size || supName < subName)) {
-        hiddenNestedLower.add(subName);
-        break;
-      }
-    }
-  }
-
-  for (const r of allergenRules.value) {
-    const clean = (r.name || '').trim();
-    if (!clean) continue;
-    const cf = clean.toLowerCase();
-    if (knownLower.has(cf) || hiddenNestedLower.has(cf)) continue;
-    knownLower.add(cf);
-
-    const hintParts = [
-      ...(r.aliases || []),
-      ...(r.children || []),
-    ];
-    const matchTarget = normalizeText(`${clean} ${hintParts.join(' ')}`);
-    if (q && !matchTarget.includes(q)) continue;
-
-    const childHint = r.children?.length ? `Bao gồm: ${r.children.join(', ')}` : '';
-    const aliasHint = r.aliases?.length ? `Tên khác: ${r.aliases.join(', ')}` : '';
-    const entry = {
-      key: clean,
-      label: clean,
-      hint: [childHint, aliasHint].filter(Boolean).join(' • ') || undefined,
-    };
-    if (r.children && r.children.length > 0) {
-      groups.push(entry);
-    } else {
-      items.push(entry);
-    }
-  }
-
-  const extras: Array<{ key: string; label: string }> = [];
-  for (const saved of editAllergies.value) {
-    const clean = (saved || '').trim();
-    if (!clean || knownLower.has(clean.toLowerCase())) continue;
-    if (q && !normalizeText(clean).includes(q)) continue;
-    extras.push({ key: clean, label: clean });
-  }
-
-  return { groups, items, extras };
-});
+const {
+  capture: captureUserDirty,
+  dirtyMap: userDirtyMap,
+  changedLabels: userChangedLabels,
+} = useDirtyFields(
+  () => ({
+    fullName: { label: 'Họ tên', value: editFullName.value },
+    phone: { label: 'Số điện thoại', value: editPhone.value },
+  }),
+  () => isEditingUser.value,
+);
 
 function startEditUser() {
   if (!selectedUser.value) return;
   editFullName.value = selectedUser.value.full_name || '';
   const p = activeProfile.value;
   editPhone.value = selectedUser.value.phone || p?.phone || '';
-  editHeightCm.value = p?.height_cm ?? null;
-  editWeightKg.value = p?.weight_kg ?? null;
-  editBirthYear.value = p?.birth_year ?? null;
-  editGender.value = p?.gender || '';
-  editActivityLevel.value = p?.activity_level || '';
-  editTargetGoal.value = p?.target_goal || '';
-  editSpicyTolerance.value = p?.spicy_tolerance || '';
-  editBudgetRange.value = p?.budget_range || '';
-  editDietaryPreferences.value = p?.dietary_preferences ? [...p.dietary_preferences] : [];
-  editAllergies.value = p?.allergies ? [...p.allergies] : [];
 
   initialEditSnapshot = JSON.stringify({
     fullName: editFullName.value,
     phone: editPhone.value,
-    height: editHeightCm.value,
-    weight: editWeightKg.value,
-    year: editBirthYear.value,
-    gender: editGender.value,
-    act: editActivityLevel.value,
-    goal: editTargetGoal.value,
-    spicy: editSpicyTolerance.value,
-    budget: editBudgetRange.value,
-    diet: editDietaryPreferences.value,
-    alg: editAllergies.value,
   });
 
+  captureUserDirty();
   isEditingUser.value = true;
 }
 
@@ -621,16 +495,6 @@ function isFormDirty(): boolean {
   const currentSnapshot = JSON.stringify({
     fullName: editFullName.value,
     phone: editPhone.value,
-    height: editHeightCm.value,
-    weight: editWeightKg.value,
-    year: editBirthYear.value,
-    gender: editGender.value,
-    act: editActivityLevel.value,
-    goal: editTargetGoal.value,
-    spicy: editSpicyTolerance.value,
-    budget: editBudgetRange.value,
-    diet: editDietaryPreferences.value,
-    alg: editAllergies.value,
   });
   return currentSnapshot !== initialEditSnapshot;
 }
@@ -648,64 +512,14 @@ function confirmCancelEdit() {
   showCancelEditConfirm.value = false;
 }
 
-function toggleDietaryPreference(key: string) {
-  const idx = editDietaryPreferences.value.indexOf(key);
-  if (idx >= 0) {
-    editDietaryPreferences.value.splice(idx, 1);
-  } else {
-    editDietaryPreferences.value.push(key);
-  }
-}
-
-function toggleAllergy(key: string) {
-  const idx = editAllergies.value.indexOf(key);
-  if (idx >= 0) {
-    editAllergies.value.splice(idx, 1);
-  } else {
-    editAllergies.value.push(key);
-  }
-}
-
 async function saveUserChanges() {
   if (!selectedUser.value) return;
-
-  const hasValue = (val: unknown) => val != null && String(val).trim() !== '';
-
-  // Validation: numbers cannot be negative or NaN
-  if (hasValue(editHeightCm.value) && (isNaN(Number(editHeightCm.value)) || Number(editHeightCm.value) < 0)) {
-    showToast('Chiều cao không hợp lệ');
-    return;
-  }
-  if (hasValue(editWeightKg.value) && (isNaN(Number(editWeightKg.value)) || Number(editWeightKg.value) < 0)) {
-    showToast('Cân nặng không hợp lệ');
-    return;
-  }
-  if (hasValue(editBirthYear.value) && (isNaN(Number(editBirthYear.value)) || Number(editBirthYear.value) < 1900)) {
-    showToast('Năm sinh không hợp lệ');
-    return;
-  }
 
   userSaving.value = true;
   try {
     const payload: any = {
       full_name: editFullName.value.trim() || undefined,
       phone: editPhone.value.trim() || undefined,
-      height_cm: editHeightCm.value != null && !isNaN(Number(editHeightCm.value)) && Number(editHeightCm.value) > 0
-        ? Number(editHeightCm.value)
-        : undefined,
-      weight_kg: editWeightKg.value != null && !isNaN(Number(editWeightKg.value)) && Number(editWeightKg.value) > 0
-        ? Number(editWeightKg.value)
-        : undefined,
-      birth_year: editBirthYear.value != null && !isNaN(Number(editBirthYear.value)) && Number(editBirthYear.value) > 0
-        ? Number(editBirthYear.value)
-        : undefined,
-      gender: editGender.value || undefined,
-      activity_level: editActivityLevel.value || undefined,
-      target_goal: editTargetGoal.value || undefined,
-      spicy_tolerance: editSpicyTolerance.value || undefined,
-      budget_range: editBudgetRange.value || undefined,
-      dietary_preferences: editDietaryPreferences.value,
-      allergies: editAllergies.value,
     };
 
     const updatedProfile = await api.updateUserProfile(selectedUser.value.id, payload);
@@ -721,9 +535,9 @@ async function saveUserChanges() {
     }
 
     isEditingUser.value = false;
-    showToast('Cập nhật hồ sơ người dùng thành công!');
+    showToast('Cập nhật thông tin liên hệ người dùng thành công!');
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật hồ sơ người dùng');
+    showToast(err?.message || 'Không thể cập nhật thông tin người dùng');
   } finally {
     userSaving.value = false;
   }
@@ -738,8 +552,11 @@ function selectUser(u: AdminUser) {
   if (selectedUser.value?.id === u.id) return;
   selectedUser.value = u;
   isEditingUser.value = false;
+  showAllFavDishes.value = false;
+  showAllFavRestaurants.value = false;
   fetchSingleProfile(u.id);
   fetchUserFavourites(u.id);
+  fetchUserFavRestaurants(u.id);
 }
 
 // Auto-select first user when list loads or selected user is removed
@@ -841,7 +658,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
   <div class="users-tab">
     <PageHeader
       title="Người dùng &amp; Hồ sơ dinh dưỡng"
-      subtitle="Quản lý danh sách thực khách, thể trạng và mục tiêu ăn uống cá nhân hóa"
+      subtitle="Quản lý tài khoản và hồ sơ người dùng"
     >
       <template #actions>
         <button
@@ -1028,6 +845,15 @@ function getInitialLetter(name?: string | null, email?: string): string {
             </div>
           </div>
 
+          <!-- Thanh báo chưa lưu ghim cố định ngay dưới header -->
+          <div
+            v-if="isEditingUser && userChangedLabels.length > 0"
+            class="dirty-summary-bar"
+            style="margin: 0; border-radius: 0; border-left: none; border-right: none; border-top: none; flex-shrink: 0;"
+          >
+            <b>Chưa lưu ({{ userChangedLabels.length }}):</b> {{ userChangedLabels.join(', ') }}
+          </div>
+
           <!-- Nội dung hồ sơ -->
           <div class="detail-body">
             <div v-if="isModalProfileLoading && !isEditingUser" class="modal-loading-state">
@@ -1035,15 +861,15 @@ function getInitialLetter(name?: string | null, email?: string): string {
               <span>Đang nạp thông tin hồ sơ...</span>
             </div>
 
-      <!-- CHẾ ĐỘ 1: XEM CHI TIẾT (READ-ONLY) -->
-      <div v-else-if="selectedUser && !isEditingUser" class="modal-detail-content">
+      <!-- NỘI DUNG HỒ SƠ (XEM & SỬA THÔNG TIN LIÊN HỆ) -->
+      <div v-else-if="selectedUser" class="modal-detail-content">
         <!-- 1. Thông tin cơ bản -->
         <section class="detail-section">
           <div class="section-heading">
             <User class="section-icon" />
             <h4>Thông tin tài khoản</h4>
           </div>
-          <div class="field-grid">
+          <div v-if="!isEditingUser" class="field-grid">
             <div class="field-item">
               <span class="field-lbl">Email</span>
               <b class="field-val">{{ selectedUser.email }}</b>
@@ -1061,6 +887,40 @@ function getInitialLetter(name?: string | null, email?: string): string {
               <span class="field-val">{{ formatLocalDateTime(selectedUser.created_at) }}</span>
             </div>
           </div>
+          <form v-else id="editUserForm" @submit.prevent="saveUserChanges">
+            <div class="field-grid">
+              <div class="field-item">
+                <label class="field-lbl">Email tài khoản</label>
+                <input
+                  :value="selectedUser?.email"
+                  type="text"
+                  class="form-input"
+                  disabled
+                />
+                <small class="field-hint">Email đăng nhập không thể thay đổi</small>
+              </div>
+              <div class="field-item">
+                <label class="field-lbl">Họ và tên</label>
+                <input
+                  v-model="editFullName"
+                  type="text"
+                  class="form-input"
+                  :class="{ 'is-dirty-input': userDirtyMap.fullName }"
+                  placeholder="Nhập họ và tên..."
+                />
+              </div>
+              <div class="field-item">
+                <label class="field-lbl">Số điện thoại</label>
+                <input
+                  v-model="editPhone"
+                  type="tel"
+                  class="form-input"
+                  :class="{ 'is-dirty-input': userDirtyMap.phone }"
+                  placeholder="Ví dụ: 0912345678"
+                />
+              </div>
+            </div>
+          </form>
         </section>
 
         <!-- 2. Thể trạng & Chỉ số BMI -->
@@ -1110,11 +970,21 @@ function getInitialLetter(name?: string | null, email?: string): string {
           </div>
         </section>
 
-        <!-- 2.5 Món ăn yêu thích (Tách biệt lỗi, có Thử lại riêng) -->
+        <!-- 2.5 Món ăn yêu thích -->
         <section class="detail-section">
-          <div class="section-heading">
-            <Heart class="section-icon text-warn" />
-            <h4>Món ăn yêu thích ({{ userFavourites.length }})</h4>
+          <div class="section-heading" style="justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <Heart class="section-icon text-warn" />
+              <h4>Món ăn yêu thích ({{ userFavourites.length }})</h4>
+            </div>
+            <button
+              v-if="userFavourites.length > FAV_PREVIEW_LIMIT"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="showAllFavDishes = !showAllFavDishes"
+            >
+              {{ showAllFavDishes ? 'Thu gọn' : `Xem thêm ${userFavourites.length - FAV_PREVIEW_LIMIT} món` }}
+            </button>
           </div>
 
           <div v-if="favouritesLoading" class="fav-loading">
@@ -1137,12 +1007,72 @@ function getInitialLetter(name?: string | null, email?: string): string {
             Chưa có món yêu thích
           </div>
 
-          <div v-else class="fav-dishes-grid">
-            <div v-for="fav in userFavourites" :key="fav.id" class="fav-dish-card">
+          <div
+            v-else
+            class="fav-dishes-grid"
+            :style="showAllFavDishes ? 'max-height: 250px; overflow-y: auto; padding-right: 4px;' : ''"
+          >
+            <div v-for="fav in visibleFavDishes" :key="fav.id" class="fav-dish-card">
               <b class="fav-dish-name">{{ fav.dish?.name || `Món ăn #${fav.dish_id}` }}</b>
               <div class="fav-dish-meta">
                 <span v-if="fav.dish?.price" class="fav-dish-price">
                   {{ fav.dish.price.toLocaleString('vi-VN') }} đ
+                </span>
+                <span class="fav-dish-date">
+                  Đã lưu: {{ formatLocalDateTime(fav.created_at) }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2.6 Quán ăn yêu thích -->
+        <section class="detail-section">
+          <div class="section-heading" style="justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <Store class="section-icon" />
+              <h4>Quán ăn yêu thích ({{ userFavRestaurants.length }})</h4>
+            </div>
+            <button
+              v-if="userFavRestaurants.length > FAV_PREVIEW_LIMIT"
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="showAllFavRestaurants = !showAllFavRestaurants"
+            >
+              {{ showAllFavRestaurants ? 'Thu gọn' : `Xem thêm ${userFavRestaurants.length - FAV_PREVIEW_LIMIT} quán` }}
+            </button>
+          </div>
+
+          <div v-if="favRestaurantsLoading" class="fav-loading">
+            <div class="mini-skeleton-chip" style="width: 160px;"></div>
+            <div class="mini-skeleton-chip" style="width: 200px;"></div>
+          </div>
+
+          <div v-else-if="favRestaurantsError" class="fav-error-box">
+            <span>{{ favRestaurantsError }}</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="fetchUserFavRestaurants(selectedUser.id)"
+            >
+              Thử lại
+            </button>
+          </div>
+
+          <div v-else-if="userFavRestaurants.length === 0" class="text-mut">
+            Chưa có quán ăn yêu thích
+          </div>
+
+          <div
+            v-else
+            class="fav-dishes-grid"
+            :style="showAllFavRestaurants ? 'max-height: 250px; overflow-y: auto; padding-right: 4px;' : ''"
+          >
+            <div v-for="fav in visibleFavRestaurants" :key="fav.id" class="fav-dish-card">
+              <b class="fav-dish-name">{{ fav.restaurant?.name || `Quán ăn #${fav.restaurant_id}` }}</b>
+              <div class="fav-dish-meta">
+                <span v-if="fav.restaurant?.address" class="fav-dish-date" style="display: block;">
+                  {{ fav.restaurant.address }}
                 </span>
                 <span class="fav-dish-date">
                   Đã lưu: {{ formatLocalDateTime(fav.created_at) }}
@@ -1244,236 +1174,6 @@ function getInitialLetter(name?: string | null, email?: string): string {
           </div>
         </section>
       </div>
-
-      <!-- CHẾ ĐỘ 2: CHỈNH SỬA HỒ SƠ (FORM EDIT) -->
-      <form v-else id="editUserForm" class="modal-detail-content" @submit.prevent="saveUserChanges">
-        <!-- 1. Thông tin cơ bản -->
-        <section class="detail-section">
-          <div class="section-heading">
-            <User class="section-icon" />
-            <h4>Thông tin cơ bản</h4>
-          </div>
-          <div class="field-grid">
-            <div class="field-item">
-              <label class="field-lbl">Email tài khoản</label>
-              <input
-                :value="selectedUser?.email"
-                type="text"
-                class="form-input"
-                disabled
-              />
-              <small class="field-hint">Email đăng nhập không thể thay đổi</small>
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Họ và tên</label>
-              <input
-                v-model="editFullName"
-                type="text"
-                class="form-input"
-                placeholder="Nhập họ và tên..."
-              />
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Số điện thoại</label>
-              <input
-                v-model="editPhone"
-                type="tel"
-                class="form-input"
-                placeholder="Ví dụ: 0912345678"
-              />
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. Thể chất & Mục tiêu dinh dưỡng -->
-        <section class="detail-section">
-          <div class="section-heading">
-            <Activity class="section-icon" />
-            <h4>Thể chất &amp; Mục tiêu dinh dưỡng</h4>
-          </div>
-          <div class="field-grid-3">
-            <div class="field-item">
-              <label class="field-lbl">Chiều cao (cm)</label>
-              <input
-                v-model.number="editHeightCm"
-                type="number"
-                min="50"
-                max="260"
-                class="form-input"
-                placeholder="Ví dụ: 170"
-              />
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Cân nặng (kg)</label>
-              <input
-                v-model.number="editWeightKg"
-                type="number"
-                min="10"
-                max="500"
-                step="0.5"
-                class="form-input"
-                placeholder="Ví dụ: 65"
-              />
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Năm sinh</label>
-              <input
-                v-model.number="editBirthYear"
-                type="number"
-                min="1920"
-                max="2026"
-                class="form-input"
-                placeholder="Ví dụ: 1998"
-              />
-            </div>
-          </div>
-
-          <div class="field-grid-3" style="margin-top: 10px;">
-            <div class="field-item">
-              <label class="field-lbl">Giới tính</label>
-              <select v-model="editGender" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="male">Nam</option>
-                <option value="female">Nữ</option>
-                <option value="other">Khác</option>
-              </select>
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Mức độ vận động</label>
-              <select v-model="editActivityLevel" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="sedentary">Ít vận động</option>
-                <option value="light">Vận động nhẹ</option>
-                <option value="moderate">Vận động vừa</option>
-                <option value="active">Năng động</option>
-                <option value="very_active">Cường độ cao</option>
-              </select>
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Mục tiêu dinh dưỡng</label>
-              <select v-model="editTargetGoal" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="maintain">Duy trì vóc dáng</option>
-                <option value="lose_weight">Giảm cân &amp; Đốt mỡ</option>
-                <option value="gain_muscle">Tăng cơ &amp; Bổ sung đạm</option>
-                <option value="eat_healthy">Ăn lành mạnh</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        <!-- 3. Khẩu vị & Ngân sách -->
-        <section class="detail-section">
-          <div class="section-heading">
-            <UtensilsCrossed class="section-icon" />
-            <h4>Khẩu vị &amp; Chế độ ăn uống</h4>
-          </div>
-          <div class="field-grid">
-            <div class="field-item">
-              <label class="field-lbl">Khẩu vị ăn cay</label>
-              <select v-model="editSpicyTolerance" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="none">Không ăn cay</option>
-                <option value="mild">Cay nhẹ</option>
-                <option value="medium">Cay vừa</option>
-                <option value="hot">Rất cay</option>
-              </select>
-            </div>
-            <div class="field-item">
-              <label class="field-lbl">Ngân sách mỗi bữa</label>
-              <select v-model="editBudgetRange" class="form-input">
-                <option value="">Chưa chọn</option>
-                <option value="budget">Tiết kiệm, dưới 50.000đ</option>
-                <option value="moderate">Vừa phải, 50.000đ - 100.000đ</option>
-                <option value="premium">Cao cấp, trên 100.000đ</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Chế độ ăn kiêng / Sở thích -->
-          <div class="tag-selector-group" style="margin-top: 12px;">
-            <label class="field-lbl">Chế độ ăn kiêng / Sở thích:</label>
-            <div class="tag-selector-list">
-              <button
-                v-for="diet in availableDiets"
-                :key="diet.key"
-                type="button"
-                class="tag-toggle-btn"
-                :class="{ active: editDietaryPreferences.includes(diet.key) }"
-                @click="toggleDietaryPreference(diet.key)"
-              >
-                {{ diet.label }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Dị ứng thực phẩm -->
-          <div class="tag-selector-group" style="margin-top: 14px;">
-            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
-              <label class="field-lbl" style="margin: 0;">
-                Dị ứng thực phẩm (Đã chọn: {{ editAllergies.length }})
-              </label>
-              <label class="srch" style="max-width: 240px; min-width: 160px;">
-                <Search class="srch-icon" />
-                <input v-model="allergySearch" type="text" placeholder="Lọc nhanh dị ứng..." style="padding: 5px 0; font-size: 12.5px;" />
-              </label>
-            </div>
-
-            <div v-if="groupedAllergies.groups.length > 0" class="allergy-group-block">
-              <span class="allergy-group-title">Nhóm dị ứng tổng quát</span>
-              <div class="tag-selector-list">
-                <button
-                  v-for="alg in groupedAllergies.groups"
-                  :key="alg.key"
-                  type="button"
-                  class="tag-toggle-btn tag-allergy-btn"
-                  :class="{ active: editAllergies.includes(alg.key) }"
-                  :title="alg.hint"
-                  @click="toggleAllergy(alg.key)"
-                >
-                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
-                  <span>{{ alg.label }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="groupedAllergies.items.length > 0" class="allergy-group-block">
-              <span class="allergy-group-title">Thành phần dị ứng cụ thể</span>
-              <div class="tag-selector-list">
-                <button
-                  v-for="alg in groupedAllergies.items"
-                  :key="alg.key"
-                  type="button"
-                  class="tag-toggle-btn tag-allergy-btn"
-                  :class="{ active: editAllergies.includes(alg.key) }"
-                  :title="alg.hint"
-                  @click="toggleAllergy(alg.key)"
-                >
-                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
-                  <span>{{ alg.label }}</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="groupedAllergies.extras.length > 0" class="allergy-group-block">
-              <span class="allergy-group-title">Giá trị khác đã lưu trên hồ sơ</span>
-              <div class="tag-selector-list">
-                <button
-                  v-for="alg in groupedAllergies.extras"
-                  :key="alg.key"
-                  type="button"
-                  class="tag-toggle-btn tag-allergy-btn"
-                  :class="{ active: editAllergies.includes(alg.key) }"
-                  @click="toggleAllergy(alg.key)"
-                >
-                  <Check v-if="editAllergies.includes(alg.key)" style="width: 13px; height: 13px;" />
-                  <span>{{ alg.label }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      </form>
           </div>
         </template>
       </div>

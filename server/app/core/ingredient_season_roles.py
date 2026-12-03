@@ -4,22 +4,35 @@ from typing import Optional
 SPRING_KEYWORDS = (
     "măng", "giá đỗ", "rau mùi", "ngò", "hành hoa", "hành lá", "nấm hương",
     "cải ngọt", "xà lách", "hoa chuối", "cần tây", "rau cần",
+    "cà rốt", "nấm đùi gà", "nấm kim châm", "nấm tuyết", "trứng cút", "trứng vịt lộn",
+    "bánh hỏi", "hủ tiếu", "bún tươi", "thịt gà ta", "ức gà", "đậu xanh",
+    "bánh tráng", "rau răm", "rau kinh giới", "tía tô", "thì là", "thịt bê", "tôm thẻ",
 )
 SUMMER_KEYWORDS = (
     "rau muống", "mồng tơi", "rau dền", "rau đay", "rau má", "rau ngót",
     "dưa leo", "dưa chuột", "dưa hấu", "khổ qua", "mướp đắng", "bí đao",
     "đậu bắp", "sấu", "me", "khế", "xoài", "bưởi", "sứa", "ngao", "hàu",
     "ốc", "ghẹ", "cua biển", "trà xanh", "thạch dừa", "chanh", "quất",
+    "mướp hương", "cà chua", "bắp mỹ", "tôm sú", "tôm càng xanh", "tôm hùm",
+    "mực ống", "mực một nắng", "bạch tuộc", "sò huyết", "cồi sò điệp",
+    "thịt vịt", "vịt cỏ", "ngan", "đậu đen", "đậu hũ non", "dừa", "cốt dừa",
+    "trà đen", "trân châu", "thạch pudding", "cá bống", "đu đủ",
 )
 AUTUMN_KEYWORDS = (
     "cốm", "hạt sen", "củ sen", "ngó sen", "khoai môn", "bí đỏ", "cải cúc",
     "tần ô", "cá chép", "cua đồng", "chả cá", "cá lăng", "dâu tây",
+    "mực trứng", "cá thu", "gạo nếp", "gạo tám", "nấm rơm", "nấm linh chi",
+    "đậu đỏ", "hạt điều", "hạt dẻ", "trứng muối", "bánh đa đỏ", "cá ba sa",
+    "sườn non", "sườn sụn", "mật ong", "cà phê",
 )
 WINTER_KEYWORDS = (
     "gừng", "riềng", "nghệ", "sả", "quế", "hồi", "thảo quả", "tiêu đen",
     "tiêu xanh", "cải thảo", "su hào", "bông cải", "cải thìa", "khoai lang",
     "khoai tây", "ba chỉ bò", "gầu bò", "nạm bò", "đuôi bò", "dẻ sườn bò",
     "thịt dê", "thịt cừu", "rượu mai quế lộ", "truffle", "vịt tiềm",
+    "bò wagyu", "bắp hoa", "thăn bò", "móng giò", "nầm heo", "nấm đông cô",
+    "mộc nhĩ", "miến dong", "mì trứng", "mì udon", "quẩy", "hạnh nhân",
+    "hạt óc chó", "trứng bắc thảo", "lá lốt", "mắm tôm",
 )
 
 # Từ khóa nguyên liệu phụ / gia vị / rau ăn kèm

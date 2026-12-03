@@ -283,6 +283,8 @@ export const api = {
 
   getUserFavourites: (userId: number) =>
     request<import("../types").FavouriteDish[]>(`/users/${userId}/favourites`),
+  getUserFavouriteRestaurants: (userId: number) =>
+    request<import("../types").FavouriteRestaurant[]>(`/users/${userId}/favourite-restaurants`),
   // --- WEATHER & WEATHER-CATEGORY RULES ---
 
   getWeatherLabels: () =>
@@ -403,6 +405,7 @@ export const api = {
     description?: string;
     group_id?: number | null;
     allergen_group?: string;
+    weather_season_id?: number | null;
     is_active?: boolean;
   }) =>
     request<import("../types").Ingredient>("/ingredients", {
@@ -416,6 +419,7 @@ export const api = {
       description?: string;
       group_id?: number | null;
       allergen_group?: string;
+      weather_season_id?: number | null;
       is_active?: boolean;
     },
   ) =>

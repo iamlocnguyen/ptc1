@@ -540,3 +540,24 @@ input:-webkit-autofill:focus {
   color: var(--ok);
   border: 1px solid var(--ok);
 }
+
+/* Dirty / Edited field indicators (Admin forms) */
+.is-dirty-input {
+  border-color: #f59e0b !important;
+  background: #fffbeb !important;
+}
+
+.dirty-summary-bar {
+  padding: 8px 14px;
+  font-size: 12px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+
+textarea {
+  resize: none;
+}

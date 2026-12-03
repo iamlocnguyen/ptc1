@@ -71,7 +71,7 @@ onMounted(() => {
   <div class="reviews-tab">
     <PageHeader
       title="Kiểm duyệt Đánh giá"
-      subtitle="Theo dõi bình luận mới nhất trên toàn hệ thống và xóa đánh giá rác hoặc vi phạm"
+      subtitle="Theo dõi và kiểm duyệt đánh giá quán ăn"
     >
       <template #actions>
         <button

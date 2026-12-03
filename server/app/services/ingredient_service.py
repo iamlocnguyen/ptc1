@@ -220,6 +220,7 @@ class IngredientService:
                 group_id=ing.group_id,
                 group_name=grp_name,
                 allergen_group=ing.allergen_group,
+                weather_season_id=ing.weather_season_id,
                 is_active=ing.is_active,
                 created_at=ing.created_at,
                 dish_count=dish_count,
@@ -255,6 +256,7 @@ class IngredientService:
             group_id=ing.group_id,
             group_name=grp_name,
             allergen_group=ing.allergen_group,
+            weather_season_id=ing.weather_season_id,
             is_active=ing.is_active,
             created_at=ing.created_at,
             dish_count=len(linked_dishes),
@@ -282,11 +284,18 @@ class IngredientService:
         if not allergen:
             allergen = IngredientService.guess_allergen_group(clean_name)
 
+        from server.app.core.ingredient_season_roles import classify_ingredient_weather_season
+
+        season_id = data.weather_season_id
+        if season_id is None:
+            season_id = classify_ingredient_weather_season(clean_name, group_id)
+
         ing = Ingredient(
             name=clean_name,
             description=data.description.strip() if data.description else None,
             group_id=group_id,
             allergen_group=allergen,
+            weather_season_id=season_id,
             is_active=data.is_active,
         )
         db.add(ing)
@@ -302,6 +311,7 @@ class IngredientService:
             group_id=ing.group_id,
             group_name=grp_name,
             allergen_group=ing.allergen_group,
+            weather_season_id=ing.weather_season_id,
             is_active=ing.is_active,
             created_at=ing.created_at,
             dish_count=0,
@@ -345,6 +355,9 @@ class IngredientService:
         if data.allergen_group is not None:
             ing.allergen_group = data.allergen_group.strip() if data.allergen_group else None
 
+        if "weather_season_id" in data.model_fields_set:
+            ing.weather_season_id = data.weather_season_id
+
         if data.is_active is not None:
             ing.is_active = data.is_active
 
@@ -366,6 +379,7 @@ class IngredientService:
             group_id=ing.group_id,
             group_name=grp_name,
             allergen_group=ing.allergen_group,
+            weather_season_id=ing.weather_season_id,
             is_active=ing.is_active,
             created_at=ing.created_at,
             dish_count=dish_count,

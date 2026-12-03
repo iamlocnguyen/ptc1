@@ -16,7 +16,7 @@ import type { SystemStats, BehaviorStatistics, Restaurant, AdminUser } from '../
 import PageHeader from '../common/PageHeader.vue';
 import StatCard from '../common/StatCard.vue';
 import StatusPill from '../common/StatusPill.vue';
-import { RefreshCw, UtensilsCrossed, AlertTriangle, Store, CloudSun, Bell, ArrowRight } from 'lucide-vue-next';
+import { RefreshCw, UtensilsCrossed, AlertTriangle, ArrowRight } from 'lucide-vue-next';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
 
@@ -135,7 +135,7 @@ const formatCreatedAt = (dateStr?: string | null) =>
   <div class="dashboard-overview">
     <PageHeader
       title="Tổng quan"
-      :subtitle="'Thống kê hệ thống và hoạt động dữ liệu ẩm thực ' + BRAND_NAME"
+      :subtitle="'Thống kê hoạt động hệ thống ' + BRAND_NAME"
     >
       <template #actions>
         <button
@@ -173,7 +173,7 @@ const formatCreatedAt = (dateStr?: string | null) =>
         <StatCard
           title="Tổng lượt tìm đường"
           :value="stats?.total_route_clicks ?? 0"
-          sub="Tương tác click_route"
+          sub="Lượt bấm chỉ đường"
           :loading="loading"
         />
       </div>
@@ -187,9 +187,9 @@ const formatCreatedAt = (dateStr?: string | null) =>
       </div>
     </div>
 
-    <!-- Việc cần làm & Lối tắt thao tác nhanh -->
-    <div class="quick-hub">
-      <div v-if="reportCount > 0" class="card alert-banner" :class="{ urgent: flaggedReportCount > 0 }">
+    <!-- Việc cần làm -->
+    <div v-if="reportCount > 0" class="quick-hub">
+      <div class="card alert-banner" :class="{ urgent: flaggedReportCount > 0 }">
         <div class="alert-banner-left">
           <AlertTriangle class="alert-icon" />
           <div>
@@ -207,45 +207,6 @@ const formatCreatedAt = (dateStr?: string | null) =>
           <ArrowRight class="btn-icon" />
         </button>
       </div>
-
-      <div class="card pad quick-actions-card">
-        <div class="quick-actions-head">
-          <div>
-            <h3>Thao tác nhanh</h3>
-            <p>Các khu vực quản trị thường dùng nhất</p>
-          </div>
-        </div>
-        <div class="quick-actions-grid">
-          <button type="button" class="quick-btn" @click="emit('switchTab', 'restaurants')">
-            <Store class="quick-btn-icon" />
-            <div>
-              <b>Quản lý quán &amp; Toạ độ</b>
-              <small>Thêm quán mới hoặc chỉnh vị trí trên bản đồ</small>
-            </div>
-          </button>
-          <button type="button" class="quick-btn" @click="emit('switchTab', 'menus')">
-            <UtensilsCrossed class="quick-btn-icon" />
-            <div>
-              <b>Cập nhật thực đơn</b>
-              <small>Thêm món ăn, giá bán, nguyên liệu &amp; tag</small>
-            </div>
-          </button>
-          <button type="button" class="quick-btn" @click="emit('switchTab', 'weather_rules')">
-            <CloudSun class="quick-btn-icon" />
-            <div>
-              <b>Cấu hình gợi ý thời tiết</b>
-              <small>Chọn nhóm món ưu tiên theo nắng, mưa, lạnh</small>
-            </div>
-          </button>
-          <button type="button" class="quick-btn" @click="emit('switchTab', 'notifications')">
-            <Bell class="quick-btn-icon" />
-            <div>
-              <b>Gửi thông báo App</b>
-              <small>Phát thông báo mới tới toàn bộ người dùng</small>
-            </div>
-          </button>
-        </div>
-      </div>
     </div>
 
     <!-- 2 Column Chart.js Grid -->
@@ -253,7 +214,7 @@ const formatCreatedAt = (dateStr?: string | null) =>
       <!-- Bar Chart: Top 5 quán được tìm đường nhiều nhất -->
       <div class="card pad editorial-card-lift">
         <h3>Top 5 quán ăn được tìm đường nhiều nhất</h3>
-        <p>Xếp hạng theo số lượt bấm chỉ đường (click_route)</p>
+        <p>Xếp hạng theo số lượt bấm chỉ đường</p>
         <div v-if="(behaviorStats?.top_route_restaurants?.length ?? 0) > 0" class="chartjs-box">
           <Bar :data="topRouteChartData" :options="barChartOptions" />
         </div>

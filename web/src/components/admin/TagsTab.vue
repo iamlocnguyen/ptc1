@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import type { AdminTagItem } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { normalizeText, splitCommaList } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import DataTable from '../common/DataTable.vue';
@@ -95,6 +96,18 @@ function resetFilters() {
 
 const modalSnapshot = ref('');
 
+const {
+  capture: captureTagDirty,
+  dirtyMap: tagDirtyMap,
+  changedLabels: tagChangedLabels,
+} = useDirtyFields(
+  () => ({
+    name: { label: 'Tên Tag', value: formName.value },
+    keywords: { label: 'Từ khóa nhận diện', value: formKeywords.value },
+  }),
+  () => showModal.value && isEditing.value,
+);
+
 const isModalDirty = computed(
   () => showModal.value && JSON.stringify([formName.value, formKeywords.value]) !== modalSnapshot.value
 );
@@ -105,6 +118,7 @@ function openCreate() {
   formName.value = '';
   formKeywords.value = '';
   modalSnapshot.value = JSON.stringify([formName.value, formKeywords.value]);
+  captureTagDirty();
   showModal.value = true;
 }
 
@@ -114,6 +128,7 @@ function openEdit(item: AdminTagItem) {
   formName.value = item.name;
   formKeywords.value = (item.keywords || []).join(', ');
   modalSnapshot.value = JSON.stringify([formName.value, formKeywords.value]);
+  captureTagDirty();
   showModal.value = true;
 }
 
@@ -172,7 +187,7 @@ async function confirmDelete() {
   <div class="tags-tab">
     <PageHeader
       title="Quản lý Tag &amp; Từ khóa"
-      subtitle="Tag dùng để gắn nhãn món ăn và làm điều kiện gợi ý theo thời tiết. Thêm từ khóa để hệ thống tự nhận diện qua tên món."
+      subtitle="Quản lý thẻ món ăn và từ khóa nhận diện"
     >
       <template #actions>
         <button type="button" class="btn btn-secondary" :disabled="loading" @click="fetchTags">
@@ -303,6 +318,7 @@ async function confirmDelete() {
             v-model="formName"
             type="text"
             class="form-input"
+            :class="{ 'is-dirty-input': tagDirtyMap.name }"
             list="mergeTagSuggestions"
             placeholder="VD: thanh mát, giòn rụm, đặc sản..."
             required
@@ -321,11 +337,16 @@ async function confirmDelete() {
             v-model="formKeywords"
             rows="3"
             class="form-input"
+            :class="{ 'is-dirty-input': tagDirtyMap.keywords }"
             placeholder="VD: chè, trà, nước ép, giải nhiệt"
           />
           <p class="field-hint">
             Giúp gợi ý tự động nhận diện món phù hợp khi tên món chứa từ khóa trên, kể cả khi chưa gắn tag tay.
           </p>
+        </div>
+
+        <div v-if="tagChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ tagChangedLabels.length }}):</b> {{ tagChangedLabels.join(', ') }}
         </div>
       </form>
 

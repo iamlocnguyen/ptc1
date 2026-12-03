@@ -15,9 +15,15 @@ from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse
 
 class DishService:
     @staticmethod
-    def _sync_dish_ingredients(db: Session, dish: Dish, ingredient_names: Optional[List[str]]) -> None:
+    def _sync_dish_ingredients(
+        db: Session,
+        dish: Dish,
+        ingredient_names: Optional[List[str]],
+        main_ingredients: Optional[List[str]] = None,
+    ) -> None:
         """Đồng bộ danh sách nguyên liệu của món ăn vào bảng ingredients và dish_ingredients."""
         from server.app.models.ingredient import Ingredient, DishIngredient
+        from server.app.core.ingredient_season_roles import is_main_ingredient_for_dish
 
         if ingredient_names is None:
             return
@@ -29,6 +35,12 @@ class DishService:
             if name and name.lower() not in seen:
                 seen.add(name.lower())
                 cleaned_names.append(name)
+
+        main_set = (
+            {" ".join(m.split()).lower() for m in main_ingredients if isinstance(m, str) and m.strip()}
+            if main_ingredients is not None
+            else None
+        )
 
         # 1. Tìm hoặc tạo các Ingredient
         from server.app.services.ingredient_service import IngredientService
@@ -47,7 +59,12 @@ class DishService:
 
         # 3. Tạo các liên kết mới (chuẩn 3NF: chỉ lưu ở dish_ingredients)
         for ing in ingredient_objs:
-            link = DishIngredient(dish_id=dish.id, ingredient_id=ing.id)
+            is_main = (
+                ing.name.strip().lower() in main_set
+                if main_set is not None
+                else is_main_ingredient_for_dish(dish.name, ing.name, ing.group_id)
+            )
+            link = DishIngredient(dish_id=dish.id, ingredient_id=ing.id, is_main=is_main)
             db.add(link)
 
         # 4. Tự động suy luận allergens cho món ăn từ allergen_group của các nguyên liệu
@@ -157,7 +174,12 @@ class DishService:
         db.add(dish)
         db.flush()
         DishService._sync_dish_meal_types(db, dish, cleaned_meal_types)
-        DishService._sync_dish_ingredients(db, dish, cleaned_ingredients)
+        DishService._sync_dish_ingredients(
+            db,
+            dish,
+            cleaned_ingredients,
+            main_ingredients=data.main_ingredients or None,
+        )
         db.commit()
         db.expire(dish)
         return DishService.get_dish_by_id(db, dish.id)
@@ -304,13 +326,31 @@ class DishService:
             DishService._sync_dish_meal_types(db, dish, update_data["meal_types"])
 
         if "ingredients" in update_data:
-            DishService._sync_dish_ingredients(db, dish, update_data["ingredients"])
+            DishService._sync_dish_ingredients(
+                db,
+                dish,
+                update_data["ingredients"],
+                main_ingredients=update_data.get("main_ingredients"),
+            )
+        elif "main_ingredients" in update_data:
+            from server.app.models.ingredient import DishIngredient
+            main_set = {
+                " ".join(m.split()).lower()
+                for m in (update_data["main_ingredients"] or [])
+                if isinstance(m, str) and m.strip()
+            }
+            existing_links = db.scalars(
+                select(DishIngredient).where(DishIngredient.dish_id == dish.id)
+            ).all()
+            for link in existing_links:
+                ing_name = link.ingredient.name.strip().lower() if link.ingredient else ""
+                link.is_main = ing_name in main_set
 
         if "tags" in update_data and update_data["tags"] is None:
             update_data["tags"] = []
 
         for key, value in update_data.items():
-            if key in ["category_id", "category", "meal_types", "ingredients"]:
+            if key in ["category_id", "category", "meal_types", "ingredients", "main_ingredients", "sub_ingredients"]:
                 continue
             if isinstance(value, str):
                 value = value.strip()

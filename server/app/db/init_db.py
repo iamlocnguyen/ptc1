@@ -1183,6 +1183,10 @@ DEFAULT_CONTEXT_RULES = (
     ("RULE_19_XE_CHIEU_LANH", "Bữa xế chiều trời lạnh", "Trời lạnh / Gió mùa / Se lạnh", 5.0, 20.0, "Bữa xế", ["nóng", "ấm", "ăn vặt", "bình dân", "mùa đông"], "Đồ ăn vặt, Chè & Tráng miệng"),
     ("RULE_20_XE_CHIEU_MAT_AM", "Bữa xế chiều trời mát ấm", "Trời mát / Nắng nhẹ / Ấm áp", 26.0, 31.0, "Bữa xế", ["giải nhiệt", "ăn vặt", "ngọt", "quanh năm"], "Đồ ăn vặt, Chè & Tráng miệng, Cà phê & Thức uống giải khát"),
     ("RULE_21_MUA_BAN_NGAY_HE", "Mưa rào ban ngày mùa hè", "Mưa rào / Mưa dông / Mưa vừa", 24.0, 32.0, "Bữa sáng, Bữa trưa, Bữa xế", ["nóng", "nước", "đậm đà", "ấm bụng"], "Phở, Bún & Món nước, Cơm & Xôi"),
+    ("RULE_22_DEM_MAT_ME_AN_DEM", "Đêm mát mẻ ăn khuya", "Trời mát / Dễ chịu / Sương đêm", 22.0, 28.0, "Đêm", ["nóng", "nước", "ấm bụng", "bình dân", "lai rai"], "Phở, Bún & Món nước, Ốc & Quán lai rai"),
+    ("RULE_23_DEM_MUA_GIO", "Đêm khuya mưa rào ấm bụng", "Mưa rào / Mưa phùn / Mưa dông", 18.0, 28.0, "Đêm", ["nóng", "nước", "lẩu", "cay", "ấm bụng"], "Phở, Bún & Món nước, Lẩu & Nướng"),
+    ("RULE_24_TOI_MAT_GIA_DINH", "Tối trời mát ăn cơm gia đình", "Trời mát / Dễ chịu / Có mây", 20.0, 28.0, "Bữa tối", ["đậm đà", "no lâu", "thanh đạm", "quanh năm"], "Cơm & Xôi, Lẩu & Nướng"),
+    ("RULE_25_SANG_MAT_CUOI_TUAN", "Sáng cuối tuần trời mát nhâm nhi", "Trời mát / Nắng nhẹ / Có mây", 18.0, 25.0, "Bữa sáng", ["nước", "bình dân", "thanh đạm", "ấm bụng"], "Phở, Bún & Món nước, Bánh mì"),
 )
 
 
@@ -1193,6 +1197,10 @@ def seed_default_context_rules(db: Session) -> int:
     meal_map = {mt.code.lower(): mt.id for mt in db.scalars(select(MealType)).all()}
     def _resolve_meal_type_id(period_str: str):
         p = period_str.lower()
+        if "sáng" in p and "trưa" in p and ("tối" in p or "xế" in p):
+            return meal_map.get("all_day")
+        if "đêm" in p and "tối" not in p:
+            return meal_map.get("snack")
         if "sáng" in p:
             return meal_map.get("breakfast")
         if "trưa" in p:
@@ -1203,10 +1211,18 @@ def seed_default_context_rules(db: Session) -> int:
             return meal_map.get("snack")
         return meal_map.get("all_day")
 
-    existing_codes = set(db.scalars(select(ContextRule.rule_code)).all())
+    existing_rules = {
+        r.rule_code: r for r in db.scalars(select(ContextRule)).all()
+    }
     added = 0
+    updated = 0
     for code, name, weather, min_t, max_t, period, tags, cats in DEFAULT_CONTEXT_RULES:
-        if code in existing_codes:
+        target_meal_id = _resolve_meal_type_id(period)
+        if code in existing_rules:
+            existing_rule = existing_rules[code]
+            if existing_rule.meal_type_id is None and target_meal_id is not None:
+                existing_rule.meal_type_id = target_meal_id
+                updated += 1
             continue
         db.add(
             ContextRule(
@@ -1215,12 +1231,12 @@ def seed_default_context_rules(db: Session) -> int:
                 weather_condition=weather,
                 min_temp=min_t,
                 max_temp=max_t,
-                meal_type_id=_resolve_meal_type_id(period),
+                meal_type_id=target_meal_id,
                 suggested_tags=tags,
                 suggested_categories=cats,
             )
         )
         added += 1
-    if added:
+    if added or updated:
         db.commit()
     return added

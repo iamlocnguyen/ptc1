@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue';
 import type { Weather, WeatherLabelSummary, Category } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { normalizeText } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
@@ -320,6 +321,24 @@ const isEditWeatherDirty = computed(
   () => showEditWeatherModal.value && currentEditWeatherState() !== editWeatherSnapshot.value
 );
 
+const {
+  capture: captureWeatherDirty,
+  dirtyMap: weatherDirtyMap,
+  changedLabels: weatherChangedLabels,
+} = useDirtyFields(
+  () => ({
+    name: { label: 'Tên thời tiết', value: editWeatherName.value },
+    season: { label: 'Mùa áp dụng', value: editWeatherSeason.value },
+    isActive: { label: 'Trạng thái', value: editWeatherIsActive.value },
+    minTemp: { label: 'Nhiệt độ min', value: editWeatherMinTemp.value },
+    maxTemp: { label: 'Nhiệt độ max', value: editWeatherMaxTemp.value },
+    minHumidity: { label: 'Độ ẩm min', value: editWeatherMinHumidity.value },
+    maxHumidity: { label: 'Độ ẩm max', value: editWeatherMaxHumidity.value },
+    desc: { label: 'Mô tả', value: editWeatherDesc.value },
+  }),
+  () => showEditWeatherModal.value,
+);
+
 function openEditWeatherModal(w: Weather) {
   editingWeather.value = w;
   editWeatherName.value = w.name;
@@ -331,6 +350,7 @@ function openEditWeatherModal(w: Weather) {
   editWeatherDesc.value = w.description || '';
   editWeatherIsActive.value = w.is_active ?? true;
   editWeatherSnapshot.value = currentEditWeatherState();
+  captureWeatherDirty();
   showEditWeatherModal.value = true;
 }
 
@@ -458,6 +478,20 @@ const isEditCatDirty = computed(
   () => showEditCatModal.value && currentEditCatState() !== editCatSnapshot.value
 );
 
+const {
+  capture: captureCatDirty,
+  dirtyMap: catDirtyMap,
+  changedLabels: catChangedLabels,
+} = useDirtyFields(
+  () => ({
+    name: { label: 'Tên nhóm món', value: editCatName.value },
+    displayOrder: { label: 'Thứ tự', value: editCatDisplayOrder.value },
+    isActive: { label: 'Trạng thái', value: editCatIsActive.value },
+    desc: { label: 'Mô tả', value: editCatDesc.value },
+  }),
+  () => showEditCatModal.value,
+);
+
 function openEditCategoryModal(cat: Category) {
   editingCat.value = cat;
   editCatName.value = cat.name;
@@ -465,6 +499,7 @@ function openEditCategoryModal(cat: Category) {
   editCatDisplayOrder.value = cat.display_order ?? 0;
   editCatIsActive.value = cat.is_active ?? true;
   editCatSnapshot.value = currentEditCatState();
+  captureCatDirty();
   showEditCatModal.value = true;
 }
 
@@ -607,7 +642,7 @@ async function handleCreateCatSubmit() {
   <div class="weather-rules-tab">
     <PageHeader
       title="Luật thời tiết &amp; Gợi ý món"
-      subtitle="Thiết lập liên kết phân nhóm ẩm thực ưu tiên hiển thị theo từng điều kiện thời tiết"
+      subtitle="Cấu hình gợi ý món theo thời tiết và thuật toán"
     >
       <template #actions>
         <button
@@ -1115,6 +1150,7 @@ async function handleCreateCatSubmit() {
             v-model="editWeatherName"
             type="text"
             class="form-input"
+            :class="{ 'is-dirty-input': weatherDirtyMap.name }"
             required
           />
         </div>
@@ -1122,7 +1158,7 @@ async function handleCreateCatSubmit() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Mùa áp dụng</label>
-            <select v-model="editWeatherSeason" class="form-input">
+            <select v-model="editWeatherSeason" class="form-input" :class="{ 'is-dirty-input': weatherDirtyMap.season }">
               <option value="summer">Mùa hè</option>
               <option value="winter">Mùa đông</option>
               <option value="autumn">Mùa thu</option>
@@ -1135,7 +1171,7 @@ async function handleCreateCatSubmit() {
 
           <div class="form-group">
             <label class="form-label">Trạng thái hoạt động</label>
-            <select v-model="editWeatherIsActive" class="form-input">
+            <select v-model="editWeatherIsActive" class="form-input" :class="{ 'is-dirty-input': weatherDirtyMap.isActive }">
               <option :value="true">Hoạt động</option>
               <option :value="false">Tạm ẩn</option>
             </select>
@@ -1150,6 +1186,7 @@ async function handleCreateCatSubmit() {
               type="number"
               step="1"
               class="form-input"
+              :class="{ 'is-dirty-input': weatherDirtyMap.minTemp }"
             />
           </div>
           <div class="form-group">
@@ -1159,6 +1196,7 @@ async function handleCreateCatSubmit() {
               type="number"
               step="1"
               class="form-input"
+              :class="{ 'is-dirty-input': weatherDirtyMap.maxTemp }"
             />
           </div>
         <div class="form-row">
@@ -1171,6 +1209,7 @@ async function handleCreateCatSubmit() {
               max="100"
               step="1"
               class="form-input"
+              :class="{ 'is-dirty-input': weatherDirtyMap.minHumidity }"
               placeholder="VD: 60"
             />
           </div>
@@ -1183,6 +1222,7 @@ async function handleCreateCatSubmit() {
               max="100"
               step="1"
               class="form-input"
+              :class="{ 'is-dirty-input': weatherDirtyMap.maxHumidity }"
               placeholder="VD: 85"
             />
           </div>
@@ -1194,8 +1234,13 @@ async function handleCreateCatSubmit() {
           <textarea
             v-model="editWeatherDesc"
             class="form-input"
+            :class="{ 'is-dirty-input': weatherDirtyMap.desc }"
             rows="2"
           ></textarea>
+        </div>
+
+        <div v-if="weatherChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ weatherChangedLabels.length }}):</b> {{ weatherChangedLabels.join(', ') }}
         </div>
       </form>
 
@@ -1342,6 +1387,7 @@ async function handleCreateCatSubmit() {
             v-model="editCatName"
             type="text"
             class="form-input"
+            :class="{ 'is-dirty-input': catDirtyMap.name }"
             placeholder="Ví dụ: Lẩu & Nướng, Đồ uống thanh nhiệt..."
             required
           />
@@ -1354,11 +1400,12 @@ async function handleCreateCatSubmit() {
               v-model.number="editCatDisplayOrder"
               type="number"
               class="form-input"
+              :class="{ 'is-dirty-input': catDirtyMap.displayOrder }"
             />
           </div>
           <div class="form-group">
             <label class="form-label">Trạng thái hoạt động</label>
-            <select v-model="editCatIsActive" class="form-input">
+            <select v-model="editCatIsActive" class="form-input" :class="{ 'is-dirty-input': catDirtyMap.isActive }">
               <option :value="true">Hoạt động</option>
               <option :value="false">Tạm ẩn</option>
             </select>
@@ -1370,9 +1417,14 @@ async function handleCreateCatSubmit() {
           <textarea
             v-model="editCatDesc"
             class="form-input"
+            :class="{ 'is-dirty-input': catDirtyMap.desc }"
             rows="3"
             placeholder="Mô tả nhóm món ăn hoặc đối tượng phục vụ..."
           ></textarea>
+        </div>
+
+        <div v-if="catChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ catChangedLabels.length }}):</b> {{ catChangedLabels.join(', ') }}
         </div>
       </form>
 

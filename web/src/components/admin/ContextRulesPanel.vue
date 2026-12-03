@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import type { Category, ContextRule } from '../../types';
+import type { ContextRule } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
+import { useDirtyFields } from '../../composables/useDirtyFields';
 import { splitCommaList } from '../../utils/text';
 import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -16,7 +17,6 @@ const { showToast } = useToast();
 
 const rules = ref<ContextRule[]>([]);
 const mealTypes = ref<Array<{ id: number; code: string; name: string }>>([]);
-const categories = ref<Category[]>([]);
 const contextTags = ref<string[]>([]);
 const customTags = ref<string[]>([]);
 const loading = ref(false);
@@ -36,7 +36,6 @@ const formMinTemp = ref(20);
 const formMaxTemp = ref(32);
 const formMealTypeId = ref<number | null>(null);
 const formTags = ref('');
-const formSelectedCategories = ref<string[]>([]);
 const formUserIntent = ref('');
 const formIsActive = ref(true);
 
@@ -59,36 +58,6 @@ const availableConditionOptions = computed(() => {
   }
   return CONDITION_OPTIONS;
 });
-
-function parseSuggestedCategories(raw?: string | null): string[] {
-  if (!raw || !raw.trim()) return [];
-  let remaining = raw.trim();
-  const matched: string[] = [];
-  const sortedCats = [...categories.value].sort((a, b) => b.name.length - a.name.length);
-  for (const cat of sortedCats) {
-    const idx = remaining.toLowerCase().indexOf(cat.name.toLowerCase());
-    if (idx !== -1) {
-      matched.push(cat.name);
-      remaining = remaining.slice(0, idx) + ' ' + remaining.slice(idx + cat.name.length);
-    }
-  }
-  for (const tok of remaining.split(',')) {
-    const t = tok.trim();
-    if (t && !matched.some((m) => m.toLowerCase() === t.toLowerCase())) {
-      matched.push(t);
-    }
-  }
-  return matched;
-}
-
-function toggleCategorySelection(catName: string) {
-  const idx = formSelectedCategories.value.indexOf(catName);
-  if (idx !== -1) {
-    formSelectedCategories.value.splice(idx, 1);
-  } else {
-    formSelectedCategories.value.push(catName);
-  }
-}
 
 const filteredRules = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
@@ -124,15 +93,13 @@ async function loadTagSuggestions() {
 async function fetchData() {
   loading.value = true;
   try {
-    const [rulesRes, mealsRes, catsRes] = await Promise.all([
+    const [rulesRes, mealsRes] = await Promise.all([
       api.getContextRules(),
       api.getMealTypes(true),
-      api.getAllCategories(false),
       loadTagSuggestions(),
     ]);
     rules.value = rulesRes;
     mealTypes.value = mealsRes;
-    categories.value = catsRes;
   } catch (err: any) {
     showToast(err?.message || 'Không thể tải danh sách luật ngữ cảnh');
   } finally {
@@ -144,6 +111,25 @@ onMounted(fetchData);
 
 const modalSnapshot = ref('');
 
+const {
+  capture: captureRuleDirty,
+  dirtyMap: ruleDirtyMap,
+  changedLabels: ruleChangedLabels,
+} = useDirtyFields(
+  () => ({
+    code: { label: 'Mã luật', value: formCode.value },
+    condition: { label: 'Thời tiết', value: formCondition.value },
+    name: { label: 'Tên luật', value: formName.value },
+    minTemp: { label: 'Nhiệt độ min', value: Number(formMinTemp.value) },
+    maxTemp: { label: 'Nhiệt độ max', value: Number(formMaxTemp.value) },
+    mealTypeId: { label: 'Buổi ăn', value: formMealTypeId.value },
+    tags: { label: 'Tags gợi ý', value: formTags.value },
+    userIntent: { label: 'Ý định', value: formUserIntent.value },
+    isActive: { label: 'Trạng thái', value: formIsActive.value },
+  }),
+  () => showModal.value && Boolean(editingRule.value),
+);
+
 function currentModalState(): string {
   return JSON.stringify([
     formCode.value,
@@ -153,7 +139,6 @@ function currentModalState(): string {
     formMaxTemp.value,
     formMealTypeId.value,
     formTags.value,
-    formSelectedCategories.value,
     formUserIntent.value,
     formIsActive.value,
   ]);
@@ -170,10 +155,10 @@ function openCreate() {
   formMaxTemp.value = 40;
   formMealTypeId.value = mealTypes.value[0]?.id ?? null;
   formTags.value = '';
-  formSelectedCategories.value = [];
   formUserIntent.value = '';
   formIsActive.value = true;
   modalSnapshot.value = currentModalState();
+  captureRuleDirty();
   showModal.value = true;
 }
 
@@ -186,10 +171,10 @@ function openEdit(rule: ContextRule) {
   formMaxTemp.value = rule.max_temp;
   formMealTypeId.value = rule.meal_type_id ?? null;
   formTags.value = (rule.suggested_tags || []).join(', ');
-  formSelectedCategories.value = parseSuggestedCategories(rule.suggested_categories);
   formUserIntent.value = rule.user_intent || '';
   formIsActive.value = rule.is_active;
   modalSnapshot.value = currentModalState();
+  captureRuleDirty();
   showModal.value = true;
 }
 
@@ -220,7 +205,6 @@ async function handleSave() {
     max_temp: maxTemp,
     meal_type_id: formMealTypeId.value,
     suggested_tags: tags,
-    suggested_categories: formSelectedCategories.value.length > 0 ? formSelectedCategories.value.join(', ') : null,
     user_intent: formUserIntent.value.trim() || null,
     is_active: formIsActive.value,
   };
@@ -347,14 +331,6 @@ async function handleDelete() {
         <td>
           <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
             <Chip
-              v-for="catName in parseSuggestedCategories(rule.suggested_categories)"
-              :key="`c-${catName}`"
-              variant="default"
-              style="white-space: nowrap;"
-            >
-              {{ catName }}
-            </Chip>
-            <Chip
               v-for="tag in rule.suggested_tags"
               :key="`t-${tag}`"
               variant="ok"
@@ -363,10 +339,10 @@ async function handleDelete() {
               #{{ tag }}
             </Chip>
             <span
-              v-if="!rule.suggested_categories && (!rule.suggested_tags || rule.suggested_tags.length === 0)"
+              v-if="!rule.suggested_tags || rule.suggested_tags.length === 0"
               style="color: #94a3b8; font-size: 12px;"
             >
-              Dùng mặc định theo 15 nhãn
+              Chưa gắn tag ngữ cảnh
             </span>
           </div>
         </td>
@@ -399,11 +375,11 @@ async function handleDelete() {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Mã luật *</label>
-            <input v-model="formCode" type="text" class="form-input" placeholder="VD: RAIN_EVENING_WARM" required />
+            <input v-model="formCode" type="text" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.code }" placeholder="VD: RAIN_EVENING_WARM" required />
           </div>
           <div class="form-group">
             <label class="form-label">Điều kiện thời tiết *</label>
-            <select v-model="formCondition" class="form-input">
+            <select v-model="formCondition" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.condition }">
               <option v-for="opt in availableConditionOptions" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
@@ -413,42 +389,26 @@ async function handleDelete() {
 
         <div class="form-group">
           <label class="form-label">Tên luật *</label>
-          <input v-model="formName" type="text" class="form-input" placeholder="VD: Trưa nắng nóng giải nhiệt" required />
+          <input v-model="formName" type="text" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.name }" placeholder="VD: Trưa nắng nóng giải nhiệt" required />
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Nhiệt độ tối thiểu (°C)</label>
-            <input v-model.number="formMinTemp" type="number" step="0.5" class="form-input" required />
+            <input v-model.number="formMinTemp" type="number" step="0.5" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.minTemp }" required />
           </div>
           <div class="form-group">
             <label class="form-label">Nhiệt độ tối đa (°C)</label>
-            <input v-model.number="formMaxTemp" type="number" step="0.5" class="form-input" required />
+            <input v-model.number="formMaxTemp" type="number" step="0.5" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.maxTemp }" required />
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label">Buổi ăn áp dụng</label>
-          <select v-model="formMealTypeId" class="form-input">
+          <select v-model="formMealTypeId" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.mealTypeId }">
             <option :value="null">Mọi buổi / Cả ngày</option>
             <option v-for="m in mealTypes" :key="m.id" :value="m.id">{{ m.name }}</option>
           </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Nhóm món gợi ý kèm theo (bấm chọn)</label>
-          <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px;">
-            <button
-              v-for="cat in categories"
-              :key="cat.id"
-              type="button"
-              class="btn btn-sm"
-              :class="formSelectedCategories.includes(cat.name) ? 'btn-primary' : 'btn-secondary'"
-              @click="toggleCategorySelection(cat.name)"
-            >
-              {{ cat.name }}
-            </button>
-          </div>
         </div>
 
         <div class="form-group">
@@ -463,12 +423,16 @@ async function handleDelete() {
 
         <div class="form-group">
           <label class="form-label">Ghi chú ý định người dùng</label>
-          <input v-model="formUserIntent" type="text" class="form-input" placeholder="VD: Cần đồ uống giải nhiệt buổi trưa" />
+          <input v-model="formUserIntent" type="text" class="form-input" :class="{ 'is-dirty-input': ruleDirtyMap.userIntent }" placeholder="VD: Cần đồ uống giải nhiệt buổi trưa" />
         </div>
 
         <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
           <SwitchToggle v-model="formIsActive" />
           <span style="font-size: 13px;">Kích hoạt luật này</span>
+        </div>
+
+        <div v-if="ruleChangedLabels.length > 0" class="dirty-summary-bar">
+          <b>Chưa lưu ({{ ruleChangedLabels.length }}):</b> {{ ruleChangedLabels.join(', ') }}
         </div>
       </form>
 

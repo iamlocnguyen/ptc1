@@ -155,7 +155,9 @@ api_router.include_router(
     "/allergens",
     response_model=List[str],
     tags=["Allergens"],
-    summary="Lấy danh sách các dị ứng thực phẩm có trong hệ thống",
+    summary="Alias cũ của /ingredients/allergens",
+    deprecated=True,
+    include_in_schema=False,
 )
 def get_allergens(
     canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
