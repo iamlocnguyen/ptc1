@@ -33,7 +33,7 @@ class WeatherBase(BaseModel):
     weather_code: Optional[int] = Field(0, description="Mã số điều kiện thời tiết")
     condition: Optional[str] = Field(None, max_length=100, description="Điều kiện khí hậu")
     icon: Optional[str] = Field(None, max_length=100, description="Tên icon hoặc URL")
-    season_id: Optional[int] = Field(None, ge=1, le=4, description="ID mùa trong năm (1: Xuân, 2: Hạ, 3: Thu, 4: Đông)")
+    season_id: Optional[int] = Field(None, ge=1, le=5, description="ID mùa trong năm (1: Xuân, 2: Hạ, 3: Thu, 4: Đông, 5: Quanh năm)")
     season: Optional[str] = Field(None, max_length=50, description="Mùa trong năm (spring, summer, autumn, winter)")
     label: Optional[int] = Field(None, ge=0, le=14, description="Mã nhãn ngữ cảnh thời tiết số nguyên (0..14)")
     sort_order: int = Field(0, ge=0, description="Thứ tự hiển thị")
@@ -71,7 +71,7 @@ class WeatherUpdate(BaseModel):
     weather_code: Optional[int] = None
     condition: Optional[str] = Field(None, max_length=100)
     icon: Optional[str] = Field(None, max_length=100)
-    season_id: Optional[int] = Field(None, ge=1, le=4)
+    season_id: Optional[int] = Field(None, ge=1, le=5)
     season: Optional[str] = Field(None, max_length=50)
     sort_order: Optional[int] = Field(None, ge=0)
     is_active: Optional[bool] = None
@@ -101,12 +101,12 @@ class WeatherResponse(WeatherBase):
     @computed_field
     @property
     def season_name(self) -> Optional[str]:
-        """Tên tiếng Việt của mùa (Xuân, Hạ, Thu, Đông)."""
-        mapping = {1: "Xuân", 2: "Hạ", 3: "Thu", 4: "Đông"}
+        """Tên tiếng Việt của mùa (Xuân, Hạ, Thu, Đông, Quanh năm)."""
+        mapping = {1: "Xuân", 2: "Hạ", 3: "Thu", 4: "Đông", 5: "Quanh năm"}
         if self.season_id in mapping:
             return mapping[self.season_id]
         if self.season:
-            code_mapping = {"spring": "Xuân", "summer": "Hạ", "autumn": "Thu", "winter": "Đông"}
+            code_mapping = {"spring": "Xuân", "summer": "Hạ", "autumn": "Thu", "winter": "Đông", "all_year": "Quanh năm"}
             return code_mapping.get(self.season.lower())
         return None
 

@@ -433,6 +433,7 @@ onMounted(() => {
         @dish-created="handleDishCreated"
         @dish-updated="handleDishUpdated"
         @dish-deleted="handleDishDeleted"
+        @refresh="loadMenuData"
       />
 
       <!-- ============================================== -->

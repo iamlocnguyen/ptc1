@@ -4,7 +4,7 @@ import type { Restaurant, Category, Dish, MealType, Ingredient, IngredientGroup 
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
-import { normalizeText, splitCommaList } from '../../utils/text';
+import { normalizeText, splitCommaList, toNullableText, toNullableNumber } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import BaseModal from '../common/BaseModal.vue';
@@ -38,6 +38,7 @@ const emit = defineEmits<{
   (e: 'dishCreated', dish: Dish): void;
   (e: 'dishUpdated', dish: Dish): void;
   (e: 'dishDeleted', dishId: number): void;
+  (e: 'refresh'): void;
 }>();
 
 const { showToast } = useToast();
@@ -448,27 +449,25 @@ async function handleEditDishSubmit() {
     const ingList = splitCommaList(editDishIngredients.value);
     const tagsList = splitCommaList(editDishTags.value);
 
-    const calNum = editDishCalories.value != null && String(editDishCalories.value).trim() !== ''
-      ? Number(editDishCalories.value)
-      : undefined;
-    if (calNum !== undefined && (isNaN(calNum) || calNum < 0 || calNum > 20000)) {
+    const calRawStr = editDishCalories.value != null ? String(editDishCalories.value).trim() : '';
+    const calories = toNullableNumber(editDishCalories.value);
+    if (calRawStr !== '' && (calories === null || calories < 0 || calories > 20000)) {
       showToast('Lượng calo phải là số từ 0 đến 20,000 kcal');
       editDishSaving.value = false;
       return;
     }
-    const calories = calNum !== undefined && !isNaN(calNum) && calNum >= 0 ? calNum : undefined;
 
     const updated = await api.updateDish(editingDish.value.id, {
       name: editDishName.value.trim(),
       price: priceNum,
-      description: editDishDesc.value.trim() || undefined,
-      category_id: editDishCategoryId.value ? Number(editDishCategoryId.value) : undefined,
+      description: toNullableText(editDishDesc.value),
+      category_id: editDishCategoryId.value ? Number(editDishCategoryId.value) : null,
       meal_types: [...editDishMealTypes.value],
       ingredients: ingList,
       tags: tagsList,
       calories,
       spicy_level: Number(editDishSpicyLevel.value),
-      image_url: editDishImageUrl.value.trim() || undefined,
+      image_url: toNullableText(editDishImageUrl.value),
       is_available: editDishIsAvailable.value,
       best_seller: editDishBestSeller.value,
     });
@@ -526,7 +525,7 @@ async function handleDeleteDishSubmit() {
           type="button"
           class="btn btn-secondary"
           :disabled="loading"
-          @click="emit('retry')"
+          @click="emit('refresh')"
         >
           <RefreshCw class="btn-icon" :class="{ 'spin-icon': loading }" />
           <span>Làm mới</span>

@@ -33,7 +33,45 @@ WeatherCardType resolveWeatherCardType(String? condition, {String? description})
   return WeatherCardType.cloudy;
 }
 
-List<Color> weatherCardGradientColors(WeatherCardType type) {
+const Duration kWeatherIconMaxAge = Duration(minutes: 30);
+
+/// Trả true nếu giờ địa phương thuộc ban đêm (18:00–05:59).
+bool isNightByClock(DateTime now) {
+  final int h = now.toLocal().hour;
+  return h >= 18 || h < 6;
+}
+
+/// Quyết định chế độ ban đêm cho thẻ thời tiết:
+/// - Chỉ tin hậu tố `d`/`n` của mã icon OpenWeatherMap khi dữ liệu live và còn mới <= 30 phút.
+/// - Ngược lại (fallback, dữ liệu cũ/tương lai, icon null/rỗng/sai định dạng) tính theo đồng hồ.
+bool resolveIsNight({
+  required DateTime now,
+  String? icon,
+  bool isLive = true,
+  DateTime? fetchedAt,
+}) {
+  final match = RegExp(r'^\d{2}([dn])$').firstMatch(icon?.trim().toLowerCase() ?? '');
+  final Duration age = fetchedAt == null ? Duration.zero : now.difference(fetchedAt);
+  final bool fresh = !age.isNegative && age <= kWeatherIconMaxAge;
+  if (isLive && fresh && match != null) {
+    return match.group(1) == 'n';
+  }
+  return isNightByClock(now);
+}
+
+List<Color> weatherCardGradientColors(WeatherCardType type, {bool isNight = false}) {
+  if (isNight) {
+    switch (type) {
+      case WeatherCardType.sunny:
+        return kWeatherClearNightColors;
+      case WeatherCardType.rain:
+        return kWeatherRainNightColors;
+      case WeatherCardType.cloudy:
+        return kWeatherCloudyNightColors;
+      case WeatherCardType.storm:
+        return kWeatherStormNightColors;
+    }
+  }
   switch (type) {
     case WeatherCardType.sunny:
       return kWeatherSunnyColors;
@@ -174,12 +212,14 @@ _StormFlashState _computeStormFlash(double rawT) {
 /// Tự động dừng ở [_staticT] và dùng Fallback Canvas mềm trong môi trường test hoặc reduce-motion.
 class AnimatedWeatherBackground extends StatefulWidget {
   final WeatherCardType type;
+  final bool isNight;
   final bool animate;
   final bool enableShader;
 
   const AnimatedWeatherBackground({
     super.key,
     required this.type,
+    this.isNight = false,
     this.animate = true,
     this.enableShader = true,
   });
@@ -237,7 +277,7 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
   @override
   void didUpdateWidget(covariant AnimatedWeatherBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.type != widget.type) {
+    if (oldWidget.type != widget.type || oldWidget.isNight != widget.isNight) {
       _switchRevision++;
     }
     if (oldWidget.animate != widget.animate) {
@@ -274,19 +314,27 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
     super.dispose();
   }
 
-  CustomPainter _buildForegroundPainter(WeatherCardType type, bool hasShader) {
+  CustomPainter _buildForegroundPainter(WeatherCardType type, bool hasShader, bool isNight) {
     switch (type) {
       case WeatherCardType.rain:
         return WeatherRainCardPainter(
           animation: _controller,
           hasAtmosphereShader: hasShader,
+          isNight: isNight,
         );
       case WeatherCardType.storm:
         return WeatherStormCardPainter(
           animation: _controller,
           hasAtmosphereShader: hasShader,
+          isNight: isNight,
         );
       case WeatherCardType.sunny:
+        if (isNight) {
+          return WeatherClearNightCardPainter(
+            animation: _controller,
+            hasAtmosphereShader: hasShader,
+          );
+        }
         return WeatherSunnyCardPainter(
           animation: _controller,
           hasAtmosphereShader: hasShader,
@@ -295,6 +343,7 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
         return WeatherCloudyCardPainter(
           animation: _controller,
           hasAtmosphereShader: hasShader,
+          isNight: isNight,
         );
     }
   }
@@ -308,7 +357,7 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
         child: KeyedSubtree(
-          key: ValueKey('${widget.type.name}_$_switchRevision'),
+          key: ValueKey('${widget.type.name}_${widget.isNight ? 'night' : 'day'}_$_switchRevision'),
           child: CustomPaint(
             isComplex: true,
             willChange: widget.animate,
@@ -317,9 +366,10 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
                     shader: shader,
                     animation: _controller,
                     type: widget.type,
+                    isNight: widget.isNight,
                   )
                 : null,
-            foregroundPainter: _buildForegroundPainter(widget.type, hasShader),
+            foregroundPainter: _buildForegroundPainter(widget.type, hasShader, widget.isNight),
             size: Size.infinite,
           ),
         ),
@@ -333,15 +383,19 @@ class _AnimatedWeatherBackgroundState extends State<AnimatedWeatherBackground>
 // ---------------------------------------------------------------------------
 
 class _WeatherShaderAtmospherePainter extends CustomPainter {
+  static const int _kUniformIsNight = 7;
+
   final ui.FragmentShader shader;
   final Animation<double> animation;
   final WeatherCardType type;
+  final bool isNight;
   final Paint _paint = Paint();
 
   _WeatherShaderAtmospherePainter({
     required this.shader,
     required this.animation,
     required this.type,
+    this.isNight = false,
   }) : super(repaint: animation);
 
   double get _weatherTypeUniform {
@@ -372,7 +426,8 @@ class _WeatherShaderAtmospherePainter extends CustomPainter {
       ..setFloat(3, _weatherTypeUniform)
       ..setFloat(4, flashState.intensity)
       ..setFloat(5, flashState.originNormX)
-      ..setFloat(6, flashState.originNormY);
+      ..setFloat(6, flashState.originNormY)
+      ..setFloat(_kUniformIsNight, isNight ? 1.0 : 0.0);
 
     _paint.shader = shader;
     canvas.drawRect(Offset.zero & size, _paint);
@@ -382,7 +437,8 @@ class _WeatherShaderAtmospherePainter extends CustomPainter {
   bool shouldRepaint(covariant _WeatherShaderAtmospherePainter oldDelegate) =>
       oldDelegate.shader != shader ||
       oldDelegate.animation != animation ||
-      oldDelegate.type != type;
+      oldDelegate.type != type ||
+      oldDelegate.isNight != isNight;
 }
 
 // ---------------------------------------------------------------------------
@@ -495,6 +551,7 @@ void _paintSoftTaperedRain(
 class WeatherRainCardPainter extends CustomPainter {
   final Animation<double> animation;
   final bool hasAtmosphereShader;
+  final bool isNight;
 
   static const List<_RainLayerConfig> _configs = [
     _RainLayerConfig(
@@ -544,12 +601,14 @@ class WeatherRainCardPainter extends CustomPainter {
   final Paint _softSplashPaint = Paint();
 
   Size? _cachedSize;
+  bool? _cachedIsNight;
   Shader? _unitRippleShader;
   Shader? _unitSplashShader;
 
   WeatherRainCardPainter({
     required this.animation,
     this.hasAtmosphereShader = false,
+    this.isNight = false,
   }) : super(repaint: animation);
 
   void _ensureCache(Size size) {
@@ -572,24 +631,32 @@ class WeatherRainCardPainter extends CustomPainter {
       stops: [0.0, 0.5, 1.0],
     ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1.0));
 
-    if (_cachedSize == size) return;
+    if (_cachedSize == size && _cachedIsNight == isNight) return;
     _cachedSize = size;
+    _cachedIsNight = isNight;
 
-    _groundHazePaint.shader = const LinearGradient(
+    _groundHazePaint.shader = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [
-        Color(0x00C6E0F5),
-        Color(0x16C6E0F5),
-        Color(0x36DCEEFB),
-      ],
-      stops: [0.42, 0.78, 1.0],
+      colors: isNight
+          ? const [
+              Color(0x0052708F),
+              Color(0x0E52708F),
+              Color(0x1E6284A6),
+            ]
+          : const [
+              Color(0x00C6E0F5),
+              Color(0x16C6E0F5),
+              Color(0x36DCEEFB),
+            ],
+      stops: const [0.42, 0.78, 1.0],
     ).createShader(Offset.zero & size);
 
+    final double mistAlpha = isNight ? 0.08 : 0.16;
     _mistGlowPaint.shader = RadialGradient(
       colors: [
-        Colors.white.withValues(alpha: 0.16),
-        Colors.white.withValues(alpha: 0.05),
+        Colors.white.withValues(alpha: mistAlpha),
+        Colors.white.withValues(alpha: mistAlpha * 0.3),
         Colors.white.withValues(alpha: 0.0),
       ],
       stops: const [0.0, 0.55, 1.0],
@@ -670,7 +737,8 @@ class WeatherRainCardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant WeatherRainCardPainter oldDelegate) =>
       oldDelegate.animation != animation ||
-      oldDelegate.hasAtmosphereShader != hasAtmosphereShader;
+      oldDelegate.hasAtmosphereShader != hasAtmosphereShader ||
+      oldDelegate.isNight != isNight;
 }
 
 // ---------------------------------------------------------------------------
@@ -694,6 +762,7 @@ class _LightningVariant {
 class WeatherStormCardPainter extends CustomPainter {
   final Animation<double> animation;
   final bool hasAtmosphereShader;
+  final bool isNight;
 
   static const List<_RainLayerConfig> _configs = [
     _RainLayerConfig(
@@ -769,6 +838,7 @@ class WeatherStormCardPainter extends CustomPainter {
   WeatherStormCardPainter({
     required this.animation,
     this.hasAtmosphereShader = false,
+    this.isNight = false,
   }) : super(repaint: animation);
 
   List<Offset> _subdivideBolt(int seed, Offset a, Offset b, double disp, int depth) {
@@ -852,10 +922,11 @@ class WeatherStormCardPainter extends CustomPainter {
 
       if (flash > 0.01 && activeVariant >= 0) {
         final Offset origin = _bolts[activeVariant].origin;
+        final double illumScale = isNight ? 0.65 : 1.0;
         _cloudIllumPaint.shader = RadialGradient(
           colors: [
-            const Color(0xFFF3ECFF).withValues(alpha: flash * 0.36),
-            const Color(0xFFC4B5FD).withValues(alpha: flash * 0.14),
+            const Color(0xFFF3ECFF).withValues(alpha: flash * 0.36 * illumScale),
+            const Color(0xFFC4B5FD).withValues(alpha: flash * 0.14 * illumScale),
             const Color(0x00C4B5FD),
           ],
           stops: const [0.0, 0.45, 1.0],
@@ -887,7 +958,8 @@ class WeatherStormCardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant WeatherStormCardPainter oldDelegate) =>
       oldDelegate.animation != animation ||
-      oldDelegate.hasAtmosphereShader != hasAtmosphereShader;
+      oldDelegate.hasAtmosphereShader != hasAtmosphereShader ||
+      oldDelegate.isNight != isNight;
 }
 
 // ---------------------------------------------------------------------------
@@ -1086,6 +1158,128 @@ class WeatherSunnyCardPainter extends CustomPainter {
 }
 
 // ---------------------------------------------------------------------------
+// 3B. TRỜI QUANG BAN ĐÊM (Crescent Moon, Soft Moonlight Halo & Twinkling Stars)
+// ---------------------------------------------------------------------------
+
+/// Painter hiệu ứng trời quang ban đêm dịu mắt: trăng lưỡi liềm kèm quầng sáng nhẹ,
+/// 28 ngôi sao lấp lánh tuần hoàn (tập trung nửa phải để bảo vệ tương phản chữ trắng bên trái).
+class WeatherClearNightCardPainter extends CustomPainter {
+  final Animation<double> animation;
+  final bool hasAtmosphereShader;
+
+  final Paint _ambientMoonWashPaint = Paint();
+  final Paint _moonHaloPaint = Paint();
+  final Paint _moonCrescentPaint = Paint()..color = const Color(0xFFF2F4E6);
+  final Paint _starPaint = Paint();
+
+  Size? _cachedSize;
+  Path? _cachedMoonPath;
+  Shader? _unitStarShader;
+
+  WeatherClearNightCardPainter({
+    required this.animation,
+    this.hasAtmosphereShader = false,
+  }) : super(repaint: animation);
+
+  void _ensureCache(Size size) {
+    _unitStarShader ??= const RadialGradient(
+      colors: [
+        Color(0xFFFFFFFF),
+        Color(0x99DCE8FF),
+        Color(0x00DCE8FF),
+      ],
+      stops: [0.0, 0.42, 1.0],
+    ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1.0));
+
+    if (_cachedSize == size) return;
+    _cachedSize = size;
+
+    final Offset moonCenter = Offset(size.width * 0.84, size.height * 0.24);
+    final double moonRadius = (size.height * 0.17).clamp(11.0, 22.0);
+
+    _ambientMoonWashPaint.shader = const LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: [
+        Color(0x226882B8),
+        Color(0x0C3A4E7A),
+        Color(0x001B2A52),
+      ],
+      stops: [0.0, 0.45, 1.0],
+    ).createShader(Offset.zero & size);
+
+    _moonHaloPaint.shader = RadialGradient(
+      colors: [
+        const Color(0xFFA8C2F0).withValues(alpha: 0.30),
+        const Color(0xFF6B85BA).withValues(alpha: 0.10),
+        const Color(0xFF6B85BA).withValues(alpha: 0.0),
+      ],
+      stops: const [0.0, 0.50, 1.0],
+    ).createShader(Rect.fromCircle(center: moonCenter, radius: moonRadius * 3.4));
+
+    final Path outer = Path()
+      ..addOval(Rect.fromCircle(center: moonCenter, radius: moonRadius));
+    final Path cut = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: moonCenter - Offset(moonRadius * 0.48, moonRadius * 0.28),
+          radius: moonRadius * 0.92,
+        ),
+      );
+    _cachedMoonPath = Path.combine(PathOperation.difference, outer, cut);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    _ensureCache(size);
+
+    final double t = animation.value.clamp(0.0, 1.0);
+    final Offset moonCenter = Offset(size.width * 0.84, size.height * 0.24);
+    final double moonRadius = (size.height * 0.17).clamp(11.0, 22.0);
+
+    // 1. Fallback trăng lưỡi liềm & quầng sáng dịu (chỉ vẽ khi chưa có GLSL atmosphere)
+    if (!hasAtmosphereShader) {
+      canvas.drawRect(Offset.zero & size, _ambientMoonWashPaint);
+      canvas.drawCircle(moonCenter, moonRadius * 3.4, _moonHaloPaint);
+      if (_cachedMoonPath != null) {
+        canvas.drawPath(_cachedMoonPath!, _moonCrescentPaint);
+      }
+    }
+
+    // 2. 28 ngôi sao lấp lánh chu kỳ nguyên, mờ dần bên trái để bảo vệ chữ trắng
+    const int starCount = 28;
+    for (int i = 0; i < starCount; i++) {
+      final double nx = 0.28 + 0.68 * _hash01(i, 1501);
+      final double ny = 0.08 + 0.82 * _hash01(i, 1511);
+      final double sx = size.width * nx;
+      final double sy = size.height * ny;
+      if ((Offset(sx, sy) - moonCenter).distance < moonRadius * 1.4) continue;
+
+      final double leftGuard = ((nx - 0.28) / 0.40).clamp(0.25, 1.0);
+      final int k = 2 + (i % 4);
+      final double phi = _hash01(i, 1523);
+      final double twinkle = 0.45 + 0.55 * (0.5 + 0.5 * _wave(t, k, phi));
+      final double r = 1.6 + (i % 3) * 0.75;
+
+      _starPaint
+        ..shader = _unitStarShader
+        ..color = Colors.white.withValues(alpha: twinkle * leftGuard * 0.82);
+      canvas.save();
+      canvas.translate(sx, sy);
+      canvas.scale(r, r);
+      canvas.drawCircle(Offset.zero, 1.0, _starPaint);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant WeatherClearNightCardPainter oldDelegate) =>
+      oldDelegate.animation != animation ||
+      oldDelegate.hasAtmosphereShader != hasAtmosphereShader;
+}
+
+// ---------------------------------------------------------------------------
 // 4. NHIỀU MÂY (Airy Mist Veil + Soft Organic Asymmetric Fallback Clouds)
 // ---------------------------------------------------------------------------
 
@@ -1094,6 +1288,7 @@ class WeatherSunnyCardPainter extends CustomPainter {
 class WeatherCloudyCardPainter extends CustomPainter {
   final Animation<double> animation;
   final bool hasAtmosphereShader;
+  final bool isNight;
 
   final Paint _veilPaint = Paint();
   final Paint _highlightCloudPaint = Paint();
@@ -1101,55 +1296,83 @@ class WeatherCloudyCardPainter extends CustomPainter {
   final Paint _skyGlowPaint = Paint();
 
   Size? _cachedSize;
-  bool _shadersReady = false;
+  bool? _cachedIsNight;
 
   WeatherCloudyCardPainter({
     required this.animation,
     this.hasAtmosphereShader = false,
+    this.isNight = false,
   }) : super(repaint: animation);
 
   void _ensureCache(Size size) {
-    if (!_shadersReady) {
-      _shadersReady = true;
-      _veilPaint.shader = const RadialGradient(
-        colors: [
-          Color(0x1CF8FBFF),
-          Color(0x0EEAF2FA),
-          Color(0x04E2ECF6),
-          Color(0x00E2ECF6),
-        ],
-        stops: [0.0, 0.40, 0.72, 1.0],
+    if (_cachedIsNight != isNight) {
+      _veilPaint.shader = RadialGradient(
+        colors: isNight
+            ? const [
+                Color(0x129BB4DC),
+                Color(0x08728AB4),
+                Color(0x03556B94),
+                Color(0x00556B94),
+              ]
+            : const [
+                Color(0x1CF8FBFF),
+                Color(0x0EEAF2FA),
+                Color(0x04E2ECF6),
+                Color(0x00E2ECF6),
+              ],
+        stops: const [0.0, 0.40, 0.72, 1.0],
       ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1.0));
 
-      _highlightCloudPaint.shader = const RadialGradient(
-        colors: [
-          Color(0x38FFFFFF),
-          Color(0x20F1F6FB),
-          Color(0x08E2ECF6),
-          Color(0x00E2ECF6),
-        ],
-        stops: [0.0, 0.38, 0.72, 1.0],
+      _highlightCloudPaint.shader = RadialGradient(
+        colors: isNight
+            ? const [
+                Color(0x229DB4DA),
+                Color(0x147088B0),
+                Color(0x06556B94),
+                Color(0x00556B94),
+              ]
+            : const [
+                Color(0x38FFFFFF),
+                Color(0x20F1F6FB),
+                Color(0x08E2ECF6),
+                Color(0x00E2ECF6),
+              ],
+        stops: const [0.0, 0.38, 0.72, 1.0],
       ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1.0));
 
-      _shadowCloudPaint.shader = const RadialGradient(
-        colors: [
-          Color(0x268AA2B8),
-          Color(0x148AA2B8),
-          Color(0x008AA2B8),
-        ],
-        stops: [0.0, 0.52, 1.0],
+      _shadowCloudPaint.shader = RadialGradient(
+        colors: isNight
+            ? const [
+                Color(0x2C0D1320),
+                Color(0x160D1320),
+                Color(0x000D1320),
+              ]
+            : const [
+                Color(0x268AA2B8),
+                Color(0x148AA2B8),
+                Color(0x008AA2B8),
+              ],
+        stops: const [0.0, 0.52, 1.0],
       ).createShader(Rect.fromCircle(center: Offset.zero, radius: 1.0));
     }
 
-    if (_cachedSize == size) return;
+    if (_cachedSize == size && _cachedIsNight == isNight) return;
     _cachedSize = size;
-    _skyGlowPaint.shader = const RadialGradient(
-      colors: [
-        Color(0x30FFFFFF),
-        Color(0x12F1F6FB),
-        Color(0x00F1F6FB),
-      ],
-      stops: [0.0, 0.5, 1.0],
+    _cachedIsNight = isNight;
+
+    _skyGlowPaint.shader = RadialGradient(
+      colors: isNight
+          ? const [
+              Color(0x20A6BFE8),
+              Color(0x0C748BB8),
+              Color(0x00748BB8),
+            ]
+          : const [
+              Color(0x30FFFFFF),
+              Color(0x12F1F6FB),
+              Color(0x00F1F6FB),
+            ],
+      stops: const [0.0, 0.5, 1.0],
     ).createShader(
       Rect.fromCircle(
         center: Offset(size.width * 0.80, size.height * 0.16),
@@ -1210,5 +1433,6 @@ class WeatherCloudyCardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant WeatherCloudyCardPainter oldDelegate) =>
       oldDelegate.animation != animation ||
-      oldDelegate.hasAtmosphereShader != hasAtmosphereShader;
+      oldDelegate.hasAtmosphereShader != hasAtmosphereShader ||
+      oldDelegate.isNight != isNight;
 }

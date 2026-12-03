@@ -1,4 +1,5 @@
 import pytest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -8,7 +9,7 @@ from server.app.core.config import settings
 from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
 from server.app.models.weather import Weather
-from server.app.services.weather_service import WeatherService
+from server.app.services.weather_service import WeatherService, VN_TZ, _resolve_fallback_icon
 
 
 def test_weather_mapping_logic():
@@ -200,3 +201,46 @@ async def test_fallback_then_live_api_does_not_serve_stale_fallback(db_session: 
     assert live_res.is_live is True
     assert live_res.temperature == 21.5
     assert live_res.location_name == "Gia Lâm Live"
+
+
+def test_resolve_fallback_icon_vn_day_night_boundaries():
+    """Case S2/S11: Kiểm tra biên ngày/đêm 06:00 & 18:00 theo giờ Việt Nam (UTC+7)."""
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 5, 59, tzinfo=VN_TZ)) == "02n"
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 6, 0, tzinfo=VN_TZ)) == "02d"
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 17, 59, tzinfo=VN_TZ)) == "02d"
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 18, 0, tzinfo=VN_TZ)) == "02n"
+    # 14:37 UTC == 21:37 UTC+7 (ban đêm tại Việt Nam dù server chạy UTC)
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 14, 37, tzinfo=timezone.utc)) == "02n"
+    # 03:00 UTC == 10:00 UTC+7 (ban ngày tại Việt Nam)
+    assert _resolve_fallback_icon(datetime(2026, 12, 3, 3, 0, tzinfo=timezone.utc)) == "02d"
+
+
+@pytest.mark.anyio
+async def test_fetch_current_weather_fallback_night_utc_container(db_session: Session):
+    """Case S6/S8/S11: Thiếu API key hoặc lỗi HTTP lúc 14:37 UTC (21:37 VN) phải trả icon ban đêm '02n'."""
+    night_utc = datetime(2026, 12, 3, 14, 37, tzinfo=timezone.utc)
+    with patch.object(settings, "OPENWEATHERMAP_API_KEY", ""):
+        res_no_key = await WeatherService.fetch_current_weather(
+            db=db_session,
+            lat=21.0046,
+            lon=105.9387,
+            now=night_utc,
+        )
+    assert res_no_key.is_live is False
+    assert res_no_key.icon == "02n"
+    assert res_no_key.icon_url == "https://openweathermap.org/img/wn/02n@2x.png"
+
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    mock_client.get.side_effect = httpx.ConnectTimeout("timeout")
+    with patch.object(settings, "OPENWEATHERMAP_API_KEY", "dummy-key"):
+        res_err = await WeatherService.fetch_current_weather(
+            db=db_session,
+            lat=21.0046,
+            lon=105.9387,
+            client=mock_client,
+            use_cache=False,
+            now=night_utc,
+        )
+    assert res_err.is_live is False
+    assert res_err.icon == "02n"
+    assert res_err.icon_url == "https://openweathermap.org/img/wn/02n@2x.png"

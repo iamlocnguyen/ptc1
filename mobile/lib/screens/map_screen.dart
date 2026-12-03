@@ -293,6 +293,7 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? _userLocation;
   String? _userLocationName;
   bool _detectingLocation = false;
+  Future<void>? _detectingLocationFuture;
 
   // 1.4 Danh sách quán ăn & Bộ lọc đang kích hoạt
   List<Restaurant> _nearbyRestaurants = [];
@@ -314,6 +315,9 @@ class _MapScreenState extends State<MapScreen> {
   bool _isRouteFallback = false;
   bool _isLoadingRoute = false;
   int _routeRequestId = 0;
+  String? _routeOriginName;
+
+  static const double _maxRouteDistanceMeters = 49500.0;
 
   // 1.6 Tham chiếu hằng số ranh giới Thủ đô Hà Nội & Huyện Gia Lâm
   static final haNoiPaddedBounds = MapScreen.haNoiPaddedBounds;
@@ -377,9 +381,7 @@ class _MapScreenState extends State<MapScreen> {
       if (widget.currentUser == null) {
         _savedRestaurantIds.clear();
         if (_selectedRestaurant != null && !_selectedRestaurant!.isSponsor) {
-          setState(() {
-            _selectedRestaurant = null;
-          });
+          _selectedRestaurant = null;
         }
       } else {
         _loadFavoriteRestaurants();
@@ -395,34 +397,31 @@ class _MapScreenState extends State<MapScreen> {
          widget.initialLon != oldWidget.initialLon ||
          widget.initialRestaurant != oldWidget.initialRestaurant)) {
       final newPos = LatLng(widget.initialLat!, widget.initialLon!);
-      setState(() {
-        _currentCenter = newPos;
-        if (widget.initialRestaurant == null) {
-          _pinnedLocation = newPos;
-        } else {
-          _selectedRestaurant = widget.initialRestaurant;
-          _searchCtrl.text = widget.initialRestaurant!.name;
-          // Nếu _pinnedLocation trước đó bị trùng với quán thì bỏ đi để tránh tự điều hướng về chính mình
-          if (_pinnedLocation != null) {
-            final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, newPos);
-            if (d < 20) {
-              _pinnedLocation = null;
-            }
+      _currentCenter = newPos;
+      if (widget.initialRestaurant == null) {
+        _pinnedLocation = newPos;
+      } else {
+        _selectedRestaurant = widget.initialRestaurant;
+        _searchCtrl.text = widget.initialRestaurant!.name;
+        // Nếu _pinnedLocation trước đó bị trùng với quán thì bỏ đi để tránh tự điều hướng về chính mình
+        if (_pinnedLocation != null) {
+          final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, newPos);
+          if (d < 20) {
+            _pinnedLocation = null;
           }
         }
-      });
-      _mapController.move(newPos, 16.0);
-      _loadNearby(newPos.latitude, newPos.longitude);
-      if (isNewRouteRequest && widget.initialRestaurant != null) {
-        // Tự động kích hoạt vẽ lộ trình chỉ đường đi bộ tới quán
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _selectedRestaurant != null) {
-            _fetchWalkingRoute(_selectedRestaurant!);
-          }
-        });
-      } else {
-        _clearRoute();
       }
+      _loadNearby(newPos.latitude, newPos.longitude);
+      if (!(isNewRouteRequest && widget.initialRestaurant != null)) {
+        _resetRouteState();
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _mapController.move(newPos, 16.0);
+        if (isNewRouteRequest && widget.initialRestaurant != null && _selectedRestaurant != null) {
+          _fetchWalkingRoute(_selectedRestaurant!);
+        }
+      });
       if (_userLocation == null) {
         _detectUserLocation(moveToUser: false);
       }
@@ -475,8 +474,17 @@ class _MapScreenState extends State<MapScreen> {
   // ============================================================================
   // NHÓM 3: ĐỊNH VỊ & TẢI DỮ LIỆU (LOCATION & DATA OPERATIONS)
   // ============================================================================
-  Future<void> _detectUserLocation({bool moveToUser = true}) async {
-    if (_detectingLocation) return;
+  Future<void> _detectUserLocation({bool moveToUser = true}) {
+    if (_detectingLocationFuture != null) {
+      return _detectingLocationFuture!;
+    }
+    final future = _runDetectUserLocation(moveToUser: moveToUser)
+        .whenComplete(() => _detectingLocationFuture = null);
+    _detectingLocationFuture = future;
+    return future;
+  }
+
+  Future<void> _runDetectUserLocation({bool moveToUser = true}) async {
     setState(() {
       _detectingLocation = true;
     });
@@ -700,51 +708,106 @@ class _MapScreenState extends State<MapScreen> {
   // ============================================================================
   // NHÓM 4: CHỈ ĐƯỜNG ĐI BỘ (ROUTING & DIRECTIONS)
   // ============================================================================
+  bool _isValidRouteOrigin(LatLng origin, double destLat, double destLon) {
+    if (!LocationGuard.isValidCoordinate(origin.latitude, origin.longitude)) {
+      return false;
+    }
+    final distMeters = LocationGuard.distanceKm(
+      origin.latitude,
+      origin.longitude,
+      destLat,
+      destLon,
+    ) * 1000.0;
+    return distMeters >= 20.0 && distMeters <= _maxRouteDistanceMeters;
+  }
+
   Future<void> _fetchWalkingRoute(Restaurant r) async {
-    // 0. Nếu chưa có vị trí GPS người dùng, thử định vị lại nhanh
-    if (_userLocation == null && !_detectingLocation) {
+    final isVi = AppLanguage.instance.isVietnamese;
+    if (!LocationGuard.isValidCoordinate(r.latitude, r.longitude)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isVi
+                  ? 'Quán ăn chưa có tọa độ hợp lệ để chỉ đường.'
+                  : 'This restaurant does not have valid coordinates for routing.',
+            ),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+      return;
+    }
+
+    // 0. Nếu chưa có vị trí GPS người dùng, chờ lượt định vị đang chạy hoặc định vị lại nhanh
+    if (_userLocation == null) {
       await _detectUserLocation(moveToUser: false);
     }
+    if (!mounted) return;
 
-    // 1. Xác định điểm xuất phát: ƯU TIÊN HÀNG ĐẦU LÀ VỊ TRÍ GPS THỰC TẾ CỦA NGƯỜI DÙNG (_userLocation)
+    // 1. Xác định điểm xuất phát: ƯU TIÊN HÀNG ĐẦU LÀ VỊ TRÍ GPS THỰC TẾ TRONG GIỚI HẠN 50KM CỦA SERVER
     LatLng? startPos;
+    String? originLabel;
+    bool gpsFallbackUsed = false;
+
     if (_userLocation != null) {
-      final distToDest = const Distance().as(
-        LengthUnit.Meter,
-        _userLocation!,
-        LatLng(r.latitude, r.longitude),
-      );
-      if (distToDest >= 20) {
+      if (_isValidRouteOrigin(_userLocation!, r.latitude, r.longitude)) {
         startPos = _userLocation;
+        originLabel = _userLocationName ?? tr('your_location');
+      } else {
+        final distKm = LocationGuard.distanceKm(
+          _userLocation!.latitude,
+          _userLocation!.longitude,
+          r.latitude,
+          r.longitude,
+        );
+        if (distKm * 1000.0 > _maxRouteDistanceMeters) {
+          gpsFallbackUsed = true;
+        }
       }
     }
 
-    // 2. Nếu không có GPS (hoặc GPS trùng quán đích), kiểm tra điểm người dùng đã ghim thủ công
-    if (startPos == null && _pinnedLocation != null) {
-      final distToDest = const Distance().as(
-        LengthUnit.Meter,
-        _pinnedLocation!,
-        LatLng(r.latitude, r.longitude),
-      );
-      if (distToDest >= 20) {
-        startPos = _pinnedLocation;
-      }
+    // 2. Nếu không có GPS (hoặc GPS trùng đích / vượt quá 50km), kiểm tra điểm người dùng đã ghim thủ công
+    if (startPos == null &&
+        _pinnedLocation != null &&
+        _isValidRouteOrigin(_pinnedLocation!, r.latitude, r.longitude)) {
+      startPos = _pinnedLocation;
+      originLabel = isVi ? 'Điểm đã ghim' : 'Pinned location';
     }
 
-    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng toạ độ Giảng đường ND mặc định
+    // 3. Nếu chưa có GPS và chưa có điểm ghim hợp lệ: Sử dụng toạ độ Giảng đường ND hoặc Trâu Quỳ mặc định
     if (startPos == null) {
       const defaultOrigin1 = _defaultLocationNguyenDang; // Giảng đường ND
-      final d1 = const Distance().as(LengthUnit.Meter, defaultOrigin1, LatLng(r.latitude, r.longitude));
-      if (d1 >= 20) {
+      const defaultOrigin2 = LatLng(20.9980, 105.9420); // Thị trấn Trâu Quỳ
+      if (_isValidRouteOrigin(defaultOrigin1, r.latitude, r.longitude)) {
         startPos = defaultOrigin1;
-      } else {
-        startPos = const LatLng(20.9980, 105.9420); // Thị trấn Trâu Quỳ
+        originLabel = 'Giảng đường Nguyễn Đăng';
+      } else if (_isValidRouteOrigin(defaultOrigin2, r.latitude, r.longitude)) {
+        startPos = defaultOrigin2;
+        originLabel = 'Thị trấn Trâu Quỳ';
       }
+    }
+
+    if (startPos == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isVi
+                  ? 'Khoảng cách đến quán vượt quá giới hạn chỉ đường (tối đa 50 km).'
+                  : 'Distance to the restaurant exceeds the routing limit (max 50 km).',
+            ),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+      return;
     }
 
     final currentRequestId = ++_routeRequestId;
     setState(() {
       _isLoadingRoute = true;
+      _routeOriginName = originLabel;
     });
 
     try {
@@ -768,6 +831,20 @@ class _MapScreenState extends State<MapScreen> {
         _routeDurationSeconds = routeData.durationSeconds;
         _isRouteFallback = routeData.isFallback;
       });
+
+      if (gpsFallbackUsed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isVi
+                  ? 'Vị trí GPS cách quán hơn 50 km — đang chỉ đường từ $originLabel.'
+                  : 'Your GPS is over 50 km away — routing from $originLabel.',
+            ),
+            backgroundColor: const Color(0xFFB45309),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
 
       // Fit camera bao quát toàn bộ hành trình
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -823,14 +900,53 @@ class _MapScreenState extends State<MapScreen> {
   }
 
 
-  void _clearRoute() {
+  void _resetRouteState() {
     _routeRequestId++;
     _isLoadingRoute = false;
     _routePoints.clear();
     _routeDistanceMeters = null;
     _routeDurationSeconds = null;
     _isRouteFallback = false;
+    _routeOriginName = null;
+  }
+
+  void _clearRoute() {
+    _resetRouteState();
     setState(() {});
+  }
+
+  void _navigateBackToMapAndRoute(
+    double lat,
+    double lon, {
+    Restaurant? restaurant,
+    Route<dynamic>? mapRoute,
+  }) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil(
+      (route) => (mapRoute != null && route == mapRoute) || route.isFirst,
+    );
+    if (restaurant != null) {
+      final dest = LatLng(restaurant.latitude, restaurant.longitude);
+      setState(() {
+        _currentCenter = dest;
+        _selectedRestaurant = restaurant;
+        _searchCtrl.text = restaurant.name;
+        if (_pinnedLocation != null) {
+          final d = const Distance().as(LengthUnit.Meter, _pinnedLocation!, dest);
+          if (d < 20) {
+            _pinnedLocation = null;
+          }
+        }
+      });
+      _mapController.move(dest, 16.0);
+      _fetchWalkingRoute(restaurant);
+    } else {
+      final target = LatLng(lat, lon);
+      setState(() {
+        _currentCenter = target;
+      });
+      _mapController.move(target, 16.0);
+    }
   }
 
 
@@ -1568,7 +1684,7 @@ class _MapScreenState extends State<MapScreen> {
               onPositionChanged: (pos, hasGesture) {
                 final z = pos.zoom;
                 final c = pos.center;
-                if (!hasGesture) {
+                if (!hasGesture && mounted) {
                   // Vừa thả ngón tay hoặc kết thúc gesture/move: cập nhật state hoàn chỉnh
                   setState(() {
                     _currentZoom = z;
@@ -1772,7 +1888,7 @@ class _MapScreenState extends State<MapScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              _userLocationName ?? tr('your_location'),
+                              _routeOriginName ?? _userLocationName ?? tr('your_location'),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
@@ -1893,6 +2009,7 @@ class _MapScreenState extends State<MapScreen> {
                             readOnly: true,
                             enableInteractiveSelection: false,
                             onTap: () {
+                              final mapRoute = ModalRoute.of(context);
                               Navigator.of(context).push(
                                 AppPageRoutes.fadeSlide(
                                   SearchScreen(
@@ -1902,19 +2019,13 @@ class _MapScreenState extends State<MapScreen> {
                                     userLat: _userLocation?.latitude ?? _currentCenter.latitude,
                                     userLon: _userLocation?.longitude ?? _currentCenter.longitude,
                                     initialRestaurants: _restaurants,
-                                    onNavigateToMap: (lat, lon, [res]) {
-                                      Navigator.of(context).pop();
-                                      if (res != null) {
-                                        setState(() {
-                                          _selectedRestaurant = res;
-                                          _searchCtrl.text = res.name;
-                                        });
-                                        _mapController.move(LatLng(res.latitude, res.longitude), 16.0);
-                                        _fetchWalkingRoute(res);
-                                      } else {
-                                        _mapController.move(LatLng(lat, lon), 16.0);
-                                      }
-                                    },
+                                    onNavigateToMap: (lat, lon, [res]) =>
+                                        _navigateBackToMapAndRoute(
+                                          lat,
+                                          lon,
+                                          restaurant: res,
+                                          mapRoute: mapRoute,
+                                        ),
                                   ),
                                 ),
                               );
@@ -2406,6 +2517,7 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _openRestaurantDetail(Restaurant r) {
+    final mapRoute = ModalRoute.of(context);
     Navigator.push(
       context,
       AppPageRoutes.fadeSlide(
@@ -2414,15 +2526,13 @@ class _MapScreenState extends State<MapScreen> {
           restaurant: r,
           currentUser: widget.currentUser,
           onRequireLogin: widget.onRequireLogin,
-          onNavigateToMap: (lat, lon, [res]) {
-            Navigator.pop(context);
-            final target = res ?? r;
-            setState(() {
-              _selectedRestaurant = target;
-            });
-            _mapController.move(LatLng(lat, lon), 16.0);
-            _fetchWalkingRoute(target);
-          },
+          onNavigateToMap: (lat, lon, [res]) =>
+              _navigateBackToMapAndRoute(
+                lat,
+                lon,
+                restaurant: res ?? r,
+                mapRoute: mapRoute,
+              ),
         ),
       ),
     );

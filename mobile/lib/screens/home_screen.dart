@@ -32,6 +32,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToExplore;
   final VoidCallback? onNavigateToAccount;
   final ScrollController? scrollController;
+  final DateTime Function()? clock;
 
   const HomeScreen({
     super.key,
@@ -42,13 +43,14 @@ class HomeScreen extends StatefulWidget {
     this.onNavigateToExplore,
     this.onNavigateToAccount,
     this.scrollController,
+    this.clock,
   });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ============================================================================
   // NHÓM 1: BIẾN TRẠNG THÁI (STATE)
   // ============================================================================
@@ -56,6 +58,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   double _nearbyRadiusKm = 5.0;
   CurrentWeather? _currentWeather;
+  DateTime? _weatherFetchedAt;
+  bool? _lastRenderedIsNight;
+  Timer? _dayNightTimer;
   ContextualRecommendation? _contextualRec;
   double? _userLat;
   double? _userLon;
@@ -84,17 +89,56 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  DateTime _now() => widget.clock?.call() ?? DateTime.now();
+
+  bool get _isWidgetTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('TestWidgetsFlutterBinding');
+
+  bool _computeIsNight() {
+    final w = _currentWeather;
+    return resolveIsNight(
+      now: _now(),
+      icon: w?.icon,
+      isLive: w?.isLive ?? false,
+      fetchedAt: _weatherFetchedAt,
+    );
+  }
+
+  void _refreshDayNightIfNeeded() {
+    if (!mounted) return;
+    final bool nextIsNight = _computeIsNight();
+    if (_lastRenderedIsNight != nextIsNight) {
+      setState(() {
+        _lastRenderedIsNight = nextIsNight;
+      });
+    }
+  }
+
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
   // ============================================================================
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     FavoriteRestaurantsService().addListener(_onFavRestaurantsChanged);
     ApiService.ratingOverrides.addListener(_onRatingOverridesChanged);
+    if (!_isWidgetTest) {
+      _dayNightTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => _refreshDayNightIfNeeded(),
+      );
+    }
     _loadData();
     _loadWeatherAndLocation();
     _loadSavedRestaurants();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshDayNightIfNeeded();
+    }
   }
 
   @override
@@ -107,6 +151,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _dayNightTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     FavoriteRestaurantsService().removeListener(_onFavRestaurantsChanged);
     ApiService.ratingOverrides.removeListener(_onRatingOverridesChanged);
     super.dispose();
@@ -239,7 +285,10 @@ class _HomeScreenState extends State<HomeScreen> {
         lon: anchor.lon,
       );
       if (mounted) {
-        setState(() => _currentWeather = w);
+        setState(() {
+          _currentWeather = w;
+          _weatherFetchedAt = _now();
+        });
       }
       widget.api
           .getContextualRecommendations(
@@ -350,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  IconData _weatherIcon(String? condition) {
+  IconData _weatherIcon(String? condition, {bool isNight = false}) {
     final lower = (condition ?? '').toLowerCase();
     if (lower.contains('rain') || lower.contains('drizzle') || lower.contains('mưa')) {
       return Icons.water_drop_rounded;
@@ -359,9 +408,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return Icons.thunderstorm_rounded;
     }
     if (lower.contains('cloud') || lower.contains('mây') || lower.contains('overcast')) {
-      return Icons.cloud_rounded;
+      return isNight ? Icons.nights_stay_rounded : Icons.cloud_rounded;
     }
-    return Icons.wb_sunny_rounded;
+    return isNight ? Icons.nightlight_round : Icons.wb_sunny_rounded;
   }
 
   // ============================================================================
@@ -455,12 +504,15 @@ class _HomeScreenState extends State<HomeScreen> {
       w?.condition,
       description: w?.description,
     );
+    final bool isNight = _computeIsNight();
+    _lastRenderedIsNight = isNight;
+
     final String descText = w != null && w.description.isNotEmpty
         ? DisplayFormat.weatherDescription(w.description)
         : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
-    final IconData bannerIcon = _weatherIcon(w?.condition);
+    final IconData bannerIcon = _weatherIcon(w?.condition, isNight: isNight);
 
-    final gradientColors = weatherCardGradientColors(effectiveType);
+    final gradientColors = weatherCardGradientColors(effectiveType, isNight: isNight);
 
     return AnimatedContainer(
         key: const ValueKey('home_editorial_weather_card'),
@@ -489,6 +541,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: AnimatedWeatherBackground(
                   key: const ValueKey('home_weather_animated_bg'),
                   type: effectiveType,
+                  isNight: isNight,
                 ),
               ),
               const Positioned.fill(

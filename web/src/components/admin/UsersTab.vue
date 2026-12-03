@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import type { AdminUser, UserProfile, Category, FavouriteDish, FavouriteRestaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
@@ -120,7 +120,9 @@ const categoryMap = computed(() => {
 // ====================================================
 // PROFILE CACHING & FETCHING
 // ====================================================
-const profileCache = new Map<number, UserProfile | null>();
+type CachedUserProfile = UserProfile & { _partial?: boolean };
+const profileCache = reactive(new Map<number, CachedUserProfile | null>());
+const inflightProfileReqs = new Map<number, Promise<UserProfile | null>>();
 const profileLoadingMap = ref<Record<number, boolean>>({});
 const profileErrorMap = ref<Record<number, boolean>>({});
 const isPreloadingProfiles = ref(false);
@@ -185,28 +187,41 @@ function getUserChips(userId: number): UserChipItem[] {
 
 // Fetch single user profile
 async function fetchSingleProfile(userId: number): Promise<UserProfile | null> {
-  if (profileCache.has(userId)) {
-    return profileCache.get(userId) || null;
+  const cached = profileCache.get(userId);
+  if (profileCache.has(userId) && (cached === null || !cached?._partial)) {
+    return cached || null;
   }
-  try {
-    profileLoadingMap.value[userId] = true;
-    profileErrorMap.value[userId] = false;
-    const p = await api.getUserProfile(userId);
-    profileCache.set(userId, p);
-    return p;
-  } catch (err: any) {
-    if (err?.status === 404) {
-      profileCache.set(userId, null);
-    } else {
-      profileErrorMap.value[userId] = true;
+  const existingReq = inflightProfileReqs.get(userId);
+  if (existingReq) {
+    return existingReq;
+  }
+  const req = (async () => {
+    try {
+      profileLoadingMap.value[userId] = true;
+      profileErrorMap.value[userId] = false;
+      const p = await api.getUserProfile(userId);
+      profileCache.set(userId, { ...p, _partial: false });
+      return p;
+    } catch (err: any) {
+      if (err?.status === 404) {
+        profileCache.set(userId, null);
+      } else {
+        profileErrorMap.value[userId] = true;
+        if (cached) {
+          profileCache.set(userId, { ...cached, _partial: false });
+        }
+      }
+      return cached || null;
+    } finally {
+      profileLoadingMap.value[userId] = false;
+      inflightProfileReqs.delete(userId);
     }
-    return null;
-  } finally {
-    profileLoadingMap.value[userId] = false;
-  }
+  })();
+  inflightProfileReqs.set(userId, req);
+  return req;
 }
 
-// Preload all users' profiles in background if total users <= 100
+// Preload partial profiles immediately from users list (full BMI profile is fetched on demand)
 function initProfileCacheFromUsers() {
   for (const u of props.users) {
     if (!profileCache.has(u.id)) {
@@ -230,6 +245,7 @@ function initProfileCacheFromUsers() {
         is_onboarded: u.is_onboarded ?? false,
         created_at: u.created_at,
         updated_at: u.created_at,
+        _partial: true,
       });
     }
   }
@@ -324,7 +340,11 @@ async function fetchProfilesForPage() {
   const currentItems = pagedUsers.value;
   if (currentItems.length === 0) return;
 
-  const missing = currentItems.filter((u) => !profileCache.has(u.id));
+  const missing = currentItems.filter((u) => {
+    if (!profileCache.has(u.id)) return true;
+    const cached = profileCache.get(u.id);
+    return cached != null && Boolean(cached._partial);
+  });
   if (missing.length === 0) return;
 
   const reqId = ++currentUsersPageReqId;
@@ -338,7 +358,7 @@ async function fetchProfilesForPage() {
     missing.map(async (u) => {
       try {
         const p = await api.getUserProfile(u.id);
-        return { userId: u.id, profile: p, error: false };
+        return { userId: u.id, profile: { ...p, _partial: false } as CachedUserProfile, error: false };
       } catch (err: any) {
         return { userId: u.id, profile: null, error: err?.status !== 404 };
       }
@@ -350,7 +370,14 @@ async function fetchProfilesForPage() {
   for (const res of results) {
     if (res.status === 'fulfilled') {
       const { userId, profile, error } = res.value;
-      profileCache.set(userId, profile);
+      if (profile !== null) {
+        profileCache.set(userId, profile);
+      } else if (!error) {
+        profileCache.set(userId, null);
+      } else {
+        const existing = profileCache.get(userId);
+        if (existing) profileCache.set(userId, { ...existing, _partial: false });
+      }
       profileLoadingMap.value[userId] = false;
       if (error) profileErrorMap.value[userId] = true;
     }
@@ -523,7 +550,7 @@ async function saveUserChanges() {
     };
 
     const updatedProfile = await api.updateUserProfile(selectedUser.value.id, payload);
-    profileCache.set(selectedUser.value.id, updatedProfile);
+    profileCache.set(selectedUser.value.id, { ...updatedProfile, _partial: false });
 
     // Update in-place in selected user and users list
     selectedUser.value.full_name = payload.full_name || null;

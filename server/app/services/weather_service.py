@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional
 import httpx
@@ -24,6 +24,18 @@ from server.app.schemas.category import CategoryResponse
 from server.app.models.category import Category
 
 logger = logging.getLogger(__name__)
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def _resolve_fallback_icon(now: Optional[datetime] = None) -> str:
+    """Trả mã icon fallback ngày/đêm theo giờ Việt Nam (UTC+7)."""
+    if now is None:
+        local = datetime.now(VN_TZ)
+    elif now.tzinfo is None:
+        local = now.replace(tzinfo=VN_TZ)
+    else:
+        local = now.astimezone(VN_TZ)
+    return "02n" if (local.hour >= 18 or local.hour < 6) else "02d"
 
 
 class WeatherService:
@@ -482,11 +494,16 @@ class WeatherService:
         update_dict = data.model_dump(exclude_unset=True)
         if "season" in update_dict:
             s_val = update_dict.pop("season")
-            if s_val and "season_id" not in update_dict:
+            s_clean = str(s_val).strip().lower() if s_val is not None else ""
+            if s_clean and "season_id" not in update_dict:
                 season_map = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4, "all_year": 5}
-                mapped_id = season_map.get(str(s_val).strip().lower())
-                if mapped_id is not None:
-                    update_dict["season_id"] = mapped_id
+                mapped_id = season_map.get(s_clean)
+                if mapped_id is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        detail=f"Mùa '{s_val}' không hợp lệ (chỉ chấp nhận: spring, summer, autumn, winter, all_year).",
+                    )
+                update_dict["season_id"] = mapped_id
         for key, val in update_dict.items():
             if val is not None and isinstance(val, str):
                 setattr(w, key, val.strip())
@@ -571,6 +588,7 @@ class WeatherService:
         lon: Optional[float] = None,
         client: Optional[httpx.AsyncClient] = None,
         use_cache: Optional[bool] = None,
+        now: Optional[datetime] = None,
     ) -> CurrentWeatherResponse:
         """
         Lấy thông tin thời tiết thời gian thực từ OpenWeatherMap API theo tọa độ.
@@ -639,13 +657,18 @@ class WeatherService:
             w_id = 800
             condition = "Clear"
             desc = "Thời tiết mát mẻ"
-            icon_code = "02d"
+            icon_code = _resolve_fallback_icon(now)
             location_name = settings.DEFAULT_WEATHER_LOCATION_NAME
 
         icon_url = f"https://openweathermap.org/img/wn/{icon_code}@2x.png" if icon_code else None
 
-        # Xác định nhóm mùa và tìm mẫu thời tiết trong 96000 mẫu phù hợp nhất (kết hợp nhiệt độ, độ ẩm, lượng mưa, giờ)
-        now_dt = datetime.now()
+        # Xác định nhóm mùa và tìm mẫu thời tiết trong 96000 mẫu phù hợp nhất (kết hợp nhiệt độ, độ ẩm, lượng mưa, giờ VN)
+        if now is None:
+            now_dt = datetime.now(VN_TZ)
+        elif now.tzinfo is None:
+            now_dt = now.replace(tzinfo=VN_TZ)
+        else:
+            now_dt = now.astimezone(VN_TZ)
         current_month = now_dt.month
         current_hour = now_dt.hour
         if current_month in [2, 3, 4]:

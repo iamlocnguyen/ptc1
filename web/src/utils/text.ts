@@ -32,3 +32,23 @@ export function formatLocalDateTime(dateStr?: string | null, fallback = '—'): 
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/**
+ * Chuẩn hóa chuỗi tùy chọn: cắt khoảng trắng, trả về `null` nếu rỗng (để API xóa trắng trường).
+ */
+export function toNullableText(val?: string | null): string | null {
+  if (val == null) return null;
+  const trimmed = String(val).trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/**
+ * Chuẩn hóa số tùy chọn: giữ nguyên `0`, trả về `null` nếu rỗng hoặc không hợp lệ.
+ */
+export function toNullableNumber(val: unknown): number | null {
+  if (val === null || val === undefined) return null;
+  const raw = String(val).trim();
+  if (raw === '') return null;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : null;
+}

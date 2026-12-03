@@ -64,6 +64,7 @@ function getSeasonLabel(season?: string | null): string {
     rainy: 'Mùa mưa',
     dry: 'Mùa khô',
     all: 'Quanh năm',
+    all_year: 'Quanh năm',
   };
   return map[key] || season;
 }
@@ -294,10 +295,8 @@ const showEditWeatherModal = ref(false);
 const editingWeather = ref<Weather | null>(null);
 const editWeatherName = ref('');
 const editWeatherSeason = ref('summer');
-const editWeatherMinTemp = ref<number | null>(null);
-const editWeatherMaxTemp = ref<number | null>(null);
-const editWeatherMinHumidity = ref<number | null>(null);
-const editWeatherMaxHumidity = ref<number | null>(null);
+const editWeatherTemp = ref<number | null>(null);
+const editWeatherHumidity = ref<number | null>(null);
 const editWeatherDesc = ref('');
 const editWeatherIsActive = ref(true);
 const editWeatherSaving = ref(false);
@@ -308,10 +307,8 @@ function currentEditWeatherState(): string {
   return JSON.stringify([
     editWeatherName.value,
     editWeatherSeason.value,
-    editWeatherMinTemp.value,
-    editWeatherMaxTemp.value,
-    editWeatherMinHumidity.value,
-    editWeatherMaxHumidity.value,
+    editWeatherTemp.value,
+    editWeatherHumidity.value,
     editWeatherDesc.value,
     editWeatherIsActive.value,
   ]);
@@ -330,23 +327,23 @@ const {
     name: { label: 'Tên thời tiết', value: editWeatherName.value },
     season: { label: 'Mùa áp dụng', value: editWeatherSeason.value },
     isActive: { label: 'Trạng thái', value: editWeatherIsActive.value },
-    minTemp: { label: 'Nhiệt độ min', value: editWeatherMinTemp.value },
-    maxTemp: { label: 'Nhiệt độ max', value: editWeatherMaxTemp.value },
-    minHumidity: { label: 'Độ ẩm min', value: editWeatherMinHumidity.value },
-    maxHumidity: { label: 'Độ ẩm max', value: editWeatherMaxHumidity.value },
+    temp: { label: 'Nhiệt độ', value: editWeatherTemp.value },
+    humidity: { label: 'Độ ẩm', value: editWeatherHumidity.value },
     desc: { label: 'Mô tả', value: editWeatherDesc.value },
   }),
   () => showEditWeatherModal.value,
 );
 
+const VALID_WEATHER_SEASONS = new Set(['spring', 'summer', 'autumn', 'winter', 'all_year']);
+
 function openEditWeatherModal(w: Weather) {
   editingWeather.value = w;
   editWeatherName.value = w.name;
-  editWeatherSeason.value = w.season || 'summer';
-  editWeatherMinTemp.value = w.temperature ?? w.min_temp ?? null;
-  editWeatherMaxTemp.value = w.max_temp ?? null;
-  editWeatherMinHumidity.value = w.humidity ?? w.min_humidity ?? null;
-  editWeatherMaxHumidity.value = w.max_humidity ?? null;
+  const rawSeason = (w.season || '').trim().toLowerCase();
+  editWeatherSeason.value =
+    rawSeason === 'all' ? 'all_year' : VALID_WEATHER_SEASONS.has(rawSeason) ? rawSeason : 'summer';
+  editWeatherTemp.value = w.temperature ?? w.min_temp ?? null;
+  editWeatherHumidity.value = w.humidity ?? w.min_humidity ?? null;
   editWeatherDesc.value = w.description || '';
   editWeatherIsActive.value = w.is_active ?? true;
   editWeatherSnapshot.value = currentEditWeatherState();
@@ -362,26 +359,18 @@ async function handleEditWeatherSubmit() {
   }
 
   if (
-    editWeatherMinTemp.value != null &&
-    editWeatherMaxTemp.value != null &&
-    Number(editWeatherMinTemp.value) > Number(editWeatherMaxTemp.value)
+    editWeatherTemp.value != null &&
+    String(editWeatherTemp.value).trim() !== '' &&
+    (isNaN(Number(editWeatherTemp.value)) || Number(editWeatherTemp.value) < -50 || Number(editWeatherTemp.value) > 60)
   ) {
-    showToast('Nhiệt độ tối thiểu không được lớn hơn nhiệt độ tối đa');
+    showToast('Nhiệt độ phải nằm trong khoảng từ -50°C đến 60°C');
     return;
   }
 
   if (
-    editWeatherMinHumidity.value != null &&
-    editWeatherMaxHumidity.value != null &&
-    Number(editWeatherMinHumidity.value) > Number(editWeatherMaxHumidity.value)
-  ) {
-    showToast('Độ ẩm tối thiểu không được lớn hơn độ ẩm tối đa');
-    return;
-  }
-
-  if (
-    (editWeatherMinHumidity.value != null && (Number(editWeatherMinHumidity.value) < 0 || Number(editWeatherMinHumidity.value) > 100)) ||
-    (editWeatherMaxHumidity.value != null && (Number(editWeatherMaxHumidity.value) < 0 || Number(editWeatherMaxHumidity.value) > 100))
+    editWeatherHumidity.value != null &&
+    String(editWeatherHumidity.value).trim() !== '' &&
+    (isNaN(Number(editWeatherHumidity.value)) || Number(editWeatherHumidity.value) < 0 || Number(editWeatherHumidity.value) > 100)
   ) {
     showToast('Độ ẩm phải nằm trong khoảng từ 0% đến 100%');
     return;
@@ -392,8 +381,8 @@ async function handleEditWeatherSubmit() {
     const payload: Partial<Weather> = {
       name: editWeatherName.value.trim(),
       season: editWeatherSeason.value || null,
-      temperature: editWeatherMinTemp.value != null ? Number(editWeatherMinTemp.value) : null,
-      humidity: editWeatherMinHumidity.value != null ? Number(editWeatherMinHumidity.value) : null,
+      temperature: editWeatherTemp.value != null && String(editWeatherTemp.value).trim() !== '' ? Number(editWeatherTemp.value) : null,
+      humidity: editWeatherHumidity.value != null && String(editWeatherHumidity.value).trim() !== '' ? Number(editWeatherHumidity.value) : null,
       description: editWeatherDesc.value.trim() || null,
       is_active: editWeatherIsActive.value,
     };
@@ -1159,13 +1148,11 @@ async function handleCreateCatSubmit() {
           <div class="form-group">
             <label class="form-label">Mùa áp dụng</label>
             <select v-model="editWeatherSeason" class="form-input" :class="{ 'is-dirty-input': weatherDirtyMap.season }">
-              <option value="summer">Mùa hè</option>
-              <option value="winter">Mùa đông</option>
-              <option value="autumn">Mùa thu</option>
               <option value="spring">Mùa xuân</option>
-              <option value="rainy">Mùa mưa</option>
-              <option value="dry">Mùa khô</option>
-              <option value="all">Quanh năm</option>
+              <option value="summer">Mùa hè</option>
+              <option value="autumn">Mùa thu</option>
+              <option value="winter">Mùa đông</option>
+              <option value="all_year">Quanh năm</option>
             </select>
           </div>
 
@@ -1180,53 +1167,30 @@ async function handleCreateCatSubmit() {
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối thiểu (°C)</label>
+            <label class="form-label">Nhiệt độ (°C)</label>
             <input
-              v-model.number="editWeatherMinTemp"
+              v-model.number="editWeatherTemp"
               type="number"
-              step="1"
+              min="-50"
+              max="60"
+              step="0.5"
               class="form-input"
-              :class="{ 'is-dirty-input': weatherDirtyMap.minTemp }"
+              :class="{ 'is-dirty-input': weatherDirtyMap.temp }"
             />
           </div>
           <div class="form-group">
-            <label class="form-label">Nhiệt độ tối đa (°C)</label>
+            <label class="form-label">Độ ẩm (%)</label>
             <input
-              v-model.number="editWeatherMaxTemp"
-              type="number"
-              step="1"
-              class="form-input"
-              :class="{ 'is-dirty-input': weatherDirtyMap.maxTemp }"
-            />
-          </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Độ ẩm tối thiểu (%)</label>
-            <input
-              v-model.number="editWeatherMinHumidity"
+              v-model.number="editWeatherHumidity"
               type="number"
               min="0"
               max="100"
               step="1"
               class="form-input"
-              :class="{ 'is-dirty-input': weatherDirtyMap.minHumidity }"
+              :class="{ 'is-dirty-input': weatherDirtyMap.humidity }"
               placeholder="VD: 60"
             />
           </div>
-          <div class="form-group">
-            <label class="form-label">Độ ẩm tối đa (%)</label>
-            <input
-              v-model.number="editWeatherMaxHumidity"
-              type="number"
-              min="0"
-              max="100"
-              step="1"
-              class="form-input"
-              :class="{ 'is-dirty-input': weatherDirtyMap.maxHumidity }"
-              placeholder="VD: 85"
-            />
-          </div>
-        </div>
         </div>
 
         <div class="form-group">

@@ -40,6 +40,9 @@ class AdminService:
         # 2. So khớp mật khẩu đã băm
         if not verify_password(password, admin.hashed_password):
             return None
+        # 3. Từ chối tài khoản quản trị đã bị vô hiệu hóa (cùng mã 401 để không lộ trạng thái)
+        if not admin.is_active:
+            return None
         return admin
 
     # Tự động nạp tài khoản Admin quản trị mặc định ban đầu nếu chưa có

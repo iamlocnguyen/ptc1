@@ -5,6 +5,7 @@ uniform float uTime;
 uniform float uWeatherType;
 uniform float uFlash;
 uniform vec2 uFlashOrigin;
+uniform float uIsNight;
 
 out vec4 fragColor;
 
@@ -224,6 +225,151 @@ vec3 renderStorm(vec2 uv, vec2 aspectUv, float aspect, float t, float flash, vec
   return clamp(col, 0.0, 1.0);
 }
 
+float nightHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float nightStars(vec2 aspectUv, float t) {
+  vec2 g = aspectUv * 15.0;
+  vec2 id = floor(g);
+  float h = nightHash(id);
+  vec2 off = vec2(nightHash(id + 7.1), nightHash(id + 19.3)) - 0.5;
+  float d = length(fract(g) - 0.5 - off * 0.55);
+  float starPoint = 1.0 - smoothstep(0.015, 0.085, d);
+  float k = 2.0 + floor(h * 4.0);
+  float twinkle = 0.65 + 0.35 * sin(TAU * (k * t + h));
+  return starPoint * twinkle * step(0.80, h);
+}
+
+vec3 renderClearNight(vec2 uv, vec2 aspectUv, float aspect, float t) {
+  vec3 skyTop    = vec3(0.043, 0.086, 0.188); // #0B1630
+  vec3 skyMid    = vec3(0.106, 0.165, 0.322); // #1B2A52
+  vec3 skyBottom = vec3(0.180, 0.263, 0.455); // #2E4374
+
+  vec3 col = mix(skyTop, skyMid, smoothstep(0.0, 0.62, uv.x));
+  col = mix(col, skyBottom, smoothstep(0.25, 1.0, uv.y) * 0.72);
+
+  // Subtle night stars faded gently on the left to protect white text contrast
+  float rightSide = smoothstep(0.22, 0.68, uv.x);
+  col += vec3(0.82, 0.88, 1.0) * nightStars(aspectUv, t) * mix(0.22, 0.82, rightSide);
+
+  // Delicate cool cirrus veil drifting gently
+  vec2 cirrusPeriod = vec2(6.0, 4.0);
+  vec2 cirrusUv = vec2(aspectUv.x * 1.15 - t * 1.0, aspectUv.y * 2.0);
+  float warp = fbmPeriodic(cirrusUv * 0.85 + vec2(0.0, 0.10 * sin(TAU * t)), cirrusPeriod);
+  float cirrus = fbmPeriodic(cirrusUv + vec2(warp * 0.40, warp * 0.22), cirrusPeriod);
+  float cirrusMask = smoothstep(0.52, 0.82, cirrus) * (1.0 - smoothstep(0.58, 1.0, uv.y));
+  col = mix(col, vec3(0.32, 0.42, 0.64), cirrusMask * 0.26);
+
+  // Soft crescent moon in upper right + gentle moonlight halo
+  vec2 moonPos = vec2(aspect * 0.84, 0.24);
+  float dMoon = length(aspectUv - moonPos);
+  float moonDisk = 1.0 - smoothstep(0.095, 0.108, dMoon);
+  float moonCut = 1.0 - smoothstep(0.088, 0.102, length(aspectUv - moonPos - vec2(-0.048, -0.028)));
+  float crescent = clamp(moonDisk * (1.0 - moonCut), 0.0, 1.0);
+  col += vec3(0.38, 0.48, 0.74) * exp(-dMoon * 2.2) * 0.14;
+  col += vec3(0.65, 0.75, 0.96) * exp(-dMoon * 6.5) * 0.24;
+  col = mix(col, vec3(0.95, 0.96, 0.90), crescent * 0.92);
+
+  return clamp(col, 0.0, 1.0);
+}
+
+vec3 renderCloudyNight(vec2 uv, vec2 aspectUv, float aspect, float t) {
+  vec3 skyTop    = vec3(0.082, 0.110, 0.173); // #151C2C
+  vec3 skyMid    = vec3(0.157, 0.196, 0.278); // #283247
+  vec3 skyBottom = vec3(0.247, 0.294, 0.388); // #3F4B63
+  vec3 col = mix(skyTop, skyMid, smoothstep(0.0, 0.58, uv.x));
+  col = mix(col, skyBottom, smoothstep(0.32, 1.0, uv.y) * 0.70);
+
+  // Subtle moonlight diffusion behind clouds
+  vec2 glowPos = vec2(aspect * 0.82, 0.20);
+  float moonGlow = exp(-length(aspectUv - glowPos) * 1.65);
+  col += vec3(0.55, 0.65, 0.86) * moonGlow * 0.18;
+
+  // Faint stars peeking through thin upper cloud gaps
+  float rightSide = smoothstep(0.25, 0.70, uv.x);
+  col += vec3(0.76, 0.84, 0.98) * nightStars(aspectUv, t) * 0.25 * rightSide;
+
+  vec2 pFar = vec2(4.0, 4.0);
+  vec2 uvFar = vec2(aspectUv.x * 1.1 - t * 1.0, aspectUv.y * 1.85);
+  float wFar = fbmPeriodic(uvFar * 0.75 + vec2(0.0, 0.15 * sin(TAU * t)), pFar);
+  float cFar = fbmPeriodic(uvFar + vec2(wFar * 0.55, wFar * 0.30), pFar);
+  col = mix(col, vec3(0.32, 0.38, 0.50), smoothstep(0.36, 0.76, cFar) * 0.38);
+
+  vec2 pMid = vec2(6.0, 4.0);
+  vec2 uvMid = vec2(aspectUv.x * 1.45 - t * 2.0, aspectUv.y * 2.2 + 0.6);
+  float wMid = fbmPeriodic(uvMid * 0.65 + vec2(0.18 * cos(TAU * t), 0.12 * sin(TAU * t)), pMid);
+  float cMid = fbmPeriodic(uvMid + vec2(wMid * 0.6, wMid * 0.35), pMid);
+  float cMidLit = fbmPeriodic(uvMid + vec2(wMid * 0.6 + 0.08, wMid * 0.35 - 0.12), pMid);
+  float shade = clamp((cMid - cMidLit) * 2.2 + 0.50, 0.0, 1.0);
+
+  vec3 cloudHighlight = vec3(0.42, 0.49, 0.62);
+  vec3 cloudShadow    = vec3(0.14, 0.18, 0.26);
+  vec3 midCloudCol = mix(cloudShadow, cloudHighlight, shade);
+  float midMask = smoothstep(0.40, 0.78, cMid) * smoothstep(0.0, 0.25, uv.y + 0.12);
+  col = mix(col, midCloudCol, midMask * 0.62);
+
+  return clamp(col, 0.0, 1.0);
+}
+
+vec3 renderRainNight(vec2 uv, vec2 aspectUv, float aspect, float t) {
+  vec3 skyTop    = vec3(0.051, 0.094, 0.141); // #0D1824
+  vec3 skyMid    = vec3(0.106, 0.176, 0.251); // #1B2D40
+  vec3 skyBottom = vec3(0.176, 0.263, 0.345); // #2D4358
+  vec3 col = mix(skyTop, skyMid, smoothstep(0.0, 0.65, uv.y));
+  col = mix(col, skyBottom, smoothstep(0.55, 1.0, uv.y));
+
+  vec2 pCloud = vec2(6.0, 4.0);
+  vec2 uvCloud = vec2(aspectUv.x * 1.3 - t * 2.0, aspectUv.y * 2.0);
+  float warp = fbmPeriodic(uvCloud * 0.7 + vec2(0.0, 0.1 * sin(TAU * t)), pCloud);
+  float cloud = fbmPeriodic(uvCloud + vec2(warp * 0.55, warp * 0.25), pCloud);
+  float cloudMask = smoothstep(0.35, 0.78, cloud) * (1.0 - smoothstep(0.55, 1.0, uv.y));
+  vec3 rainCloudCol = mix(vec3(0.14, 0.22, 0.31), vec3(0.28, 0.39, 0.50), smoothstep(0.45, 0.80, cloud));
+  col = mix(col, rainCloudCol, cloudMask * 0.50);
+
+  vec2 pMist = vec2(8.0, 4.0);
+  float gust = 0.06 * sin(TAU * t) + 0.03 * sin(TAU * 3.0 * t);
+  vec2 mistUv = vec2(aspectUv.x * 2.6 - aspectUv.y * (0.45 + gust) - t * 2.0, aspectUv.y * 1.4 - t * 4.0);
+  float mist = fbmPeriodic(mistUv, pMist);
+  col += vec3(0.36, 0.49, 0.62) * smoothstep(0.42, 0.82, mist) * 0.10;
+
+  return clamp(col, 0.0, 1.0);
+}
+
+vec3 renderStormNight(vec2 uv, vec2 aspectUv, float aspect, float t, float flash, vec2 flashOrigin) {
+  vec3 skyTop    = vec3(0.055, 0.043, 0.118); // #0E0B1E
+  vec3 skyMid    = vec3(0.125, 0.102, 0.227); // #201A3A
+  vec3 skyBottom = vec3(0.204, 0.173, 0.329); // #342C54
+  vec3 col = mix(skyTop, skyMid, smoothstep(0.0, 0.6, uv.y));
+  col = mix(col, skyBottom, smoothstep(0.55, 1.0, uv.y));
+
+  vec2 pStorm = vec2(6.0, 4.0);
+  vec2 uvStorm = vec2(aspectUv.x * 1.4 - t * 3.0, aspectUv.y * 2.1);
+  float warp = fbmPeriodic(uvStorm * 0.8 + vec2(0.15 * sin(TAU * 2.0 * t), 0.12 * cos(TAU * t)), pStorm);
+  float cloud = fbmPeriodic(uvStorm + vec2(warp * 0.72, warp * 0.38), pStorm);
+  float cloudLit = fbmPeriodic(uvStorm + vec2(warp * 0.72 - 0.06, warp * 0.38 - 0.10), pStorm);
+  float relief = clamp((cloud - cloudLit) * 2.4 + 0.5, 0.0, 1.0);
+
+  vec3 stormLight = vec3(0.28, 0.25, 0.44);
+  vec3 stormDark  = vec3(0.07, 0.06, 0.15);
+  vec3 cloudCol = mix(stormDark, stormLight, relief);
+  float cloudMask = smoothstep(0.30, 0.78, cloud) * (1.0 - smoothstep(0.65, 1.0, uv.y) * 0.55);
+  col = mix(col, cloudCol, cloudMask * 0.70);
+
+  // Moderate flash on left side so white text stays >= 4.5:1
+  float textGuard = mix(0.35, 1.0, smoothstep(0.25, 0.72, uv.x));
+  if (flash > 0.005) {
+    vec2 flashPos = vec2(flashOrigin.x * aspect, flashOrigin.y);
+    float dFlash = length(aspectUv - flashPos);
+    float scatter = exp(-dFlash * 2.1) * (0.40 + 0.75 * smoothstep(0.28, 0.76, cloud));
+    col += vec3(0.54, 0.50, 0.78) * scatter * flash * 0.55 * textGuard;
+  }
+
+  return clamp(col, 0.0, 1.0);
+}
+
 void main() {
   vec2 res = max(uResolution, vec2(1.0, 1.0));
   vec2 uv = FlutterFragCoord().xy / res;
@@ -232,14 +378,26 @@ void main() {
   float t = fract(uTime);
 
   vec3 color;
-  if (uWeatherType < 0.5) {
-    color = renderSunny(uv, aspectUv, aspect, t);
-  } else if (uWeatherType < 1.5) {
-    color = renderRain(uv, aspectUv, aspect, t);
-  } else if (uWeatherType < 2.5) {
-    color = renderCloudy(uv, aspectUv, aspect, t);
+  if (uIsNight > 0.5) {
+    if (uWeatherType < 0.5) {
+      color = renderClearNight(uv, aspectUv, aspect, t);
+    } else if (uWeatherType < 1.5) {
+      color = renderRainNight(uv, aspectUv, aspect, t);
+    } else if (uWeatherType < 2.5) {
+      color = renderCloudyNight(uv, aspectUv, aspect, t);
+    } else {
+      color = renderStormNight(uv, aspectUv, aspect, t, clamp(uFlash, 0.0, 1.0), uFlashOrigin);
+    }
   } else {
-    color = renderStorm(uv, aspectUv, aspect, t, clamp(uFlash, 0.0, 1.0), uFlashOrigin);
+    if (uWeatherType < 0.5) {
+      color = renderSunny(uv, aspectUv, aspect, t);
+    } else if (uWeatherType < 1.5) {
+      color = renderRain(uv, aspectUv, aspect, t);
+    } else if (uWeatherType < 2.5) {
+      color = renderCloudy(uv, aspectUv, aspect, t);
+    } else {
+      color = renderStorm(uv, aspectUv, aspect, t, clamp(uFlash, 0.0, 1.0), uFlashOrigin);
+    }
   }
 
   fragColor = vec4(color, 1.0);

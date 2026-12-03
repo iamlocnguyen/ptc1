@@ -79,7 +79,6 @@ function handleAllergenSelectChange(e: Event) {
   if (val === '__CUSTOM__') {
     isCustomAllergen.value = true;
     formAllergenGroup.value = '';
-  isCustomAllergen.value = false;
   } else {
     isCustomAllergen.value = false;
     formAllergenGroup.value = val;

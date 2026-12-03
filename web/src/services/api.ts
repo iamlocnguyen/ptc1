@@ -136,9 +136,12 @@ export const api = {
     );
   },
   deleteRestaurant: (restaurantId: number) =>
-    request<void>(`/restaurants/${restaurantId}`, {
-      method: "DELETE",
-    }),
+    request<{ message: string; restaurant_id?: number }>(
+      `/admin/restaurants/${restaurantId}`,
+      {
+        method: "DELETE",
+      },
+    ),
   // --- MAP (OPENSTREETMAP NOMINATIM) ---
 
   searchMap: async (query: string, limit = 5, signal?: AbortSignal) => {
@@ -211,9 +214,13 @@ export const api = {
       allergen?: string;
 
       ingredient?: string;
+
+      available_only?: boolean;
     },
   ) => {
     const query = new URLSearchParams();
+
+    query.append("available_only", String(params?.available_only ?? false));
 
     if (params?.category_id != null)
       query.append("category_id", String(params.category_id));

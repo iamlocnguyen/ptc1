@@ -129,6 +129,26 @@ const List<Color> kWeatherStormColors = [
   Color(0xFF3B416B),
   Color(0xFF252A4C),
 ];
+const List<Color> kWeatherClearNightColors = [
+  Color(0xFF0B1630),
+  Color(0xFF1B2A52),
+  Color(0xFF2E4374),
+];
+const List<Color> kWeatherCloudyNightColors = [
+  Color(0xFF151C2C),
+  Color(0xFF283247),
+  Color(0xFF3F4B63),
+];
+const List<Color> kWeatherRainNightColors = [
+  Color(0xFF0D1824),
+  Color(0xFF1B2D40),
+  Color(0xFF2D4358),
+];
+const List<Color> kWeatherStormNightColors = [
+  Color(0xFF0E0B1E),
+  Color(0xFF201A3A),
+  Color(0xFF342C54),
+];
 const Color kWeatherScrimLeft = Color(0x520B1726);
 const Color kWeatherScrimMid = Color(0x220B1726);
 const Color kWeatherScrimBottom = Color(0x240B1726);
