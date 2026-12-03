@@ -342,9 +342,9 @@ async function saveIngredient() {
     if (isEditing.value && editId.value != null) {
       const updated = await api.updateIngredient(editId.value, {
         name: cleanName,
-        description: formDescription.value.trim() || undefined,
+        description: formDescription.value.trim() || null,
         group_id: formGroupId.value,
-        allergen_group: cleanAllergen,
+        allergen_group: cleanAllergen || null,
         weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
@@ -492,7 +492,7 @@ async function saveEditGroup(grp: IngredientGroup) {
   try {
     const updated = await api.updateIngredientGroup(grp.id, {
       name: cleanName,
-      description: editGroupDesc.value.trim() || undefined,
+      description: editGroupDesc.value.trim() || null,
     });
     const idx = groups.value.findIndex((g) => g.id === grp.id);
     if (idx !== -1) {

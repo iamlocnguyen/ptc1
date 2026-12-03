@@ -488,15 +488,15 @@ async function handleSubmitForm() {
     const trimmedImageUrl = formImageUrl.value.trim();
     const effectiveImageUrl = trimmedImageUrl.startsWith('blob:') ? '' : trimmedImageUrl;
     const parseOptionalNum = (val: unknown) => {
-      if (val === undefined || val === null || String(val).trim() === '') return undefined;
+      if (val === undefined || val === null || String(val).trim() === '') return null;
       const num = Number(val);
-      return isNaN(num) ? undefined : num;
+      return isNaN(num) ? null : num;
     };
     const basePayload = {
       name: formName.value.trim(),
       address: formAddress.value.trim(),
-      phone: formPhone.value.trim() || undefined,
-      description: formDesc.value.trim() || undefined,
+      phone: formPhone.value.trim() || null,
+      description: formDesc.value.trim() || null,
       open_time: formOpenTime.value || null,
       close_time: formCloseTime.value || null,
       latitude: latNum,

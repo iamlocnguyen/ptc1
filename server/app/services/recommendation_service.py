@@ -548,9 +548,15 @@ class RecommendationService:
         rec: ContextualRecommendationResponse = bundle["contextual_response"]
         hub_user: Optional[User] = bundle["user"]
 
-        all_candidates: List[RecommendedRestaurant] = (
+        feed_candidates: List[RecommendedRestaurant] = (
             ([rec.hero_restaurant] if rec.hero_restaurant else []) + list(rec.recommended_restaurants)
         )
+        feed_ids = {r.id for r in feed_candidates}
+        all_candidates: List[RecommendedRestaurant] = feed_candidates + [
+            RecommendationService._to_recommended_restaurant(it)
+            for it in bundle["scored_restaurants"]
+            if it["restaurant"]["id"] not in feed_ids
+        ]
 
         # Cụm 1: Top 3 chốt đơn cấp tốc
         top3_picks = RecommendationService._pick_diverse_curated(all_candidates, 3)
@@ -1683,9 +1689,7 @@ class RecommendationService:
         chosen_indices: List[int] = []
         chosen_set: Set[int] = set()
 
-        for need_unique_r, need_unique_d in ((True, True), (False, True), (False, False)):
-            if len(chosen_indices) >= limit:
-                break
+        def _run_pass(need_unique_r: bool, need_unique_d: bool) -> None:
             for idx, item in enumerate(candidates):
                 if len(chosen_indices) >= limit:
                     break
@@ -1701,6 +1705,18 @@ class RecommendationService:
                 seen_r.add(item.id)
                 if dish_key:
                     seen_d.add(dish_key)
+
+        for need_unique_r, need_unique_d in ((True, True), (True, False)):
+            if len(chosen_indices) >= limit:
+                break
+            _run_pass(need_unique_r, need_unique_d)
+
+        # Chỉ tái sử dụng quán đã xuất hiện ở cụm trên khi không còn quán mới nào khả dụng
+        if not chosen_indices:
+            for need_unique_r, need_unique_d in ((False, True), (False, False)):
+                if len(chosen_indices) >= limit:
+                    break
+                _run_pass(need_unique_r, need_unique_d)
 
         return [candidates[i] for i in chosen_indices]
 

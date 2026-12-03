@@ -503,7 +503,7 @@ async function handleEditCatSubmit() {
   try {
     const payload = {
       name: editCatName.value.trim(),
-      description: editCatDesc.value.trim() || undefined,
+      description: editCatDesc.value.trim() || null,
       display_order: Number(editCatDisplayOrder.value) || 0,
       is_active: editCatIsActive.value,
     };

@@ -544,21 +544,23 @@ async function saveUserChanges() {
 
   userSaving.value = true;
   try {
-    const payload: any = {
-      full_name: editFullName.value.trim() || undefined,
-      phone: editPhone.value.trim() || undefined,
+    const payload = {
+      full_name: editFullName.value.trim() || null,
+      phone: editPhone.value.trim() || null,
     };
 
     const updatedProfile = await api.updateUserProfile(selectedUser.value.id, payload);
     profileCache.set(selectedUser.value.id, { ...updatedProfile, _partial: false });
 
     // Update in-place in selected user and users list
-    selectedUser.value.full_name = payload.full_name || null;
-    selectedUser.value.phone = payload.phone || null;
+    const nextFullName = updatedProfile.full_name ?? null;
+    const nextPhone = updatedProfile.phone ?? null;
+    selectedUser.value.full_name = nextFullName;
+    selectedUser.value.phone = nextPhone;
     const uInList = props.users.find((u) => u.id === selectedUser.value!.id);
     if (uInList) {
-      uInList.full_name = payload.full_name || null;
-      uInList.phone = payload.phone || null;
+      uInList.full_name = nextFullName;
+      uInList.phone = nextPhone;
     }
 
     isEditingUser.value = false;

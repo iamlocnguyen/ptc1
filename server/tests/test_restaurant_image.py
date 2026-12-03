@@ -204,6 +204,27 @@ def test_duplicate_image_url_returns_409_across_restaurants_and_dishes(
     assert dish_clash.status_code == 409
     assert dish_clash.json()["detail"]["conflict_type"] == "dish"
 
+    # Legacy/seeded restaurant whose existing image_url matches a dish's image_url
+    # can still update other fields when re-sending the unchanged image_url.
+    legacy_rest = Restaurant(
+        name="Quán Legacy",
+        address="Số 1 Đặng Xá",
+        latitude=21.01,
+        longitude=105.95,
+        image_url=dish_url,
+        is_active=True,
+    )
+    db_session.add(legacy_rest)
+    db_session.commit()
+    db_session.refresh(legacy_rest)
+
+    legacy_update = client.put(
+        f"/api/v1/admin/restaurants/{legacy_rest.id}",
+        json={"name": "Quán Legacy Đã Sửa", "image_url": dish_url},
+    )
+    assert legacy_update.status_code == 200, legacy_update.text
+    assert legacy_update.json()["name"] == "Quán Legacy Đã Sửa"
+
 
 def test_db_check_constraint_rejects_raw_sql_dirty_image_url(
     client: TestClient, db_session: Session

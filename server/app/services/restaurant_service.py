@@ -146,11 +146,19 @@ class RestaurantService:
         old_image_url = restaurant.image_url
 
         if image_field_updated:
-            RestaurantService._ensure_unique_image_url(
-                db=db,
-                image_url=update_data["image_url"],
-                exclude_restaurant_id=restaurant_id,
+            new_image_url = update_data["image_url"]
+            same_image = new_image_url == old_image_url or (
+                bool(new_image_url)
+                and bool(old_image_url)
+                and canonical_image_url_key(new_image_url)
+                == canonical_image_url_key(old_image_url)
             )
+            if not same_image:
+                RestaurantService._ensure_unique_image_url(
+                    db=db,
+                    image_url=new_image_url,
+                    exclude_restaurant_id=restaurant_id,
+                )
 
         for key, value in update_data.items():
             if isinstance(value, str):

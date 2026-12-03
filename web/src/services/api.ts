@@ -49,7 +49,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       const msg = errJson.detail ?? errJson.message;
 
       if (msg) {
-        errorDetail = typeof msg === "string" ? msg : JSON.stringify(msg);
+        if (typeof msg === "string") {
+          errorDetail = msg;
+        } else if (Array.isArray(msg)) {
+          const joined = msg
+            .map((e: any) => (typeof e === "string" ? e : e?.msg || e?.message))
+            .filter(Boolean)
+            .join("; ");
+          errorDetail = joined || JSON.stringify(msg);
+        } else if (typeof msg === "object" && "message" in msg && typeof msg.message === "string") {
+          errorDetail = msg.message;
+        } else {
+          errorDetail = JSON.stringify(msg);
+        }
       }
     } catch {
       // ignore
@@ -183,7 +195,7 @@ export const api = {
     categoryId: number,
     data: {
       name?: string;
-      description?: string;
+      description?: string | null;
       display_order?: number;
       is_active?: boolean;
     },
@@ -423,9 +435,9 @@ export const api = {
     id: number,
     data: {
       name?: string;
-      description?: string;
+      description?: string | null;
       group_id?: number | null;
-      allergen_group?: string;
+      allergen_group?: string | null;
       weather_season_id?: number | null;
       is_active?: boolean;
     },
@@ -461,7 +473,7 @@ export const api = {
     id: number,
     data: {
       name?: string;
-      description?: string;
+      description?: string | null;
       display_order?: number;
       is_active?: boolean;
     },
