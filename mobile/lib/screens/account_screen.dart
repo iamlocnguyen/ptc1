@@ -6,14 +6,18 @@ import 'package:image_picker/image_picker.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/favorite_dishes_service.dart';
+import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../widgets/account_insights_sections.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
 import '../widgets/auth_form_modal.dart';
 import '../widgets/edit_profile_sheet.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import '../widgets/onboarding_survey_dialog.dart';
+import '../widgets/student_preferences_sheet.dart';
 import 'favourites_screen.dart';
 import 'notification_screen.dart';
 import 'user_history_screen.dart';
@@ -30,6 +34,11 @@ class AccountScreen extends StatefulWidget {
   final VoidCallback? onNavigateToFavourites;
   final ScrollController? scrollController;
   final ImagePicker? imagePicker;
+  final FavoriteRestaurantsService? favoriteRestaurantsService;
+  final FavoriteDishesService? favoriteDishesService;
+  final UserHistoryLoader? historyLoader;
+  final AccountPreferencesLoader? preferencesLoader;
+  final bool isActive;
 
   const AccountScreen({
     super.key,
@@ -44,6 +53,11 @@ class AccountScreen extends StatefulWidget {
     this.onNavigateToFavourites,
     this.scrollController,
     this.imagePicker,
+    this.favoriteRestaurantsService,
+    this.favoriteDishesService,
+    this.historyLoader,
+    this.preferencesLoader,
+    this.isActive = true,
   });
 
   @override
@@ -57,6 +71,14 @@ class _AccountScreenState extends State<AccountScreen> {
   UserProfile? _profile;
   int _avatarRevision = 0;
   late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
+  int _profileGeneration = 0;
+  int _insightsGeneration = 0;
+  AccountHistorySummary _historySummary = const AccountHistorySummary.empty();
+  AccountPreferencesSnapshot _prefsSnapshot = const AccountPreferencesSnapshot.empty();
+  int _savedRestaurantsCount = 0;
+  int _savedDishesCount = 0;
+  DateTime? _lastHistoryFetchAt;
+  bool _openingAction = false;
 
   void _openNotifications() {
     Navigator.of(context).push(
@@ -72,33 +94,203 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
+    _attachFavoriteListeners();
     _loadRoleData();
   }
 
   @override
   void didUpdateWidget(AccountScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentUser != oldWidget.currentUser ||
-        widget.profileVersion != oldWidget.profileVersion) {
-      _loadRoleData();
+    if (oldWidget.favoriteRestaurantsService != widget.favoriteRestaurantsService) {
+      oldWidget.favoriteRestaurantsService?.removeListener(_onFavoritesChanged);
+      widget.favoriteRestaurantsService?.addListener(_onFavoritesChanged);
     }
+    if (oldWidget.favoriteDishesService != widget.favoriteDishesService) {
+      oldWidget.favoriteDishesService?.removeListener(_onFavoritesChanged);
+      widget.favoriteDishesService?.addListener(_onFavoritesChanged);
+    }
+
+    final oldUserId = oldWidget.currentUser?.id;
+    final newUserId = widget.currentUser?.id;
+    if (oldUserId != newUserId) {
+      _resetInsightsState(loadingHistory: newUserId != null && widget.historyLoader != null);
+      _loadRoleData();
+      return;
+    }
+
+    if (widget.profileVersion != oldWidget.profileVersion) {
+      _loadProfile();
+      _loadPreferencesOnly();
+    }
+
+    if (!oldWidget.isActive && widget.isActive && widget.currentUser != null) {
+      _refreshFavoritesCounts(syncRemote: true);
+      _loadPreferencesOnly();
+      final lastAt = _lastHistoryFetchAt;
+      if (lastAt == null || DateTime.now().difference(lastAt) >= const Duration(seconds: 30)) {
+        _loadHistoryOnly();
+      }
+    }
+
+    if (oldWidget.favoriteRestaurantsService != widget.favoriteRestaurantsService ||
+        oldWidget.favoriteDishesService != widget.favoriteDishesService) {
+      _refreshFavoritesCounts();
+    }
+  }
+
+  @override
+  void dispose() {
+    _profileGeneration++;
+    _insightsGeneration++;
+    widget.favoriteRestaurantsService?.removeListener(_onFavoritesChanged);
+    widget.favoriteDishesService?.removeListener(_onFavoritesChanged);
+    super.dispose();
+  }
+
+  void _attachFavoriteListeners() {
+    widget.favoriteRestaurantsService?.addListener(_onFavoritesChanged);
+    widget.favoriteDishesService?.addListener(_onFavoritesChanged);
+  }
+
+  void _onFavoritesChanged() {
+    if (!mounted || widget.currentUser == null) return;
+    _refreshFavoritesCounts();
+  }
+
+  void _resetInsightsState({bool loadingHistory = false}) {
+    _profileGeneration++;
+    _insightsGeneration++;
+    _profile = null;
+    _historySummary = loadingHistory
+        ? const AccountHistorySummary.loading()
+        : const AccountHistorySummary.empty();
+    _prefsSnapshot = const AccountPreferencesSnapshot.empty();
+    _savedRestaurantsCount = 0;
+    _savedDishesCount = 0;
+    _lastHistoryFetchAt = null;
   }
 
   // ============================================================================
   // NHÓM 3: TẢI DỮ LIỆU HỒ SƠ & VAI TRÒ (DATA FETCHING)
   // ============================================================================
   void _loadRoleData() {
-    if (widget.currentUser != null && widget.currentUser!.role == 'user') {
+    final user = widget.currentUser;
+    if (user == null) {
+      _profileGeneration++;
+      _insightsGeneration++;
+      return;
+    }
+    if (user.role == 'user') {
       _loadProfile();
+    }
+    if (widget.isActive) {
+      _loadInsightsData();
     }
   }
 
   Future<void> _loadProfile() async {
-    if (widget.currentUser == null) return;
+    final user = widget.currentUser;
+    if (user == null) return;
+    final gen = ++_profileGeneration;
     try {
-      final p = await widget.api.getUserProfile(widget.currentUser!.id);
-      if (mounted) setState(() => _profile = p);
+      final p = await widget.api.getUserProfile(user.id);
+      if (!mounted || gen != _profileGeneration || widget.currentUser?.id != user.id) return;
+      setState(() => _profile = p);
     } catch (_) {}
+  }
+
+  Future<void> _loadInsightsData() async {
+    final user = widget.currentUser;
+    if (user == null) return;
+    final gen = ++_insightsGeneration;
+    if (widget.historyLoader != null) {
+      _historySummary = const AccountHistorySummary.loading();
+    }
+    await Future.wait([
+      _refreshFavoritesCounts(gen: gen, syncRemote: true),
+      _loadPreferencesOnly(gen: gen),
+      _loadHistoryOnly(gen: gen),
+    ]);
+  }
+
+  Future<void> _refreshFavoritesCounts({int? gen, bool syncRemote = false}) async {
+    final user = widget.currentUser;
+    if (user == null) return;
+    final expectedGen = gen ?? _insightsGeneration;
+    final restService = widget.favoriteRestaurantsService;
+    final dishService = widget.favoriteDishesService;
+    if (restService == null && dishService == null) return;
+
+    final remoteApi = (syncRemote && widget.historyLoader != null) ? widget.api : null;
+    int restCount = _savedRestaurantsCount;
+    int dishCount = _savedDishesCount;
+    if (restService != null) {
+      try {
+        final list = await restService.getFavorites(user.id, api: remoteApi);
+        restCount = list.length;
+      } catch (_) {
+        restCount = 0;
+      }
+    }
+    if (dishService != null) {
+      try {
+        final list = await dishService.getFavorites(user.id, api: remoteApi);
+        dishCount = list.length;
+      } catch (_) {
+        dishCount = 0;
+      }
+    }
+    if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
+      return;
+    }
+    setState(() {
+      _savedRestaurantsCount = restCount;
+      _savedDishesCount = dishCount;
+    });
+  }
+
+  Future<void> _loadPreferencesOnly({int? gen}) async {
+    final user = widget.currentUser;
+    final loader = widget.preferencesLoader;
+    if (user == null || loader == null) return;
+    final expectedGen = gen ?? _insightsGeneration;
+    try {
+      final snap = await loader();
+      if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
+        return;
+      }
+      setState(() => _prefsSnapshot = snap);
+    } catch (_) {
+      if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
+        return;
+      }
+      setState(() => _prefsSnapshot = const AccountPreferencesSnapshot.empty());
+    }
+  }
+
+  Future<void> _loadHistoryOnly({int? gen}) async {
+    final user = widget.currentUser;
+    final loader = widget.historyLoader;
+    if (user == null || loader == null) return;
+    final expectedGen = gen ?? _insightsGeneration;
+    try {
+      final items = await loader(
+        user.id,
+        limit: AccountInsightsHelper.historyWindowLimit,
+      );
+      if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
+        return;
+      }
+      _lastHistoryFetchAt = DateTime.now();
+      setState(() {
+        _historySummary = AccountInsightsHelper.summarizeHistory(items);
+      });
+    } catch (_) {
+      if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
+        return;
+      }
+      setState(() => _historySummary = const AccountHistorySummary.error());
+    }
   }
 
   String? get _effectiveAvatarUrl {
@@ -318,6 +510,7 @@ class _AccountScreenState extends State<AccountScreen> {
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             onPressed: () {
               Navigator.pop(ctx);
+              setState(() => _resetInsightsState());
               widget.onLogout();
             },
             child: Text(tr('btn_logout')),
@@ -336,16 +529,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
     if (widget.currentUser != null) {
       final user = widget.currentUser!;
-      final height = _profile?.heightCm;
-      final weight = _profile?.weightKg;
-      final bmi = _profile?.bmi ??
-          (height != null && weight != null && height > 0
-              ? (weight / ((height / 100) * (height / 100)))
-              : null);
+      final bmi = AccountInsightsHelper.resolveValidBmi(_profile);
       final bmiValueText = bmi != null ? bmi.toStringAsFixed(1) : '--';
-      final bmiCategory = _profile?.bmiCategory != null
+      final bmiCategory = _profile?.bmiCategory != null && bmi != null
           ? _formatBmiCategory(_profile!.bmiCategory, bmi)
-          : (bmi != null ? _formatBmiCategory(null, bmi) : tr('not_surveyed'));
+          : (bmi != null
+              ? _formatBmiCategory(null, bmi)
+              : (isVi ? 'Chưa nhập' : 'Not set'));
       final goalText = _profile?.targetGoal != null && _profile!.targetGoal!.isNotEmpty
           ? _formatGoal(_profile!.targetGoal)
           : (isVi ? 'Chưa chọn' : 'Not set');
@@ -358,10 +548,12 @@ class _AccountScreenState extends State<AccountScreen> {
       return Scaffold(
         backgroundColor: kScaffoldBg,
         body: SafeArea(
-          child: ListView(
+          child: SingleChildScrollView(
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               // 1. HEADER EDITORIAL
               Opacity(
                 opacity: 0.001,
@@ -505,11 +697,25 @@ class _AccountScreenState extends State<AccountScreen> {
                   onTap: _openNutritionSurvey,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
 
-              // 4. NHÓM CÀI ĐẶT (GỘP THÔNG TIN, DINH DƯỠNG, YÊU THÍCH & NGÔN NGỮ)
+              // 4. THẺ KHẨU VỊ & NGÂN SÁCH (DỮ LIỆU THẬT TỪ PROFILE & STUDENT PREFERENCES)
               StaggeredFadeSlide(
                 index: 2,
+                child: AccountTasteBudgetCard(
+                  isVi: isVi,
+                  profile: _profile,
+                  prefs: _prefsSnapshot,
+                  hasValidBmi: bmi != null,
+                  onEditPreferences: _openStudentPreferences,
+                  onCompleteBodyMetrics: _openNutritionSurvey,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // 5. NHÓM CÀI ĐẶT (GIỮ NGUYÊN CÁC MỤC HIỆN CÓ)
+              StaggeredFadeSlide(
+                index: 3,
                 child: _buildSettingsSection(
                   isVi: isVi,
                   isGuest: false,
@@ -522,7 +728,31 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 6. ĐĂNG XUẤT TỐI GIẢN
+              // 6. DẢI HOẠT ĐỘNG CỦA BẠN (SỐ LIỆU THẬT TỪ FAVORITES & HISTORY)
+              StaggeredFadeSlide(
+                index: 4,
+                child: AccountActivityStrip(
+                  isVi: isVi,
+                  savedRestaurantsCount: _savedRestaurantsCount,
+                  savedDishesCount: _savedDishesCount,
+                  historySummary: _historySummary,
+                  onOpenFavourites: _openFavourites,
+                  onOpenHistory: _openHistory,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 7. HỖ TRỢ & GÓP Ý
+              StaggeredFadeSlide(
+                index: 5,
+                child: AccountSupportSection(
+                  isVi: isVi,
+                  onTap: () => _openSupportSheet(isVi),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 8. ĐĂNG XUẤT TỐI GIẢN
               Center(
                 child: TextButton(
                   onPressed: _confirmLogout,
@@ -540,7 +770,8 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -714,40 +945,43 @@ class _AccountScreenState extends State<AccountScreen> {
     String? allergySub,
     required VoidCallback onTap,
   }) {
-    return Row(
+    return IntrinsicHeight(
       key: const ValueKey('account_editorial_health_bento'),
-      children: [
-        Expanded(
-          child: _buildMetricBentoTile(
-            label: isVi ? 'Chỉ số BMI' : 'BMI',
-            value: bmiValueText,
-            animatedNumericValue: bmi,
-            fractionDigits: 1,
-            progressRatio: bmi != null ? ((bmi - 14.0) / 18.0).clamp(0.08, 1.0) : null,
-            sub: bmiCategory,
-            subColor: bmi != null ? kPrimary : kTextSecondary,
-            onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _buildMetricBentoTile(
+              label: isVi ? 'Chỉ số BMI' : 'BMI',
+              value: bmiValueText,
+              animatedNumericValue: bmi,
+              fractionDigits: 1,
+              progressRatio: bmi != null ? ((bmi - 14.0) / 18.0).clamp(0.08, 1.0) : null,
+              sub: bmiCategory,
+              subColor: bmi != null ? kPrimary : kTextSecondary,
+              onTap: onTap,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildMetricBentoTile(
-            label: isVi ? 'Mục tiêu' : 'Goal',
-            value: goalText,
-            sub: goalSub,
-            onTap: onTap,
+          const SizedBox(width: 10),
+          Expanded(
+            child: _buildMetricBentoTile(
+              label: isVi ? 'Mục tiêu' : 'Goal',
+              value: goalText,
+              sub: goalSub,
+              onTap: onTap,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildMetricBentoTile(
-            label: isVi ? 'Dị ứng' : 'Allergies',
-            value: allergyText,
-            sub: allergySub,
-            onTap: onTap,
+          const SizedBox(width: 10),
+          Expanded(
+            child: _buildMetricBentoTile(
+              label: isVi ? 'Dị ứng' : 'Allergies',
+              value: allergyText,
+              sub: allergySub,
+              onTap: onTap,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -824,35 +1058,83 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  void _openFavourites() {
-    if (widget.currentUser == null) return;
+  Future<void> _openFavourites() async {
+    if (widget.currentUser == null || _openingAction) return;
     if (widget.onNavigateToFavourites != null) {
       widget.onNavigateToFavourites!();
       return;
     }
-    Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        FavouritesScreen(
-          key: ValueKey('fav_${widget.currentUser?.id}'),
-          api: widget.api,
-          currentUser: widget.currentUser,
-          onRequireLogin: () => _openAuthSheet(false),
-          onExplore: () => Navigator.of(context).pop(),
+    _openingAction = true;
+    try {
+      await Navigator.of(context).push(
+        AppPageRoutes.fadeSlide(
+          FavouritesScreen(
+            key: ValueKey('fav_${widget.currentUser?.id}'),
+            api: widget.api,
+            currentUser: widget.currentUser,
+            onRequireLogin: () => _openAuthSheet(false),
+            onExplore: () => Navigator.of(context).pop(),
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _openingAction = false;
+    }
+    if (mounted) {
+      _refreshFavoritesCounts();
+    }
   }
 
-  void _openHistory() {
-    if (widget.currentUser == null) return;
-    Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        UserHistoryScreen(
-          api: widget.api,
-          currentUser: widget.currentUser!,
+  Future<void> _openHistory() async {
+    if (widget.currentUser == null || _openingAction) return;
+    _openingAction = true;
+    try {
+      await Navigator.of(context).push(
+        AppPageRoutes.fadeSlide(
+          UserHistoryScreen(
+            api: widget.api,
+            currentUser: widget.currentUser!,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _openingAction = false;
+    }
+    if (mounted) {
+      _loadHistoryOnly();
+    }
+  }
+
+  Future<void> _openStudentPreferences() async {
+    if (widget.currentUser == null || _openingAction) return;
+    _openingAction = true;
+    try {
+      await StudentPreferencesSheet.show(
+        context,
+        api: widget.api,
+        currentUser: widget.currentUser,
+        initialProfile: _profile,
+        onSaved: () {
+          _loadProfile();
+          _loadPreferencesOnly();
+        },
+      );
+    } finally {
+      _openingAction = false;
+    }
+    if (mounted) {
+      _loadPreferencesOnly();
+    }
+  }
+
+  Future<void> _openSupportSheet(bool isVi) async {
+    if (_openingAction) return;
+    _openingAction = true;
+    try {
+      await showAccountSupportSheet(context, isVi: isVi);
+    } finally {
+      _openingAction = false;
+    }
   }
 
   void _openNutritionSurvey() {
@@ -907,23 +1189,25 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          if (animatedNumericValue != null)
-            AnimatedCounter(
-              value: animatedNumericValue,
-              fractionDigits: fractionDigits,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: valueStyle,
-            )
-          else
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: valueStyle,
-            ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: animatedNumericValue != null
+                ? AnimatedCounter(
+                    value: animatedNumericValue,
+                    fractionDigits: fractionDigits,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: valueStyle,
+                  )
+                : Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: valueStyle,
+                  ),
+          ),
           if (progressRatio != null) ...[
             const SizedBox(height: 5),
             AnimatedProgressBar(
@@ -937,7 +1221,7 @@ class _AccountScreenState extends State<AccountScreen> {
             const SizedBox(height: 4),
             Text(
               sub,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -973,6 +1257,7 @@ class _AccountScreenState extends State<AccountScreen> {
               Icon(icon, size: 20, color: kTextDark),
               const SizedBox(width: 14),
               Expanded(
+                flex: 3,
                 child: Text(
                   title,
                   maxLines: 1,
@@ -986,12 +1271,18 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               if (trailingText != null) ...[
                 const SizedBox(width: 8),
-                Text(
-                  trailingText,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: kTextSecondary,
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    trailingText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: kTextSecondary,
+                    ),
                   ),
                 ),
               ],

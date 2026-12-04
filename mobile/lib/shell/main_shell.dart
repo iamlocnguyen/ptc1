@@ -16,9 +16,11 @@ import '../services/preference_tracker.dart';
 import '../services/notification_service.dart';
 import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
+import '../widgets/account_insights_sections.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
 import '../widgets/onboarding_survey_dialog.dart';
+import '../widgets/student_preferences_sheet.dart';
 
 class MainShell extends StatefulWidget {
   final ApiService apiService;
@@ -146,6 +148,19 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     } catch (e) {
       debugPrint('Error restoring secure storage session: $e');
     }
+  }
+
+  Future<AccountPreferencesSnapshot> _loadAccountPreferencesSnapshot() async {
+    final results = await Future.wait<dynamic>([
+      StudentPreferencesSheet.getSavedRadius(),
+      StudentPreferencesSheet.getSavedMaxBudget(),
+      StudentPreferencesSheet.getSavedFavoriteTags(),
+    ]);
+    return AccountPreferencesSnapshot(
+      radiusKm: results[0] as double?,
+      maxBudget: results[1] as double?,
+      favoriteTags: results[2] as List<String>,
+    );
   }
 
   @override
@@ -390,6 +405,12 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         api: widget.apiService,
         currentUser: _currentUser,
         scrollController: _accountScrollController,
+        favoriteRestaurantsService: FavoriteRestaurantsService(),
+        favoriteDishesService: FavoriteDishesService(),
+        historyLoader: (userId, {int limit = 50}) =>
+            widget.apiService.getUserHistory(userId: userId, limit: limit),
+        preferencesLoader: _loadAccountPreferencesSnapshot,
+        isActive: _currentIndex == 3,
         onLoginSuccess: _onLoginSuccess,
         onAuthSuccess: (res, isNewReg) =>
             _onLoginSuccess(res, isNewRegistration: isNewReg),
