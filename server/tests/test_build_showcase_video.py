@@ -29,6 +29,7 @@ from scripts.build_showcase_video import (  # noqa: E402
     FeatureProofItem,
     FeatureProofPhase,
     FocusRegion,
+    _build_font_face_css,
     _lowpass_fir,
     build_product_demo_html,
     compute_loupe_layout,
@@ -47,7 +48,11 @@ from scripts.capture_demo_clips import (  # noqa: E402
     DEFAULT_DEMO_DB_NAME,
     VALID_SCENE_KEYS,
     _install_demo_safety_routes,
+    _prefetch_demo_image_cache,
+    _safe_drop_demo_db,
     _seed_demo_hero_reviews,
+    _sniff_image_mime,
+    extract_demo_clock_hhmm,
     assert_isolated_demo_db_connection,
     clone_demo_db,
     drop_demo_db,
@@ -55,6 +60,7 @@ from scripts.capture_demo_clips import (  # noqa: E402
     is_budget_fit_lucky_pick,
     is_demo_safe_restaurant,
     is_lucky_pick_safe,
+    plan_demo_image_dedup,
     resample_frames_to_cfr,
     validate_capture_inputs,
     validate_capture_manifest,
@@ -547,6 +553,8 @@ EXPECTED_FOCUS_CUES: set[tuple[int, int]] = {
     (1, 3),
     (1, 4),
     (1, 5),
+    (1, 6),
+    (1, 7),
     (3, 1),
     (4, 3),
     (5, 2),
@@ -584,7 +592,7 @@ def test_focus_region_spotlight_and_loupe_validation_s1_s2_s6_s11(tmp_path: Path
                 assert cue.text.strip()
                 assert 5.0 <= cue.y_pct <= 95.0
 
-    assert len(all_cues) == 23
+    assert len(all_cues) == 25
     assert actual_focus == EXPECTED_FOCUS_CUES
     assert actual_loupe == EXPECTED_LOUPE_CUES
     assert any(cue.focus is None for _, _, cue in all_cues)
@@ -594,12 +602,12 @@ def test_focus_region_spotlight_and_loupe_validation_s1_s2_s6_s11(tmp_path: Path
     home_scene = next(sc for sc in DEMO_SCENES if sc.index == 2)
     assert all(cue.focus is None for cue in home_scene.callouts)
 
-    # Scene 5 Donut Macro sheet focus frames the PieChart Donut Macro card cleanly without 1.0x loupe clutter
+    # Scene 5 Donut Macro sheet focus wraps dish title + 280 kcal + heart + Donut Macro card without 1.0x loupe clutter
     macro_focus = next(cue.focus for sc_idx, cue_idx, cue in all_cues if (sc_idx, cue_idx) == (5, 2))
     assert macro_focus is not None
     assert macro_focus.show_loupe is False
-    assert macro_focus.y == pytest.approx(0.818)
-    assert macro_focus.h == pytest.approx(0.124)
+    assert macro_focus.y <= 0.640
+    assert macro_focus.y + macro_focus.h >= 0.935
     assert macro_focus.y + macro_focus.h <= 1.0
 
     # Boundary valid values (x=0, y=0, x+w=1, y+h=1, zoom=1.0 when show_loupe=False, zoom=1.6 when show_loupe=True)
@@ -1127,4 +1135,174 @@ def test_budget_fit_gacha_and_hud_outro_invariants_s1_s2_s6_s11(tmp_path: Path) 
     assert 'parseFloat(bottomHud.style.opacity || "0") > 0.01' in html_doc
     assert "proof_item_ellipsis_overflow" in html_doc
     assert "const anchorY = fy + fh;" in html_doc
+
+
+def test_demo_v12_clock_sync_night_hud_and_xss_guard_s1_s2_s3_s5_s6_s11(tmp_path: Path) -> None:
+    """Kiểm tra đồng bộ giờ `clock_hhmm` (S1/S2/S3), kịch bản Đêm 19:30 + ETA Xe máy 2 phút (S6/S11),
+    và chặn tuyệt đối ghi vào `ptc1_db` / `ptc1_test_db` (S5/S9)."""
+    # 1. Happy path + quy đổi múi giờ UTC -> UTC+7 cho extract_demo_clock_hhmm
+    assert extract_demo_clock_hhmm("2026-11-28T19:30:00+07:00") == "19:30"
+    assert extract_demo_clock_hhmm("2026-11-28T12:30:00Z") == "19:30"
+
+    # 2. Case SAI S1/S2: rỗng, không phải chuỗi hoặc sai chuẩn ISO phải ném ValueError
+    for bad_iso in ("", "   ", None, 12345, "not-an-iso-time", "2026-13-40T99:00:00"):
+        with pytest.raises(ValueError):
+            extract_demo_clock_hhmm(bad_iso)  # type: ignore[arg-type]
+
+    # 3. Case SAI S5/S9: từ chối chạy seed/dedup trên mọi DB bảo vệ với 0 câu lệnh SQL được mở
+    for protected_db in ("ptc1_db", "ptc1_test_db", "postgres"):
+        with pytest.raises(ValueError):
+            _seed_demo_hero_reviews(f"postgresql+psycopg://postgres:2005@localhost:5432/{protected_db}")
+
+    # 4. S6/S11: Cảnh 2 không còn nhắc tới nhãn cũ đã gỡ ở commit 5703051; Cảnh 7 dùng ETA Xe máy 2 phút
+    scene2 = next(sc for sc in DEMO_SCENES if sc.index == 2)
+    scene2_blob = " ".join(
+        [scene2.title, scene2.subtitle, scene2.badge, *scene2.chips]
+        + [ph.headline for ph in scene2.proof_phases]
+        + [it.value for ph in scene2.proof_phases for it in ph.items]
+        + [c.text for c in scene2.callouts]
+    )
+    assert "Nhãn Hợp thời tiết" not in scene2_blob
+    assert "Ưu tiên Nóng" not in scene2_blob
+    assert "19:30" in scene2_blob
+
+    scene7 = next(sc for sc in DEMO_SCENES if sc.index == 7)
+    scene7_blob = " ".join(
+        [scene7.badge]
+        + [it.value for ph in scene7.proof_phases for it in ph.items]
+        + [c.text for c in scene7.callouts]
+    )
+    assert "2 phút" in scene7_blob
+    assert "5 phút" not in scene7_blob
+
+    # 5. S3/S11: `.sb-time` đọc `clock_hhmm` từ manifest và escape an toàn payload XSS
+    cap_dir = tmp_path / "captures_clock"
+    _create_dummy_captures(cap_dir)
+    manifest_file = cap_dir / "manifest.json"
+    raw_manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    raw_manifest["clock_hhmm"] = '19:30<script>alert(1)</script>'
+    manifest_file.write_text(json.dumps(raw_manifest, ensure_ascii=False), encoding="utf-8")
+
+    html_xss, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES)
+    assert "<script>alert(1)</script>" not in html_xss
+    assert "19:30&lt;script&gt;alert(1)&lt;/script&gt;" in html_xss
+    assert '<span class="sb-time">9:41</span>' not in html_xss
+
+
+def test_font_css_image_cache_dedup_and_cleanup_logging_s1_s2_s6_s7_s8_s10_s11(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Kiểm tra _build_font_face_css đường dẫn tương đối/khoảng trắng (S1/S2/S11),
+    sniff/preload ảnh (S1/S2/S8), khử trùng slug+digest (S6/S7), và cleanup log lỗi không che lỗi gốc (S10)."""
+    # 1. Happy path + S2/S11: relative fonts_dir & spaced Vietnamese dir resolve cleanly with zero Nunito
+    rel_dir = tmp_path / "Phông chữ"
+    rel_dir.mkdir()
+    for fname in (
+        "BeVietnamPro-Regular.ttf",
+        "BeVietnamPro-Medium.ttf",
+        "BeVietnamPro-SemiBold.ttf",
+        "BeVietnamPro-Bold.ttf",
+    ):
+        (rel_dir / fname).write_bytes(b"TTF")
+    monkeypatch.chdir(tmp_path)
+    css = _build_font_face_css(Path("Phông chữ"))
+    assert "file:///" in css
+    assert "BeVietnamPro" in css
+    assert "Nunito" not in css
+    assert _build_font_face_css(None) == ""
+    assert _build_font_face_css(tmp_path / "does_not_exist") == ""
+
+    # 2. _sniff_image_mime & _prefetch_demo_image_cache: happy + S1/S2/S8
+    assert _sniff_image_mime(b"\xff\xd8\xff\xe0jpg") == "image/jpeg"
+    assert _sniff_image_mime(b"\x89PNG\r\n\x1a\npng") == "image/png"
+    assert _sniff_image_mime(b"RIFF1234WEBPdata") == "image/webp"
+    for bad_body in (b"", b"<html>404</html>", b'{"err":1}', None, 123):
+        assert _sniff_image_mime(bad_body) is None
+
+    with pytest.raises(ValueError):
+        _prefetch_demo_image_cache(["https://example.com/a.jpg"], max_workers=0)
+    with pytest.raises(ValueError):
+        _prefetch_demo_image_cache(["https://example.com/a.jpg"], timeout_s=True)  # type: ignore[arg-type]
+
+    assert _prefetch_demo_image_cache(["not-a-url", "", None, "ftp://x/a.jpg"]) == {}
+
+    class _FakeResp:
+        def __init__(self, body: bytes, status: int = 200) -> None:
+            self._body = body
+            self.status = status
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def _fake_urlopen(req, timeout=10.0):  # noqa: ARG001
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if "good.jpg" in url:
+            return _FakeResp(b"\xff\xd8\xff\xe0validjpeg")
+        if "html.jpg" in url:
+            return _FakeResp(b"<html>not an image</html>")
+        raise TimeoutError("network timeout")
+
+    with patch("scripts.capture_demo_clips.urllib.request.urlopen", side_effect=_fake_urlopen):
+        cache = _prefetch_demo_image_cache(
+            ["https://cdn.example/good.jpg", "https://cdn.example/html.jpg", "https://cdn.example/fail.jpg"]
+        )
+    assert list(cache.keys()) == ["https://cdn.example/good.jpg"]
+    assert cache["https://cdn.example/good.jpg"][1] == "image/jpeg"
+
+    # 3. plan_demo_image_dedup (S1/S2/S6/S7): catches template slug + SHA-256 duplicates and stays idempotent
+    r_rows = [
+        (218, "https://cdn/r218/d773_bun_ca_thu_bien_cha_muc_ha_lon.jpg"),
+        (204, "https://cdn/r204/d720_bun_ca_thu_bien_cha_muc_ha_lon.jpg"),
+        (300, "   "),
+        (301, None),
+    ]
+    d_rows = [
+        (773, 218, "https://cdn/r218/d773_bun_ca_thu_bien_cha_muc_ha_lon.jpg"),
+        (718, 204, "https://cdn/r204/d718_bun_ca_ro_dong_chien_gion_ngot.jpg"),
+        (720, 204, "https://cdn/r204/d720_bun_ca_thu_bien_cha_muc_ha_lon.jpg"),
+    ]
+    r_upd, d_upd = plan_demo_image_dedup(r_rows, d_rows)
+    assert r_upd == {204: "https://cdn/r204/d718_bun_ca_ro_dong_chien_gion_ngot.jpg"}
+    assert d_upd == {720: None}
+    # Pass 2 is strictly idempotent (S7)
+    r_rows_after = [(rid, r_upd.get(rid, u)) for rid, u in r_rows]
+    d_rows_after = [(did, rid, d_upd.get(did, u)) for did, rid, u in d_rows]
+    assert plan_demo_image_dedup(r_rows_after, d_rows_after) == ({}, {})
+    with pytest.raises(ValueError):
+        plan_demo_image_dedup([(-1, None)], [])
+
+    # 4. S10: _safe_drop_demo_db preserves original failure + logs cleanup error
+    with caplog.at_level("ERROR"):
+        with patch("scripts.capture_demo_clips.drop_demo_db", side_effect=OSError("db busy")):
+            # When primary_failed=True, cleanup exception must NOT mask upstream error
+            _safe_drop_demo_db("postgresql://x/ptc1_db", "ptc1_demo", primary_failed=True)
+            # When primary_failed=False, cleanup exception surfaces clearly
+            with pytest.raises(OSError, match="db busy"):
+                _safe_drop_demo_db("postgresql://x/ptc1_db", "ptc1_demo", primary_failed=False)
+    assert "Cleanup failed while dropping isolated demo database ptc1_demo" in caplog.text
+
+    # 5. S11: HTML stage contains no dead Nunito / scene_3_explore / scene_5_map and wing_left uses frame 0222
+    cap_dir = tmp_path / "captures_v12_1"
+    _create_dummy_captures(cap_dir)
+    # Create frame_0222 in dummy captures since _safe_scene_frame_uri clamps to frame_count-1
+    (cap_dir / "scene_5_detail" / "frame_0222.jpg").write_bytes(b"\xff\xd8\xff\xe0fake")
+    m_path = cap_dir / "manifest.json"
+    m_data = json.loads(m_path.read_text(encoding="utf-8"))
+    m_data["scenes"]["scene_5_detail"]["frame_count"] = 240
+    m_path.write_text(json.dumps(m_data), encoding="utf-8")
+
+    html_doc, _, _ = build_product_demo_html(cap_dir, scenes=DEMO_SCENES, fonts_dir=Path("Phông chữ"))
+    assert "Nunito" not in html_doc
+    assert "scene_3_explore" not in html_doc
+    assert "scene_5_map" not in html_doc
+    assert "scene_5_detail/frame_0222.jpg" in html_doc
+
 

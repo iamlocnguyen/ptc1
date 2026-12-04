@@ -95,5 +95,46 @@ void main() {
       expect(DisplayFormat.priceRange(45000, 45000), '45.000đ');
       expect(DisplayFormat.priceRange(0, 50000), '50.000đ');
     });
+
+    test('restaurantName chuẩn hóa chuỗi IN HOA tiếng Việt và bảo toàn từ viết tắt (happy + edge + S1/S2)', () {
+      // Mặc định giữ tương thích ngược cho chuỗi đã viết hoa đầu câu / ALL-CAPS
+      expect(DisplayFormat.restaurantName('BÚN ĐẬU KIỀU GIA'), 'BÚN ĐẬU KIỀU GIA');
+      expect(DisplayFormat.restaurantName('nhà hàng Mộc Quán'), 'Nhà hàng Mộc Quán');
+
+      // Happy path (normalizeAllCaps: true): chuỗi ALL-CAPS tiếng Việt chuyển sang Title Case sạch
+      expect(
+        DisplayFormat.restaurantName('BÚN ĐẬU KIỀU GIA', normalizeAllCaps: true),
+        'Bún Đậu Kiều Gia',
+      );
+      expect(
+        DisplayFormat.restaurantName('BÚN BÒ HUẾ O ĐAN - 16 TRÂU QUỲ', normalizeAllCaps: true),
+        'Bún Bò Huế O Đan - 16 Trâu Quỳ',
+      );
+
+      // Edge case: giữ nguyên từ viết tắt chuyên ngành/địa danh và tên thương hiệu hỗn hợp
+      expect(
+        DisplayFormat.restaurantName('LẨU BBQ KĐT OCEAN PARK - ATTP HACCP', normalizeAllCaps: true),
+        'Lẩu BBQ KĐT Ocean Park - ATTP HACCP',
+      );
+      expect(
+        DisplayFormat.restaurantName('Dan Dan | Hong Kong BBQ Kitchen', normalizeAllCaps: true),
+        'Dan Dan | Hong Kong BBQ Kitchen',
+      );
+      expect(DisplayFormat.restaurantName('KFC', normalizeAllCaps: true), 'KFC');
+      expect(
+        DisplayFormat.restaurantName('BÚN CÁ SH06-64 CS1', normalizeAllCaps: true),
+        'Bún Cá SH06-64 CS1',
+      );
+
+      // Case SAI S1/S2: null, rỗng, chỉ khoảng trắng, chỉ số/ký hiệu
+      expect(DisplayFormat.restaurantName(null, normalizeAllCaps: true), '');
+      expect(DisplayFormat.restaurantName('', normalizeAllCaps: true), '');
+      expect(DisplayFormat.restaurantName('   \t\n  ', normalizeAllCaps: true), '');
+      expect(DisplayFormat.restaurantName('123 - 456', normalizeAllCaps: true), '123 - 456');
+      expect(
+        DisplayFormat.restaurantName('  BÚN   CÁ   TRÂU   QUỲ  ', normalizeAllCaps: true),
+        'Bún Cá Trâu Quỳ',
+      );
+    });
   });
 }

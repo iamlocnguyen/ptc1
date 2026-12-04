@@ -1,3 +1,5 @@
+import logging
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import HTTPException, status
@@ -8,6 +10,35 @@ from server.app.models.restaurant import Restaurant
 from server.app.models.user import User
 from server.app.models.user_history import UserHistory
 from server.app.schemas.user_history import UserHistoryCreate, UserHistoryItem
+
+
+logger = logging.getLogger(__name__)
+
+
+def _current_utc_datetime() -> datetime:
+    """Trả về mốc thời gian hiện tại theo chuẩn UTC, có hỗ trợ đồng hồ cố định khi quay demo.
+
+    Mục đích:
+        Đồng bộ nhãn thời gian trên `UserHistoryScreen` với mốc `PTC1_DEMO_ISO_NOW` của môi trường
+        quay cô lập `ptc1_demo` (tránh lộ giờ hệ thống thực tế lệch với giờ mở cửa/status bar),
+        trong khi môi trường chạy thật mặc định dùng `datetime.now(timezone.utc)`.
+    Tham số:
+        Không có (đọc biến môi trường tùy chọn `PTC1_DEMO_ISO_NOW`).
+    Trả về:
+        Đối tượng `datetime` timezone-aware ở múi giờ `timezone.utc`.
+    Lỗi/Throw:
+        Không throw; mọi giá trị rỗng hoặc sai định dạng ISO đều tự fallback an toàn về giờ thực UTC.
+    """
+    raw_iso = os.environ.get("PTC1_DEMO_ISO_NOW", "").strip()
+    if raw_iso:
+        try:
+            parsed = datetime.fromisoformat(raw_iso.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                return parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc)
+        except (ValueError, TypeError) as exc:
+            logger.warning("Bỏ qua PTC1_DEMO_ISO_NOW không hợp lệ (%s), dùng giờ hệ thống UTC.", exc)
+    return datetime.now(timezone.utc)
 
 
 class UserHistoryService:
@@ -46,7 +77,7 @@ class UserHistoryService:
                 detail=f"Không tìm thấy quán ăn với ID {data.restaurant_id}.",
             )
 
-        now = datetime.now(timezone.utc)
+        now = _current_utc_datetime()
         cutoff = now - timedelta(seconds=60)
         recent = db.scalar(
             select(UserHistory)

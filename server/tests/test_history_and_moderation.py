@@ -139,3 +139,56 @@ def test_admin_ban_and_unban_user_blocks_login(test_user_and_restaurant):
     unban_res = client.patch(f"/api/v1/admin/users/{uid}/status", json={"status": "active"})
     assert unban_res.status_code == 200
     assert unban_res.json()["status"] == "active"
+
+
+def test_user_history_demo_iso_clock_and_invalid_inputs_s1_s2_s7_s10(
+    test_user_and_restaurant,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Kiểm tra `PTC1_DEMO_ISO_NOW` đồng bộ mốc thời gian lịch sử, chống trùng lặp 60s (S7),
+    fallback an toàn khi biến môi trường sai định dạng (S2/S10), và từ chối ID không tồn tại (S1)."""
+    uid = test_user_and_restaurant["user_id"]
+    rid = test_user_and_restaurant["restaurant_id"]
+
+    # 1. Happy path + S7 (gọi lặp tại cùng mốc giờ demo không sinh 2 dòng trùng)
+    from datetime import datetime
+    monkeypatch.setenv("PTC1_DEMO_ISO_NOW", "2026-11-28T19:30:00+07:00")
+    r1 = client.post(
+        "/api/v1/history",
+        json={"user_id": uid, "restaurant_id": rid, "action_type": "view"},
+    )
+    assert r1.status_code == 201
+    assert datetime.fromisoformat(r1.json()["created_at"]) == datetime.fromisoformat(
+        "2026-11-28T19:30:00+07:00"
+    )
+
+    r2 = client.post(
+        "/api/v1/history",
+        json={"user_id": uid, "restaurant_id": rid, "action_type": "view"},
+    )
+    assert r2.status_code == 201
+    assert r2.json()["id"] == r1.json()["id"]
+
+    # 2. Case SAI S2/S10: chuỗi ISO hỏng hoặc rỗng không làm crash endpoint
+    monkeypatch.setenv("PTC1_DEMO_ISO_NOW", "not-a-valid-iso-timestamp")
+    r3 = client.post(
+        "/api/v1/history",
+        json={"user_id": uid, "restaurant_id": rid, "action_type": "check_in"},
+    )
+    assert r3.status_code == 201
+
+    # 3. Case SAI S1: user_id hoặc restaurant_id không tồn tại -> 404 và không ghi thêm bản ghi
+    before_total = client.get("/api/v1/users/me/history", params={"user_id": uid}).json()["total"]
+    miss_user = client.post(
+        "/api/v1/history",
+        json={"user_id": 99999999, "restaurant_id": rid, "action_type": "view"},
+    )
+    assert miss_user.status_code == 404
+    miss_rest = client.post(
+        "/api/v1/history",
+        json={"user_id": uid, "restaurant_id": 99999999, "action_type": "view"},
+    )
+    assert miss_rest.status_code == 404
+    after_total = client.get("/api/v1/users/me/history", params={"user_id": uid}).json()["total"]
+    assert after_total == before_total
+

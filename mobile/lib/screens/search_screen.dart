@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
@@ -7,6 +8,7 @@ import '../services/api_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
+import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/search_history_block.dart';
@@ -89,7 +91,7 @@ class _SearchScreenState extends State<SearchScreen> {
     });
 
     if (widget.initialRestaurants != null && widget.initialRestaurants!.isNotEmpty) {
-      _allRestaurants = List.from(widget.initialRestaurants!);
+      _allRestaurants = _applySearchDistances(widget.initialRestaurants!);
       _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
       if (_currentQuery.trim().isNotEmpty) {
         _applyFilter(_currentQuery);
@@ -97,6 +99,98 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     // Luôn tải danh sách đầy đủ toàn bộ quán (200 quán) để tìm kiếm không bao giờ bị sót
     _fetchRestaurants();
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.userLat != oldWidget.userLat || widget.userLon != oldWidget.userLon) {
+      setState(() {
+        _allRestaurants = _applySearchDistances(_allRestaurants);
+        _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
+        if (_currentQuery.trim().isNotEmpty) {
+          _applyFilter(_currentQuery);
+        }
+      });
+    }
+  }
+
+  /// Tính khoảng cách mặt cầu Haversine (đơn vị km) giữa 2 tọa độ địa lý hợp lệ.
+  ///
+  /// Tham số:
+  ///   - [lat1], [lon1]: Vĩ độ và kinh độ điểm gốc (độ thập phân).
+  ///   - [lat2], [lon2]: Vĩ độ và kinh độ quán ăn (độ thập phân).
+  /// Trả về:
+  ///   - Khoảng cách đường chim bay tính bằng km (`>= 0`).
+  static double _haversineKm(double lat1, double lon1, double lat2, double lon2) {
+    const degToRad = 0.017453292519943295;
+    final a = 0.5 -
+        math.cos((lat2 - lat1) * degToRad) / 2 +
+        math.cos(lat1 * degToRad) *
+            math.cos(lat2 * degToRad) *
+            (1 - math.cos((lon2 - lon1) * degToRad)) /
+            2;
+    return (12742.0 * math.asin(math.sqrt(a.clamp(0.0, 1.0)))).toDouble();
+  }
+
+  /// Bổ sung khoảng cách thực tế cho danh sách quán trên màn hình Tìm kiếm khi API
+  /// `/restaurants` không kèm sẵn trường `distance_km`.
+  ///
+  /// Mục đích:
+  ///   Đồng bộ hiển thị khoảng cách (`m` / `km`) trên `SearchScreen` giống `HomeScreen` thay vì
+  ///   luôn hiện nhãn chung `"Gần bạn"`, nhưng không cần thay đổi chữ ký `ApiService.getRestaurants`.
+  /// Tham số:
+  ///   - [source]: Danh sách quán thô từ `initialRestaurants` hoặc `getRestaurants`.
+  /// Trả về:
+  ///   - Danh sách `Restaurant` đã gán `distanceKm` và `distanceMeters` khi tọa độ hợp lệ.
+  /// Edge case / Lỗi:
+  ///   - Nếu caller truyền `userLat`/`userLon` bị lỗi (`NaN`, `Infinity`, ngoài miền `[-90,90]`/`[-180,180]`,
+  ///     hoặc `(0, 0)`), hàm từ chối tính toán giả tạo và giữ nguyên để UI fallback về `"Gần bạn"`.
+  ///   - Bảo toàn `distanceKm` PostGIS sẵn có nếu `> 0` và hữu hạn.
+  List<Restaurant> _applySearchDistances(List<Restaurant> source) {
+    final uLat = widget.userLat;
+    final uLon = widget.userLon;
+
+    // Từ chối tọa độ người dùng lỗi (NaN/Infinity/ngoài miền địa lý) để không bao giờ sinh "NaNm"
+    if (uLat != null || uLon != null) {
+      final validUserCoords = uLat != null &&
+          uLon != null &&
+          uLat.isFinite &&
+          uLon.isFinite &&
+          uLat.abs() <= 90.0 &&
+          uLon.abs() <= 180.0 &&
+          !(uLat == 0.0 && uLon == 0.0);
+      if (!validUserCoords) {
+        return List<Restaurant>.from(source);
+      }
+    }
+
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: uLat,
+      deviceLon: uLon,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
+
+    return source.map((r) {
+      if (r.distanceKm != null && r.distanceKm!.isFinite && r.distanceKm! > 0) {
+        return r.copyWith(
+          distanceMeters: r.distanceMeters ?? (r.distanceKm! * 1000.0),
+        );
+      }
+      if (!r.latitude.isFinite ||
+          !r.longitude.isFinite ||
+          r.latitude.abs() > 90.0 ||
+          r.longitude.abs() > 180.0 ||
+          (r.latitude == 0.0 && r.longitude == 0.0)) {
+        return r;
+      }
+      final distKm = _haversineKm(anchor.lat, anchor.lon, r.latitude, r.longitude);
+      if (!distKm.isFinite || distKm <= 0) return r;
+      return r.copyWith(
+        distanceKm: distKm,
+        distanceMeters: distKm * 1000.0,
+      );
+    }).toList();
   }
 
   @override
@@ -121,8 +215,8 @@ class _SearchScreenState extends State<SearchScreen> {
       final list = await widget.api.getRestaurants(limit: 200);
       if (mounted) {
         setState(() {
-          _allRestaurants = list;
-          _topSponsorRestaurants = _computeTopSponsorRestaurants(list);
+          _allRestaurants = _applySearchDistances(list);
+          _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
           _isLoading = false;
           _hasLoadError = false;
           if (_currentQuery.trim().isNotEmpty) {
@@ -765,7 +859,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              restaurant.displayName,
+                              DisplayFormat.restaurantName(
+                                restaurant.name,
+                                normalizeAllCaps: true,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: appFont(
@@ -924,7 +1021,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    restaurant.displayName,
+                    DisplayFormat.restaurantName(
+                      restaurant.name,
+                      normalizeAllCaps: true,
+                    ),
                     style: appFont(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,

@@ -372,6 +372,70 @@ void main() {
     expect(find.text('Quán Donate Phục Hồi'), findsOneWidget);
     expect(find.text('Không thể tải danh sách quán gợi ý'), findsNothing);
   });
+
+  testWidgets('SearchScreen hiển thị khoảng cách thực tế, chuẩn hóa tên ALL-CAPS và chặn tọa độ lỗi S1/S2', (tester) async {
+    final items = [
+      Restaurant(
+        id: 101,
+        name: 'BÚN ĐẬU KIỀU GIA',
+        address: 'Số 65 Trường Chinh Nông Nghiệp',
+        latitude: 21.0095,
+        longitude: 105.9345,
+        rating: 4.8,
+        openTime: '07:00',
+        closeTime: '22:00',
+      ),
+      Restaurant(
+        id: 102,
+        name: 'Bún cá tọa độ rỗng',
+        address: 'Trâu Quỳ',
+        latitude: 0.0,
+        longitude: 0.0,
+        rating: 4.5,
+        openTime: '07:00',
+        closeTime: '22:00',
+      ),
+    ];
+
+    // 1. Happy path: truyền userLat/userLon hợp lệ -> hiện khoảng cách thật (mét), tên ALL-CAPS được chuẩn hóa
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          key: const ValueKey('valid_coords_search'),
+          api: _FixedListApiService(items),
+          onRequireLogin: () {},
+          userLat: 21.006256,
+          userLon: 105.932365,
+          initialQuery: 'Bún',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bún Đậu Kiều Gia'), findsOneWidget);
+    expect(find.text('BÚN ĐẬU KIỀU GIA'), findsNothing);
+    expect(find.textContaining('m'), findsWidgets);
+    expect(find.textContaining('NaN'), findsNothing);
+
+    // 2. Case SAI S1/S2: truyền userLat = NaN / ngoài biên [-90, 90] -> không sinh NaNm, fallback an toàn về Gần bạn
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SearchScreen(
+          key: const ValueKey('invalid_nan_coords_search'),
+          api: _FixedListApiService(items),
+          onRequireLogin: () {},
+          userLat: double.nan,
+          userLon: 200.0,
+          initialQuery: 'Bún',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('NaN'), findsNothing);
+    expect(find.textContaining('Infinity'), findsNothing);
+    expect(find.text('Gần bạn'), findsNWidgets(2));
+  });
 }
 
 class _FixedListApiService extends ApiService {

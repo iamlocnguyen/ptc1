@@ -1,4 +1,5 @@
 import logging
+import math
 import time
 from typing import Any, Dict, List, Optional
 
@@ -18,6 +19,53 @@ from server.app.utils.geo import haversine_distance
 logger = logging.getLogger(__name__)
 
 _NOMINATIM_FAILS_UNTIL: float = 0.0
+
+# Vận tốc xe máy trung bình trong đô thị Việt Nam (~25 km/h = 6.94 m/s) và sàn thời gian tối thiểu 60s
+MOTORBIKE_URBAN_SPEED_MPS: float = 6.94
+MIN_MOTORBIKE_DURATION_SECONDS: float = 60.0
+
+
+def compute_route_duration_seconds(
+    mode: str,
+    distance_meters: float,
+    osrm_duration_seconds: float,
+) -> float:
+    """Tính thời gian di chuyển thực tế (giây) theo phương tiện trên mạng đường Việt Nam.
+
+    Mục đích:
+        Giữ nguyên hình học đường ngõ/phố từ OSRM `routed-bike` cho `motorbike`, nhưng quy đổi
+        thời gian chạy xe theo vận tốc xe máy đô thị (`6.94 m/s` ~ `25 km/h`) thay vì vận tốc
+        xe đạp (`~10.6 km/h`) của OSRM, tránh việc quãng đường 886 m xe máy bị báo tới 5 phút.
+    Tham số:
+        mode: Phương tiện đã chuẩn hóa (`"walk"`, `"motorbike"`, `"car"`).
+        distance_meters: Độ dài lộ trình tính bằng mét (`>= 0`, hữu hạn).
+        osrm_duration_seconds: Thời gian gốc do OSRM trả về tính bằng giây (`>= 0`, hữu hạn).
+    Trả về:
+        Số giây di chuyển làm tròn 1 chữ số thập phân (`>= 60.0` với `motorbike`).
+    Lỗi/Throw:
+        ValueError: Nếu `distance_meters` hoặc `osrm_duration_seconds` là `bool`, không phải số,
+            `NaN`/`Infinity`, hoặc âm.
+    """
+    for field_name, raw_val in (
+        ("distance_meters", distance_meters),
+        ("osrm_duration_seconds", osrm_duration_seconds),
+    ):
+        if (
+            isinstance(raw_val, bool)
+            or not isinstance(raw_val, (int, float))
+            or not math.isfinite(float(raw_val))
+            or float(raw_val) < 0.0
+        ):
+            raise ValueError(f"OSRM {field_name}={raw_val!r} không hợp lệ")
+
+    if mode == "motorbike":
+        # Áp sàn 60 giây để cự ly rất ngắn hoặc bằng 0 không bao giờ trả 0 phút hay lỗi chia 0
+        return max(
+            MIN_MOTORBIKE_DURATION_SECONDS,
+            round(float(distance_meters) / MOTORBIKE_URBAN_SPEED_MPS, 1),
+        )
+
+    return round(float(osrm_duration_seconds), 1)
 
 
 class MapService:
@@ -274,7 +322,7 @@ class MapService:
         }
         fallback_speeds_mps = {
             "walk": 1.25,       # ~4.5 km/h
-            "motorbike": 6.94,  # ~25 km/h
+            "motorbike": MOTORBIKE_URBAN_SPEED_MPS,  # ~25 km/h
             "car": 9.72,        # ~35 km/h
         }
 
@@ -315,8 +363,15 @@ class MapService:
 
             dist = r0.get("distance")
             dur = r0.get("duration")
-            if not isinstance(dist, (int, float)) or not isinstance(dur, (int, float)):
+            if (
+                isinstance(dist, bool)
+                or isinstance(dur, bool)
+                or not isinstance(dist, (int, float))
+                or not isinstance(dur, (int, float))
+            ):
                 raise ValueError("OSRM distance/duration không phải kiểu số")
+
+            eff_dur = compute_route_duration_seconds(norm_mode, float(dist), float(dur))
 
             coords = r0.get("geometry", {}).get("coordinates")
             if not isinstance(coords, list) or len(coords) < 2:
@@ -326,7 +381,7 @@ class MapService:
                 restaurant_id=restaurant_id,
                 restaurant_name=restaurant_name,
                 distance_meters=round(float(dist), 1),
-                duration_seconds=round(float(dur), 1),
+                duration_seconds=eff_dur,
                 coordinates=coords,
                 is_fallback=False,
             )
@@ -343,7 +398,12 @@ class MapService:
             h_dist = haversine_distance(user_lat, user_lon, rest_lat, rest_lon)
             fb_dist = round(h_dist * 1.3, 1)
             fb_speed = fallback_speeds_mps[norm_mode]
-            fb_dur = round(fb_dist / fb_speed, 1)
+            raw_fb_dur = round(fb_dist / fb_speed, 1)
+            fb_dur = (
+                max(MIN_MOTORBIKE_DURATION_SECONDS, raw_fb_dur)
+                if norm_mode == "motorbike"
+                else raw_fb_dur
+            )
             fb_coords = [[user_lon, user_lat], [rest_lon, rest_lat]]
 
             return RestaurantRouteResponse(

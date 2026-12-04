@@ -287,21 +287,81 @@ class DisplayFormat {
     return labels.join(', ');
   }
 
-  /// Chuẩn hóa tên nhà hàng/quán ăn để hiển thị: cắt khoảng trắng dư và viết hoa chữ cái đầu tiên
-  /// nếu đang viết thường (vd: `"nhà hàng Mộc Quán"` -> `"Nhà hàng Mộc Quán"`), giữ nguyên các âm tiết sau.
+  /// Danh sách từ viết tắt chuyên ngành F&B / địa danh cần giữ nguyên chữ IN HOA
+  /// khi chuẩn hóa tên nhà hàng đang bị nhập toàn chữ hoa từ dữ liệu thô.
+  static const Set<String> _kPreservedUpperAcronyms = {
+    'BBQ',
+    'ATTP',
+    'HACCP',
+    'KĐT',
+    'VIP',
+    'TP',
+    'HCM',
+    'HN',
+    'KFC',
+    'CGV',
+    'VN',
+    'CS',
+    'II',
+    'III',
+    'IV',
+  };
+
+  /// Chuẩn hóa tên nhà hàng/quán ăn để hiển thị đồng nhất trên ứng dụng:
+  /// - Gộp khoảng trắng thừa ở hai đầu (hoặc khoảng trắng lặp khi `normalizeAllCaps = true`) và trả về `''` nếu rỗng/`null`.
+  /// - Mặc định (`normalizeAllCaps = false`): viết hoa ký tự đầu tiên nếu đang viết thường, giữ nguyên các ký tự sau
+  ///   để tương thích ngược 100% với mọi màn hình và bộ kiểm thử hiện có.
+  /// - Khi `normalizeAllCaps = true` (dùng trên màn hình Tìm kiếm có dữ liệu thô nhập toàn chữ hoa):
+  ///   tự chuyển chuỗi IN HOA toàn bộ (`"BÚN ĐẬU KIỀU GIA"`) sang Title Case tiếng Việt (`"Bún Đậu Kiều Gia"`)
+  ///   nhưng bảo toàn từ viết tắt trong [_kPreservedUpperAcronyms] và mã chứa chữ số (`"SH06-64"`, `"CS1"`).
   ///
   /// Tham số:
   ///   - [raw]: Tên quán thô từ Backend hoặc `null`.
+  ///   - [normalizeAllCaps]: Bật chuẩn hóa chuỗi toàn chữ HOA sang Title Case có bảo toàn viết tắt.
   /// Trả về:
-  ///   - Chuỗi tên quán đã chuẩn hóa, hoặc `''` nếu `raw` là `null`/chỉ toàn khoảng trắng.
-  static String restaurantName(String? raw) {
+  ///   - Chuỗi tên quán đã chuẩn hóa để hiển thị, hoặc `''` nếu `raw` là `null`/toàn khoảng trắng.
+  /// Lỗi/Throw:
+  ///   - Không throw; xử lý an toàn mọi chuỗi Unicode, ký hiệu hoặc chuỗi chỉ gồm chữ số.
+  static String restaurantName(String? raw, {bool normalizeAllCaps = false}) {
     if (raw == null) return '';
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return '';
-    final runes = trimmed.runes.toList();
+    final collapsed = normalizeAllCaps
+        ? raw.trim().replaceAll(RegExp(r'\s+'), ' ')
+        : raw.trim();
+    if (collapsed.isEmpty) return '';
+
+    if (normalizeAllCaps) {
+      // Chỉ coi là ALL-CAPS khi chuỗi thực sự chứa chữ cái và không có bất kỳ chữ thường nào
+      final hasLetter = RegExp(r'\p{L}', unicode: true).hasMatch(collapsed);
+      final isAllCaps = hasLetter &&
+          collapsed == collapsed.toUpperCase() &&
+          collapsed != collapsed.toLowerCase();
+
+      if (isAllCaps) {
+        return collapsed.splitMapJoin(
+          RegExp(r'[\s\-–—|/()&,.:]+'),
+          onMatch: (m) => m[0] ?? '',
+          onNonMatch: (word) {
+            if (word.isEmpty) return '';
+            // Bảo toàn từ viết tắt chuẩn (BBQ, ATTP, KĐT...) và mã số nhà/cơ sở (16, SH06-64, A1)
+            if (_kPreservedUpperAcronyms.contains(word) ||
+                RegExp(r'\d').hasMatch(word)) {
+              return word;
+            }
+            final wordRunes = word.runes.toList();
+            final head = String.fromCharCode(wordRunes.first).toUpperCase();
+            final tail = wordRunes.length > 1
+                ? String.fromCharCodes(wordRunes.sublist(1)).toLowerCase()
+                : '';
+            return '$head$tail';
+          },
+        );
+      }
+    }
+
+    final runes = collapsed.runes.toList();
     final firstChar = String.fromCharCode(runes.first);
     final upperFirst = firstChar.toUpperCase();
-    if (firstChar == upperFirst) return trimmed;
+    if (firstChar == upperFirst) return collapsed;
     final rest = runes.length > 1 ? String.fromCharCodes(runes.sublist(1)) : '';
     return '$upperFirst$rest';
   }

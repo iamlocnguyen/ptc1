@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 import httpx
 
 from server.app.models.restaurant import Restaurant
-from server.app.services.map_service import map_service, FIFOTtlCache, haversine_distance
+from server.app.services.map_service import (
+    FIFOTtlCache,
+    compute_route_duration_seconds,
+    haversine_distance,
+    map_service,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -297,3 +302,84 @@ def test_walking_route_distance_over_50km_and_validation(client: TestClient, act
         params={"user_lat": 21.0300, "user_lon": 200.0},
     )
     assert resp_inv_lon.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+# 11. Case Xe máy (motorbike) tính ETA theo vận tốc xe máy đô thị (~25 km/h) + kiểm tra biên S1/S2/S8
+def test_motorbike_route_realistic_duration_and_invalid_bounds_s1_s2_s8(
+    client: TestClient,
+    active_restaurant: Restaurant,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Kiểm tra `mode=motorbike` trả ETA ~2 phút (127.7s) cho 886 m thay vì 5 phút của xe đạp,
+    đảm bảo `duration(motorbike) < duration(walk)` và chặn dữ liệu OSRM sai kiểu/âm/NaN."""
+    fake_payload = {
+        "code": "Ok",
+        "routes": [
+            {
+                "distance": 886.0,
+                "duration": 302.0,  # OSRM routed-bike ~5 phút
+                "geometry": {
+                    "coordinates": [
+                        [105.8450, 21.0300],
+                        [105.8471, 21.0335],
+                    ]
+                },
+            }
+        ],
+    }
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = fake_payload
+    mock_client = AsyncMock()
+    mock_client.get = AsyncMock(return_value=mock_resp)
+    monkeypatch.setattr(map_service, "_client", mock_client)
+
+    resp_moto = client.get(
+        f"/api/v1/restaurants/{active_restaurant.id}/route",
+        params={"user_lat": 21.0300, "user_lon": 105.8450, "mode": "motorbike"},
+    )
+    assert resp_moto.status_code == status.HTTP_200_OK
+    moto_data = resp_moto.json()
+    assert moto_data["is_fallback"] is False
+    assert moto_data["distance_meters"] == 886.0
+    assert moto_data["duration_seconds"] == 127.7
+
+    resp_walk = client.get(
+        f"/api/v1/restaurants/{active_restaurant.id}/route",
+        params={"user_lat": 21.0300, "user_lon": 105.8450, "mode": "walk"},
+    )
+    assert resp_walk.status_code == status.HTTP_200_OK
+    assert moto_data["duration_seconds"] < resp_walk.json()["duration_seconds"]
+
+    # Biên cự ly 0 m không chia cho 0, áp sàn 60.0s
+    assert compute_route_duration_seconds("motorbike", 0.0, 0.0) == 60.0
+
+    # Case SAI S1/S2: bool, âm, NaN, Infinity -> raise ValueError không tác dụng phụ
+    for bad_dist, bad_dur in (
+        (True, 100.0),
+        (100.0, False),
+        (-5.0, 100.0),
+        (100.0, -1.0),
+        (float("nan"), 100.0),
+        (100.0, float("inf")),
+    ):
+        with pytest.raises(ValueError):
+            compute_route_duration_seconds("motorbike", bad_dist, bad_dur)  # type: ignore[arg-type]
+
+    # Case SAI S8: OSRM trả distance kiểu bool -> tự chuyển sang fallback, không ghi vào route_cache
+    map_service.route_cache.clear()
+    bad_osrm_resp = MagicMock()
+    bad_osrm_resp.status_code = 200
+    bad_osrm_resp.json.return_value = {
+        "code": "Ok",
+        "routes": [{"distance": True, "duration": 120.0, "geometry": {"coordinates": [[0, 0], [1, 1]]}}],
+    }
+    mock_client.get = AsyncMock(return_value=bad_osrm_resp)
+    resp_fb = client.get(
+        f"/api/v1/restaurants/{active_restaurant.id}/route",
+        params={"user_lat": 21.0300, "user_lon": 105.8450, "mode": "motorbike"},
+    )
+    assert resp_fb.status_code == status.HTTP_200_OK
+    assert resp_fb.json()["is_fallback"] is True
+    assert len(map_service.route_cache._cache) == 0
+

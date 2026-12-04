@@ -534,7 +534,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=1.55,
+                end_s=2.95,
                 kicker="KHỞI TẠO TÀI KHOẢN",
                 headline="Mở khảo sát cá nhân hóa ngay sau khi đăng ký",
                 kind="stepper",
@@ -546,10 +546,10 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 ),
             ),
             FeatureProofPhase(
-                start_s=1.55,
+                start_s=2.95,
                 end_s=3.80,
                 kicker="BƯỚC 1 / 3 · GU ẨM THỰC",
-                headline="Ghi nhận nhóm món quen thuộc để ưu tiên xếp hạng",
+                headline="Ghi nhận 3 nhóm món quen thuộc để ưu tiên xếp hạng",
                 kind="stepper",
                 chip_index=0,
                 items=(
@@ -560,7 +560,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
             ),
             FeatureProofPhase(
                 start_s=3.80,
-                end_s=6.70,
+                end_s=6.80,
                 kicker="BƯỚC 2 / 3 · THỂ TRẠNG & MỤC TIÊU",
                 headline="Tính chỉ số cơ thể tức thì để cân đối mức năng lượng",
                 kind="stepper",
@@ -572,16 +572,16 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 ),
             ),
             FeatureProofPhase(
-                start_s=6.70,
+                start_s=6.80,
                 end_s=9.85,
                 kicker="BƯỚC 3 / 3 · AN TOÀN & CHI TIÊU",
-                headline="Khóa cứng thành phần dị ứng & trần giá mỗi bữa",
+                headline="Lọc dị ứng Sữa & ưu tiên mức chi mỗi bữa",
                 kind="stepper",
                 chip_index=2,
                 items=(
-                    FeatureProofItem("Sữa bò", "Loại trừ cứng", "strike"),
+                    FeatureProofItem("Dị ứng Sữa", "Loại trừ cứng", "strike"),
                     FeatureProofItem("Ngân sách", "40k – 80k", "amber"),
-                    FeatureProofItem("Áp dụng", "Mọi màn hình", "green"),
+                    FeatureProofItem("Khám phá", "Đúng tầm giá", "green"),
                 ),
             ),
             FeatureProofPhase(
@@ -595,24 +595,32 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 items=(
                     FeatureProofItem("Hồ sơ", "Đã thiết lập", "green"),
                     FeatureProofItem("Chỉ số BMI", "24.2 · Giảm cân", "dark"),
-                    FeatureProofItem("Bảo vệ", "Đã lọc Sữa bò", "amber"),
+                    FeatureProofItem("Bảo vệ", "Đã lọc Sữa", "amber"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.20, end_s=1.30, text="Đăng ký tài khoản trong 1 chạm", y_pct=91.0),
-            CalloutCue(start_s=1.85, end_s=3.65, text="Chọn 3 nhóm món yêu thích", y_pct=65.0),
+            CalloutCue(start_s=0.15, end_s=1.25, text="Đăng ký tài khoản trong 1 chạm", y_pct=91.0),
+            CalloutCue(start_s=1.45, end_s=3.65, text="Chọn 3 nhóm món yêu thích", y_pct=56.0),
             CalloutCue(
-                start_s=4.90, end_s=6.55, text="Tự tính BMI 24.2 · Chọn Giảm cân", y_pct=66.0,
-                focus=FocusRegion(x=0.06, y=0.490, w=0.88, h=0.348, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=5.80, end_s=6.28, text="Tự tính BMI 24.2 · Thừa cân", y_pct=42.0,
+                focus=FocusRegion(x=0.088, y=0.350, w=0.824, h=0.146, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=7.45, end_s=9.55, text="Chặn Sữa bò · Trần 40k–80k/bữa", y_pct=72.0,
-                focus=FocusRegion(x=0.07, y=0.625, w=0.86, h=0.214, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=6.32, end_s=6.78, text="Chọn mục tiêu Giảm cân / Đốt mỡ", y_pct=73.0,
+                focus=FocusRegion(x=0.106, y=0.710, w=0.492, h=0.050, shape="pill", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=10.15, end_s=13.25, text="Đồng bộ BMI · Giảm cân · Lọc Sữa bò", y_pct=28.0,
-                focus=FocusRegion(x=0.045, y=0.220, w=0.91, h=0.114, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=7.20, end_s=8.12, text="Chặn Sữa khỏi thực đơn gợi ý", y_pct=54.0,
+                focus=FocusRegion(x=0.064, y=0.432, w=0.872, h=0.218, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=8.18, end_s=9.55, text="Ưu tiên ngân sách tầm 40k–80k", y_pct=73.0,
+                focus=FocusRegion(x=0.064, y=0.656, w=0.872, h=0.154, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+            ),
+            CalloutCue(
+                start_s=10.15, end_s=13.25, text="Đồng bộ BMI · Giảm cân · Lọc Sữa", y_pct=28.0,
+                focus=FocusRegion(x=0.038, y=0.218, w=0.924, h=0.128, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
         ),
         camera_path=(
@@ -626,11 +634,11 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         index=2,
         duration_s=9.5,
         capture_key="scene_2_home",
-        eyebrow="02 / 08 · TRANG CHỦ NGỮ CẢNH ĐỘNG",
-        title="Đọc thời tiết thực tế để chọn món hợp tiết trời",
-        subtitle="Kết hợp nhiệt độ trực tiếp tại Gia Lâm với khẩu vị cá nhân, loại bỏ các quán trùng thực đơn.",
-        badge="Đa dạng thực đơn · Khớp thời tiết",
-        chips=("Thời tiết trực tiếp", "Nhãn Hợp thời tiết", "Không lặp thực đơn"),
+        eyebrow="02 / 08 · TRANG CHỦ NGỮ CẢNH ĐÊM",
+        title="Thẻ bầu trời đêm thực tế & Gợi ý mở cửa tối",
+        subtitle="Tự động chuyển giao diện trăng sao theo giờ tối tại Gia Lâm, ưu tiên quán có món hợp gu và khử lặp thực đơn.",
+        badge="Bầu trời đêm · Đa dạng thực đơn",
+        chips=("Bầu trời đêm 19:30", "Quán mở cửa tối", "Không lặp thực đơn"),
         mode="home",
         hud_side="left",
         crossfade_s=0.0,
@@ -638,13 +646,13 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
             FeatureProofPhase(
                 start_s=0.0,
                 end_s=3.95,
-                kicker="BỐI CẢNH TẠI GIA LÂM",
-                headline="Tự động suy luận đặc tính món ăn hợp thời tiết hiện tại",
+                kicker="BỐI CẢNH BUỔI TỐI TẠI GIA LÂM",
+                headline="Tự động bật bầu trời đêm & lọc quán đang mở cửa",
                 kind="context",
                 chip_index=0,
                 items=(
-                    FeatureProofItem("Thời tiết", "25°C · Mây cụm", "dark"),
-                    FeatureProofItem("Ưu tiên vị", "Nóng · Nước", "amber"),
+                    FeatureProofItem("Khung giờ", "19:30 · Ban đêm", "dark"),
+                    FeatureProofItem("Khu vực", "Gia Lâm · HN", "amber"),
                     FeatureProofItem("Trạng thái", "Đang mở cửa", "green"),
                 ),
             ),
@@ -652,20 +660,20 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 start_s=3.95,
                 end_s=9.5,
                 kicker="ĐA DẠNG HÓA ĐỀ XUẤT",
-                headline="Mỗi thẻ quán mang một nhóm món chủ lực riêng biệt",
+                headline="Mỗi thẻ quán mang ba món đặc trưng không trùng lặp",
                 kind="metric_pair",
                 chip_index=2,
                 show_badge=True,
                 items=(
-                    FeatureProofItem("Nhãn ngữ cảnh", "Hợp thời tiết", "amber"),
+                    FeatureProofItem("Món đặc trưng", "3 món / quán", "amber"),
                     FeatureProofItem("Điểm cộng đồng", "★ 4.6 – 5.0", "dark"),
                     FeatureProofItem("Khử trùng lặp", "100% khác món", "green"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.45, end_s=3.35, text="25°C · Ưu tiên Nóng · Thanh đạm", y_pct=16.5),
-            CalloutCue(start_s=4.55, end_s=9.20, text="Nhãn Hợp thời tiết · Không lặp món", y_pct=44.0),
+            CalloutCue(start_s=0.45, end_s=3.35, text="19:30 · Thẻ bầu trời đêm tự động", y_pct=16.5),
+            CalloutCue(start_s=4.55, end_s=9.20, text="Quán đang mở cửa · Không lặp món", y_pct=44.0),
         ),
         camera_path=(
             CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.0, 0.0, 1.04),
@@ -716,10 +724,10 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         ),
         callouts=(
             CalloutCue(
-                start_s=1.05, end_s=3.65, text="Top 5 quán tài trợ ★ 4.8–5.0", y_pct=26.5,
-                focus=FocusRegion(x=0.035, y=0.125, w=0.885, h=0.265, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=1.05, end_s=3.45, text="Top 5 quán tài trợ ★ 4.8–5.0", y_pct=52.0,
+                focus=FocusRegion(x=0.030, y=0.380, w=0.940, h=0.314, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
-            CalloutCue(start_s=4.25, end_s=8.20, text="Gõ 'Bún' lọc ngay 18 quán phù hợp", y_pct=24.0),
+            CalloutCue(start_s=4.75, end_s=8.20, text="Gõ 'Bún' lọc 18 quán kèm khoảng cách", y_pct=24.0),
         ),
         camera_path=(
             CameraPose(0.0, 344.0, 8.0, 16.0, 1.0, -3.2, 0.0, 1.04),
@@ -750,7 +758,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 items=(
                     FeatureProofItem("Chuẩn Calo", "480 – 580 kcal", "amber"),
                     FeatureProofItem("Mức giá", "45k – 75k", "green"),
-                    FeatureProofItem("An toàn", "Đã lọc Sữa bò", "dark"),
+                    FeatureProofItem("An toàn", "Đã lọc Sữa", "dark"),
                 ),
             ),
             FeatureProofPhase(
@@ -770,10 +778,10 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         ),
         callouts=(
             CalloutCue(start_s=0.45, end_s=2.95, text="Chuẩn Calo nằm gọn trong 40k–80k", y_pct=69.0),
-            CalloutCue(start_s=3.20, end_s=6.65, text="Lắc đổi quán mới vẫn giữ lọc Sữa bò", y_pct=52.0),
+            CalloutCue(start_s=3.65, end_s=6.65, text="Lắc đổi quán mới vẫn giữ lọc Sữa", y_pct=52.0),
             CalloutCue(
                 start_s=6.85, end_s=8.45, text="Chốt Dan Dan · Chạm Xem menu", y_pct=73.5,
-                focus=FocusRegion(x=0.585, y=0.620, w=0.265, h=0.046, shape="pill", zoom=2.15, loupe_side="left", show_loupe=True),
+                focus=FocusRegion(x=0.584, y=0.620, w=0.270, h=0.042, shape="pill", zoom=2.15, loupe_side="left", show_loupe=True),
             ),
             CalloutCue(start_s=8.75, end_s=10.25, text="Mở liền mạch thực đơn Dan Dan", y_pct=42.0),
         ),
@@ -805,7 +813,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 chip_index=0,
                 items=(
                     FeatureProofItem("Chứng nhận", "ATTP · HACCP", "green"),
-                    FeatureProofItem("Điểm quán", "★ 4.6 (95)", "amber"),
+                    FeatureProofItem("Điểm quán", "★ 4.6 · Mở cửa", "amber"),
                     FeatureProofItem("Sổ tay", "Đã thích quán", "dark"),
                 ),
             ),
@@ -841,12 +849,12 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         callouts=(
             CalloutCue(start_s=0.45, end_s=3.05, text="Chuẩn ATTP · HACCP & Lưu quán", y_pct=36.0),
             CalloutCue(
-                start_s=3.45, end_s=7.45, text="Donut Macro 280 kcal · Lưu món", y_pct=86.5,
-                focus=FocusRegion(x=0.045, y=0.818, w=0.91, h=0.124, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=3.45, end_s=7.45, text="Donut Macro 280 kcal · Lưu món", y_pct=78.0,
+                focus=FocusRegion(x=0.038, y=0.638, w=0.924, h=0.300, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=9.45, end_s=12.75, text="Nhận xét 5★ thực tế từ thực khách", y_pct=68.0,
-                focus=FocusRegion(x=0.045, y=0.548, w=0.91, h=0.315, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=9.45, end_s=12.75, text="Nhận xét 5★ thực tế từ thực khách", y_pct=74.0,
+                focus=FocusRegion(x=0.036, y=0.576, w=0.928, h=0.334, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
         ),
         camera_path=(
@@ -900,8 +908,8 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
             CalloutCue(start_s=0.95, end_s=2.85, text="Tab Nhà hàng lưu sẵn Dan Dan", y_pct=26.0),
             CalloutCue(start_s=3.20, end_s=5.20, text="Tab Món ăn lưu riêng Há cảo 45k", y_pct=31.0),
             CalloutCue(
-                start_s=6.45, end_s=9.25, text="Tự động lưu nhật ký Đã xem Dan Dan", y_pct=24.0,
-                focus=FocusRegion(x=0.04, y=0.150, w=0.92, h=0.142, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=6.45, end_s=9.25, text="Tự động lưu nhật ký Đã xem Dan Dan", y_pct=22.0,
+                focus=FocusRegion(x=0.032, y=0.145, w=0.936, h=0.146, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
         ),
         camera_path=(
@@ -917,7 +925,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         eyebrow="07 / 08 · BẢN ĐỒ BÁN KÍNH & DẪN ĐƯỜNG VỆ TINH",
         title="Quét bán kính 2 km, dẫn đường tận cửa quán",
         subtitle="Tùy chỉnh phạm vi tìm kiếm quanh GPS, chọn phương tiện di chuyển và đối chiếu trực quan trên nền ảnh vệ tinh.",
-        badge="5 phút · 886 m trên nền Vệ tinh",
+        badge="2 phút · 886 m trên nền Vệ tinh",
         chips=("1. Áp dụng bán kính 2 km", "2. Chọn Xe máy", "3. Lộ trình & Vệ tinh"),
         mode="map",
         hud_side="left",
@@ -925,7 +933,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         proof_phases=(
             FeatureProofPhase(
                 start_s=0.0,
-                end_s=7.15,
+                end_s=7.05,
                 kicker="QUÉT VÙNG & CHỌN PHƯƠNG TIỆN",
                 headline="Áp dụng vòng quét 2 km, ghim Dan Dan & đổi sang Xe máy",
                 kind="route",
@@ -937,14 +945,14 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 ),
             ),
             FeatureProofPhase(
-                start_s=7.15,
+                start_s=7.05,
                 end_s=10.55,
                 kicker="VẼ TUYẾN ĐƯỜNG THỰC TẾ",
-                headline="Tính toán thời gian & địa hình di chuyển tới quán",
+                headline="Tính toán thời gian xe máy & địa hình tới quán",
                 kind="route",
                 chip_index=2,
                 items=(
-                    FeatureProofItem("Thời gian", "5 phút", "amber"),
+                    FeatureProofItem("Thời gian", "2 phút", "amber"),
                     FeatureProofItem("Quãng đường", "886 m", "dark"),
                     FeatureProofItem("Địa hình", "Bằng phẳng", "green"),
                 ),
@@ -959,20 +967,20 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
                 show_badge=True,
                 items=(
                     FeatureProofItem("Chế độ nền", "Ảnh Vệ tinh", "dark"),
-                    FeatureProofItem("Tuyến đường", "5 phút · 886 m", "amber"),
+                    FeatureProofItem("Tuyến đường", "2 phút · 886 m", "amber"),
                     FeatureProofItem("Định vị", "Trâu Quỳ", "green"),
                 ),
             ),
         ),
         callouts=(
-            CalloutCue(start_s=0.80, end_s=2.10, text="Áp dụng bán kính quét 2 km", y_pct=88.0),
+            CalloutCue(start_s=1.15, end_s=2.35, text="Áp dụng bán kính quét 2 km", y_pct=88.0),
             CalloutCue(
-                start_s=4.55, end_s=6.95, text="Ghim Dan Dan · Chọn đi Xe máy", y_pct=83.0,
-                focus=FocusRegion(x=0.06, y=0.828, w=0.88, h=0.064, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=4.95, end_s=6.75, text="Ghim Dan Dan · Chọn đi Xe máy", y_pct=78.5,
+                focus=FocusRegion(x=0.056, y=0.756, w=0.888, h=0.064, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(
-                start_s=7.35, end_s=10.35, text="Vẽ lộ trình thực tế 5 phút (886 m)", y_pct=80.0,
-                focus=FocusRegion(x=0.04, y=0.736, w=0.88, h=0.105, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
+                start_s=7.25, end_s=10.35, text="Vẽ lộ trình xe máy 2 phút (886 m)", y_pct=79.0,
+                focus=FocusRegion(x=0.032, y=0.726, w=0.936, h=0.130, shape="rect", zoom=1.6, loupe_side="left", show_loupe=False),
             ),
             CalloutCue(start_s=10.70, end_s=13.75, text="Bật lớp bản đồ Vệ tinh trực quan", y_pct=36.0),
         ),
@@ -999,7 +1007,7 @@ DEMO_SCENES: tuple[DemoSceneSpec, ...] = (
         freeze_frame=60,
         camera_path=(
             CameraPose(0.0, 342.0, 9.0, 14.0, 1.1, -3.4, 0.0, 1.02),
-            CameraPose(0.18, 0.0, -112.0, 4.0, 1.8, 0.0, 0.0, 0.69),
+            CameraPose(0.10, 0.0, -112.0, 4.0, 1.8, 0.0, 0.0, 0.69),
             CameraPose(1.0, 0.0, -112.0, 10.0, 1.0, 0.0, 0.0, 0.70),
         ),
     ),
@@ -1317,21 +1325,30 @@ def _encode_image_data_uri(path: Path) -> str:
 
 
 def _build_font_face_css(fonts_dir: Path | None) -> str:
-    """Build @font-face rules referencing bundled local Vietnamese TTF fonts."""
-    if not fonts_dir or not fonts_dir.is_dir():
+    """Build @font-face rules referencing bundled local Vietnamese BeVietnamPro TTF fonts.
+
+    Purpose:
+        Resolve `fonts_dir` (even when passed as a relative path) to absolute file URIs
+        for local offline rendering without `ValueError: relative path can't be expressed as a file URI`.
+    Args:
+        fonts_dir: Directory containing `BeVietnamPro-*.ttf` weight files, or `None`.
+    Returns:
+        CSS `@font-face` rules string (empty string if `fonts_dir` is `None` or missing).
+    """
+    if not fonts_dir:
+        return ""
+    resolved_dir = Path(fonts_dir).resolve()
+    if not resolved_dir.is_dir():
         return ""
     specs = (
         ("BeVietnamPro", "BeVietnamPro-Regular.ttf", 400),
         ("BeVietnamPro", "BeVietnamPro-Medium.ttf", 500),
         ("BeVietnamPro", "BeVietnamPro-SemiBold.ttf", 600),
         ("BeVietnamPro", "BeVietnamPro-Bold.ttf", 700),
-        ("Nunito", "Nunito-SemiBold.ttf", 600),
-        ("Nunito", "Nunito-Bold.ttf", 700),
-        ("Nunito", "Nunito-ExtraBold.ttf", 800),
     )
     rules: list[str] = []
     for family, filename, weight in specs:
-        font_path = fonts_dir / filename
+        font_path = (resolved_dir / filename).resolve()
         if font_path.is_file():
             rules.append(
                 f"@font-face {{ font-family: '{family}'; font-weight: {weight}; "
@@ -1649,14 +1666,12 @@ def build_product_demo_html(
         return (captures_dir / scene_key / f"frame_{idx:04d}.jpg").resolve().as_uri()
 
     wing_left_uri = (
-        _safe_scene_frame_uri("scene_5_detail", 195)
+        _safe_scene_frame_uri("scene_5_detail", 222)
         or _safe_scene_frame_uri("scene_4_explore", 45)
-        or _safe_scene_frame_uri("scene_3_explore", 15)
         or _safe_scene_frame_uri(next((k for k in manifest_scenes), ""), 0)
     )
     wing_right_uri = (
         _safe_scene_frame_uri("scene_7_map", 375)
-        or _safe_scene_frame_uri("scene_5_map", 380)
         or _safe_scene_frame_uri(next((k for k in manifest_scenes), ""), 0)
     )
 
@@ -1801,10 +1816,12 @@ def build_product_demo_html(
 
     total_duration = cursor
     meta_json = _safe_json_for_script(timeline_meta)
+    raw_clock = manifest.get("clock_hhmm")
+    clock_label = _nfc(raw_clock.strip()) if isinstance(raw_clock, str) and raw_clock.strip() else "19:30"
 
-    status_bar_html = """
+    status_bar_html = f"""
           <div class="ios-status-bar">
-            <span class="sb-time">9:41</span>
+            <span class="sb-time">{clock_label}</span>
             <div class="dynamic-island"></div>
             <div class="sb-icons">
               <svg width="16" height="11" viewBox="0 0 16 11" fill="none">
@@ -1833,7 +1850,7 @@ def build_product_demo_html(
     width: 1920px; height: 1080px; overflow: hidden;
     background: #FAF9F6;
     color: #111816;
-    font-family: 'BeVietnamPro', 'Nunito', 'Segoe UI', Arial, sans-serif;
+    font-family: 'BeVietnamPro', 'Segoe UI', Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }}
   .studio {{
@@ -1927,8 +1944,8 @@ def build_product_demo_html(
     color: #8A6420; margin-bottom: 10px;
   }}
   .title {{
-    font-family: 'Nunito', 'BeVietnamPro', sans-serif;
-    font-size: 35px; line-height: 1.16; font-weight: 800;
+    font-family: 'BeVietnamPro', sans-serif;
+    font-size: 35px; line-height: 1.16; font-weight: 700;
     color: #111816; margin-bottom: 11px; letter-spacing: -0.02em;
   }}
   .subtitle {{
@@ -1962,9 +1979,9 @@ def build_product_demo_html(
     color: #8A6420;
   }}
   .proof-headline {{
-    font-family: 'Nunito', 'BeVietnamPro', sans-serif;
+    font-family: 'BeVietnamPro', sans-serif;
     font-size: 18px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.24;
     color: #111816;
   }}
@@ -1991,9 +2008,9 @@ def build_product_demo_html(
     letter-spacing: 0.04em;
   }}
   .proof-item-value {{
-    font-family: 'Nunito', 'BeVietnamPro', sans-serif;
+    font-family: 'BeVietnamPro', sans-serif;
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 700;
     color: #111816;
     white-space: nowrap;
     overflow: hidden;
@@ -2469,8 +2486,8 @@ window.renderAtTime = async function(t) {{
   for (const s of SCENES) {{
     const hud = document.getElementById("hud-" + s.index);
     const fade = 0.50;
-    // Ở Cảnh 6 Outro (hudSide === "bottom"), chờ 0.95s cho máy chính nâng cao lên trên rồi mới mở HUD đáy
-    const inDelay = s.hudSide === "bottom" ? 0.95 : 0.0;
+    // Ở Cảnh Outro (hudSide === "bottom"), trễ 0.56s đúng thời điểm máy chính đã thu nhỏ lên y=-112 (p=0.10 -> 0.55s)
+    const inDelay = s.hudSide === "bottom" ? 0.56 : 0.0;
     let alpha = 0;
     if (safeT >= s.start + inDelay && safeT <= s.end) {{
       const inA = clamp((safeT - (s.start + inDelay)) / fade, 0, 1);
@@ -2860,7 +2877,7 @@ window.renderAtTime = async function(t) {{
   const wingL = document.getElementById("wing-left");
   const wingR = document.getElementById("wing-right");
   if (activeScene.mode === "outro") {{
-    const fan = easeOutCubic(clamp((localT - 1.15) / 1.25, 0, 1));
+    const fan = easeOutCubic(clamp((localT - 0.62) / 1.15, 0, 1));
     wingL.style.opacity = (fan * 0.96).toFixed(3);
     wingR.style.opacity = (fan * 0.96).toFixed(3);
     wingL.style.transform =

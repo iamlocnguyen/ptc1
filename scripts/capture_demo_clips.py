@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import glob
+import hashlib
 import http.server
 import json
+import logging
 import os
 import re
 import shutil
@@ -63,6 +66,270 @@ HERO_CONTINUITY_RESTAURANT_NAME = "Dan Dan"
 DEMO_MIN_FEED_RATING = 4.2
 DEMO_CAPTURE_ISO_TIME = "2026-11-28T19:30:00+07:00"
 VALID_TAP_KINDS: tuple[str, ...] = ("cta", "select", "submit", "navigate", "typing", "zoom")
+
+logger = logging.getLogger(__name__)
+
+_IMAGE_MAGIC_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+)
+
+# URL dự phòng mặc định trên Mobile (`SearchScreen._resolveRestaurantImageUrl` & `RestaurantDetailScreen`)
+# để bộ nhớ đệm Playwright phục vụ tức thì kể cả khi quán không có `image_url` riêng.
+_CLIENT_FALLBACK_IMAGE_URLS: tuple[str, ...] = (
+    "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1547592180-85f173990554?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1509722747041-616f39b57569?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1544025162-d76694265947?w=400",
+)
+
+
+def _sniff_image_mime(body: object) -> str | None:
+    """Nhận diện MIME ảnh hợp lệ từ magic bytes đầu payload để chặn trang lỗi HTML/JSON.
+
+    Mục đích:
+        Đảm bảo bộ nhớ đệm ảnh demo không bao giờ lưu nhầm trang lỗi HTTP 200 hoặc buffer rỗng.
+    Tham số:
+        body: Chuỗi byte tải từ máy chủ ảnh CDN.
+    Trả về:
+        MIME string (`image/jpeg`, `image/png`, `image/webp`, `image/gif`) hoặc `None` nếu không hợp lệ.
+    Lỗi/Throw:
+        Không throw; đầu vào sai kiểu hoặc rỗng trả về `None`.
+    """
+    if not isinstance(body, (bytes, bytearray, memoryview)):
+        return None
+    raw = bytes(body[:16])
+    if len(raw) < 4:
+        return None
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    for sig, mime in _IMAGE_MAGIC_SIGNATURES:
+        if raw.startswith(sig):
+            return mime
+    return None
+
+
+def _fetch_single_image_bytes(url: str, timeout_s: float = 10.0) -> tuple[str, tuple[bytes, str]] | None:
+    """Tải 1 URL ảnh HTTP/HTTPS kèm retry ngắn và kiểm tra magic bytes."""
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "PTC1-DemoCapture/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                status_code = getattr(resp, "status", 200)
+                if status_code != 200:
+                    raise ValueError(f"HTTP {status_code}")
+                body = resp.read()
+            mime = _sniff_image_mime(body)
+            if mime is None:
+                raise ValueError("Response payload is not a valid image")
+            return url, (body, mime)
+        except Exception as exc:
+            if attempt == 0:
+                time.sleep(0.35)
+                continue
+            logger.warning("Bỏ qua preload ảnh lỗi (%s): %s", url, exc)
+    return None
+
+
+def _prefetch_demo_image_cache(
+    urls: Sequence[object],
+    max_workers: int = 12,
+    timeout_s: float = 10.0,
+) -> dict[str, tuple[bytes, str]]:
+    """Tải song song danh sách URL ảnh vào RAM để Playwright phục vụ tức thì (0 ms) qua route.
+
+    Mục đích:
+        Triệt tiêu hoàn toàn độ trễ tải ảnh mạng gây ô xám/trắng trống ở Gacha lần 1 (Cảnh 4) và
+        danh sách kết quả tìm kiếm `'Bún'` (Cảnh 3) khi bật `page.route` trên Chromium.
+    Tham số:
+        urls: Tập URL thô thu từ `ptc1_demo` và fallback client.
+        max_workers: Số luồng tải song song (`>= 1`).
+        timeout_s: Timeout mỗi HTTP request (`> 0`).
+    Trả về:
+        Dict ánh xạ `{url: (bytes, mime_type)}` chỉ gồm ảnh đã xác thực magic bytes.
+    Lỗi/Throw:
+        ValueError: Nếu `max_workers <= 0`, `timeout_s <= 0`, hoặc tham số là `bool`/`NaN`.
+    """
+    if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers <= 0:
+        raise ValueError(f"max_workers={max_workers!r} must be a positive integer")
+    if (
+        isinstance(timeout_s, bool)
+        or not isinstance(timeout_s, (int, float))
+        or not (0.0 < float(timeout_s) < float("inf"))
+    ):
+        raise ValueError(f"timeout_s={timeout_s!r} must be a finite positive number")
+
+    unique_urls: list[str] = []
+    seen: set[str] = set()
+    for raw in urls:
+        if not isinstance(raw, str):
+            continue
+        clean = raw.strip()
+        if not clean or clean in seen:
+            continue
+        parsed = urllib.parse.urlsplit(clean)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            continue
+        seen.add(clean)
+        unique_urls.append(clean)
+
+    if not unique_urls:
+        return {}
+
+    cache: dict[str, tuple[bytes, str]] = {}
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(unique_urls))) as pool:
+        for res in pool.map(lambda u: _fetch_single_image_bytes(u, timeout_s=float(timeout_s)), unique_urls):
+            if res is not None:
+                url_key, payload = res
+                cache[url_key] = payload
+    return cache
+
+
+_DISH_TEMPLATE_SLUG_RE = re.compile(r"/d\d+_([a-z0-9_]+)\.(?:jpg|jpeg|png|webp)(?:$|\?)", re.IGNORECASE)
+
+
+def _extract_dish_template_slug(url: str) -> str | None:
+    """Trích tên mẫu món chuẩn hóa trong URL Cloudinary (vd `d773_bun_ca...jpg` -> `bun_ca...`)."""
+    match = _DISH_TEMPLATE_SLUG_RE.search(url)
+    return match.group(1).lower() if match else None
+
+
+def plan_demo_image_dedup(
+    restaurants: Sequence[tuple[int, str | None]],
+    dishes: Sequence[tuple[int, int, str | None]],
+    url_digests: dict[str, str] | None = None,
+) -> tuple[dict[int, str | None], dict[int, str | None]]:
+    """Lập kế hoạch khử trùng lặp ảnh trên `ptc1_demo` ở cấp nội dung byte, slug mẫu món và fallback card.
+
+    Mục đích:
+        Tránh 2 quán cùng hiển thị một ảnh giống hệt nhau (kể cả khi khác URL Cloudinary hoặc khi bị
+        tái upload cùng file mẫu `dXXX_<slug>.jpg` hoặc bị set `NULL` hàng loạt khiến client rơi về
+        cùng một URL ảnh dự phòng của SearchScreen). Mỗi quán bị trùng sẽ ưu tiên chuyển sang một ảnh
+        món ăn khác biệt thuộc chính quán đó trước khi xét đặt về `NULL`.
+    Tham số:
+        restaurants: Danh sách `(restaurant_id, image_url)` đã sắp theo thứ tự ưu tiên hiển thị.
+        dishes: Danh sách `(dish_id, restaurant_id, image_url)` của các món thuộc `ptc1_demo`.
+        url_digests: Bảng băm tùy chọn `{url: sha256_hex}` giúp phát hiện 2 URL khác nhau có cùng byte ảnh.
+    Trả về:
+        `(restaurant_updates, dish_updates)` chỉ chứa các bản ghi thực sự cần cập nhật.
+    Lỗi/Throw:
+        ValueError: Nếu phần tử đầu vào sai định dạng tuple/ID âm.
+    """
+    digests = url_digests or {}
+
+    def _norm(val: str | None) -> str | None:
+        if not isinstance(val, str):
+            return None
+        clean = val.strip()
+        return clean or None
+
+    def _keys(url: str) -> tuple[str, ...]:
+        digest_or_url = digests.get(url) or url
+        slug = _extract_dish_template_slug(url)
+        return (digest_or_url, f"slug:{slug}") if slug else (digest_or_url,)
+
+    def _is_used(url: str, used: set[str]) -> bool:
+        return any(k in used for k in _keys(url))
+
+    def _mark_used(url: str, used: set[str]) -> None:
+        used.update(_keys(url))
+
+    own_dishes: dict[int, list[tuple[int, str]]] = {}
+    for did, rid, raw_durl in sorted(dishes, key=lambda row: int(row[0])):
+        if isinstance(did, bool) or isinstance(rid, bool) or int(did) < 0 or int(rid) < 0:
+            raise ValueError(f"Invalid dish row id=({did!r}, {rid!r})")
+        clean_d = _norm(raw_durl)
+        if clean_d is not None:
+            own_dishes.setdefault(int(rid), []).append((int(did), clean_d))
+
+    used_sigs: set[str] = set()
+    rest_updates: dict[int, str | None] = {}
+    effective_rest: dict[int, str | None] = {}
+
+    # Bước 1: giữ lại ảnh đầu tiên chưa trùng; nếu quán trùng URL/byte/slug mẫu, ưu tiên ảnh món khác của quán đó
+    for rid, raw_rurl in restaurants:
+        if isinstance(rid, bool) or int(rid) < 0:
+            raise ValueError(f"Invalid restaurant_id={rid!r}")
+        r_int = int(rid)
+        orig = _norm(raw_rurl)
+        picked: str | None = None
+        if orig is not None and not _is_used(orig, used_sigs):
+            picked = orig
+        else:
+            for _, cand_u in own_dishes.get(r_int, ()):
+                if not _is_used(cand_u, used_sigs):
+                    picked = cand_u
+                    break
+        if picked is not None:
+            _mark_used(picked, used_sigs)
+        effective_rest[r_int] = picked
+        if picked != orig:
+            rest_updates[r_int] = picked
+
+    # Bước 2: khử trùng lặp ảnh món ăn giữa các quán khác nhau (bỏ qua nếu trùng chính ảnh đại diện của cùng quán)
+    dish_updates: dict[int, str | None] = {}
+    for did, rid, raw_durl in sorted(dishes, key=lambda row: int(row[0])):
+        d_url = _norm(raw_durl)
+        if d_url is None:
+            continue
+        r_int = int(rid)
+        rest_url = effective_rest.get(r_int)
+        if rest_url and any(k in _keys(rest_url) for k in _keys(d_url)):
+            continue
+        if _is_used(d_url, used_sigs):
+            dish_updates[int(did)] = None
+        else:
+            _mark_used(d_url, used_sigs)
+    return rest_updates, dish_updates
+
+
+def _safe_drop_demo_db(
+    src_url: str,
+    demo_db_name: str = DEFAULT_DEMO_DB_NAME,
+    *,
+    primary_failed: bool = False,
+) -> None:
+    """Dọn dẹp `ptc1_demo` kèm log rõ ràng, tuyệt đối không nuốt lỗi hay che mất exception gốc."""
+    try:
+        drop_demo_db(src_url, demo_db_name)
+    except Exception:
+        logger.exception("Cleanup failed while dropping isolated demo database %s", demo_db_name)
+        if not primary_failed:
+            raise
+
+
+def extract_demo_clock_hhmm(iso_time: str = DEMO_CAPTURE_ISO_TIME) -> str:
+    """Trích xuất chuỗi giờ `HH:MM` theo múi giờ Việt Nam (UTC+7) từ mốc ISO `DEMO_CAPTURE_ISO_TIME`.
+
+    Mục đích:
+        Cung cấp một nguồn sự thật duy nhất (`clock_hhmm`) lưu vào `manifest.json` để thanh
+        status bar trên khung điện thoại 3D hiển thị khớp tuyệt đối với giờ mở cửa và lịch sử xem.
+    Tham số:
+        iso_time: Chuỗi thời gian chuẩn ISO-8601 (không rỗng).
+    Trả về:
+        Chuỗi định dạng `"HH:MM"` (ví dụ `"19:30"`).
+    Lỗi/Throw:
+        ValueError: Nếu `iso_time` không phải chuỗi, rỗng, hoặc sai định dạng ISO-8601.
+    """
+    if not isinstance(iso_time, str) or not iso_time.strip():
+        raise ValueError("iso_time must be a non-empty ISO-8601 string")
+    from datetime import datetime, timedelta, timezone
+
+    vn_tz = timezone(timedelta(hours=7))
+    parsed = datetime.fromisoformat(iso_time.strip().replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=vn_tz)
+    else:
+        parsed = parsed.astimezone(vn_tz)
+    return parsed.strftime("%H:%M")
 
 # Chỉ cho phép chữ (kể cả tiếng Việt), số, khoảng trắng và dấu câu phổ thông; loại bỏ kaomoji/ký hiệu lạ
 _SAFE_NAME_RE = re.compile(r"^[\w\s\.,\-\(\)&\|'/!:+#*\u00C0-\u024F\u1E00-\u1EFF]+$", re.UNICODE)
@@ -193,20 +460,26 @@ def assert_isolated_demo_db_connection(
 def _seed_demo_hero_reviews(
     demo_db_url: str,
     restaurant_id: int = HERO_CONTINUITY_RESTAURANT_ID,
+    url_digests: dict[str, str] | None = None,
 ) -> None:
-    """Insert 2 diner reviews for the hero restaurant inside the isolated demo DB only.
+    """Chuẩn bị dữ liệu trình diễn sạch trên bản clone cô lập `ptc1_demo` (tuyệt đối không đụng `ptc1_db`).
 
-    Purpose:
-        Populate `reviews` for `Dan Dan` (`restaurant_id=164`) inside `ptc1_demo` so
-        Scene 5 (`RestaurantDetailScreen -> Tab Đánh giá`) showcases genuine review rendering
-        without touching `ptc1_db`.
-    Args:
-        demo_db_url: Connection string pointing strictly to `ptc1_demo`.
-        restaurant_id: Target hero restaurant ID (default 164).
-    Returns:
+    Mục đích:
+        1. Loại bỏ phần hậu tố mô tả persona kiểm thử trong ngoặc `(...)` ở `users.full_name`
+           trên `ptc1_demo` (vd: `"Hoàng Long (Gymer...)"` -> `"Hoàng Long"`) để tab Đánh giá
+           hiển thị tên thực khách tự nhiên.
+        2. Bổ sung 2 đánh giá `5★` cho `Dan Dan` (`restaurant_id=164`) trên `ptc1_demo`.
+        3. Khử trùng lặp ảnh đại diện quán & ảnh món ăn trên `ptc1_demo` theo chính sách `DEC-025`
+           bằng `plan_demo_image_dedup` (hỗ trợ đối chiếu cả chữ ký byte SHA-256) để các thẻ tìm kiếm
+           không lặp lại cùng một tấm ảnh.
+    Tham số:
+        demo_db_url: Chuỗi kết nối PostgreSQL bắt buộc trỏ tới `ptc1_demo`.
+        restaurant_id: ID quán trung tâm xuyên suốt video (mặc định `164`).
+        url_digests: Bảng băm tùy chọn `{url: sha256_hex}` thu được sau khi preload ảnh.
+    Trả về:
         None.
-    Raises:
-        ValueError: If `demo_db_url` is not connected to `DEFAULT_DEMO_DB_NAME` (`ptc1_demo`).
+    Lỗi/Throw:
+        ValueError: Nếu `demo_db_url` không kết nối đúng tới `DEFAULT_DEMO_DB_NAME` (`ptc1_demo`).
     """
     assert_isolated_demo_db_connection(demo_db_url, DEFAULT_DEMO_DB_NAME)
     parsed = make_url(demo_db_url.strip())
@@ -227,18 +500,56 @@ def _seed_demo_hero_reviews(
     )
     with psycopg.connect(pg_dsn) as conn:
         with conn.cursor() as cur:
+            # 1. Làm sạch hậu tố mô tả persona trong ngoặc của user seed trên bản clone ptc1_demo
+            cur.execute(
+                """
+                UPDATE users
+                SET full_name = BTRIM(SPLIT_PART(full_name, '(', 1))
+                WHERE full_name LIKE '%(%'
+                  AND LENGTH(BTRIM(SPLIT_PART(full_name, '(', 1))) >= 2
+                """
+            )
+
+            # 2. Seed 2 nhận xét thực khách cho Dan Dan trên bản clone ptc1_demo
             for uid, rid, stars, comment in sample_reviews:
                 cur.execute(
                     """
                     INSERT INTO reviews (user_id, restaurant_id, rating, comment, created_at, updated_at)
-                    SELECT %s, %s, %s, %s, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+                    SELECT %s, %s, %s, %s, TIMESTAMPTZ '2026-11-26T20:15:00+07:00', TIMESTAMPTZ '2026-11-26T20:15:00+07:00'
                     WHERE EXISTS (SELECT 1 FROM users WHERE id = %s)
                       AND EXISTS (SELECT 1 FROM restaurants WHERE id = %s)
                     ON CONFLICT (user_id, restaurant_id) DO NOTHING
                     """,
                     (uid, rid, stars, comment, uid, rid),
                 )
+
+            # 3. Khử trùng lặp ảnh quán & món theo thứ tự ưu tiên hiển thị trên ptc1_demo (DEC-025)
+            cur.execute("SELECT id, image_url FROM restaurants ORDER BY rating DESC NULLS LAST, id ASC")
+            rest_rows = [(int(r[0]), r[1]) for r in cur.fetchall()]
+            cur.execute("SELECT id, restaurant_id, image_url FROM dishes ORDER BY best_seller DESC NULLS LAST, id ASC")
+            dish_rows = [(int(d[0]), int(d[1]), d[2]) for d in cur.fetchall()]
+            rest_updates, dish_updates = plan_demo_image_dedup(rest_rows, dish_rows, url_digests=url_digests)
+
+            for rid_upd, new_url in rest_updates.items():
+                cur.execute("UPDATE restaurants SET image_url = %s WHERE id = %s", (new_url, rid_upd))
+            for did_upd, new_durl in dish_updates.items():
+                cur.execute("UPDATE dishes SET image_url = %s WHERE id = %s", (new_durl, did_upd))
         conn.commit()
+
+
+def _collect_demo_image_urls(demo_db_url: str) -> list[str]:
+    """Thu thập toàn bộ URL ảnh thực tế trên `ptc1_demo` cộng với ảnh fallback client."""
+    assert_isolated_demo_db_connection(demo_db_url, DEFAULT_DEMO_DB_NAME)
+    parsed = make_url(demo_db_url.strip())
+    pg_dsn = parsed.set(drivername="postgresql").render_as_string(hide_password=False)
+    urls: list[str] = list(_CLIENT_FALLBACK_IMAGE_URLS)
+    with psycopg.connect(pg_dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT image_url FROM restaurants WHERE image_url IS NOT NULL AND BTRIM(image_url) <> ''")
+            urls.extend(str(row[0]).strip() for row in cur.fetchall() if row[0])
+            cur.execute("SELECT image_url FROM dishes WHERE image_url IS NOT NULL AND BTRIM(image_url) <> ''")
+            urls.extend(str(row[0]).strip() for row in cur.fetchall() if row[0])
+    return urls
 
 
 def is_demo_safe_restaurant(name: str, dish_name: str = "") -> bool:
@@ -519,8 +830,8 @@ def _prewarm_demo_routes(
             try:
                 with urllib.request.urlopen(url, timeout=8.0):
                     pass
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Prewarm route (%s, %s) skipped: %s", rid, mode, exc)
 
 
 def _launch_browser(playwright_obj):
@@ -545,8 +856,8 @@ def _enable_semantics(page: Page) -> None:
                 p.click();
             }
         }""")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Enable semantics skipped: %s", exc)
 
 
 def _click_norm(
@@ -648,8 +959,8 @@ def _record_timed_segment(
             if session_id is not None and cdp is not None:
                 try:
                     cdp.send("Page.screencastFrameAck", {"sessionId": session_id})
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("screencastFrameAck failed: %s", exc)
             if not recording[0]:
                 return
             raw_b64 = params.get("data")
@@ -691,12 +1002,12 @@ def _record_timed_segment(
         if cdp is not None:
             try:
                 cdp.send("Page.stopScreencast")
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Page.stopScreencast failed: %s", exc)
             try:
                 cdp.detach()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("CDP detach failed: %s", exc)
 
     total_frames = resample_frames_to_cfr(samples, scene_dir, duration_s, fps)
     return CaptureSceneResult(
@@ -823,7 +1134,7 @@ def _fill_tab2_body_input_by_index(
             const visible = [];
             for (const el of raw) {
                 const r = el.getBoundingClientRect();
-                if (r.width > 24 && r.height > 14 && r.top > 380 && r.bottom < 640 && r.left >= 10 && r.right <= 380) {
+                if (r.width > 24 && r.height > 14 && r.top > 240 && r.bottom < 740 && r.left >= 10 && r.right <= 380) {
                     visible.push({ cx: r.left + r.width / 2, cy: r.top + r.height / 2, row: Math.round(r.top / 32), left: r.left });
                 }
             }
@@ -846,8 +1157,13 @@ def _fill_tab2_body_input_by_index(
     page.mouse.click(cx, cy)
     page.wait_for_timeout(110)
     page.keyboard.press("Control+A")
-    page.keyboard.type(value, delay=16)
-    page.wait_for_timeout(80)
+    page.keyboard.type(value, delay=12)
+    page.wait_for_timeout(60)
+    if input_index == 2:
+        try:
+            page.evaluate("() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }")
+        except Exception as exc:
+            logger.debug("Blur active element skipped: %s", exc)
     if tap_label:
         taps.append(
             CaptureTapEvent(
@@ -1002,9 +1318,40 @@ def _rewrite_api_url(url: str, backend_base_url: str | None) -> str:
     return urllib.parse.urlunsplit((target.scheme, target.netloc, parsed.path, parsed.query, parsed.fragment))
 
 
-def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None) -> None:
-    """Route Flutter API requests to isolated demo backend & filter unsafe/kaomoji restaurants."""
+def _install_demo_safety_routes(
+    page: Page,
+    backend_base_url: str | None = None,
+    image_cache: dict[str, tuple[bytes, str]] | None = None,
+) -> None:
+    """Route Flutter API requests to isolated demo backend, filter unsafe items, and serve pre-cached images."""
     seen_lucky_ids: list[int] = []
+    cached_images = image_cache or {}
+
+    def _handle_cached_image(route: Route) -> None:
+        if route.request.method == "OPTIONS":
+            route.fulfill(
+                status=204,
+                headers={
+                    "access-control-allow-origin": "*",
+                    "access-control-allow-headers": "*",
+                    "access-control-allow-methods": "GET,OPTIONS",
+                },
+            )
+            return
+        hit = cached_images.get(route.request.url)
+        if hit is not None:
+            body, mime = hit
+            route.fulfill(
+                status=200,
+                body=body,
+                headers={
+                    "content-type": mime,
+                    "access-control-allow-origin": "*",
+                    "cache-control": "public, max-age=86400",
+                },
+            )
+            return
+        route.continue_()
 
     def _forward_headers(resp) -> dict[str, str]:
         headers = {k.lower(): v for k, v in resp.headers.items()}
@@ -1113,8 +1460,8 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
                         body=json.dumps(lucky_out, ensure_ascii=False),
                     )
                     return
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Lucky-pick parse/contextual handling failed: %s", exc)
 
         raise RuntimeError("Gacha returned no demo-safe restaurant from contextual pool")
 
@@ -1158,6 +1505,35 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
         headers = _forward_headers(resp)
         route.fulfill(status=resp.status, headers=headers, body=resp.body())
 
+    def _handle_current_weather(route: Route) -> None:
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers={
+                "access-control-allow-origin": "*",
+                "access-control-allow-headers": "*",
+                "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
+            })
+            return
+        target_url = _rewrite_api_url(route.request.url, backend_base_url)
+        resp = route.fetch(url=target_url)
+        if resp.status != 200:
+            route.fulfill(response=resp)
+            return
+        try:
+            wx = json.loads(resp.text())
+            hh = int(extract_demo_clock_hhmm(DEMO_CAPTURE_ISO_TIME).split(":")[0])
+            if isinstance(wx, dict) and (hh >= 18 or hh < 6):
+                icon_val = str(wx.get("icon") or "")
+                if icon_val.endswith("d"):
+                    night_icon = icon_val[:-1] + "n"
+                    wx["icon"] = night_icon
+                    if isinstance(wx.get("icon_url"), str):
+                        wx["icon_url"] = wx["icon_url"].replace(f"{icon_val}@", f"{night_icon}@")
+            headers = _forward_headers(resp)
+            headers["content-type"] = "application/json; charset=utf-8"
+            route.fulfill(status=200, headers=headers, body=json.dumps(wx, ensure_ascii=False))
+        except Exception:
+            route.fulfill(response=resp)
+
     # IMPORTANT: Playwright evaluates page.route handlers in LIFO order (last registered wins).
     # Register generic port-rewrite routes FIRST so specific safety/filter handlers below take priority.
     if backend_base_url:
@@ -1165,10 +1541,13 @@ def _install_demo_safety_routes(page: Page, backend_base_url: str | None = None)
         page.route("http://127.0.0.1:8001/api/**", _handle_generic_api)
         page.route("http://localhost:8000/api/**", _handle_generic_api)
         page.route("http://127.0.0.1:8000/api/**", _handle_generic_api)
+    page.route("**/api/v1/weather/current**", _handle_current_weather)
     page.route("**/api/v1/restaurants**", _handle_restaurant_feeds)
     page.route("**/api/v1/recommendations/curated-hub**", _handle_restaurant_feeds)
     page.route("**/api/v1/recommendations/contextual**", _handle_restaurant_feeds)
     page.route("**/api/v1/recommendations/lucky-pick**", _handle_lucky_pick)
+    if cached_images:
+        page.route(lambda u: u in cached_images, _handle_cached_image)
 
 
 def capture_all_demo_scenes(
@@ -1236,6 +1615,7 @@ def capture_all_demo_scenes(
         cur_manifest = {
             "fps": fps,
             "build_commit": head_commit_local,
+            "clock_hhmm": extract_demo_clock_hhmm(DEMO_CAPTURE_ISO_TIME),
             "viewport": {"width": 390, "height": 844, "device_scale_factor": 2},
             "scenes": results,
         }
@@ -1250,9 +1630,16 @@ def capture_all_demo_scenes(
     backend_proc: subprocess.Popen[bytes] | None = None
     web_server: _ThreadingTCPServer | None = None
 
+    primary_failed = False
     try:
         assert_isolated_demo_db_connection(demo_db_url, DEFAULT_DEMO_DB_NAME)
-        _seed_demo_hero_reviews(demo_db_url, HERO_CONTINUITY_RESTAURANT_ID)
+        all_urls = _collect_demo_image_urls(demo_db_url)
+        image_cache = _prefetch_demo_image_cache(all_urls)
+        url_digests = {
+            u: hashlib.sha256(body).hexdigest()
+            for u, (body, _) in image_cache.items()
+        }
+        _seed_demo_hero_reviews(demo_db_url, HERO_CONTINUITY_RESTAURANT_ID, url_digests=url_digests)
         backend_proc = _start_isolated_backend(root_dir, demo_port, demo_db_url)
         _prewarm_demo_routes(backend_base_url, restaurant_ids=(HERO_CONTINUITY_RESTAURANT_ID, 338))
         web_server, web_port = _start_static_server(web_dir)
@@ -1294,7 +1681,7 @@ def capture_all_demo_scenes(
                     }})();"""
                 )
                 page = context.new_page()
-                _install_demo_safety_routes(page, backend_base_url=backend_base_url)
+                _install_demo_safety_routes(page, backend_base_url=backend_base_url, image_cache=image_cache)
 
                 # Mở app và chuẩn bị luồng đăng ký mới -> tự bật OnboardingSurveyDialog
                 page.goto(app_url, wait_until="networkidle", timeout=45000)
@@ -1344,8 +1731,8 @@ def capture_all_demo_scenes(
                                 profile_saved_payload.append(json.loads(resp.text()))
                             except Exception:
                                 profile_saved_payload.append({})
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        print(f"[capture_demo] Bỏ qua lỗi đọc response onboarding: {exc}")
 
                 page.on("response", _on_onboarding_resp)
                 try:
@@ -1355,41 +1742,41 @@ def capture_all_demo_scenes(
                         def _act(fn):
                             return lambda t_now, taps: fn(t_now, taps)
 
-                        # Mỗi tab giữ nhịp đọc >= 0.85s..1.45s sau khi chọn xong để người xem kịp nhìn rõ chip đã sáng
-                        onboarding_actions.append((0.60, _act(lambda t, taps: _try_click_aria(
+                        # Mỗi bước cách nhau >= 0.58s để chip nở rộng và layout Wrap ổn định; xong cả 3 danh mục trước mốc 3.0s
+                        onboarding_actions.append((0.40, _act(lambda t, taps: _try_click_aria(
                             page, ("Đăng ký ngay",), t, taps, fallback_norm=(0.50, 0.91), label="submit_register", kind="submit"
                         ))))
-                        onboarding_actions.append((1.85, _act(lambda t, taps: _try_click_aria(
-                            page, ("Phở, Bún & Món nước",), t, taps, fallback_norm=None, label="pick_cat_pho", max_cy=685.0, kind="select"
+                        onboarding_actions.append((1.55, _act(lambda t, taps: _try_click_aria(
+                            page, ("Phở, Bún & Món nước",), t, taps, fallback_norm=None, label="pick_cat_pho", max_cy=700.0, kind="select"
                         ))))
-                        onboarding_actions.append((2.35, _act(lambda t, taps: _try_click_aria(
-                            page, ("Cơm & Xôi",), t, taps, fallback_norm=None, label="pick_cat_com", max_cy=685.0, kind="select"
+                        onboarding_actions.append((2.15, _act(lambda t, taps: _try_click_aria(
+                            page, ("Cơm & Xôi",), t, taps, fallback_norm=None, label="pick_cat_com", max_cy=700.0, kind="select"
                         ))))
-                        onboarding_actions.append((2.85, _act(lambda t, taps: _try_click_aria(
-                            page, ("Lẩu & Nướng",), t, taps, fallback_norm=None, label="pick_cat_lau", max_cy=685.0, kind="select"
+                        onboarding_actions.append((2.75, _act(lambda t, taps: _try_click_aria(
+                            page, ("Lẩu & Nướng",), t, taps, fallback_norm=None, label="pick_cat_lau", max_cy=700.0, kind="select"
                         ))))
-                        onboarding_actions.append((3.75, _act(lambda t, taps: _try_click_aria(
+                        onboarding_actions.append((3.78, _act(lambda t, taps: _try_click_aria(
                             page, ("2. Thể Chất", "Thể chất"), t, taps, fallback_norm=None, label="tab_body", max_cy=685.0, kind="navigate"
                         ))))
-                        onboarding_actions.append((4.25, _act(lambda t, taps: _fill_tab2_body_input_by_index(
+                        onboarding_actions.append((4.08, _act(lambda t, taps: _fill_tab2_body_input_by_index(
                             page, 0, "170", t, taps, tap_label="fill_height"
                         ))))
-                        onboarding_actions.append((4.80, _act(lambda t, taps: (
+                        onboarding_actions.append((4.48, _act(lambda t, taps: (
                             _fill_tab2_body_input_by_index(page, 1, "70", t, taps, tap_label="fill_weight"),
                             _fill_tab2_body_input_by_index(page, 2, "2003", t, taps, tap_label=""),
                         ))))
-                        onboarding_actions.append((5.50, _act(lambda t, taps: _try_click_aria(
-                            page, ("Giảm cân / Đốt mỡ",), t, taps, fallback_norm=None, label="pick_goal", max_cy=720.0, kind="select"
+                        onboarding_actions.append((5.48, _act(lambda t, taps: _try_click_aria(
+                            page, ("Giảm cân / Đốt mỡ",), t, taps, fallback_norm=(0.32, 0.728), label="pick_goal", exact=True, min_cy=540.0, max_cy=770.0, kind="select"
                         ))))
-                        onboarding_actions.append((6.65, _act(lambda t, taps: _try_click_aria(
+                        onboarding_actions.append((6.78, _act(lambda t, taps: _try_click_aria(
                             page, ("3. Khẩu Vị", "Khẩu vị"), t, taps, fallback_norm=None, label="tab_taste", max_cy=685.0, kind="navigate"
                         ))))
-                        _schedule_smooth_scroll(onboarding_actions, page, start_t=6.88, x=195, y=540, total_dy=85, steps=6, step_interval_s=0.025)
-                        onboarding_actions.append((7.35, _act(lambda t, taps: _try_click_aria(
-                            page, ("Sữa bò",), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=685.0, kind="select"
+                        _schedule_smooth_scroll(onboarding_actions, page, start_t=7.02, x=195, y=540, total_dy=102, steps=6, step_interval_s=0.025)
+                        onboarding_actions.append((7.38, _act(lambda t, taps: _try_click_aria(
+                            page, ("Sữa", "Sữa bò"), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=710.0, kind="select"
                         ))))
-                        onboarding_actions.append((8.20, _act(lambda t, taps: _try_click_aria(
-                            page, ("Vừa phải",), t, taps, fallback_norm=None, label="pick_budget_moderate", max_cy=700.0, kind="select"
+                        onboarding_actions.append((8.22, _act(lambda t, taps: _try_click_aria(
+                            page, ("Vừa phải",), t, taps, fallback_norm=None, label="pick_budget_moderate", max_cy=735.0, kind="select"
                         ))))
                         onboarding_actions.append((9.65, _act(lambda t, taps: _try_click_aria(
                             page, ("Lưu & Hoàn tất",), t, taps, fallback_norm=None, label="save_onboarding", kind="submit"
@@ -1438,21 +1825,24 @@ def capture_all_demo_scenes(
                         _fill_tab2_body_input_by_index(page, 0, "170", 0.0, [])
                         _fill_tab2_body_input_by_index(page, 1, "70", 0.0, [])
                         _fill_tab2_body_input_by_index(page, 2, "2003", 0.0, [])
-                        _try_click_aria(page, ("Giảm cân / Đốt mỡ",), 0.0, [], fallback_norm=None, label="pick_goal", max_cy=720.0)
+                        page.mouse.move(195, 520)
+                        page.mouse.wheel(0, 80)
+                        page.wait_for_timeout(200)
+                        _try_click_aria(page, ("Giảm cân / Đốt mỡ", "Giảm cân"), 0.0, [], fallback_norm=None, label="pick_goal", max_cy=750.0)
                         _try_click_aria(page, ("3. Khẩu Vị", "Khẩu vị"), 0.0, [], fallback_norm=None, label="tab_taste", max_cy=685.0)
                         page.wait_for_timeout(450)
                         page.mouse.move(195, 540)
-                        page.mouse.wheel(0, 85)
+                        page.mouse.wheel(0, 115)
                         page.wait_for_timeout(250)
-                        _try_click_aria(page, ("Sữa bò",), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=685.0)
-                        _try_click_aria(page, ("Vừa phải",), 0.0, [], fallback_norm=None, label="pick_budget_moderate", max_cy=700.0)
+                        _try_click_aria(page, ("Sữa", "Sữa bò"), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=710.0)
+                        _try_click_aria(page, ("Vừa phải",), 0.0, [], fallback_norm=None, label="pick_budget_moderate", max_cy=735.0)
                         _try_click_aria(page, ("Lưu & Hoàn tất",), 0.0, [], fallback_norm=None, label="save_onboarding")
                         page.wait_for_timeout(1500)
                 finally:
                     try:
                         page.remove_listener("response", _on_onboarding_resp)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        print(f"[capture_demo] Bỏ qua lỗi gỡ listener onboarding: {exc}")
 
                 if not reg_ok[0] or not profile_saved_payload:
                     raise RuntimeError(
@@ -1519,7 +1909,7 @@ def capture_all_demo_scenes(
                         fps=fps,
                         scheduled_actions=[
                             (0.75, _open_search_screen),
-                            (3.80, _type_bun_query),
+                            (3.55, _type_bun_query),
                         ],
                     )
                     results[res_search.key] = {
@@ -1540,6 +1930,7 @@ def capture_all_demo_scenes(
                     _enable_semantics(page)
                     page.wait_for_timeout(400)
 
+                    # Toàn bộ ảnh món & quán đã được nạp sẵn qua _prefetch_demo_image_cache + page.route
                     explore_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = []
 
                     def _tap_gacha(t_now: float, taps: list[CaptureTapEvent]) -> None:
@@ -1552,8 +1943,8 @@ def capture_all_demo_scenes(
                         _try_click_aria(page, ("Xem menu",), t_now, taps, fallback_norm=(0.74, 0.64), label="view_menu_gacha", kind="navigate")
 
                     explore_actions.extend([
-                        (3.05, _tap_gacha),
-                        (5.45, _tap_respin),
+                        (2.65, _tap_gacha),
+                        (5.55, _tap_respin),
                         (8.55, _tap_view_menu),
                     ])
 
@@ -1581,8 +1972,8 @@ def capture_all_demo_scenes(
                             try:
                                 if resp.status == 200 and "/restaurants/" in resp.url and "/dishes" in resp.url:
                                     detail_opened[0] = True
-                            except Exception:
-                                pass
+                            except Exception as exc:
+                                logger.debug("Detail response check skipped: %s", exc)
 
                         page.on("response", _on_detail_resp)
                         try:
@@ -1609,8 +2000,8 @@ def capture_all_demo_scenes(
                         finally:
                             try:
                                 page.remove_listener("response", _on_detail_resp)
-                            except Exception:
-                                pass
+                            except Exception as exc:
+                                logger.debug("remove_listener(_on_detail_resp) skipped: %s", exc)
                         if not detail_opened[0]:
                             raise RuntimeError("scene_5_detail failed to open Dan Dan RestaurantDetailScreen")
                     else:
@@ -1655,9 +2046,10 @@ def capture_all_demo_scenes(
                         )
 
                     def _scroll_reviews_into_view(t_now: float, taps: list[CaptureTapEvent]) -> None:
+                        # Cuộn vừa đủ để giữ nguyên hàng điểm tổng 4.6 ★ & thanh 5★ cùng 2 nhận xét 5★ thực khách
                         page.mouse.move(195, 690)
                         page.mouse.down()
-                        page.mouse.move(195, 240, steps=16)
+                        page.mouse.move(195, 425, steps=14)
                         page.mouse.up()
 
                     detail_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = [
@@ -1761,8 +2153,8 @@ def capture_all_demo_scenes(
                         try:
                             if resp.status == 200 and "/route" in resp.url:
                                 route_ok[0] = True
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.debug("Route response check skipped: %s", exc)
 
                     page.goto(app_url, wait_until="networkidle", timeout=45000)
                     page.wait_for_timeout(2400)
@@ -1815,10 +2207,10 @@ def capture_all_demo_scenes(
                             )
 
                         def _pan_map_to_center_cluster(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                            # Kéo bản đồ mượt sang trái 150px để đưa ghim Dan Dan từ mép phải (dưới nút la bàn) ra chính giữa màn hình
-                            page.mouse.move(290, 420)
+                            # Kéo bản đồ sang trái 195px để đưa ghim Dan Dan & tuyến đường ra hẳn bên trái cụm nút la bàn
+                            page.mouse.move(300, 420)
                             page.mouse.down()
-                            page.mouse.move(140, 420, steps=12)
+                            page.mouse.move(105, 420, steps=14)
                             page.mouse.up()
 
                         def _select_dandan_pin(t_now: float, taps: list[CaptureTapEvent]) -> None:
@@ -1895,15 +2287,15 @@ def capture_all_demo_scenes(
                             duration_s=14.0,
                             fps=fps,
                             scheduled_actions=[
-                                (0.65, _open_radius),
-                                (1.45, _pick_2km),
-                                (2.15, _apply_radius),
-                                (3.05, _zoom_in_for_pin),
-                                (3.60, _pan_map_to_center_cluster),
-                                (4.30, _select_dandan_pin),
-                                (5.35, _scroll_hero_sheet),
-                                (6.15, _tap_motorbike),
-                                (7.10, _tap_directions),
+                                (0.45, _open_radius),
+                                (1.05, _pick_2km),
+                                (1.85, _apply_radius),
+                                (2.75, _zoom_in_for_pin),
+                                (3.30, _pan_map_to_center_cluster),
+                                (4.05, _select_dandan_pin),
+                                (4.95, _scroll_hero_sheet),
+                                (5.45, _tap_motorbike),
+                                (6.85, _tap_directions),
                                 (10.50, _toggle_satellite),
                             ],
                         )
@@ -1915,8 +2307,8 @@ def capture_all_demo_scenes(
                     finally:
                         try:
                             page.remove_listener("response", _on_route_resp)
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.debug("remove_listener(_on_route_resp) skipped: %s", exc)
 
                     if not route_ok[0]:
                         raise RuntimeError("scene_7_map failed: OSRM /route did not return HTTP 200")
@@ -1924,6 +2316,9 @@ def capture_all_demo_scenes(
                 context.close()
             finally:
                 browser.close()
+    except Exception:
+        primary_failed = True
+        raise
     finally:
         if web_server is not None:
             web_server.shutdown()
@@ -1935,10 +2330,7 @@ def capture_all_demo_scenes(
             except subprocess.TimeoutExpired:
                 backend_proc.kill()
                 backend_proc.wait()
-        try:
-            drop_demo_db(src_db_url, DEFAULT_DEMO_DB_NAME)
-        except Exception:
-            pass
+        _safe_drop_demo_db(src_db_url, DEFAULT_DEMO_DB_NAME, primary_failed=primary_failed)
 
     return _flush_manifest()
 
