@@ -1,11 +1,11 @@
-"""Kiểm thử unit & integration cho script huấn luyện `scripts/train_weather_model.py`."""
+"""Kiểm thử unit & integration cho script huấn luyện `scripts/ml/train_weather_model.py`."""
 
 from pathlib import Path
 import joblib
 import pytest
 from sqlalchemy.orm import Session
 
-from scripts.train_weather_model import (
+from scripts.ml.train_weather_model import (
     FEATURE_NAMES,
     load_weather_dataset,
     save_model_artifact,

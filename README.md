@@ -39,7 +39,7 @@ Hệ sinh thái **PTC1** vận hành theo mô hình Client-Server đa tầng (RE
 | **Web Admin** | Vue 3 (Composition API, `<script setup>`), Vite, TypeScript | TailwindCSS, Lucide Icons, Leaflet, Vue-TSC, hệ thống animation 60 FPS (`useMotion.ts`) |
 | **Mobile App** | Flutter 3.x (Dart 3.x), Material 3 | `flutter_map`, `latlong2`, `geolocator`, `fl_chart`, `shared_preferences`, GLSL Shader (`weather_atmosphere.frag`) |
 | **Bản đồ & Thời tiết** | Google Maps Raster Tiles, OpenWeatherMap API, OpenStreetMap Nominatim | Bản đồ Đường phố/Vệ tinh tiếng Việt độ phân giải cao, gợi ý theo thời tiết thực tế & Geocoding |
-| **Lưu trữ Ảnh & ML** | Cloudinary CDN (+ fallback `/uploads`), Random Forest (`scripts/train_weather_model.py`) | Chính sách *Zero-Duplicate Image Policy*, phân loại 15 nhãn thời tiết chi tiết (`weather.label`) |
+| **Lưu trữ Ảnh & ML** | Cloudinary CDN (+ fallback `/uploads`), Random Forest (`scripts/ml/train_weather_model.py`) | Chính sách *Zero-Duplicate Image Policy*, phân loại 15 nhãn thời tiết chi tiết (`weather.label`) |
 
 ---
 
@@ -85,17 +85,23 @@ ptc1/
 │   ├── shaders/            # GLSL Fragment Shader (weather_atmosphere.frag)
 │   ├── test/               # Bộ kiểm thử Flutter Widget & Unit tests
 │   └── pubspec.yaml
-├── scripts/                # Scripts huấn luyện ML thời tiết, backfill dữ liệu, render sơ đồ & kiểm thử Playwright
+├── scripts/                # Công cụ theo chuyên môn (data, seed, diagrams, ml, media, reports, qa)
+│   ├── _paths.py           # Nguồn chuẩn hóa đường dẫn thư mục dự án
+│   ├── data/               # Bộ dữ liệu JSON thời tiết & SQL dump
+│   ├── seed/               # Nạp, làm giàu thực đơn & đồng bộ ảnh
+│   ├── diagrams/           # Kết xuất sơ đồ ERD, Class, Sequence, Activity
+│   ├── ml/                 # Huấn luyện Random Forest phân loại nhãn thời tiết
+│   ├── media/              # Pipeline quay & dựng Video Demo 3D Full HD
+│   ├── reports/            # Xuất bảng Excel kiểm thử & tài liệu đề cương
+│   └── qa/                 # Benchmark hiệu năng gợi ý & audit UI Playwright
 ├── uploads/                # Thư mục lưu trữ ảnh cục bộ (fallback khi không dùng Cloudinary)
-├── docs/                   # Toàn bộ tài liệu phân tích thiết kế hệ thống
-│   ├── database.md         # Thiết kế CSDL & Data Dictionary chi tiết
-│   ├── erd-diagram.svg/png # Sơ đồ thực thể liên kết (ERD)
-│   ├── class-diagram.md    # Sơ đồ lớp chi tiết (+ class-diagram.svg/png)
-│   ├── activity-diagram.md # Sơ đồ hoạt động nghiệp vụ (+ act-*.svg/png)
-│   ├── features.md         # Danh mục toàn bộ tính năng hoàn chỉnh
-│   ├── sequence-diagrams.md# Các luồng tuần tự nghiệp vụ
-│   ├── use-cases.md        # Đặc tả Use Cases & Sơ đồ tương tác
-│   └── manual-test-guide.md# Hướng dẫn kiểm thử thủ công
+├── docs/                   # Tài liệu phân khu theo chuyên môn ([docs/README.md](docs/README.md))
+│   ├── specs/              # Đặc tả hệ thống (database.md, class-diagram.md, activity-diagram.md,...)
+│   ├── diagrams/           # Sơ đồ trực quan kết xuất (.svg/.png)
+│   ├── guides/             # Hướng dẫn vận hành & QA (manual-test-guide.md, video-3d-guide.md)
+│   ├── reports/            # Bảng Excel kiểm thử, thực đơn 50 quán & benchmark JSON
+│   ├── academic/           # Báo cáo đồ án & mô tả thuật toán (.md/.docx)
+│   └── media/              # Video Product Demo 3D (ptc1_product_demo_3d.mp4)
 ├── CAI_DAT.bat             # File cài đặt tự động 1-click cho Windows
 ├── CHAY_TAT_CA.bat         # File khởi chạy đồng thời toàn bộ hệ thống (3 tab Windows Terminal)
 ├── DUNG_TAT_CA.bat         # File dừng toàn bộ tiến trình hệ thống (8001, 5174, 3000)
@@ -277,15 +283,16 @@ cd ..
 
 ## 📚 Tài Liệu Kỹ Thuật Bổ Sung
 
-Các tài liệu thiết kế chi tiết được lưu trữ đầy đủ trong thư mục [`docs/`](./docs/):
-- 📊 [docs/database.md](docs/database.md): Đặc tả cấu trúc cơ sở dữ liệu và Data Dictionary.
-- 🖼️ [docs/erd-diagram.svg](docs/erd-diagram.svg): Sơ đồ thực thể liên kết (ERD) trực quan.
-- 📐 [docs/class-diagram.md](docs/class-diagram.md): Thiết kế hướng đối tượng và sơ đồ lớp.
-- 🔀 [docs/activity-diagram.md](docs/activity-diagram.md): Sơ đồ hoạt động các luồng nghiệp vụ.
-- 📋 [docs/features.md](docs/features.md): Danh sách toàn bộ tính năng hệ thống.
-- 🔄 [docs/sequence-diagrams.md](docs/sequence-diagrams.md): Các luồng tuần tự nghiệp vụ.
-- 👥 [docs/use-cases.md](docs/use-cases.md): Đặc tả Use Cases chi tiết.
-- 🧪 [docs/manual-test-guide.md](docs/manual-test-guide.md): Hướng dẫn kiểm thử thủ công.
+Các tài liệu thiết kế chi tiết được lưu trữ đầy đủ trong thư mục [`docs/`](./docs/) (xem mục lục tại [docs/README.md](docs/README.md)):
+- 📊 [docs/specs/database.md](docs/specs/database.md): Đặc tả cấu trúc cơ sở dữ liệu và Data Dictionary.
+- 🖼️ [docs/diagrams/erd-diagram.svg](docs/diagrams/erd-diagram.svg): Sơ đồ thực thể liên kết (ERD) trực quan.
+- 📐 [docs/specs/class-diagram.md](docs/specs/class-diagram.md): Thiết kế hướng đối tượng và sơ đồ lớp.
+- 🔀 [docs/specs/activity-diagram.md](docs/specs/activity-diagram.md): Sơ đồ hoạt động các luồng nghiệp vụ.
+- 📋 [docs/specs/features.md](docs/specs/features.md): Danh sách toàn bộ tính năng hệ thống.
+- 🔄 [docs/specs/sequence-diagrams.md](docs/specs/sequence-diagrams.md): Các luồng tuần tự nghiệp vụ.
+- 👥 [docs/specs/use-cases.md](docs/specs/use-cases.md): Đặc tả Use Cases chi tiết.
+- 🧪 [docs/guides/manual-test-guide.md](docs/guides/manual-test-guide.md): Hướng dẫn kiểm thử thủ công.
+- 🎬 [docs/guides/video-3d-guide.md](docs/guides/video-3d-guide.md): Kịch bản & lệnh dựng Video Product Demo 3D ([ptc1_product_demo_3d.mp4](docs/media/ptc1_product_demo_3d.mp4)).
 
 ---
 

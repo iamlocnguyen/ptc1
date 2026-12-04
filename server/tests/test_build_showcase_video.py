@@ -1,4 +1,4 @@
-"""Unit & pipeline tests for scripts/build_showcase_video.py and scripts/capture_demo_clips.py."""
+"""Unit & pipeline tests for scripts/media/build_showcase_video.py and scripts/media/capture_demo_clips.py."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts.build_showcase_video import (  # noqa: E402
+from scripts.media.build_showcase_video import (  # noqa: E402
     DEMO_SCENES,
     FOCUS_DIM_ALPHA,
     FORBIDDEN_TECH_TERMS,
@@ -44,7 +44,7 @@ from scripts.build_showcase_video import (  # noqa: E402
     validate_keyframes,
     validate_proof_phase,
 )
-from scripts.capture_demo_clips import (  # noqa: E402
+from scripts.media.capture_demo_clips import (  # noqa: E402
     DEFAULT_DEMO_DB_NAME,
     VALID_SCENE_KEYS,
     _install_demo_safety_routes,
@@ -158,8 +158,8 @@ def test_render_video_cleans_up_ffmpeg_on_playwright_error_s9(tmp_path: Path) ->
     mock_proc.stderr = None
 
     with (
-        patch("scripts.build_showcase_video.subprocess.Popen", return_value=mock_proc),
-        patch("scripts.build_showcase_video.sync_playwright", side_effect=RuntimeError("browser boom")),
+        patch("scripts.media.build_showcase_video.subprocess.Popen", return_value=mock_proc),
+        patch("scripts.media.build_showcase_video.sync_playwright", side_effect=RuntimeError("browser boom")),
     ):
         with pytest.raises(RuntimeError, match="browser boom"):
             render_video(tmp_path, out_mp4, fps=30)
@@ -283,8 +283,8 @@ def test_render_product_demo_bounds_and_ffmpeg_cleanup_s2_s9(tmp_path: Path) -> 
 
     one_scene = (DEMO_SCENES[0],)
     with (
-        patch("scripts.build_showcase_video.subprocess.Popen", return_value=mock_proc),
-        patch("scripts.build_showcase_video.sync_playwright", return_value=mock_pw_cm),
+        patch("scripts.media.build_showcase_video.subprocess.Popen", return_value=mock_proc),
+        patch("scripts.media.build_showcase_video.sync_playwright", return_value=mock_pw_cm),
     ):
         with pytest.raises(RuntimeError, match="ffmpeg failed"):
             render_product_demo(cap_dir, out_mp4, fps=5, scenes=one_scene)
@@ -490,8 +490,8 @@ def test_render_product_demo_ffmpeg_tv_bt709_color_args_s6(tmp_path: Path) -> No
 
     one_scene = (DEMO_SCENES[0],)
     with (
-        patch("scripts.build_showcase_video.subprocess.Popen", side_effect=_fake_popen),
-        patch("scripts.build_showcase_video.sync_playwright", return_value=mock_pw_cm),
+        patch("scripts.media.build_showcase_video.subprocess.Popen", side_effect=_fake_popen),
+        patch("scripts.media.build_showcase_video.sync_playwright", return_value=mock_pw_cm),
     ):
         render_product_demo(cap_dir, out_mp4, fps=5, scenes=one_scene)
 
@@ -526,9 +526,9 @@ def test_demo_db_isolation_guards_and_clone_s1_s5_s9() -> None:
     mock_dump.stdout = MagicMock()
     mock_dump.wait.return_value = 0
     with (
-        patch("scripts.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
-        patch("scripts.capture_demo_clips.subprocess.run") as mock_run,
-        patch("scripts.capture_demo_clips.subprocess.Popen", return_value=mock_dump),
+        patch("scripts.media.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
+        patch("scripts.media.capture_demo_clips.subprocess.run") as mock_run,
+        patch("scripts.media.capture_demo_clips.subprocess.Popen", return_value=mock_dump),
     ):
         demo_url = clone_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_demo")
         assert demo_url == "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo"
@@ -540,9 +540,9 @@ def test_demo_db_isolation_guards_and_clone_s1_s5_s9() -> None:
     mock_dump_fail.stdout = MagicMock()
     mock_dump_fail.wait.return_value = 2
     with (
-        patch("scripts.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
-        patch("scripts.capture_demo_clips.subprocess.run"),
-        patch("scripts.capture_demo_clips.subprocess.Popen", return_value=mock_dump_fail),
+        patch("scripts.media.capture_demo_clips._resolve_pg_tool", side_effect=lambda name: f"/bin/{name}"),
+        patch("scripts.media.capture_demo_clips.subprocess.run"),
+        patch("scripts.media.capture_demo_clips.subprocess.Popen", return_value=mock_dump_fail),
     ):
         with pytest.raises(RuntimeError, match="pg_dump failed"):
             clone_demo_db("postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db", "ptc1_demo")
@@ -910,7 +910,7 @@ def test_assert_isolated_demo_db_connection_and_gacha_tokens_s1_s5_s9_s11() -> N
     mock_conn.__enter__.return_value = mock_conn
     mock_conn.cursor.return_value.__enter__.return_value = mock_cur
 
-    with patch("scripts.capture_demo_clips.psycopg.connect", return_value=mock_conn) as mock_connect:
+    with patch("scripts.media.capture_demo_clips.psycopg.connect", return_value=mock_conn) as mock_connect:
         verified = assert_isolated_demo_db_connection(
             "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo",
             expected_db_name="ptc1_demo",
@@ -926,7 +926,7 @@ def test_assert_isolated_demo_db_connection_and_gacha_tokens_s1_s5_s9_s11() -> N
     mock_conn_bad = MagicMock()
     mock_conn_bad.__enter__.return_value = mock_conn_bad
     mock_conn_bad.cursor.return_value.__enter__.return_value = mock_cur_bad
-    with patch("scripts.capture_demo_clips.psycopg.connect", return_value=mock_conn_bad):
+    with patch("scripts.media.capture_demo_clips.psycopg.connect", return_value=mock_conn_bad):
         with pytest.raises(ValueError, match="unexpected database"):
             assert_isolated_demo_db_connection(
                 "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_demo",
@@ -1250,7 +1250,7 @@ def test_font_css_image_cache_dedup_and_cleanup_logging_s1_s2_s6_s7_s8_s10_s11(
             return _FakeResp(b"<html>not an image</html>")
         raise TimeoutError("network timeout")
 
-    with patch("scripts.capture_demo_clips.urllib.request.urlopen", side_effect=_fake_urlopen):
+    with patch("scripts.media.capture_demo_clips.urllib.request.urlopen", side_effect=_fake_urlopen):
         cache = _prefetch_demo_image_cache(
             ["https://cdn.example/good.jpg", "https://cdn.example/html.jpg", "https://cdn.example/fail.jpg"]
         )
@@ -1281,7 +1281,7 @@ def test_font_css_image_cache_dedup_and_cleanup_logging_s1_s2_s6_s7_s8_s10_s11(
 
     # 4. S10: _safe_drop_demo_db preserves original failure + logs cleanup error
     with caplog.at_level("ERROR"):
-        with patch("scripts.capture_demo_clips.drop_demo_db", side_effect=OSError("db busy")):
+        with patch("scripts.media.capture_demo_clips.drop_demo_db", side_effect=OSError("db busy")):
             # When primary_failed=True, cleanup exception must NOT mask upstream error
             _safe_drop_demo_db("postgresql://x/ptc1_db", "ptc1_demo", primary_failed=True)
             # When primary_failed=False, cleanup exception surfaces clearly

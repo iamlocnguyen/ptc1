@@ -1,21 +1,20 @@
-# Scripts & Data Directory (PTC1)
+# ⚙️ Thư Mục Scripts & Dữ Liệu Hệ Thống PTC1
 
-Thư mục chứa các công cụ hỗ trợ, dữ liệu ban đầu và tiện ích xuất báo cáo của hệ thống PTC1.
+Thư mục `scripts/` được tổ chức theo nhóm chuyên môn và dùng [`_paths.py`](_paths.py) làm nguồn đường dẫn duy nhất. Khuyến nghị chạy qua module từ thư mục gốc repo:
 
----
+```powershell
+.\.venv\Scripts\python.exe -m scripts.<nhom>.<ten_script>
+```
 
-## 📁 Danh sách tệp & Mục đích sử dụng
+## Danh Mục Phân Khu Chuyên Môn
 
-| Tệp / Thư mục | Định dạng | Mục đích sử dụng |
-| :--- | :--- | :--- |
-| **`quan_an_Gia_Lam_Ha_Noi_full.json`** | JSON | Bộ dữ liệu gốc 204 quán ăn thực tế và tọa độ tại Huyện Gia Lâm. Được `InitialSeedService` tự động nạp vào database khi khởi động backend. |
-| **`database_dump.sql`** | SQL Dump | Bản sao lưu cấu trúc và dữ liệu PostgreSQL phục vụ script `XUAT_DATABASE.bat` khi cần sao lưu thủ công. |
-| **`weather_400_mau_so_2000_2025.json`** | JSON | Bộ dữ liệu chuẩn hóa 400 mẫu thời tiết theo 4 mùa giai đoạn 2000-2025, được `WeatherService` tự động nạp (upsert) khi khởi động server. |
-| **`weather_400_mau_so_2000_2025.sql`** | SQL Data | Bộ dữ liệu gốc 400 mẫu thời tiết theo mùa từ CSDL quan trắc 2000-2025. |
-| **`convert_weather_sql_to_json.py`** | Python | Tiện ích chuyển đổi dữ liệu thời tiết từ SQL sang định dạng JSON chuẩn. |
-| **`export_test_cases_excel.py`** | Python | Công cụ tự động kết xuất danh sách Test Cases ra định dạng bảng Excel (`PTC1_Test_Cases_Report.xlsx`). |
-| **`export_manual_test_cases_excel.py`** | Python | Công cụ kết xuất báo cáo kiểm thử thủ công (`PTC1_Manual_Test_Cases.xlsx`). |
-| **`render_diagrams.py`** | Python | Tiện ích render biểu đồ Mermaid (ERD, Class Diagram) trong thư mục `docs/` thành file ảnh SVG/PNG. |
-
-> [!NOTE]
-> Các script seed demo thử nghiệm cũ (`seed_gialam_150_restaurants.py`, `seed_gialam_food_data.py`, `seed_json_restaurants.py`) đã được dọn dẹp vì hệ thống hiện tại đã tích hợp cơ chế tự động nạp an toàn thông qua `server/app/services/initial_seed_service.py`.
+| Nhóm | Vai trò | Tệp tin tiêu biểu |
+|---|---|---|
+| [`data/weather/`](data/weather/) | Bộ dữ liệu mẫu thời tiết cho `WeatherService` | `weather_4000_mau_so_2000_2025.json`, `weather_4000_mau_so_flat_hourly.json` |
+| [`data/sql/`](data/sql/) | Bản sao lưu và script SQL nạp dữ liệu | `database_dump.sql`, `context_rules_and_dish_tags.sql` |
+| [`seed/`](seed/) | Nạp, làm giàu dữ liệu ẩm thực & đồng bộ ảnh | `enrich_food_data.py`, `generate_context_rules_and_50_menus.py`, `generate_dish_cloud_images.py`, `sync_restaurant_photos.py` |
+| [`diagrams/`](diagrams/) | Kết xuất sơ đồ ERD, Class Diagram, Sequence, Activity sang `docs/diagrams/` | `render_erd.py`, `render_class_diagram.py`, `render_diagrams.py` |
+| [`ml/`](ml/) | Huấn luyện mô hình Random Forest phân loại 15 nhãn thời tiết | `train_weather_model.py` |
+| [`media/`](media/) | Quay 7 phân cảnh Mobile thật (`ptc1_demo`) & dựng Video Demo 3D | `capture_demo_clips.py`, `build_showcase_video.py` |
+| [`reports/`](reports/) | Xuất bảng Excel kiểm thử và tài liệu đề cương Word/Markdown | `export_manual_test_cases_excel.py`, `export_test_cases_excel.py`, `generate_de_cuong_docs.py` |
+| [`qa/`](qa/) | Benchmark API gợi ý ngữ cảnh & audit UI Flutter Web bằng Playwright | `benchmark_recommendations.py`, `audit_flutter_playwright.py` |

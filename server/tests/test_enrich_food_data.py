@@ -1,4 +1,4 @@
-"""Kiểm thử unit cho `scripts/enrich_food_data.py` (happy path, biên & case sai S1-S6)."""
+"""Kiểm thử unit cho `scripts/seed/enrich_food_data.py` (happy path, biên & case sai S1-S6)."""
 
 import unicodedata
 from typing import List, cast
@@ -6,7 +6,7 @@ from typing import List, cast
 import pytest
 from sqlalchemy.orm import Session
 
-from scripts.enrich_food_data import (
+from scripts.seed.enrich_food_data import (
     assign_meal_types,
     classify_dish_category,
     detect_allergen_group,

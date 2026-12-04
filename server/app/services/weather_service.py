@@ -27,6 +27,31 @@ logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
 
 
+def _find_weather_data_file(*filenames: str) -> Optional[Path]:
+    """Dò tìm tệp dữ liệu thời tiết qua các thư mục tổ tiên từ gốc repo.
+
+    Hỗ trợ chạy độc lập với thư mục làm việc hiện tại (`CWD`) và ưu tiên cấu trúc mới
+    `scripts/data/weather/` trước khi fallback về `scripts/` hoặc thư mục gốc.
+
+    Args:
+        *filenames: Danh sách tên tệp ứng viên theo thứ tự ưu tiên giảm dần.
+
+    Returns:
+        Path đầu tiên tồn tại trên đĩa, hoặc `None` nếu không tìm thấy.
+    """
+    # Duyệt từng cấp `parents` thay vì cố định `parents[N]` để tránh gãy khi đóng gói hoặc đổi CWD.
+    for filename in filenames:
+        for base in Path(__file__).resolve().parents:
+            for candidate in (
+                base / "scripts" / "data" / "weather" / filename,
+                base / "scripts" / filename,
+                base / filename,
+            ):
+                if candidate.is_file():
+                    return candidate
+    return None
+
+
 def _resolve_fallback_icon(now: Optional[datetime] = None) -> str:
     """Trả mã icon fallback ngày/đêm theo giờ Việt Nam (UTC+7)."""
     if now is None:
@@ -85,24 +110,21 @@ class WeatherService:
     @staticmethod
     def get_weather_flat_json_path() -> Path:
         """Lấy đường dẫn tệp JSON chứa 96,000 mẫu thời tiết phẳng theo giờ (không chứa date)."""
-        scripts_json = Path(__file__).resolve().parents[3] / "scripts" / "weather_4000_mau_so_flat_hourly.json"
-        if scripts_json.exists():
-            return scripts_json
-        root_json = Path(__file__).resolve().parents[3] / "weather_4000_mau_so_flat_hourly.json"
-        if root_json.exists():
-            return root_json
+        found = _find_weather_data_file("weather_4000_mau_so_flat_hourly.json")
+        if found is not None:
+            return found
         return WeatherService.get_weather_json_path()
 
     @staticmethod
     def get_weather_json_path() -> Path:
         """Lấy đường dẫn tệp JSON chứa mẫu thời tiết theo mùa."""
-        json_4000 = Path(__file__).resolve().parents[3] / "scripts" / "weather_4000_mau_so_2000_2025.json"
-        if json_4000.exists():
-            return json_4000
-        sample_json = Path(__file__).resolve().parents[3] / "scripts" / "weather_400_mau_so_2000_2025.json"
-        if sample_json.exists():
-            return sample_json
-        return Path(__file__).resolve().parents[3] / "weather_4000_mau_so_2000_2025.json"
+        found = _find_weather_data_file(
+            "weather_4000_mau_so_2000_2025.json",
+            "weather_400_mau_so_2000_2025.json",
+        )
+        if found is not None:
+            return found
+        return Path(__file__).resolve().parents[3] / "scripts" / "data" / "weather" / "weather_4000_mau_so_2000_2025.json"
 
     @staticmethod
     def seed_weather_patterns(db: Session, force: bool = False) -> int:

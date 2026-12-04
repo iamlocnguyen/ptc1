@@ -6,7 +6,7 @@ from PIL import Image
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from scripts.sync_restaurant_photos import (
+from scripts.seed.sync_restaurant_photos import (
     BlockKind,
     BlockedError,
     CandidatePhoto,

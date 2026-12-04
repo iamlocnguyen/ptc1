@@ -13,13 +13,13 @@ import pytest
 from sqlmodel import SQLModel
 
 import server.app.models  # noqa: F401  # Nạp toàn bộ 25 model ORM vào SQLModel.metadata
-from scripts.render_class_diagram import (
+from scripts.diagrams.render_class_diagram import (
     ClassBox,
     build_classes as build_class_boxes,
     generate_svg as generate_class_svg,
 )
-from scripts.render_diagrams import extract_all_mermaid, extract_mermaid
-from scripts.render_erd import (
+from scripts.diagrams.render_diagrams import extract_all_mermaid, extract_mermaid
+from scripts.diagrams.render_erd import (
     Table as ErdTable,
     build_tables as build_erd_tables,
     generate_svg as generate_erd_svg,
@@ -32,6 +32,9 @@ from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_DIR = REPO_ROOT / "docs"
+SPECS_DIR = DOCS_DIR / "specs"
+DIAGRAMS_DIR = DOCS_DIR / "diagrams"
+GUIDES_DIR = DOCS_DIR / "guides"
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 SERVICES_DIR = REPO_ROOT / "server" / "app" / "services"
 
@@ -376,7 +379,7 @@ def validate_manual_qa_cases(case_rows: Sequence[Tuple[str, str]]) -> List[str]:
 def test_erd_and_database_md_match_orm():
     orm_tables, _ = extract_orm_schema()
     erd_tables = build_erd_tables()
-    db_md_text = (DOCS_DIR / "database.md").read_text(encoding="utf-8")
+    db_md_text = (SPECS_DIR / "database.md").read_text(encoding="utf-8")
 
     errors = validate_erd_sync(erd_tables, orm_tables, db_md_text)
     assert errors == []
@@ -389,7 +392,7 @@ def test_class_diagram_script_and_md_match_source():
     dto_fields = {name: set(cls.model_fields.keys()) for name, cls in DTO_CLASSES.items()}
     service_methods = extract_service_methods_ast()
     class_boxes = build_class_boxes()
-    md_classes = parse_class_diagram_md((DOCS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
+    md_classes = parse_class_diagram_md((SPECS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
 
     errors = validate_class_diagram_sync(
         class_boxes=class_boxes,
@@ -405,19 +408,19 @@ def test_class_diagram_script_and_md_match_source():
 def test_sequence_activity_and_qa_endpoints_match_fastapi():
     fastapi_routes = extract_fastapi_routes()
     doc_sources = {
-        "docs/sequence-diagrams.md": (DOCS_DIR / "sequence-diagrams.md").read_text(encoding="utf-8"),
-        "docs/activity-diagram.md": (DOCS_DIR / "activity-diagram.md").read_text(encoding="utf-8"),
-        "docs/use-cases.md": (DOCS_DIR / "use-cases.md").read_text(encoding="utf-8"),
-        "docs/manual-test-guide.md": (DOCS_DIR / "manual-test-guide.md").read_text(encoding="utf-8"),
-        "scripts/export_manual_test_cases_excel.py": (
-            SCRIPTS_DIR / "export_manual_test_cases_excel.py"
+        "docs/specs/sequence-diagrams.md": (SPECS_DIR / "sequence-diagrams.md").read_text(encoding="utf-8"),
+        "docs/specs/activity-diagram.md": (SPECS_DIR / "activity-diagram.md").read_text(encoding="utf-8"),
+        "docs/specs/use-cases.md": (SPECS_DIR / "use-cases.md").read_text(encoding="utf-8"),
+        "docs/guides/manual-test-guide.md": (GUIDES_DIR / "manual-test-guide.md").read_text(encoding="utf-8"),
+        "scripts/reports/export_manual_test_cases_excel.py": (
+            SCRIPTS_DIR / "reports" / "export_manual_test_cases_excel.py"
         ).read_text(encoding="utf-8"),
     }
 
     errors = validate_docs_endpoints(doc_sources, fastapi_routes)
     assert errors == []
-    assert len(extract_all_mermaid(str(DOCS_DIR / "sequence-diagrams.md"))) == 11
-    assert len(extract_all_mermaid(str(DOCS_DIR / "activity-diagram.md"))) == 7
+    assert len(extract_all_mermaid(str(SPECS_DIR / "sequence-diagrams.md"))) == 11
+    assert len(extract_all_mermaid(str(SPECS_DIR / "activity-diagram.md"))) == 7
 
 
 def test_rendered_svgs_pngs_and_excel_valid():
@@ -451,9 +454,10 @@ def test_rendered_svgs_pngs_and_excel_valid():
         "seq-cars-recommendation",
         "seq-review-report",
     ]
+    assert len(expected_pairs) == 22
     for stem in expected_pairs:
-        svg_path = DOCS_DIR / f"{stem}.svg"
-        png_path = DOCS_DIR / f"{stem}.png"
+        svg_path = DIAGRAMS_DIR / f"{stem}.svg"
+        png_path = DIAGRAMS_DIR / f"{stem}.png"
         assert svg_path.exists() and svg_path.stat().st_size > 0
         assert png_path.exists() and png_path.stat().st_size > 0
         assert validate_svg_geometry(
@@ -493,14 +497,14 @@ def test_s1_missing_or_empty_items_detected():
     orm_tables, orm_class_attrs = extract_orm_schema()
     erd_tables = copy.deepcopy(build_erd_tables())
     erd_tables["USERS"].cols = [c for c in erd_tables["USERS"].cols if c.name != "status"]
-    db_md_text = (DOCS_DIR / "database.md").read_text(encoding="utf-8")
+    db_md_text = (SPECS_DIR / "database.md").read_text(encoding="utf-8")
 
     erd_errors = validate_erd_sync(erd_tables, orm_tables, db_md_text)
     assert any("users" in e and "status" in e for e in erd_errors)
 
     dto_fields = {name: set(cls.model_fields.keys()) for name, cls in DTO_CLASSES.items()}
     service_methods = extract_service_methods_ast()
-    md_classes = copy.deepcopy(parse_class_diagram_md((DOCS_DIR / "class-diagram.md").read_text(encoding="utf-8")))
+    md_classes = copy.deepcopy(parse_class_diagram_md((SPECS_DIR / "class-diagram.md").read_text(encoding="utf-8")))
     md_classes.pop("RecommendationService")
 
     cls_errors = validate_class_diagram_sync(
@@ -519,7 +523,7 @@ def test_s2_svg_overflow_overlap_and_section_number_gap_detected():
     assert any("tran chu" in e for e in geo_errors)
     assert any("chong de" in e for e in geo_errors)
 
-    bad_db_md = (DOCS_DIR / "database.md").read_text(encoding="utf-8").replace("### 3.5. ", "### 3.6. ", 1)
+    bad_db_md = (SPECS_DIR / "database.md").read_text(encoding="utf-8").replace("### 3.5. ", "### 3.6. ", 1)
     orm_tables, _ = extract_orm_schema()
     erd_errors = validate_erd_sync(build_erd_tables(), orm_tables, bad_db_md)
     assert any("danh so muc 3.x" in e for e in erd_errors)
@@ -561,7 +565,7 @@ def test_s6_wrong_class_attributes_and_service_methods_detected():
     bad_boxes["RestaurantCreate"].attrs.append("+bool is_active")
     bad_boxes["RestaurantResponse"].attrs.append("+datetime updated_at")
 
-    md_classes = parse_class_diagram_md((DOCS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
+    md_classes = parse_class_diagram_md((SPECS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
     errors = validate_class_diagram_sync(bad_boxes, md_classes, orm_class_attrs, dto_fields, service_methods)
     assert any("weather_blend_pct" in e for e in errors)
     assert any("find_nearby" in e for e in errors)
@@ -602,8 +606,8 @@ def test_s10_s11_validators_are_pure_and_svg_generation_is_deterministic():
     orm_tables, orm_class_attrs = extract_orm_schema()
     dto_fields = {name: set(cls.model_fields.keys()) for name, cls in DTO_CLASSES.items()}
     service_methods = extract_service_methods_ast()
-    db_md = (DOCS_DIR / "database.md").read_text(encoding="utf-8")
-    cls_md = parse_class_diagram_md((DOCS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
+    db_md = (SPECS_DIR / "database.md").read_text(encoding="utf-8")
+    cls_md = parse_class_diagram_md((SPECS_DIR / "class-diagram.md").read_text(encoding="utf-8"))
 
     assert validate_erd_sync(erd_before, orm_tables, db_md) == []
     assert validate_class_diagram_sync(cls_before, cls_md, orm_class_attrs, dto_fields, service_methods) == []

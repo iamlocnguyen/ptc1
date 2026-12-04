@@ -1,6 +1,6 @@
 {
     "files": {
-        "./scripts/capture_demo_clips.py": [
+        "./scripts/media/capture_demo_clips.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -98,7 +98,7 @@
                 }
             }
         ],
-        "./scripts/export_manual_test_cases_excel.py": [
+        "./scripts/reports/export_manual_test_cases_excel.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -108,7 +108,7 @@
                 }
             }
         ],
-        "./scripts/export_test_cases_excel.py": [
+        "./scripts/reports/export_test_cases_excel.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -134,7 +134,7 @@
                 }
             }
         ],
-        "./scripts/generate_context_rules_and_50_menus.py": [
+        "./scripts/seed/generate_context_rules_and_50_menus.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -144,7 +144,7 @@
                 }
             }
         ],
-        "./scripts/generate_de_cuong_docs.py": [
+        "./scripts/reports/generate_de_cuong_docs.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -210,7 +210,7 @@
                 }
             }
         ],
-        "./scripts/generate_dish_cloud_images.py": [
+        "./scripts/seed/generate_dish_cloud_images.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -220,7 +220,7 @@
                 }
             }
         ],
-        "./scripts/render_diagrams.py": [
+        "./scripts/diagrams/render_diagrams.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -230,7 +230,7 @@
                 }
             }
         ],
-        "./scripts/render_erd.py": [
+        "./scripts/diagrams/render_erd.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -240,7 +240,7 @@
                 }
             }
         ],
-        "./scripts/sync_restaurant_photos.py": [
+        "./scripts/seed/sync_restaurant_photos.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -370,7 +370,7 @@
                 }
             }
         ],
-        "./scripts/train_weather_model.py": [
+        "./scripts/ml/train_weather_model.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
