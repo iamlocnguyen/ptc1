@@ -453,7 +453,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFFC2410C),
+                                        color: kTerracotta,
                                       ),
                                     ),
                                   ],
@@ -463,16 +463,16 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF2F2),
+                                  color: const Color(0xFFFCE8E8),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFFEE2E2)),
+                                  border: Border.all(color: const Color(0xFFE8B8B8)),
                                 ),
                                 child: Text(
                                   '🌶️ ${tr('spicy_level_label')}${dish.spicyLevel}',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFFDC2626),
+                                    color: kBadgeRed,
                                   ),
                                 ),
                               ),
@@ -480,31 +480,32 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
+                                  color: kPrimarySoft,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFDBEAFE)),
+                                  border: Border.all(color: kBorderColor),
                                 ),
                                 child: Text(
                                   DisplayFormat.categoryLabel(dish.categoryName!),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF2563EB),
+                                    color: kPrimary,
                                   ),
                                 ),
                               ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: kSurfaceMuted,
                                 borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: kBorderColor),
                               ),
                               child: Text(
                                 '${tr('meal_type_label')}${DisplayFormat.mealTypeLabel(dish.mealType)}',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF475569),
+                                  color: kTextSecondary,
                                 ),
                               ),
                             ),
@@ -523,12 +524,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           const SizedBox(height: 18),
                           Text(
                             tr('dish_description'),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextDark),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             dish.displayDescription!,
-                            style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.5),
+                            style: const TextStyle(fontSize: 14, color: kTextSecondary, height: 1.5),
                           ),
                         ],
 
@@ -538,14 +539,14 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB),
+                              color: kAmberSoftBg,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFFDE68A)),
+                              border: Border.all(color: kAmberGold.withValues(alpha: 0.35)),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 22),
+                                const Icon(Icons.warning_amber_rounded, color: kAmberGold, size: 22),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
@@ -556,7 +557,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
-                                          color: Color(0xFF92400E),
+                                          color: kTextDark,
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -566,13 +567,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                         children: dish.allergens.map((alg) => Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: Colors.white,
+                                            color: kSurfaceWhite,
                                             borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(color: const Color(0xFFFCD34D)),
+                                            border: Border.all(color: kAmberGold.withValues(alpha: 0.45)),
                                           ),
                                           child: Text(
                                             DisplayFormat.allergyItemLabel(alg),
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kTextDark),
                                           ),
                                         )).toList(),
                                       ),
@@ -589,7 +590,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           const SizedBox(height: 18),
                           Text(
                             tr('main_ingredients'),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kTextDark),
                           ),
                           const SizedBox(height: 8),
                           Wrap(
@@ -598,18 +599,18 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             children: dish.ingredients.map((ing) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
+                                color: kSurfaceMuted,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFDCFCE7)),
+                                border: Border.all(color: kBorderColor),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF16A34A)),
+                                  const Icon(Icons.check_circle_outline, size: 14, color: kBadgeGreen),
                                   const SizedBox(width: 5),
                                   Text(
                                     DisplayFormat.ingredientLabel(ing),
-                                    style: const TextStyle(fontSize: 13, color: Color(0xFF15803D), fontWeight: FontWeight.w500),
+                                    style: const TextStyle(fontSize: 13, color: kTextBody, fontWeight: FontWeight.w500),
                                   ),
                                 ],
                               ),
@@ -626,13 +627,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             children: dish.dietaryTags.map((dt) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3E8FF),
+                                color: kPrimarySoft,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFE9D5FF)),
+                                border: Border.all(color: kBorderStrong),
                               ),
                               child: Text(
                                 '#${DisplayFormat.dietaryTagLabel(dt)}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF7E22CE), fontWeight: FontWeight.w600),
+                                style: const TextStyle(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w600),
                               ),
                             )).toList(),
                           ),
@@ -645,7 +646,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: kSurfaceWhite,
+                      border: const Border(top: BorderSide(color: kBorderColor)),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withAlpha(10),
@@ -656,19 +658,25 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                     ),
                     child: SafeArea(
                       top: false,
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: isFav ? Colors.red[600] : kPrimaryGreen,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            elevation: 0,
-                          ),
-                          icon: Icon(
-                            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: Colors.white,
-                          ),
+                      child: PressableScale(
+                        scale: 0.97,
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isFav ? kBadgeRed : kBtnPrimaryBg,
+                              foregroundColor: kBtnPrimaryFg,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              elevation: 0,
+                            ),
+                            icon: AnimatedFavoriteHeart(
+                              isFavorite: isFav,
+                              size: 20,
+                              activeColor: kBtnPrimaryFg,
+                              inactiveColor: kBtnPrimaryFg,
+                              showBurst: false,
+                            ),
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -690,6 +698,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             await _toggleFavourite(dish);
                             setModalState(() {});
                           },
+                          ),
                         ),
                       ),
                     ),
@@ -824,13 +833,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       height: 220,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFEBF3EC), Color(0xFFD4E6D8)],
+          colors: [kSurfaceMuted, kBorderColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: const Center(
-        child: Icon(Icons.restaurant_rounded, color: kPrimaryGreen, size: 54),
+        child: Icon(Icons.restaurant_rounded, color: kPrimary, size: 54),
       ),
     );
   }
@@ -841,13 +850,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       height: 90,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFFF1F5F2), Color(0xFFE2EBE5)],
+          colors: [kSurfaceMuted, kBorderColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
       ),
       child: const Center(
-        child: Icon(Icons.restaurant_rounded, color: Color(0xFF1B3B2B), size: 32),
+        child: Icon(Icons.restaurant_rounded, color: kPrimary, size: 32),
       ),
     );
   }
@@ -858,12 +867,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
       key: key,
       onTap: () => setState(() => _selectedTabIndex = index),
       borderRadius: BorderRadius.circular(4),
-      child: Container(
+      child: AnimatedContainer(
+        duration: context.motion(const Duration(milliseconds: 180)),
         padding: const EdgeInsets.only(bottom: 6),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? kPrimaryTeal : Colors.transparent,
+              color: isSelected ? kPrimary : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -876,7 +886,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
             style: appFont(
               fontSize: 14,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-              color: isSelected ? kPrimaryTeal : const Color(0xFF94A3B8),
+              color: isSelected ? kPrimary : kTextMuted,
             ),
           ),
         ),
@@ -951,12 +961,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE6F4F1),
+                  color: kPrimarySoft,
                   borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: kBorderColor),
                 ),
                 child: Text(
                   '🛡️ $license',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kPrimaryTeal),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kPrimary),
                 ),
               );
             }).toList(),
@@ -994,9 +1005,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
               margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: kSurfaceWhite,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE2EBE9)),
+                border: Border.all(color: kBorderColor),
                 boxShadow: [
                   BoxShadow(color: Colors.black.withAlpha(5), blurRadius: 8, offset: const Offset(0, 2)),
                 ],
@@ -1006,15 +1017,18 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                 children: [
                   Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF1F5F9),
-                            shape: BoxShape.circle,
+                      PressableScale(
+                        scale: 0.92,
+                        child: GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: kSurfaceMuted,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 14, color: kTextDark),
                           ),
-                          child: const Icon(Icons.arrow_back_ios_new_rounded, size: 14, color: Color(0xFF1E293B)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1046,47 +1060,49 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                       ] else ...[
                         Text(
                           tr('badge_new'),
-                          style: appFont(fontSize: 14, fontWeight: FontWeight.w700, color: const Color(0xFF0F766E)),
+                          style: appFont(fontSize: 14, fontWeight: FontWeight.w700, color: kPrimary),
                         ),
                         const SizedBox(width: 4),
                       ],
                       if (widget.restaurant.distanceKm != null || widget.restaurant.distanceMeters != null)
                         Text(
                           '• ${DisplayFormat.distanceDisplay(widget.restaurant.distanceKm, distanceMeters: widget.restaurant.distanceMeters)}',
-                          style: appFont(fontSize: 13, color: const Color(0xFF334155), fontWeight: FontWeight.w700),
+                          style: appFont(fontSize: 13, color: kTextBody, fontWeight: FontWeight.w700),
                         ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          reverse: true,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (widget.restaurant.isSponsor) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF3C7),
-                                    borderRadius: BorderRadius.circular(6),
+                        child: MouseDraggable(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            reverse: true,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (widget.restaurant.isSponsor) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: kAmberSoftBg,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kAmberGold)),
                                   ),
-                                  child: Text(tr('badge_sponsor_star'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFD97706))),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              for (final license in widget.restaurant.serviceLicenses) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE6F4F1),
-                                    borderRadius: BorderRadius.circular(6),
+                                  const SizedBox(width: 4),
+                                ],
+                                for (final license in widget.restaurant.serviceLicenses) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: kPrimarySoft,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text('🛡️ $license', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kPrimary)),
                                   ),
-                                  child: Text('🛡️ $license', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kPrimaryTeal)),
-                                ),
-                                const SizedBox(width: 4),
+                                  const SizedBox(width: 4),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -1110,160 +1126,221 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
               ),
             ),
             const SizedBox(height: 6),
-            if (_selectedTabIndex == 0) ...[
-              // Search Bar cho thực đơn
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F2),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2EBE5)),
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) => setState(() => _searchQuery = val),
-                  style: const TextStyle(fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: tr('menu_search_hint'),
-                    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 18, color: Color(0xFF64748B)),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    errorBorder: InputBorder.none,
-                    filled: false,
-                    fillColor: Colors.transparent,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Category Chips ngang
-            if (_categories.isNotEmpty)
-              SizedBox(
-                height: 38,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text('${tr('all_menu')} (${_dishes.length})'),
-                        selected: _selectedCategoryId == null,
-                        showCheckmark: false,
-                        selectedColor: kPrimaryGreen,
-                        backgroundColor: const Color(0xFFF4F6F4),
-                        labelStyle: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _selectedCategoryId == null ? Colors.white : const Color(0xFF475569),
-                        ),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        side: BorderSide.none,
-                        onSelected: (_) => setState(() => _selectedCategoryId = null),
-                      ),
-                    ),
-                    ..._categories.map((c) {
-                      final count = _dishes.where((d) => d.categoryId == c.id).length;
-                      final isSelected = _selectedCategoryId == c.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          label: Text('${DisplayFormat.categoryLabel(c.name)} ($count)'),
-                          selected: isSelected,
-                          showCheckmark: false,
-                          selectedColor: kPrimaryGreen,
-                          backgroundColor: const Color(0xFFF4F6F4),
-                          labelStyle: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected ? Colors.white : const Color(0xFF475569),
-                          ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          side: BorderSide.none,
-                          onSelected: (_) => setState(() => _selectedCategoryId = c.id),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-
-            const SizedBox(height: 6),
-            const Divider(height: 1, color: Color(0xFFF0F4F1)),
-
-            // Danh sách món ăn Bento Card
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: kPrimaryGreen))
-                  : _error != null
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.error_outline_rounded, color: Colors.red, size: 36),
-                              const SizedBox(height: 8),
-                              Text(trArgs('err_with_detail', {'err': '$_error'}), style: const TextStyle(color: Colors.red)),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: _loadMenu,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(tr('retry')),
+              child: AnimatedDirectionalSwitcher(
+                index: _selectedTabIndex,
+                child: _selectedTabIndex == 0
+                    ? Column(
+                        key: const ValueKey('menu_tab_body'),
+                        children: [
+                          // Search Bar cho thực đơn
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Container(
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: kSurfaceMuted,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: kBorderColor),
                               ),
-                            ],
+                              child: TextField(
+                                controller: _searchController,
+                                onChanged: (val) => setState(() => _searchQuery = val),
+                                style: const TextStyle(fontSize: 14, color: kTextDark),
+                                decoration: InputDecoration(
+                                  hintText: tr('menu_search_hint'),
+                                  hintStyle: const TextStyle(color: kTextMuted, fontSize: 13),
+                                  prefixIcon: const Icon(Icons.search_rounded, size: 20, color: kTextSecondary),
+                                  suffixIcon: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear_rounded, size: 18, color: kTextSecondary),
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            setState(() => _searchQuery = '');
+                                          },
+                                        )
+                                      : null,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  errorBorder: InputBorder.none,
+                                  filled: false,
+                                  fillColor: Colors.transparent,
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                                ),
+                              ),
+                            ),
                           ),
-                        )
-                      : displayed.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 64,
-                                    height: 64,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F5F9),
-                                      borderRadius: BorderRadius.circular(20),
+                          const SizedBox(height: 10),
+
+                          // Category Chips ngang
+                          if (_categories.isNotEmpty)
+                            SizedBox(
+                              height: 38,
+                              child: MouseDraggable(
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: AnimatedChipScale(
+                                      selected: _selectedCategoryId == null,
+                                      child: FilterChip(
+                                        label: Text('${tr('all_menu')} (${_dishes.length})'),
+                                        selected: _selectedCategoryId == null,
+                                        showCheckmark: false,
+                                        selectedColor: kBtnPrimaryBg,
+                                        backgroundColor: kSurfaceMuted,
+                                        labelStyle: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: _selectedCategoryId == null ? kBtnPrimaryFg : kTextSecondary,
+                                        ),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        side: BorderSide.none,
+                                        onSelected: (_) => setState(() => _selectedCategoryId = null),
+                                      ),
                                     ),
-                                    child: const Icon(Icons.search_off_rounded, color: Color(0xFF94A3B8), size: 36),
                                   ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    _searchQuery.isNotEmpty
-                                        ? trArgs('no_dish_matching_query', {'q': _searchQuery})
-                                        : tr('no_dish_in_category'),
-                                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
-                                  ),
-                                  if (_searchQuery.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    TextButton(
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        FocusScope.of(context).unfocus();
-                                        setState(() => _searchQuery = '');
-                                      },
-                                      child: Text(tr('clear_search'), style: const TextStyle(color: kPrimaryGreen)),
-                                    ),
+                                  ..._categories.map((c) {
+                                    final count = _dishes.where((d) => d.categoryId == c.id).length;
+                                    final isSelected = _selectedCategoryId == c.id;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: AnimatedChipScale(
+                                        selected: isSelected,
+                                        child: FilterChip(
+                                          label: Text('${DisplayFormat.categoryLabel(c.name)} ($count)'),
+                                          selected: isSelected,
+                                          showCheckmark: false,
+                                          selectedColor: kBtnPrimaryBg,
+                                          backgroundColor: kSurfaceMuted,
+                                          labelStyle: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: isSelected ? kBtnPrimaryFg : kTextSecondary,
+                                          ),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          side: BorderSide.none,
+                                          onSelected: (_) => setState(() => _selectedCategoryId = c.id),
+                                        ),
+                                      ),
+                                    );
+                                  }),
                                   ],
-                                ],
+                                ),
                               ),
-                            )
-                          : ListView.separated(
+                            ),
+
+                          const SizedBox(height: 6),
+                          const Divider(height: 1, color: kBorderColor),
+
+                          // Danh sách món ăn Bento Card
+                          Expanded(
+                            child: SmoothContentSwitcher(
+                              child: _loading
+                                  ? ListView.separated(
+                                      key: const ValueKey('menu_loading_shimmer'),
+                                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                                      itemCount: 4,
+                                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                      itemBuilder: (_, __) => ShimmerLoadingWrapper(
+                                        isLoading: true,
+                                        child: Container(
+                                          height: 108,
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: kSurfaceWhite,
+                                            borderRadius: BorderRadius.circular(16),
+                                            border: Border.all(color: kBorderColor),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 90,
+                                                height: 90,
+                                                decoration: BoxDecoration(
+                                                  color: kSurfaceMuted,
+                                                  borderRadius: BorderRadius.circular(14),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  children: [
+                                                    Container(height: 15, width: 150, color: kSurfaceMuted),
+                                                    const SizedBox(height: 8),
+                                                    Container(height: 13, width: 85, color: kSurfaceMuted),
+                                                    const SizedBox(height: 8),
+                                                    Container(height: 12, width: 110, color: kSurfaceMuted),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : _error != null
+                                      ? Center(
+                                          key: const ValueKey('menu_error_state'),
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              const Icon(Icons.error_outline_rounded, color: kBadgeRed, size: 36),
+                                              const SizedBox(height: 8),
+                                              Text(trArgs('err_with_detail', {'err': '$_error'}), style: const TextStyle(color: kBadgeRed)),
+                                              const SizedBox(height: 12),
+                                              OutlinedButton.icon(
+                                                onPressed: _loadMenu,
+                                                icon: const Icon(Icons.refresh),
+                                                label: Text(tr('retry')),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : displayed.isEmpty
+                                          ? Center(
+                                              key: const ValueKey('menu_empty_state'),
+                                              child: Column(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  Container(
+                                                    width: 64,
+                                                    height: 64,
+                                                    decoration: BoxDecoration(
+                                                      color: kSurfaceMuted,
+                                                      borderRadius: BorderRadius.circular(20),
+                                                      border: Border.all(color: kBorderColor),
+                                                    ),
+                                                    child: const Icon(Icons.search_off_rounded, color: kTextMuted, size: 36),
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  Text(
+                                                    _searchQuery.isNotEmpty
+                                                        ? trArgs('no_dish_matching_query', {'q': _searchQuery})
+                                                        : tr('no_dish_in_category'),
+                                                    style: const TextStyle(color: kTextSecondary, fontSize: 14),
+                                                  ),
+                                                  if (_searchQuery.isNotEmpty) ...[
+                                                    const SizedBox(height: 8),
+                                                    TextButton(
+                                                      onPressed: () {
+                                                        _searchController.clear();
+                                                        FocusScope.of(context).unfocus();
+                                                        setState(() => _searchQuery = '');
+                                                      },
+                                                      child: Text(tr('clear_search'), style: const TextStyle(color: kPrimary)),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            )
+                                          : ListView.separated(
                               controller: widget.scrollController,
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
                               itemCount: displayed.length,
@@ -1279,9 +1356,9 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                     scale: 0.98,
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: kSurfaceWhite,
                                         borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(color: const Color(0xFFEAEFEA)),
+                                        border: Border.all(color: kBorderColor),
                                         boxShadow: [
                                           BoxShadow(
                                             color: Colors.black.withAlpha(5),
@@ -1328,7 +1405,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             key: ValueKey('dish-bestseller-badge-${d.id}'),
                                                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFF16A34A),
+                                                              color: kBadgeGreen,
                                                               borderRadius: BorderRadius.circular(4),
                                                             ),
                                                             child: Text(
@@ -1353,7 +1430,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                       style: const TextStyle(
                                                         fontSize: 16,
                                                         fontWeight: FontWeight.w700,
-                                                        color: Color(0xFF1E293B),
+                                                        color: kTextDark,
                                                       ),
                                                       maxLines: 2,
                                                       overflow: TextOverflow.ellipsis,
@@ -1362,7 +1439,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     Text(
                                                       formattedPrice,
                                                       style: const TextStyle(
-                                                        color: Color(0xFFEA580C),
+                                                        color: kPrimary,
                                                         fontWeight: FontWeight.w700,
                                                         fontSize: 16,
                                                       ),
@@ -1371,7 +1448,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                       const SizedBox(height: 2),
                                                       Text(
                                                         d.displayDescription!,
-                                                        style: const TextStyle(color: Color(0xFF334155), fontSize: 13, fontWeight: FontWeight.w500),
+                                                        style: const TextStyle(color: kTextBody, fontSize: 13, fontWeight: FontWeight.w500),
                                                         maxLines: 2,
                                                         overflow: TextOverflow.ellipsis,
                                                       ),
@@ -1387,20 +1464,20 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFFFFF7ED),
+                                                              color: kAmberSoftBg,
                                                               borderRadius: BorderRadius.circular(6),
                                                             ),
                                                             child: Row(
                                                               mainAxisSize: MainAxisSize.min,
                                                               children: [
-                                                                const Icon(Icons.local_fire_department_rounded, size: 12, color: Color(0xFFEA580C)),
+                                                                const Icon(Icons.local_fire_department_rounded, size: 12, color: kTerracotta),
                                                                 const SizedBox(width: 2),
                                                                 Flexible(
                                                                   child: Text(
                                                                     '${d.calories} kcal',
                                                                     maxLines: 1,
                                                                     overflow: TextOverflow.ellipsis,
-                                                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFC2410C)),
+                                                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kTerracotta),
                                                                   ),
                                                                 ),
                                                               ],
@@ -1410,7 +1487,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFFFEF2F2),
+                                                              color: const Color(0xFFFCE8E8),
                                                               borderRadius: BorderRadius.circular(6),
                                                             ),
                                                             child: Text(
@@ -1422,24 +1499,25 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFFEFF6FF),
+                                                              color: kPrimarySoft,
                                                               borderRadius: BorderRadius.circular(6),
                                                             ),
                                                             child: Text(
                                                               DisplayFormat.categoryLabel(d.categoryName!),
-                                                              style: const TextStyle(fontSize: 12, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w700),
+                                                              style: const TextStyle(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w700),
                                                             ),
                                                           ),
                                                         if (d.dietaryTags.isNotEmpty)
                                                           ...d.dietaryTags.map((dt) => Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                             decoration: BoxDecoration(
-                                                              color: const Color(0xFFF3E8FF),
+                                                              color: kSurfaceMuted,
                                                               borderRadius: BorderRadius.circular(6),
+                                                              border: Border.all(color: kBorderColor),
                                                             ),
                                                             child: Text(
                                                               DisplayFormat.dietaryTagLabel(dt),
-                                                              style: const TextStyle(fontSize: 12, color: Color(0xFF6B21A8), fontWeight: FontWeight.w700),
+                                                              style: const TextStyle(fontSize: 12, color: kTextBody, fontWeight: FontWeight.w700),
                                                             ),
                                                           )),
                                                       ],
@@ -1453,8 +1531,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                 icon: AnimatedFavoriteHeart(
                                                   isFavorite: isFav,
                                                   size: 22,
-                                                  activeColor: Colors.red,
-                                                  inactiveColor: const Color(0xFF94A3B8),
+                                                  activeColor: kBadgeRed,
+                                                  inactiveColor: kTextMuted,
                                                 ),
                                                 tooltip: isFav ? tr('tooltip_remove_fav') : tr('tooltip_like_dish'),
                                                 onPressed: () => _toggleFavourite(d),
@@ -1469,12 +1547,15 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                               );
                               },
                             ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : _selectedTabIndex == 1
+                        ? KeyedSubtree(key: const ValueKey('menu_reviews_tab'), child: _buildReviewsTab())
+                        : KeyedSubtree(key: const ValueKey('menu_info_tab'), child: _buildInfoTab()),
+              ),
             ),
-            ] else if (_selectedTabIndex == 1) ...[
-              Expanded(child: _buildReviewsTab()),
-            ] else ...[
-              Expanded(child: _buildInfoTab()),
-            ],
           ],
         ),
 
@@ -1486,7 +1567,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: kSurfaceWhite,
+              border: const Border(top: BorderSide(color: kBorderColor)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withAlpha(12),
@@ -1499,30 +1581,35 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
               children: [
                 Expanded(
                   flex: 2,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: kPrimaryTeal,
-                      side: const BorderSide(color: kPrimaryTeal, width: 1.5),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                    ),
-                    onPressed: _toggleSaveRestaurant,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _isRestaurantSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _isRestaurantSaved ? tr('saved_place') : tr('save_place'),
-                            maxLines: 1,
-                            style: appFont(fontWeight: FontWeight.w700, fontSize: 14),
-                          ),
-                        ],
+                  child: PressableScale(
+                    scale: 0.96,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: kBtnSecondaryFg,
+                        backgroundColor: kBtnSecondaryBg,
+                        side: const BorderSide(color: kBtnSecondaryBorder, width: 1.2),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
+                      onPressed: _toggleSaveRestaurant,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _isRestaurantSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              size: 18,
+                              color: _isRestaurantSaved ? kAmberGold : kPrimary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _isRestaurantSaved ? tr('saved_place') : tr('save_place'),
+                              maxLines: 1,
+                              style: appFont(fontWeight: FontWeight.w700, fontSize: 14),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1530,13 +1617,15 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                 const SizedBox(width: 12),
                 Expanded(
                   flex: 3,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kPrimaryTeal,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                    ),
+                  child: PressableScale(
+                    scale: 0.96,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: kBtnPrimaryBg,
+                        foregroundColor: kBtnPrimaryFg,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
                     onPressed: () {
                       if (widget.onNavigateToMap != null) {
                         Navigator.pop(context);
@@ -1564,6 +1653,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             style: appFont(fontWeight: FontWeight.w700, fontSize: 14),
                           ),
                         ],
+                      ),
                       ),
                     ),
                   ),

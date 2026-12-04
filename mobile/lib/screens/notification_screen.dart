@@ -67,13 +67,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: kScaffoldBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: kSurfaceWhite,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF0F172A), size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: kTextDark, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -81,7 +81,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           style: appFont(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF0F172A),
+            color: kTextDark,
           ),
         ),
         centerTitle: true,
@@ -109,7 +109,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     style: appFont(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: kPrimaryTeal,
+                      color: kPrimary,
                     ),
                   ),
                 ),
@@ -119,7 +119,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE2E8F0), height: 1),
+          child: Container(color: kBorderColor, height: 1),
         ),
       ),
       body: AnimatedBuilder(
@@ -137,9 +137,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 child: Container(
                   height: 76,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: kSurfaceWhite,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: kBorderColor),
                   ),
                 ),
               ),
@@ -149,7 +149,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           if (items.isEmpty) {
             return RefreshIndicator(
               onRefresh: _loadData,
-              color: kPrimaryTeal,
+              color: kPrimary,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
@@ -167,14 +167,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             child: Container(
                               width: 80,
                               height: 80,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: kPrimarySoft,
                                 shape: BoxShape.circle,
+                                border: Border.all(color: kBorderColor),
                               ),
                               child: const Icon(
                                 Icons.notifications_none_rounded,
                                 size: 40,
-                                color: kPrimaryTeal,
+                                color: kPrimary,
                               ),
                             ),
                           ),
@@ -184,7 +185,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             style: appFont(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: kTextDark,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -195,7 +196,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               textAlign: TextAlign.center,
                               style: appFont(
                                 fontSize: 13,
-                                color: const Color(0xFF64748B),
+                                color: kTextSecondary,
                               ),
                             ),
                           ),
@@ -210,7 +211,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
           return RefreshIndicator(
             onRefresh: _loadData,
-            color: kPrimaryTeal,
+            color: kPrimary,
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: items.length,
@@ -232,10 +233,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       curve: AppAnimationConfig.entranceCurve,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isRead ? Colors.white : const Color(0xFFF0FDF4),
+                        color: isRead ? kSurfaceWhite : kPrimarySoft,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isRead ? const Color(0xFFE2E8F0) : const Color(0xFFA7F3D0),
+                          color: isRead ? kBorderColor : kBorderStrong,
                           width: 1,
                         ),
                         boxShadow: [
@@ -253,13 +254,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: isRead ? const Color(0xFFF1F5F9) : kPrimarySoft,
+                              color: isRead ? kSurfaceMuted : kSurfaceWhite,
                               shape: BoxShape.circle,
+                              border: Border.all(color: kBorderColor),
                             ),
                             child: Icon(
                               Icons.mail_outline_rounded,
                               size: 20,
-                              color: isRead ? const Color(0xFF64748B) : kPrimaryTeal,
+                              color: isRead ? kTextSecondary : kPrimary,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -274,8 +276,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                         item.title,
                                         style: appFont(
                                           fontSize: 15,
-                                          fontWeight: isRead ? FontWeight.w700 : FontWeight.w700,
-                                          color: const Color(0xFF0F172A),
+                                          fontWeight: FontWeight.w700,
+                                          color: kTextDark,
                                         ),
                                       ),
                                     ),
@@ -285,7 +287,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                         width: 8,
                                         height: 8,
                                         decoration: const BoxDecoration(
-                                          color: Color(0xFF059669),
+                                          color: kAmberGold,
                                           shape: BoxShape.circle,
                                         ),
                                       ),
@@ -297,7 +299,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   item.message,
                                   style: appFont(
                                     fontSize: 14,
-                                    color: const Color(0xFF334155),
+                                    color: kTextBody,
                                     height: 1.35,
                                   ),
                                 ),
@@ -307,7 +309,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                   style: appFont(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF94A3B8),
+                                    color: kTextMuted,
                                   ),
                                 ),
                               ],

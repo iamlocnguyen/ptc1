@@ -63,7 +63,7 @@ void main() {
 
     AppLanguage.instance.setLocale(const Locale('vi'));
 
-    // Quán 1 mở 24/7 (00:00 - 23:59) -> chắc chắn đang mở
+    // Quán 1 mở 24/7 (00:00 - 23:59) -> chắc chắn đang mở (REQ-074: Guest chỉ thấy quán tài trợ)
     final openRestaurant = Restaurant(
       id: 1,
       name: 'Quán Mở Cả Ngày',
@@ -73,6 +73,7 @@ void main() {
       openTime: '00:00',
       closeTime: '23:59',
       rating: 4.8,
+      isSponsor: true,
     );
 
     // Quán 2 mở 03:00 - 03:01 -> đóng cửa tại hầu hết thời điểm trong ngày
@@ -85,6 +86,7 @@ void main() {
       openTime: '03:00',
       closeTime: '03:01',
       rating: 4.6,
+      isSponsor: true,
     );
 
     final api = _MockHoursApiService([openRestaurant, closedRestaurant]);

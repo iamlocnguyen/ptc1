@@ -201,14 +201,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _openEatWhateverGacha() async {
     HapticFeedback.mediumImpact();
+    final anchor = LocationGuard.resolveQueryAnchor(
+      deviceLat: _userLat,
+      deviceLon: _userLon,
+      isVietnamese: AppLanguage.instance.isVietnamese,
+    );
     await showEditorialDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (ctx) => _GachaLuckyDialog(
         api: widget.api,
-        userLat: _userLat ?? LocationGuard.giaLamCenterLat,
-        userLon: _userLon ?? LocationGuard.giaLamCenterLon,
+        userLat: anchor.lat,
+        userLon: anchor.lon,
         userId: widget.currentUser?.id,
         temp: _currentWeather?.temperature,
         humidity: _currentWeather?.humidity,
@@ -304,15 +309,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
 
               if (_loading)
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
-                      child: LinearProgressIndicator(
-                        color: kPrimary,
-                        backgroundColor: kBorderColor,
-                        minHeight: 2.5,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    child: ShimmerLoadingWrapper(
+                      isLoading: true,
+                      child: Container(
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: kBorderStrong,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
                   ),
@@ -344,21 +351,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         )
                       : SizedBox(
                           height: 224,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            itemCount: hub.top3QuickPicks.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 14),
-                            itemBuilder: (context, idx) {
-                              return StaggeredFadeSlide(
-                                index: idx,
-                                child: _buildMagazineFeaturedCard(
-                                  hub.top3QuickPicks[idx],
-                                  isVi,
+                          child: MouseDraggable(
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              itemCount: hub.top3QuickPicks.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 14),
+                              itemBuilder: (context, idx) {
+                                return StaggeredFadeSlide(
                                   index: idx,
-                                ),
-                              );
-                            },
+                                  child: _buildMagazineFeaturedCard(
+                                    hub.top3QuickPicks[idx],
+                                    isVi,
+                                    index: idx,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                 ),
@@ -395,16 +404,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               )
                             : SizedBox(
                                 height: 206,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: hub.nutritionPicks.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                  itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                    index: idx,
-                                    child: _buildHorizontalCuratedCard(
-                                      hub.nutritionPicks[idx],
-                                      scope: HeroScopes.exploreBento,
+                                child: MouseDraggable(
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: hub.nutritionPicks.length,
+                                    separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                    itemBuilder: (context, idx) => StaggeredFadeSlide(
                                       index: idx,
+                                      child: _buildHorizontalCuratedCard(
+                                        hub.nutritionPicks[idx],
+                                        scope: HeroScopes.exploreBento,
+                                        index: idx,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -440,17 +451,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               )
                             : SizedBox(
                                 height: 206,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: hub.criticPicks.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                  itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                    index: idx,
-                                    child: _buildHorizontalCuratedCard(
-                                      hub.criticPicks[idx],
-                                      badgeOverride: tr('badge_high_score'),
-                                      scope: HeroScopes.exploreQuick,
+                                child: MouseDraggable(
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: hub.criticPicks.length,
+                                    separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                    itemBuilder: (context, idx) => StaggeredFadeSlide(
                                       index: idx,
+                                      child: _buildHorizontalCuratedCard(
+                                        hub.criticPicks[idx],
+                                        badgeOverride: tr('badge_high_score'),
+                                        scope: HeroScopes.exploreQuick,
+                                        index: idx,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -495,17 +508,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         else
                           SizedBox(
                             height: 206,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: hub.budgetPicks.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 14),
-                              itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                index: idx,
-                                child: _buildHorizontalCuratedCard(
-                                  hub.budgetPicks[idx],
-                                  isBudget: true,
-                                  scope: HeroScopes.exploreBudget,
+                            child: MouseDraggable(
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: hub.budgetPicks.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                                itemBuilder: (context, idx) => StaggeredFadeSlide(
                                   index: idx,
+                                  child: _buildHorizontalCuratedCard(
+                                    hub.budgetPicks[idx],
+                                    isBudget: true,
+                                    scope: HeroScopes.exploreBudget,
+                                    index: idx,
+                                  ),
                                 ),
                               ),
                             ),
@@ -548,11 +563,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: EditorialSurface(
         borderRadius: 20,
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFFFFF), Color(0xFFF6FAF8)],
+          colors: [kSurfaceWhite, kPrimarySoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderColor: const Color(0xFFE2EBE6),
+        borderColor: kBorderColor,
         onTap: _openEatWhateverGacha,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
@@ -561,10 +576,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF7F4),
+                color: kSurfaceMuted,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: const Color(0xFFDCECE6),
+                  color: kBorderStrong,
                   width: 0.8,
                 ),
               ),
@@ -602,10 +617,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2F0EC),
+                          color: kPrimarySoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: const Color(0xFFC4E2D8),
+                            color: kBorderStrong,
                             width: 0.8,
                           ),
                         ),
@@ -1139,11 +1154,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: EditorialSurface(
         borderRadius: 20,
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFFFFF), Color(0xFFF6FAF8)],
+          colors: [kSurfaceWhite, kPrimarySoft],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderColor: const Color(0xFFE2EBE6),
+        borderColor: kBorderColor,
         onTap: onTap,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
@@ -1152,10 +1167,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF7F4),
+                color: kSurfaceMuted,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: const Color(0xFFDCECE6),
+                  color: kBorderStrong,
                   width: 0.8,
                 ),
               ),
@@ -1168,7 +1183,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
@@ -1273,6 +1288,7 @@ class _GachaLuckyDialog extends StatefulWidget {
 class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerProviderStateMixin {
   late AnimationController _animCtrl;
   bool _isRevealed = false;
+  bool _hasError = false;
   LuckyPickResponse? _pickResponse;
 
   bool _startedInitialSpin = false;
@@ -1322,12 +1338,16 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
 
   Future<void> _spinAndPick({bool skipResetState = false}) async {
     if (!skipResetState && mounted) {
-      setState(() => _isRevealed = false);
+      setState(() {
+        _isRevealed = false;
+        _hasError = false;
+      });
       _syncSpinAnimation();
     }
     final stopwatch = Stopwatch()..start();
 
     LuckyPickResponse? res;
+    bool hasError = false;
     try {
       res = await widget.api.getLuckyPick(
         lat: widget.userLat,
@@ -1337,7 +1357,12 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         humidity: widget.humidity,
         condition: widget.condition,
       );
-    } catch (_) {}
+      if (res == null) {
+        hasError = true;
+      }
+    } catch (_) {
+      hasError = true;
+    }
 
     final minSpinMs = _allowLoop ? 1200 : 0;
     final elapsed = stopwatch.elapsedMilliseconds;
@@ -1345,14 +1370,14 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
       await Future.delayed(Duration(milliseconds: minSpinMs - elapsed));
     }
 
-    if (mounted) {
-      _animCtrl.stop();
-      HapticFeedback.heavyImpact();
-      setState(() {
-        _pickResponse = res;
-        _isRevealed = true;
-      });
-    }
+    if (!mounted) return;
+    _animCtrl.stop();
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _pickResponse = res;
+      _hasError = hasError;
+      _isRevealed = true;
+    });
   }
 
   @override
@@ -1364,15 +1389,10 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            color: kSurfaceWhite,
+            borderRadius: BorderRadius.circular(kRadiusLarge),
+            border: Border.all(color: kBorderColor),
+            boxShadow: kElevatedShadow,
           ),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           child: Column(
@@ -1395,7 +1415,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                             style: appFont(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F172A),
+                              color: kTextDark,
                             ),
                           ),
                         ),
@@ -1403,16 +1423,19 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF1F5F9),
-                        shape: BoxShape.circle,
+                  PressableScale(
+                    scale: 0.9,
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
+                          color: kSurfaceMuted,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close_rounded, size: 18, color: kTextSecondary),
                       ),
-                      child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
                     ),
                   ),
                 ],
@@ -1439,15 +1462,20 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         key: const ValueKey('gacha-wheel'),
                         child: _buildSpinningState(),
                       )
-                    : _pickResponse?.restaurant != null
+                    : _hasError
                         ? KeyedSubtree(
-                            key: ValueKey('gacha-result-${_pickResponse!.restaurant!.id}'),
-                            child: _buildRevealedRestaurantCard(_pickResponse!.restaurant!),
+                            key: const ValueKey('gacha-error'),
+                            child: _buildErrorState(),
                           )
-                        : KeyedSubtree(
-                            key: const ValueKey('gacha-empty'),
-                            child: _buildEmptyState(),
-                          ),
+                        : _pickResponse?.restaurant != null
+                            ? KeyedSubtree(
+                                key: ValueKey('gacha-result-${_pickResponse!.restaurant!.id}'),
+                                child: _buildRevealedRestaurantCard(_pickResponse!.restaurant!),
+                              )
+                            : KeyedSubtree(
+                                key: const ValueKey('gacha-empty'),
+                                child: _buildEmptyState(),
+                              ),
               ),
             ],
           ),
@@ -1504,7 +1532,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             style: appFont(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E293B),
+              color: kTextDark,
             ),
           ),
           const SizedBox(height: 4),
@@ -1513,7 +1541,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             style: appFont(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF64748B),
+              color: kTextSecondary,
             ),
           ),
         ],
@@ -1531,9 +1559,9 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         // Card duy nhất
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            color: kScaffoldBg,
+            borderRadius: BorderRadius.circular(kRadiusLarge),
+            border: Border.all(color: kBorderColor),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -1598,7 +1626,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       style: appFont(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F172A),
+                        color: kTextDark,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1609,7 +1637,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF64748B),
+                        color: kTextSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1635,7 +1663,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF475569),
+                            color: kTextBody,
                           ),
                         ),
                         if (dish?.calories != null) ...[
@@ -1645,7 +1673,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                             style: appFont(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFFD97706),
+                              color: kAmberGold,
                             ),
                           ),
                         ],
@@ -1663,34 +1691,37 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                             style: appFont(
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
-                              color: const Color(0xFF64748B),
+                              color: kTextSecondary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Material(
-                          color: kBtnPrimaryBg,
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            onTap: () => widget.onViewMenu(r),
+                        PressableScale(
+                          scale: 0.95,
+                          child: Material(
+                            color: kBtnPrimaryBg,
                             borderRadius: BorderRadius.circular(10),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    tr('btn_view_menu'),
-                                    style: appFont(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
+                            child: InkWell(
+                              onTap: () => widget.onViewMenu(r),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      tr('btn_view_menu'),
+                                      style: appFont(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: kBtnPrimaryFg,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  const Icon(Icons.arrow_forward_rounded, size: 12, color: Colors.white),
-                                ],
+                                    const SizedBox(width: 3),
+                                    const Icon(Icons.arrow_forward_rounded, size: 12, color: kBtnPrimaryFg),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -1706,23 +1737,26 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         const SizedBox(height: 16),
 
         // Nút lắc lại ở đáy
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _spinAndPick,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(
-              tr('btn_spin_again'),
-              style: appFont(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+        PressableScale(
+          scale: 0.97,
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _spinAndPick,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                tr('btn_spin_again'),
+                style: appFont(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: kBtnPrimaryBg,
-              side: const BorderSide(color: kBorderStrong),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: kBtnPrimaryBg,
+                side: const BorderSide(color: kBorderStrong),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
         ),
@@ -1734,17 +1768,36 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
     return Container(
       width: double.infinity,
       height: 160,
-      color: const Color(0xFFE2EBE9),
+      color: kSurfaceMuted,
       child: const Center(
-        child: Icon(Icons.restaurant_rounded, color: Color(0xFF64748B), size: 48),
+        child: Icon(Icons.restaurant_rounded, color: kTextSecondary, size: 48),
       ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Column(
+      children: [
+        const Icon(Icons.wifi_off_rounded, size: 48, color: kTerracotta),
+        const SizedBox(height: 12),
+        Text(
+          tr('map_system_error'),
+          textAlign: TextAlign.center,
+          style: appFont(fontSize: 14, fontWeight: FontWeight.w700, color: kTextDark),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: _spinAndPick,
+          child: Text(tr('retry')),
+        ),
+      ],
     );
   }
 
   Widget _buildEmptyState() {
     return Column(
       children: [
-        const Icon(Icons.search_off_rounded, size: 48, color: Color(0xFF94A3B8)),
+        const Icon(Icons.search_off_rounded, size: 48, color: kTextMuted),
         const SizedBox(height: 12),
         Text(
           tr('gacha_empty_msg'),

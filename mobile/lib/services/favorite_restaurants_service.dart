@@ -17,6 +17,8 @@ class FavoriteRestaurantsService extends ChangeNotifier {
   // Cache in-memory theo userId
   final Map<int, List<Restaurant>> _userFavoritesCache = {};
   final Set<int> _syncedUsersInSession = {};
+  final Map<int, Future<List<Restaurant>>> _inFlightSync = {};
+  int _cacheGeneration = 0;
   SharedPreferences? _customPrefs;
 
   /// Cho phép inject mock SharedPreferences khi kiểm thử
@@ -46,52 +48,77 @@ class FavoriteRestaurantsService extends ChangeNotifier {
     }
   }
 
-  /// Lấy danh sách quán ăn yêu thích của người dùng (hỗ trợ đồng bộ 2 chiều với Backend khi truyền [api])
-  Future<List<Restaurant>> getFavorites(int userId, {ApiService? api}) async {
-    if (!_userFavoritesCache.containsKey(userId)) {
-      try {
-        final prefs = await _getPrefs();
-        if (prefs != null) {
-          final key = '$_keyPrefix$userId';
-          final raw = prefs.getString(key);
-          if (raw != null && raw.isNotEmpty) {
-            final List<dynamic> list = jsonDecode(raw);
-            _userFavoritesCache[userId] = list
-                .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
-                .toList();
-          } else {
-            _userFavoritesCache[userId] = [];
-          }
+  Future<void> _ensureLocalLoaded(int userId) async {
+    if (_userFavoritesCache.containsKey(userId)) return;
+    try {
+      final prefs = await _getPrefs();
+      if (prefs != null) {
+        final key = '$_keyPrefix$userId';
+        final raw = prefs.getString(key);
+        if (raw != null && raw.isNotEmpty) {
+          final List<dynamic> list = jsonDecode(raw);
+          _userFavoritesCache[userId] = list
+              .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
+              .toList();
         } else {
           _userFavoritesCache[userId] = [];
         }
-      } catch (e) {
-        debugPrint('Error loading favorite restaurants: $e');
+      } else {
         _userFavoritesCache[userId] = [];
       }
+    } catch (e) {
+      debugPrint('Error loading favorite restaurants: $e');
+      _userFavoritesCache[userId] = [];
     }
+  }
 
+  /// Lấy danh sách quán ăn yêu thích của người dùng (hỗ trợ đồng bộ 2 chiều với Backend khi truyền [api])
+  Future<List<Restaurant>> getFavorites(int userId, {ApiService? api}) {
     if (api != null && !_syncedUsersInSession.contains(userId)) {
-      _syncedUsersInSession.add(userId);
-      try {
-        final localIds = (_userFavoritesCache[userId] ?? []).map((r) => r.id).toList();
-        final prefs = await _getPrefs();
-        final alreadySynced = prefs?.getBool('$_syncedPrefix$userId') ?? false;
-        final remoteList = (!alreadySynced && localIds.isNotEmpty)
-            ? await api.syncFavouriteRestaurants(userId, localIds)
-            : await api.getUserFavouriteRestaurants(userId);
-        if (remoteList.isNotEmpty || alreadySynced) {
-          _userFavoritesCache[userId] = remoteList;
-          await _saveLocal(userId, remoteList);
-        }
-        await prefs?.setBool('$_syncedPrefix$userId', true);
-      } catch (e) {
-        _syncedUsersInSession.remove(userId);
-        debugPrint('Error syncing favorite restaurants with backend: $e');
+      final existing = _inFlightSync[userId];
+      if (existing != null) {
+        return existing;
       }
+
+      final gen = _cacheGeneration;
+      late final Future<List<Restaurant>> syncFuture;
+      syncFuture = () async {
+        try {
+          await _ensureLocalLoaded(userId);
+          final localIds = (_userFavoritesCache[userId] ?? []).map((r) => r.id).toList();
+          final prefs = await _getPrefs();
+          final alreadySynced = prefs?.getBool('$_syncedPrefix$userId') ?? false;
+          final remoteList = (!alreadySynced && localIds.isNotEmpty)
+              ? await api.syncFavouriteRestaurants(userId, localIds)
+              : await api.getUserFavouriteRestaurants(userId);
+          if (gen != _cacheGeneration) {
+            return List<Restaurant>.unmodifiable(_userFavoritesCache[userId] ?? []);
+          }
+          if (remoteList.isNotEmpty || alreadySynced) {
+            _userFavoritesCache[userId] = remoteList;
+            await _saveLocal(userId, remoteList);
+          }
+          _syncedUsersInSession.add(userId);
+          await prefs?.setBool('$_syncedPrefix$userId', true);
+          notifyListeners();
+        } catch (e) {
+          debugPrint('Error syncing favorite restaurants with backend: $e');
+        } finally {
+          if (gen == _cacheGeneration && identical(_inFlightSync[userId], syncFuture)) {
+            _inFlightSync.remove(userId);
+          }
+        }
+        return List<Restaurant>.unmodifiable(_userFavoritesCache[userId] ?? []);
+      }();
+
+      _inFlightSync[userId] = syncFuture;
+      return syncFuture;
     }
 
-    return List.unmodifiable(_userFavoritesCache[userId] ?? []);
+    return () async {
+      await _ensureLocalLoaded(userId);
+      return List<Restaurant>.unmodifiable(_userFavoritesCache[userId] ?? []);
+    }();
   }
 
   /// Kiểm tra xem quán đã được lưu vào yêu thích chưa
@@ -153,8 +180,10 @@ class FavoriteRestaurantsService extends ChangeNotifier {
 
   /// Xóa cache (dùng khi đăng xuất hoặc test)
   void clearCache() {
+    _cacheGeneration++;
     _userFavoritesCache.clear();
     _syncedUsersInSession.clear();
+    _inFlightSync.clear();
     notifyListeners();
   }
 }

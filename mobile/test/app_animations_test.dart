@@ -64,23 +64,32 @@ void main() {
           ),
         );
 
-        AnimatedScale scaleWidget = tester.widget<AnimatedScale>(find.byType(AnimatedScale));
-        expect(scaleWidget.scale, equals(1.0));
+        double currentPressableScale() {
+          final t = tester.widget<Transform>(
+            find.descendant(
+              of: find.byType(PressableScale),
+              matching: find.byType(Transform),
+            ),
+          );
+          expect(t.transformHitTests, isFalse);
+          return t.transform.storage[0];
+        }
+
+        expect(currentPressableScale(), closeTo(1.0, 0.001));
 
         // Bắt đầu nhấn giữ
         final center = tester.getCenter(find.byKey(const ValueKey('inner_inkwell')));
         final gesture = await tester.startGesture(center);
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
 
-        scaleWidget = tester.widget<AnimatedScale>(find.byType(AnimatedScale));
-        expect(scaleWidget.scale, equals(0.95));
+        expect(currentPressableScale(), closeTo(0.95, 0.01));
 
         // Nhả tay -> phục hồi scale 1.0 và kích hoạt onTap của InkWell bên trong
         await gesture.up();
         await tester.pumpAndSettle();
 
-        scaleWidget = tester.widget<AnimatedScale>(find.byType(AnimatedScale));
-        expect(scaleWidget.scale, equals(1.0));
+        expect(currentPressableScale(), closeTo(1.0, 0.001));
         expect(tapCount, equals(1));
       },
     );
@@ -333,8 +342,12 @@ void main() {
           ),
         );
 
-        // Khi disableAnimations = true, PressableScale không bọc AnimatedScale
+        // Khi disableAnimations = true, PressableScale không bọc AnimatedScale/Transform
         expect(find.byType(AnimatedScale), findsNothing);
+        expect(
+          find.descendant(of: find.byType(PressableScale), matching: find.byType(Transform)),
+          findsNothing,
+        );
         expect(find.text('Reduced Motion Item'), findsOneWidget);
         expect(find.text('Reduced Motion Pressable'), findsOneWidget);
         expect(find.text('Reduced Motion Shimmer'), findsOneWidget);
@@ -373,14 +386,26 @@ void main() {
         );
 
         final center = tester.getCenter(find.byKey(const ValueKey('spam_fav_btn')));
+        double spamScale() => tester
+            .widget<Transform>(
+              find
+                  .descendant(
+                    of: find.byKey(const ValueKey('spam_pressable')),
+                    matching: find.byType(Transform),
+                  )
+                  .first,
+            )
+            .transform
+            .storage[0];
 
         // 1. Giả lập pointerDown rồi bị hệ thống cancel đột ngột (onPointerCancel)
         final g1 = await tester.startGesture(center);
-        await tester.pump(const Duration(milliseconds: 20));
-        expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, equals(0.94));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(spamScale(), closeTo(0.94, 0.01));
         await g1.cancel();
         await tester.pumpAndSettle();
-        expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, equals(1.0));
+        expect(spamScale(), closeTo(1.0, 0.001));
 
         // 2. Spam tap 5 lần liên tiếp (lẻ -> trạng thái cuối phải là true)
         for (int i = 0; i < 5; i++) {
@@ -391,7 +416,7 @@ void main() {
 
         expect(isSaved, isTrue);
         expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-        expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, equals(1.0));
+        expect(spamScale(), closeTo(1.0, 0.001));
         expect(tester.takeException(), isNull);
       },
     );

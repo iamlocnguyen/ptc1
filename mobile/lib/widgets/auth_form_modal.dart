@@ -873,7 +873,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     if (!_isRegister)
                       Row(
                         children: [
-                          Flexible(
+                          Expanded(
                             child: InkWell(
                               onTap: () => setState(() => _rememberLogin = !_rememberLogin),
                               borderRadius: BorderRadius.circular(8),
@@ -894,12 +894,11 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                           ? const Icon(Icons.check, size: 13, color: kBtnPrimaryFg)
                                           : null,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
                                         tr('remember_login'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 2,
                                         style: appFont(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
@@ -912,30 +911,30 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                key: const ValueKey('auth_forgot_password_btn'),
-                                onPressed: _showForgotPassword,
-                                style: TextButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                  foregroundColor: kPrimary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  textStyle: appFont(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: kBorderStrong,
-                                  ),
+                          const SizedBox(width: 4),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 165),
+                            child: TextButton(
+                              key: const ValueKey('auth_forgot_password_btn'),
+                              onPressed: _showForgotPassword,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(44, 44),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                foregroundColor: kPrimary,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                textStyle: appFont(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: kBorderStrong,
                                 ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
                                 child: Text(
                                   tr('forgot_pwd_link'),
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),

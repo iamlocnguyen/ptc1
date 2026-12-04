@@ -341,6 +341,10 @@ class AppStrings {
       'vi': 'Bạn cần đăng nhập tài khoản Thực khách để lưu món ăn này vào danh sách yêu thích.',
       'en': 'You need to sign in to save this dish to your favorites!',
     },
+    'login_required_restaurant_desc': {
+      'vi': 'Bạn cần đăng nhập tài khoản Thực khách để lưu quán ăn này vào danh sách yêu thích.',
+      'en': 'You need to sign in to save this restaurant to your favorites!',
+    },
     'maybe_later': {'vi': 'Để sau', 'en': 'Maybe later'},
     'clear_search': {'vi': 'Xóa tìm kiếm', 'en': 'Clear search'},
     'no_dishes_found': {'vi': 'Không tìm thấy món ăn nào', 'en': 'No dishes found'},

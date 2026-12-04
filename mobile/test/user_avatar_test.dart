@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile/models/models.dart';
-import 'package:mobile/painters/app_illustrations.dart';
 import 'package:mobile/screens/account_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -103,7 +102,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(UserAvatarArt), findsOneWidget);
+      // Cluster 6 (REQ-113 Editorial): Monogram avatar thay thế UserAvatarArt
+      expect(find.byKey(const ValueKey('account_editorial_monogram_avatar')), findsOneWidget);
       expect(find.byType(Image), findsNothing);
     });
 
@@ -145,7 +145,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byType(UserAvatarArt));
+      await tester.tap(find.byKey(const ValueKey('account_editorial_monogram_avatar')));
       await tester.pumpAndSettle();
 
       expect(find.byType(TextField), findsOneWidget);

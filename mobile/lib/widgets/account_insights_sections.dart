@@ -644,7 +644,7 @@ class _ActivityTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               sub,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: appFont(

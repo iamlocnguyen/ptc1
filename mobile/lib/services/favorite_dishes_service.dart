@@ -16,6 +16,9 @@ class FavoriteDishesService extends ChangeNotifier {
 
   // Cache in-memory theo userId
   final Map<int, List<FavouriteDish>> _userFavoritesCache = {};
+  final Set<int> _syncedUsersInSession = {};
+  final Map<int, Future<List<FavouriteDish>>> _inFlightSync = {};
+  int _cacheGeneration = 0;
   SharedPreferences? _customPrefs;
 
   /// Cho phép inject mock SharedPreferences khi kiểm thử
@@ -70,32 +73,57 @@ class FavoriteDishesService extends ChangeNotifier {
 
   /// Lấy danh sách món ăn yêu thích của người dùng
   /// Hợp nhất dữ liệu giữa thiết bị cục bộ và Backend API
-  Future<List<FavouriteDish>> getFavorites(int userId, {ApiService? api}) async {
-    final localFavs = await _getLocalFavorites(userId);
+  Future<List<FavouriteDish>> getFavorites(int userId, {ApiService? api}) {
+    if (api != null && !_syncedUsersInSession.contains(userId)) {
+      final existing = _inFlightSync[userId];
+      if (existing != null) {
+        return existing;
+      }
 
-    if (api != null) {
-      try {
-        final remoteFavs = await api.getUserFavourites(userId);
-        final Map<int, FavouriteDish> map = {};
-        for (final f in remoteFavs) {
-          map[f.dishId] = f;
-        }
-        for (final f in localFavs) {
-          if (!map.containsKey(f.dishId)) {
+      final gen = _cacheGeneration;
+      late final Future<List<FavouriteDish>> syncFuture;
+      syncFuture = () async {
+        final localFavs = await _getLocalFavorites(userId);
+        try {
+          final remoteFavs = await api.getUserFavourites(userId);
+          if (gen != _cacheGeneration) {
+            return List<FavouriteDish>.unmodifiable(_userFavoritesCache[userId] ?? localFavs);
+          }
+          final Map<int, FavouriteDish> map = {};
+          for (final f in remoteFavs) {
             map[f.dishId] = f;
           }
+          for (final f in localFavs) {
+            if (!map.containsKey(f.dishId)) {
+              map[f.dishId] = f;
+            }
+          }
+          final merged = map.values.toList();
+          _userFavoritesCache[userId] = merged;
+          _syncedUsersInSession.add(userId);
+          await _saveToStorage(userId, merged);
+          notifyListeners();
+          return List<FavouriteDish>.unmodifiable(merged);
+        } catch (e) {
+          debugPrint('Error syncing favorite dishes from API: $e');
+        } finally {
+          if (gen == _cacheGeneration && identical(_inFlightSync[userId], syncFuture)) {
+            _inFlightSync.remove(userId);
+          }
         }
-        final merged = map.values.toList();
-        _userFavoritesCache[userId] = merged;
-        await _saveToStorage(userId, merged);
-        return List.unmodifiable(merged);
-      } catch (e) {
-        debugPrint('Error syncing favorite dishes from API: $e');
-      }
+        _userFavoritesCache[userId] = localFavs;
+        return List<FavouriteDish>.unmodifiable(localFavs);
+      }();
+
+      _inFlightSync[userId] = syncFuture;
+      return syncFuture;
     }
 
-    _userFavoritesCache[userId] = localFavs;
-    return List.unmodifiable(localFavs);
+    return () async {
+      final localFavs = await _getLocalFavorites(userId);
+      _userFavoritesCache[userId] = localFavs;
+      return List<FavouriteDish>.unmodifiable(localFavs);
+    }();
   }
 
   /// Kiểm tra xem món ăn đã được lưu vào yêu thích chưa
@@ -172,7 +200,10 @@ class FavoriteDishesService extends ChangeNotifier {
 
   /// Xóa cache (khi đăng xuất hoặc test)
   void clearCache() {
+    _cacheGeneration++;
     _userFavoritesCache.clear();
+    _syncedUsersInSession.clear();
+    _inFlightSync.clear();
     notifyListeners();
   }
 }

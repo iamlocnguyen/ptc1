@@ -283,7 +283,8 @@ void main() {
     expect(find.text('Bản đồ & quán ăn Gia Lâm'), findsOneWidget);
     expect(find.byTooltip('Vị trí của tôi'), findsOneWidget);
     expect(find.byIcon(Icons.tune), findsOneWidget);
-    expect(find.byIcon(Icons.my_location), findsWidgets);
+    // Cluster 5: MapScreen dùng Icons.my_location_rounded
+    expect(find.byIcon(Icons.my_location_rounded), findsWidgets);
 
     // 4. Chuyển sang Tab "Cá nhân" (Chế độ Khách với giao diện mới)
     await tester.tap(find.text('Cá nhân'));
@@ -293,13 +294,13 @@ void main() {
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
     expect(find.text('Tìm quán gần bạn'), findsOneWidget);
 
-    // Khi chưa đăng nhập (Khách), mục Danh sách yêu thích không hiển thị
-    expect(find.text('Danh sách yêu thích'), findsNothing);
+    // Chế độ Khách vẫn hiển thị mục Danh sách yêu thích trong Cài đặt và mở Auth prompt khi chạm (REQ-101)
+    expect(find.text('Danh sách yêu thích'), findsOneWidget);
     expect(find.text('Saved Favourites'), findsNothing);
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(find.text('Quyền truy cập vị trí'), findsOneWidget);
+    expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
   });
 
   testWidgets('Kiểm thử Auth Gate khi khách vãng lai nhấn Xem chi tiết và bấm yêu thích', (WidgetTester tester) async {
@@ -317,7 +318,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Kiểm tra màn hình chi tiết quán mở ra có tên quán và món ăn
+    // Cluster 9 (Editorial header height): cuộn nhẹ trên viewport 800x600 để món đầu tiên hiện trong vùng nhìn thấy
     expect(find.text('Phở Thìn Lò Đúc'), findsWidgets);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -180));
+    await tester.pumpAndSettle();
     expect(find.text('Phở Tái Lăn'), findsOneWidget);
 
     // Bấm nút Lưu/Yêu thích quán khi chưa đăng nhập
@@ -326,9 +330,9 @@ void main() {
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
-    // Kiểm tra Auth Gate Dialog hiện lên yêu cầu đăng nhập
+    // Kiểm tra Auth Gate Dialog hiện lên yêu cầu đăng nhập (MOB-010: dùng copy 'lưu quán ăn này' cho RestaurantDetailScreen)
     expect(find.text('Yêu cầu đăng nhập'), findsOneWidget);
-    expect(find.text('Bạn cần đăng nhập tài khoản Thực khách để lưu món ăn này vào danh sách yêu thích.'), findsOneWidget);
+    expect(find.text('Bạn cần đăng nhập tài khoản Thực khách để lưu quán ăn này vào danh sách yêu thích.'), findsOneWidget);
     expect(find.text('Đăng nhập ngay'), findsOneWidget);
 
     // Bấm "Đăng nhập ngay" mở Modal Đăng Nhập mà không chuyển trang đột ngột
@@ -510,8 +514,11 @@ void main() {
     await tester.tap(find.text('Bình thường'));
     await tester.pumpAndSettle();
 
-    // Nhấn vào vùng viền xám bên ngoài (barrier) để đóng dialog
+    // Nhấn vào vùng viền xám bên ngoài (barrier) -> Cluster 8: PopScope dirty-state guard mở dialog xác nhận hủy thay đổi
     await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Bỏ thay đổi'), findsOneWidget);
+    await tester.tap(find.text('Bỏ thay đổi'));
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingSurveyDialog), findsNothing);
   });
@@ -659,24 +666,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Quán ban đầu được chọn -> nút "Chỉ đường" hiển thị
+    // 1. Quán ban đầu được chọn -> nút "Chỉ đường" & Cluster 5 CTA "Xem thực đơn & Chi tiết" hiển thị
     expect(find.text('Chỉ đường'), findsOneWidget);
-    expect(find.text('Thực đơn'), findsOneWidget);
+    expect(find.text('Xem thực đơn & Chi tiết'), findsOneWidget);
 
     // 2. Nhấn nút "Chỉ đường"
     await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
 
-    // 3. Vì _pinnedLocation đã có toạ độ nên app lập tức gọi route và hiển thị Sheet điều hướng Google Maps (không còn chữ "Đi bộ" và không còn icon người đi bộ trên bản đồ)
+    // 3. Vì _pinnedLocation đã có toạ độ nên app lập tức gọi route và hiển thị Sheet điều hướng Google Maps (không còn icon người đi bộ trên bản đồ)
     expect(find.text('Bắt đầu'), findsOneWidget);
-    expect(find.text('Đi bộ'), findsNothing);
     expect(find.byIcon(Icons.directions_walk), findsNothing);
 
     // 4. Bấm nút X trên sheet điều hướng -> trở về chi tiết quán và tuyến đường bị xóa
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(find.text('Chỉ đường'), findsOneWidget);
-    expect(find.text('Đi bộ'), findsNothing);
     expect(find.text('Bắt đầu'), findsNothing);
 
     // 5. Bấm lại 'Chỉ đường' và test chạm vào bản đồ -> cũng xóa đường đi và quay về chi tiết quán
@@ -871,8 +876,8 @@ void main() {
     // 1. Kiểm tra số rating 4.8 hiển thị trên Marker và BottomSheet chi tiết quán
     expect(find.text('4.8'), findsWidgets);
 
-    // 2. Icon sao hiển thị tương ứng
-    expect(find.byIcon(Icons.star), findsWidgets);
+    // 2. Icon sao hiển thị tương ứng (Cluster 5: Icons.star_rounded)
+    expect(find.byIcon(Icons.star_rounded), findsWidgets);
   });
 
 

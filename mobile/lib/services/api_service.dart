@@ -61,6 +61,9 @@ class ApiService {
         Env.switchPort();
         try {
           res = await makeRequest(Env.baseUrl);
+          if (res.statusCode >= 400) {
+            Env.activePort = originalPort;
+          }
         } catch (_) {
           Env.activePort = originalPort;
           rethrow;
@@ -235,7 +238,7 @@ class ApiService {
       final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
       return LuckyPickResponse.fromJson(data);
     }
-    return null;
+    throw Exception(trArgs('err_server_generic', {'code': res.statusCode}));
   }
 
   Future<CuratedHubResponse?> getCuratedHub({

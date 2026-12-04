@@ -78,8 +78,8 @@ void main() {
     expect(find.text('Nhà Hàng Phố Nướng Trâu Quỳ'), findsOneWidget);
     expect(find.text('Đường Trâu Quỳ, Gia Lâm, Hà Nội'), findsOneWidget);
 
-    // Nhấn nút bỏ lưu trên card quán ăn
-    final removeBtn = find.byIcon(Icons.bookmark_rounded);
+    // Nhấn nút bỏ lưu trên card quán ăn (REQ-113 Editorial redesign dùng EditorialFavoriteButton)
+    final removeBtn = find.byKey(const ValueKey('fav_restaurant_remove_101'));
     expect(removeBtn, findsOneWidget);
     await tester.tap(removeBtn);
     await tester.pumpAndSettle();

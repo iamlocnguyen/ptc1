@@ -71,13 +71,14 @@ void main() {
     // Giả lập toạ độ GPS của thiết bị tại Học viện Nông Nghiệp: 21.0046, 105.9387
     LocationService.debugProvider = () async => {'lat': 21.0046, 'lon': 105.9387};
 
-    // Quán 1: Rất gần (~150m)
+    // Quán 1: Rất gần (~150m) - REQ-074: Khách vãng lai chỉ hiển thị quán tài trợ
     final nearRestaurant1 = Restaurant(
       id: 1,
       name: 'Quán Cực Gần',
       latitude: 21.0055,
       longitude: 105.9390,
       rating: 4.8,
+      isSponsor: true,
     );
 
     // Quán 2: Gần vừa (~1.3km <= 2km)
@@ -87,6 +88,7 @@ void main() {
       latitude: 21.0150,
       longitude: 105.9450,
       rating: 4.2,
+      isSponsor: true,
     );
 
     // Quán 3: Ở xa (~3.5km > 2km)
@@ -96,6 +98,7 @@ void main() {
       latitude: 21.0350,
       longitude: 105.9400,
       rating: 4.0,
+      isSponsor: true,
     );
 
     // Truyền vào danh sách [farRestaurant, nearRestaurant2, nearRestaurant1]
@@ -138,6 +141,7 @@ void main() {
       latitude: 21.0500,
       longitude: 105.9500,
       rating: 4.0,
+      isSponsor: true,
     );
 
     final api = MockNearestApiService([farRestaurant]);

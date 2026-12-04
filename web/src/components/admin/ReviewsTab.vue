@@ -112,8 +112,14 @@ onMounted(() => {
         </button>
       </div>
 
-      <div v-if="loading && reviews.length === 0" class="master-empty">
-        Đang tải danh sách đánh giá...
+      <div v-if="loading && reviews.length === 0" style="padding: 12px 0; display: flex; flex-direction: column; gap: 12px;">
+        <div v-for="n in 5" :key="n" style="display: grid; grid-template-columns: 1.5fr 1fr 0.8fr 2.5fr 1fr; gap: 12px; align-items: center;">
+          <span class="skeleton-box" style="height: 14px; width: 85%;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 75%;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 55%;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 92%;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 70%;"></span>
+        </div>
       </div>
       <div v-else-if="error" class="master-empty">
         <p class="text-bad">{{ error }}</p>
@@ -126,7 +132,7 @@ onMounted(() => {
       <div v-else style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left;">
           <thead>
-            <tr style="border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 13px;">
+            <tr style="border-bottom: 1px solid var(--line); color: var(--mut); font-size: 13px;">
               <th style="padding: 10px 12px;">Quán ăn</th>
               <th style="padding: 10px 12px;">Người dùng</th>
               <th style="padding: 10px 12px;">Đánh giá</th>
@@ -139,12 +145,12 @@ onMounted(() => {
             <tr
               v-for="r in reviews"
               :key="r.id"
-              style="border-bottom: 1px solid #f1f5f9; font-size: 14px;"
+              style="border-bottom: 1px solid var(--line); font-size: 14px;"
             >
               <td style="padding: 12px; font-weight: 600;">{{ r.restaurant_name }}</td>
               <td style="padding: 12px;">
                 <div>{{ r.user_name }}</div>
-                <small v-if="r.user_email" style="color: #64748b;">{{ r.user_email }}</small>
+                <small v-if="r.user_email" style="color: var(--mut);">{{ r.user_email }}</small>
               </td>
               <td style="padding: 12px;">
                 <Chip :variant="r.rating >= 4 ? 'ok' : r.rating <= 2 ? 'bad' : 'default'">
@@ -155,7 +161,7 @@ onMounted(() => {
               <td style="padding: 12px; max-width: 340px;">
                 {{ r.comment || '—' }}
               </td>
-              <td style="padding: 12px; color: #64748b; white-space: nowrap;">
+              <td style="padding: 12px; color: var(--mut); white-space: nowrap;">
                 {{ formatLocalDateTime(r.created_at) }}
               </td>
               <td style="padding: 12px; text-align: right;">

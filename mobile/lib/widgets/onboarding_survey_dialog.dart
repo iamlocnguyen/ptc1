@@ -146,6 +146,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _heightError;
   String? _weightError;
   String? _birthYearError;
+  bool _heightTouched = false;
+  bool _weightTouched = false;
 
   // 10 danh mục chuẩn xác theo bản thiết kế mẫu của người dùng
   static final List<Category> _defaultCategories = [
@@ -404,6 +406,30 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     super.dispose();
   }
 
+  String? _validateHeightField(String raw, {required bool requireIfEmpty}) {
+    final text = raw.trim().replaceAll(',', '.');
+    if (text.isEmpty) {
+      return requireIfEmpty ? tr('range_height_err') : null;
+    }
+    final h = double.tryParse(text);
+    if (h == null || h < 50 || h > 260) {
+      return tr('range_height_err');
+    }
+    return null;
+  }
+
+  String? _validateWeightField(String raw, {required bool requireIfEmpty}) {
+    final text = raw.trim().replaceAll(',', '.');
+    if (text.isEmpty) {
+      return requireIfEmpty ? tr('range_weight_err') : null;
+    }
+    final w = double.tryParse(text);
+    if (w == null || w < 10 || w > 300) {
+      return tr('range_weight_err');
+    }
+    return null;
+  }
+
   // ============================================================================
   // NHÓM 5: THAO TÁC LƯU HỒ SƠ KHẢO SÁT (SURVEY MUTATION)
   // ============================================================================
@@ -419,25 +445,17 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       final weightText = _weightCtrl.text.trim().replaceAll(',', '.');
       final birthYearText = _birthYearCtrl.text.trim();
 
-      String? heightErr;
-      String? weightErr;
+      final heightErr = _validateHeightField(
+        heightText,
+        requireIfEmpty: _heightTouched || widget.initialProfile?.heightCm != null,
+      );
+      final weightErr = _validateWeightField(
+        weightText,
+        requireIfEmpty: _weightTouched || widget.initialProfile?.weightKg != null,
+      );
+      final double? h = heightText.isNotEmpty && heightErr == null ? double.tryParse(heightText) : null;
+      final double? w = weightText.isNotEmpty && weightErr == null ? double.tryParse(weightText) : null;
       String? birthYearErr;
-
-      double? h;
-      if (heightText.isNotEmpty) {
-        h = double.tryParse(heightText);
-        if (h == null || h < 50 || h > 260) {
-          heightErr = tr('range_height_err');
-        }
-      }
-
-      double? w;
-      if (weightText.isNotEmpty) {
-        w = double.tryParse(weightText);
-        if (w == null || w < 10 || w > 300) {
-          weightErr = tr('range_weight_err');
-        }
-      }
 
       int? by;
       if (birthYearText.isNotEmpty) {
@@ -1367,6 +1385,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
                             // Hàng 1: Chiều cao & Cân nặng (giữ TextField.at(0) là Chiều cao)
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(
                                   child: Column(
@@ -1402,12 +1421,27 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                             isDense: true,
                                             contentPadding: const EdgeInsets.symmetric(vertical: 11),
                                           ),
-                                          onChanged: (_) {
-                                            if (_heightError != null) setState(() => _heightError = null);
-                                            setState(() {});
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _heightTouched = true;
+                                              _heightError = _validateHeightField(val, requireIfEmpty: true);
+                                            });
                                           },
                                         ),
                                       ),
+                                      if (_heightError != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _heightError!,
+                                          key: const ValueKey('onboarding_height_error'),
+                                          style: appFont(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: kBadgeRed,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -1446,12 +1480,27 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                             isDense: true,
                                             contentPadding: const EdgeInsets.symmetric(vertical: 11),
                                           ),
-                                          onChanged: (_) {
-                                            if (_weightError != null) setState(() => _weightError = null);
-                                            setState(() {});
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _weightTouched = true;
+                                              _weightError = _validateWeightField(val, requireIfEmpty: true);
+                                            });
                                           },
                                         ),
                                       ),
+                                      if (_weightError != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _weightError!,
+                                          key: const ValueKey('onboarding_weight_error'),
+                                          style: appFont(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: kBadgeRed,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

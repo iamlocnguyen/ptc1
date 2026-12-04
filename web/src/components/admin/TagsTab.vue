@@ -33,6 +33,7 @@ const originalName = ref('');
 const formName = ref('');
 const formKeywords = ref('');
 const saving = ref(false);
+const formError = ref<string | null>(null);
 
 // Xác nhận Xóa Tag
 const showDeleteConfirm = ref(false);
@@ -114,6 +115,7 @@ const isModalDirty = computed(
 
 function openCreate() {
   isEditing.value = false;
+  formError.value = null;
   originalName.value = '';
   formName.value = '';
   formKeywords.value = '';
@@ -124,6 +126,7 @@ function openCreate() {
 
 function openEdit(item: AdminTagItem) {
   isEditing.value = true;
+  formError.value = null;
   originalName.value = item.name;
   formName.value = item.name;
   formKeywords.value = (item.keywords || []).join(', ');
@@ -133,9 +136,12 @@ function openEdit(item: AdminTagItem) {
 }
 
 async function handleSave() {
+  formError.value = null;
   const cleanName = formName.value.trim();
   if (!cleanName) {
-    showToast('Vui lòng nhập tên Tag');
+    const msg = 'Vui lòng nhập tên Tag';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
   const kws = splitCommaList(formKeywords.value);
@@ -155,7 +161,9 @@ async function handleSave() {
     showModal.value = false;
     await fetchTags();
   } catch (err: any) {
-    showToast(err?.message || 'Không thể lưu Tag');
+    const msg = err?.message || 'Không thể lưu Tag';
+    formError.value = msg;
+    showToast(msg);
   } finally {
     saving.value = false;
   }
@@ -311,7 +319,10 @@ async function confirmDelete() {
       :prevent-close="saving"
       :dirty="isModalDirty"
     >
-      <form id="adminTagForm" @submit.prevent="handleSave">
+      <form id="adminTagForm" novalidate @submit.prevent="handleSave">
+        <div v-if="formError" class="alert alert-error" role="alert">
+          {{ formError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên Tag *</label>
           <input

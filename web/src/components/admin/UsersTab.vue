@@ -407,11 +407,18 @@ async function handleRefreshClick() {
   refreshing.value = true;
   profileCache.clear();
   favouritesCache.clear();
+  favRestaurantsCache.clear();
   profileLoadingMap.value = {};
   profileErrorMap.value = {};
   emit('refresh');
   await preloadProfilesIfNeeded();
   await fetchProfilesForPage();
+  if (selectedUser.value) {
+    const activeId = selectedUser.value.id;
+    fetchSingleProfile(activeId);
+    fetchUserFavourites(activeId);
+    fetchUserFavRestaurants(activeId);
+  }
   refreshing.value = false;
   showToast('Đã làm mới danh sách người dùng và hồ sơ!');
 }
@@ -442,41 +449,64 @@ const visibleFavRestaurants = computed(() =>
   showAllFavRestaurants.value ? userFavRestaurants.value : userFavRestaurants.value.slice(0, FAV_PREVIEW_LIMIT),
 );
 
+let favDishesReqSeq = 0;
+let favRestaurantsReqSeq = 0;
+
 async function fetchUserFavourites(userId: number) {
+  const reqSeq = ++favDishesReqSeq;
   if (favouritesCache.has(userId)) {
-    userFavourites.value = favouritesCache.get(userId) || [];
+    if (selectedUser.value?.id === userId) {
+      favouritesLoading.value = false;
+      favouritesError.value = null;
+      userFavourites.value = favouritesCache.get(userId) || [];
+    }
     return;
   }
 
+  userFavourites.value = [];
   favouritesLoading.value = true;
   favouritesError.value = null;
   try {
     const list = await api.getUserFavourites(userId);
     favouritesCache.set(userId, list || []);
+    if (reqSeq !== favDishesReqSeq || selectedUser.value?.id !== userId) return;
     userFavourites.value = list || [];
   } catch (err: any) {
+    if (reqSeq !== favDishesReqSeq || selectedUser.value?.id !== userId) return;
     favouritesError.value = err?.message || 'Không thể nạp danh sách món yêu thích';
   } finally {
-    favouritesLoading.value = false;
+    if (reqSeq === favDishesReqSeq && selectedUser.value?.id === userId) {
+      favouritesLoading.value = false;
+    }
   }
 }
 
 async function fetchUserFavRestaurants(userId: number) {
+  const reqSeq = ++favRestaurantsReqSeq;
   if (favRestaurantsCache.has(userId)) {
-    userFavRestaurants.value = favRestaurantsCache.get(userId) || [];
+    if (selectedUser.value?.id === userId) {
+      favRestaurantsLoading.value = false;
+      favRestaurantsError.value = null;
+      userFavRestaurants.value = favRestaurantsCache.get(userId) || [];
+    }
     return;
   }
 
+  userFavRestaurants.value = [];
   favRestaurantsLoading.value = true;
   favRestaurantsError.value = null;
   try {
     const list = await api.getUserFavouriteRestaurants(userId);
     favRestaurantsCache.set(userId, list || []);
+    if (reqSeq !== favRestaurantsReqSeq || selectedUser.value?.id !== userId) return;
     userFavRestaurants.value = list || [];
   } catch (err: any) {
+    if (reqSeq !== favRestaurantsReqSeq || selectedUser.value?.id !== userId) return;
     favRestaurantsError.value = err?.message || 'Không thể nạp danh sách quán yêu thích';
   } finally {
-    favRestaurantsLoading.value = false;
+    if (reqSeq === favRestaurantsReqSeq && selectedUser.value?.id === userId) {
+      favRestaurantsLoading.value = false;
+    }
   }
 }
 
@@ -541,6 +571,8 @@ function confirmCancelEdit() {
 
 async function saveUserChanges() {
   if (!selectedUser.value) return;
+  const targetUser = selectedUser.value;
+  const targetId = targetUser.id;
 
   userSaving.value = true;
   try {
@@ -549,26 +581,30 @@ async function saveUserChanges() {
       phone: editPhone.value.trim() || null,
     };
 
-    const updatedProfile = await api.updateUserProfile(selectedUser.value.id, payload);
-    profileCache.set(selectedUser.value.id, { ...updatedProfile, _partial: false });
+    const updatedProfile = await api.updateUserProfile(targetId, payload);
+    profileCache.set(targetId, { ...updatedProfile, _partial: false });
 
     // Update in-place in selected user and users list
     const nextFullName = updatedProfile.full_name ?? null;
     const nextPhone = updatedProfile.phone ?? null;
-    selectedUser.value.full_name = nextFullName;
-    selectedUser.value.phone = nextPhone;
-    const uInList = props.users.find((u) => u.id === selectedUser.value!.id);
+    targetUser.full_name = nextFullName;
+    targetUser.phone = nextPhone;
+    const uInList = props.users.find((u) => u.id === targetId);
     if (uInList) {
       uInList.full_name = nextFullName;
       uInList.phone = nextPhone;
     }
 
-    isEditingUser.value = false;
+    if (selectedUser.value?.id === targetId) {
+      isEditingUser.value = false;
+    }
     showToast('Cập nhật thông tin liên hệ người dùng thành công!');
   } catch (err: any) {
     showToast(err?.message || 'Không thể cập nhật thông tin người dùng');
   } finally {
-    userSaving.value = false;
+    if (selectedUser.value?.id === targetId || !selectedUser.value) {
+      userSaving.value = false;
+    }
   }
 }
 
@@ -576,14 +612,27 @@ async function saveUserChanges() {
 // USER DETAIL SELECTION (MASTER-DETAIL)
 // ====================================================
 const selectedUser = ref<AdminUser | null>(null);
+let activeUserSelectionSeq = 0;
+
+function resetUserEditState() {
+  isEditingUser.value = false;
+  showCancelEditConfirm.value = false;
+  userSaving.value = false;
+  editFullName.value = '';
+  editPhone.value = '';
+  initialEditSnapshot = '';
+}
 
 function selectUser(u: AdminUser) {
   if (selectedUser.value?.id === u.id) return;
+  const selectionSeq = ++activeUserSelectionSeq;
   selectedUser.value = u;
-  isEditingUser.value = false;
+  resetUserEditState();
   showAllFavDishes.value = false;
   showAllFavRestaurants.value = false;
-  fetchSingleProfile(u.id);
+  fetchSingleProfile(u.id).then(() => {
+    if (selectionSeq !== activeUserSelectionSeq || selectedUser.value?.id !== u.id) return;
+  });
   fetchUserFavourites(u.id);
   fetchUserFavRestaurants(u.id);
 }
@@ -595,6 +644,7 @@ watch(
     if (list.length === 0) {
       if (!selectedUser.value || !props.users.some((u) => u.id === selectedUser.value?.id)) {
         selectedUser.value = null;
+        resetUserEditState();
       }
       return;
     }
@@ -735,8 +785,14 @@ function getInitialLetter(name?: string | null, email?: string): string {
         </select>
 
         <!-- Trạng thái loading / list -->
-        <div v-if="loading && users.length === 0" class="master-empty">
-          Đang tải danh sách...
+        <div v-if="loading && users.length === 0" class="master-list-scroll" style="padding: 8px; gap: 10px;">
+          <div v-for="n in 5" :key="n" style="display: flex; align-items: center; gap: 10px; padding: 6px 4px;">
+            <span class="skeleton-box" style="width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;"></span>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+              <span class="skeleton-box" style="height: 12px; width: 65%;"></span>
+              <span class="skeleton-box" style="height: 10px; width: 85%;"></span>
+            </div>
+          </div>
         </div>
         <div v-else class="master-list-scroll">
           <button
@@ -787,13 +843,14 @@ function getInitialLetter(name?: string | null, email?: string): string {
 
       <!-- Cột Phải: Chi tiết & Chỉnh sửa hồ sơ người dùng -->
       <div class="card detail-pane">
-        <div v-if="!selectedUser" class="empty-detail-guide">
+        <Transition name="fade" mode="out-in">
+        <div v-if="!selectedUser" key="user-empty" class="empty-detail-guide">
           <User class="guide-icon" />
           <h4>Chưa chọn người dùng</h4>
           <p>Chọn một người dùng ở danh sách bên trái để xem hồ sơ sức khỏe, dị ứng và món yêu thích.</p>
         </div>
 
-        <template v-else>
+        <div v-else :key="selectedUser.id" class="user-detail-content">
           <!-- Header chi tiết -->
           <div class="detail-header">
             <div class="detail-user-head">
@@ -1204,7 +1261,8 @@ function getInitialLetter(name?: string | null, email?: string): string {
         </section>
       </div>
           </div>
-        </template>
+        </div>
+        </Transition>
       </div>
     </div>
 

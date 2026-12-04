@@ -52,3 +52,112 @@ export function toNullableNumber(val: unknown): number | null {
   const num = Number(raw);
   return Number.isFinite(num) ? num : null;
 }
+
+/**
+ * Chuẩn hóa giá trị đếm biểu đồ sang số không âm hữu hạn (lỗi/âm/không hợp lệ -> `0`).
+ */
+export function normalizeChartCount(value: unknown): number {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === 'boolean' ||
+    typeof value === 'symbol' ||
+    typeof value === 'object'
+  ) {
+    return 0;
+  }
+  if (typeof value === 'string' && value.trim() === '') return 0;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, parsed);
+}
+
+/**
+ * Định dạng tọa độ (kinh độ / vĩ độ) thành chuỗi 5 chữ số thập phân,
+ * trả về fallback ('—') nếu rỗng, null/undefined, hoặc không phải số hữu hạn.
+ */
+export function formatCoord(val: unknown, fallback = '—'): string {
+  if (
+    val === null ||
+    val === undefined ||
+    typeof val === 'boolean' ||
+    typeof val === 'symbol' ||
+    typeof val === 'object'
+  ) {
+    return fallback;
+  }
+  if (typeof val === 'string' && val.trim() === '') return fallback;
+  const num = typeof val === 'number' ? val : Number(String(val).trim());
+  if (!Number.isFinite(num)) return fallback;
+  return (num === 0 ? 0 : num).toFixed(5);
+}
+
+export interface AllergenRuleLike {
+  name?: string | null;
+  aliases?: Array<string | null | undefined> | null;
+  children?: Array<string | null | undefined> | null;
+}
+
+/**
+ * Gom danh sách nhãn dị ứng chuẩn từ `allergen_rules` và danh sách gợi ý API,
+ * loại bỏ các alias trùng lặp (không phân biệt hoa/thường), nhưng giữ `preserveValue`
+ * nếu bản ghi đang lưu giá trị đó.
+ */
+export function dedupeAllergenOptions(
+  rules: AllergenRuleLike[] = [],
+  apiOptions: Array<string | null | undefined> = [],
+  preserveValue?: string | null,
+): string[] {
+  const canonicalSet = new Set<string>();
+  const aliasSet = new Set<string>();
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  const pushUnique = (raw?: string | null) => {
+    const clean = (raw || '').trim();
+    if (!clean) return;
+    const cf = clean.toLowerCase();
+    if (!seen.has(cf)) {
+      seen.add(cf);
+      result.push(clean);
+    }
+  };
+
+  for (const rule of rules || []) {
+    const ruleName = (rule?.name || '').trim();
+    if (ruleName) {
+      canonicalSet.add(ruleName.toLowerCase());
+      pushUnique(ruleName);
+    }
+    for (const child of rule?.children || []) {
+      const cleanChild = (child || '').trim();
+      if (cleanChild) {
+        canonicalSet.add(cleanChild.toLowerCase());
+        pushUnique(cleanChild);
+      }
+    }
+    for (const alias of rule?.aliases || []) {
+      const cleanAlias = (alias || '').trim();
+      if (cleanAlias) {
+        aliasSet.add(cleanAlias.toLowerCase());
+      }
+    }
+  }
+
+  for (const opt of apiOptions || []) {
+    const clean = (opt || '').trim();
+    if (!clean) continue;
+    const cf = clean.toLowerCase();
+    if (aliasSet.has(cf) && !canonicalSet.has(cf)) {
+      continue;
+    }
+    pushUnique(clean);
+  }
+
+  const preserved = (preserveValue || '').trim();
+  if (preserved) {
+    pushUnique(preserved);
+  }
+
+  return result;
+}

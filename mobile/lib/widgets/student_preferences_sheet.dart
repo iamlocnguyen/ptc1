@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../theme/app_colors.dart';
 import 'app_animations.dart';
 
 /// Modal bottom sheet cho phép sinh viên cài đặt sở thích:
@@ -236,7 +237,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                   ? 'Đã cập nhật cài đặt sở thích thành công!'
                   : 'Preferences updated successfully!',
             ),
-            backgroundColor: const Color(0xFF0D7A65),
+            backgroundColor: kPrimary,
           ),
         );
       }
@@ -245,7 +246,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Lỗi: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: kBadgeRed,
           ),
         );
       }
@@ -283,7 +284,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                 height: 4.5,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
+                  color: kBorderStrong,
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
@@ -295,12 +296,13 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEBF6F3),
+                    color: kPrimarySoft,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: kBorderColor),
                   ),
                   child: const Icon(
                     Icons.tune_rounded,
-                    color: Color(0xFF0D7A65),
+                    color: kPrimary,
                     size: 22,
                   ),
                 ),
@@ -314,7 +316,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                         style: appFont(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1E293B),
+                          color: kTextDark,
                         ),
                       ),
                       Text(
@@ -324,7 +326,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                         style: appFont(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF334155),
+                          color: kTextSecondary,
                         ),
                       ),
                     ],
@@ -332,11 +334,11 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                 ),
                 IconButton(
                   onPressed: _saving ? null : _attemptClose,
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                  icon: const Icon(Icons.close_rounded, color: kTextSecondary),
                 ),
               ],
             ),
-            const Divider(height: 24, color: Color(0xFFF1F5F9)),
+            const Divider(height: 24, color: kBorderColor),
 
             // 1. MỨC NGÂN SÁCH TỐI ĐA
             Text(
@@ -344,7 +346,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF1E293B),
+                color: kTextDark,
               ),
             ),
             const SizedBox(height: 8),
@@ -368,12 +370,12 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                 Expanded(
                   child: Text(
                     isVi ? '2. Bán kính tìm kiếm quanh trường' : '2. Search Radius',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1E293B),
+                      color: kTextDark,
                     ),
                   ),
                 ),
@@ -381,15 +383,16 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEBF6F3),
+                    color: kPrimarySoft,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: kBorderColor),
                   ),
                   child: Text(
                     '${_searchRadiusKm.toStringAsFixed(1)} km',
                     style: appFont(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0D7A65),
+                      color: kPrimary,
                     ),
                   ),
                 ),
@@ -411,8 +414,8 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               min: 1.0,
               max: 10.0,
               divisions: 18,
-              activeColor: const Color(0xFF0D7A65),
-              inactiveColor: const Color(0xFFE2E8F0),
+              activeColor: kPrimary,
+              inactiveColor: kBorderStrong,
               onChanged: (val) => setState(() => _searchRadiusKm = val),
             ),
             const SizedBox(height: 14),
@@ -423,7 +426,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF1E293B),
+                color: kTextDark,
               ),
             ),
             const SizedBox(height: 4),
@@ -434,7 +437,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               style: appFont(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF334155),
+                color: kTextSecondary,
               ),
             ),
             const SizedBox(height: 10),
@@ -457,21 +460,21 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                         }
                       });
                     },
-                    selectedColor: const Color(0xFF0D7A65),
+                    selectedColor: kBtnPrimaryBg,
                     labelStyle: appFont(
                       fontSize: 14,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                      color: isSelected ? Colors.white : const Color(0xFF1E293B),
+                      color: isSelected ? kBtnPrimaryFg : kTextDark,
                     ),
-                    backgroundColor: const Color(0xFFF8FAFC),
+                    backgroundColor: kSurfaceMuted,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                       side: BorderSide(
-                        color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+                        color: isSelected ? kBtnPrimaryBg : kBorderStrong,
                       ),
                     ),
                     showCheckmark: isSelected,
-                    checkmarkColor: Colors.white,
+                    checkmarkColor: kBtnPrimaryFg,
                   ),
                 );
               }).toList(),
@@ -488,8 +491,8 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                   key: const ValueKey('btn_save_preferences'),
                   onPressed: _saving ? null : _save,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D7A65),
-                    foregroundColor: Colors.white,
+                    backgroundColor: kBtnPrimaryBg,
+                    foregroundColor: kBtnPrimaryFg,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -529,17 +532,17 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => setState(() => _maxBudget = value),
-        selectedColor: const Color(0xFF0D7A65),
+        selectedColor: kBtnPrimaryBg,
         labelStyle: appFont(
           fontSize: 14,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-          color: isSelected ? Colors.white : const Color(0xFF1E293B),
+          color: isSelected ? kBtnPrimaryFg : kTextDark,
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: kSurfaceWhite,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+            color: isSelected ? kBtnPrimaryBg : kBorderStrong,
           ),
         ),
       ),
@@ -554,17 +557,17 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => setState(() => _searchRadiusKm = value),
-        selectedColor: const Color(0xFF0D7A65),
+        selectedColor: kBtnPrimaryBg,
         labelStyle: appFont(
           fontSize: 14,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-          color: isSelected ? Colors.white : const Color(0xFF1E293B),
+          color: isSelected ? kBtnPrimaryFg : kTextDark,
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: kSurfaceWhite,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: isSelected ? const Color(0xFF0D7A65) : const Color(0xFFCBD5E1),
+            color: isSelected ? kBtnPrimaryBg : kBorderStrong,
           ),
         ),
       ),

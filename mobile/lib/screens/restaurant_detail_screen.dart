@@ -12,6 +12,7 @@ import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/report_restaurant_dialog.dart';
 import '../widgets/restaurant_image.dart';
@@ -161,7 +162,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             ],
           ),
           content: Text(
-            tr('login_required_desc'),
+            tr('login_required_restaurant_desc'),
             style: const TextStyle(fontSize: 14, height: 1.4),
           ),
           actions: [
@@ -422,7 +423,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           style: appFont(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F2423),
+                            color: kTextDark,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -436,7 +437,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               style: appFont(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF334155),
+                                color: kTextBody,
                               ),
                             ),
                           ],
@@ -470,7 +471,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             res.displayDescription!,
                             style: appFont(
                               fontSize: 14,
-                              color: const Color(0xFF475569),
+                              color: kTextSecondary,
                               height: 1.4,
                             ),
                           ),
@@ -487,10 +488,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   delegate: _SliverAppBarDelegate(
                     TabBar(
                       controller: _tabController,
-                      indicatorColor: kPrimaryTeal,
+                      indicatorColor: kPrimary,
                       indicatorWeight: 3,
-                      labelColor: kPrimaryTeal,
-                      unselectedLabelColor: const Color(0xFF64748B),
+                      labelColor: kPrimary,
+                      unselectedLabelColor: kTextSecondary,
                       labelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w700),
                       unselectedLabelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w600),
                       tabs: [
@@ -501,86 +502,74 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   ),
                 ),
 
-                // 4. NỘI DUNG THEO TAB
-                if (_tabController.index == 0) ...[
-                  _loading
-                      ? const SliverToBoxAdapter(
-                          child: Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())),
-                        )
-                      : _dishes.isEmpty
-                          ? SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-                                child: Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.restaurant_menu_rounded, size: 44, color: Colors.grey.shade400),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        tr('no_menu_updated'),
-                                        style: appFont(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF64748B),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            )
-                          : SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  if (index >= _dishes.length) return null;
-                                  final dish = _dishes[index];
-                                  return StaggeredFadeSlide(
-                                    index: index,
-                                    child: _buildMenuItem(dish),
-                                  );
-                                },
-                                childCount: _dishes.length,
-                              ),
+                // 4. NỘI DUNG THEO TAB (AnimatedDirectionalSwitcher + Shimmer + EditorialEmptyState)
+                SliverToBoxAdapter(
+                  child: AnimatedDirectionalSwitcher(
+                    index: _tabController.index,
+                    child: _tabController.index == 0
+                        ? (_loading
+                            ? _buildMenuLoadingSkeleton()
+                            : _dishes.isEmpty
+                                ? Padding(
+                                    key: const ValueKey('detail_menu_empty'),
+                                    padding: const EdgeInsets.symmetric(vertical: 16),
+                                    child: EditorialEmptyState(
+                                      icon: Icons.restaurant_menu_rounded,
+                                      title: tr('no_menu_updated'),
+                                      subtitle: '',
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    key: const ValueKey('detail_menu_list'),
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    padding: EdgeInsets.zero,
+                                    itemCount: _dishes.length,
+                                    itemBuilder: (context, index) {
+                                      final dish = _dishes[index];
+                                      final card = _buildMenuItem(dish);
+                                      return index < 8
+                                          ? StaggeredFadeSlide(index: index, child: card)
+                                          : card;
+                                    },
+                                  ))
+                        : Padding(
+                            key: const ValueKey('detail_reviews_tab'),
+                            padding: const EdgeInsets.all(20),
+                            child: RestaurantReviewsSection(
+                              api: widget.api,
+                              restaurant: _res,
+                              currentUser: widget.currentUser,
+                              onRequireLogin: widget.onRequireLogin,
+                              onRatingUpdated: (newRating, newCount) {
+                                ApiService.updateRatingOverride(_res.id, newRating, newCount);
+                                if (mounted) {
+                                  setState(() {
+                                    _res = _res.copyWith(
+                                      rating: newRating ?? _res.rating,
+                                      reviewsCount: newCount,
+                                    );
+                                  });
+                                }
+                              },
                             ),
-                ] else ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: RestaurantReviewsSection(
-                        api: widget.api,
-                        restaurant: _res,
-                        currentUser: widget.currentUser,
-                        onRequireLogin: widget.onRequireLogin,
-                        onRatingUpdated: (newRating, newCount) {
-                          ApiService.updateRatingOverride(_res.id, newRating, newCount);
-                          if (mounted) {
-                            setState(() {
-                              _res = _res.copyWith(
-                                rating: newRating ?? _res.rating,
-                                reviewsCount: newCount,
-                              );
-                            });
-                          }
-                        },
-                      ),
-                    ),
+                          ),
                   ),
-                ],
+                ),
 
                 const SliverToBoxAdapter(child: SizedBox(height: 20)),
               ],
             ),
           ),
 
-          // 5. BOTTOM ACTION BAR: [Yêu thích] & [Chỉ đường] (Harmonious & Balanced Pair)
+          // 5. BOTTOM ACTION BAR: [Yêu thích] & [Chỉ đường] (Classic Editorial)
           SafeArea(
             top: false,
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
               decoration: BoxDecoration(
-                color: Colors.white,
-                border: const Border(top: BorderSide(color: Color(0xFFE8EFEA))),
+                color: kSurfaceWhite,
+                border: const Border(top: BorderSide(color: kBorderColor)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.04),
@@ -591,14 +580,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               ),
               child: Row(
                 children: [
-                  // Nút Yêu thích (Đồng bộ icon Trái tim & phong cách hiện đại)
+                  // Nút Yêu thích
                   Expanded(
                     child: SizedBox(
                       height: 48,
                       child: PressableScale(
                         scale: 0.96,
                         child: Material(
-                          color: _isSaved ? const Color(0xFFFEF2F2) : const Color(0xFFF6FAF8),
+                          color: _isSaved ? const Color(0xFFFCE8E8) : kSurfaceMuted,
                           borderRadius: BorderRadius.circular(24),
                           child: InkWell(
                             key: const ValueKey('btn_detail_save'),
@@ -608,13 +597,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(
-                                  color: _isSaved ? const Color(0xFFFECACA) : const Color(0xFFD4E3DE),
+                                  color: _isSaved ? const Color(0xFFE8B8B8) : kBorderStrong,
                                   width: 1.2,
                                 ),
                                 boxShadow: _isSaved
                                     ? [
                                         BoxShadow(
-                                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                          color: kBadgeRed.withValues(alpha: 0.10),
                                           blurRadius: 8,
                                           offset: const Offset(0, 2),
                                         ),
@@ -631,8 +620,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     AnimatedFavoriteHeart(
                                       isFavorite: _isSaved,
                                       size: 19,
-                                      activeColor: const Color(0xFFEF4444),
-                                      inactiveColor: const Color(0xFF475569),
+                                      activeColor: kBadgeRed,
+                                      inactiveColor: kTextSecondary,
                                       activeIcon: Icons.favorite_rounded,
                                       inactiveIcon: Icons.favorite_border_rounded,
                                     ),
@@ -642,7 +631,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                       style: appFont(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
-                                        color: _isSaved ? const Color(0xFFDC2626) : const Color(0xFF1E293B),
+                                        color: _isSaved ? kBadgeRed : kTextDark,
                                         letterSpacing: 0,
                                       ),
                                     ),
@@ -771,6 +760,56 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     return false;
   }
 
+  Widget _buildMenuLoadingSkeleton() {
+    return Padding(
+      key: const ValueKey('detail_menu_loading'),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Column(
+        children: List.generate(3, (i) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: i < 2 ? 12 : 0),
+            child: ShimmerLoadingWrapper(
+              isLoading: true,
+              child: Container(
+                height: 86,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: kSurfaceWhite,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: kBorderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 66,
+                      height: 66,
+                      decoration: BoxDecoration(
+                        color: kSurfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(height: 14, width: 140, color: kSurfaceMuted),
+                          const SizedBox(height: 8),
+                          Container(height: 12, width: 90, color: kSurfaceMuted),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
   Widget _buildSemanticBadge({
     required IconData icon,
     required String label,
@@ -823,8 +862,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.star_rounded,
         label: tr('badge_sponsor_label'),
-        color: const Color(0xFFD97706),
-        bgColor: const Color(0xFFFEF3C7),
+        color: kAmberGold,
+        bgColor: kAmberSoftBg,
       ));
     }
 
@@ -838,7 +877,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         icon: Icons.verified_rounded,
         label: clean,
         color: kBadgeGreen,
-        bgColor: const Color(0xFFF0FDF4),
+        bgColor: kSurfaceMuted,
       ));
     }
 
@@ -854,15 +893,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         if (existingLicenses.contains(lower)) continue;
 
         IconData badgeIcon = Icons.auto_awesome_rounded;
-        Color badgeColor = const Color(0xFF0284C7);
-        Color badgeBg = const Color(0xFFF0F9FF);
+        Color badgeColor = kPrimary;
+        Color badgeBg = kPrimarySoft;
         String label = b;
 
         if (b.startsWith('✨')) {
           label = b.replaceAll('✨', '').trim();
           badgeIcon = Icons.auto_awesome_rounded;
-          badgeColor = const Color(0xFF7C3AED);
-          badgeBg = const Color(0xFFF5F3FF);
+          badgeColor = kAmberGold;
+          badgeBg = kAmberSoftBg;
         }
 
         badgeWidgets.add(_buildSemanticBadge(
@@ -886,7 +925,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   Widget _buildInfoRow(IconData icon, String text, {VoidCallback? onTap}) {
     final content = Row(
       children: [
-        Icon(icon, size: 16, color: onTap != null ? kPrimaryTeal : const Color(0xFF64748B)),
+        Icon(icon, size: 16, color: onTap != null ? kPrimary : kTextSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -894,7 +933,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
             style: appFont(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: onTap != null ? const Color(0xFF0F172A) : const Color(0xFF475569),
+              color: onTap != null ? kTextDark : kTextBody,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -902,7 +941,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         ),
         if (onTap != null) ...[
           const SizedBox(width: 6),
-          Icon(Icons.copy_rounded, size: 13, color: kPrimaryTeal.withValues(alpha: 0.6)),
+          Icon(Icons.copy_rounded, size: 13, color: kPrimary.withValues(alpha: 0.6)),
         ],
       ],
     );

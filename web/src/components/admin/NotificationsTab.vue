@@ -25,6 +25,7 @@ const editingId = ref<number | null>(null);
 const formTitle = ref('');
 const formMessage = ref('');
 const formActive = ref(true);
+const formError = ref<string | null>(null);
 
 const deletingItem = ref<NotificationItem | null>(null);
 
@@ -62,6 +63,7 @@ const isModalDirty = computed(
 
 function openCreateModal() {
   editingId.value = null;
+  formError.value = null;
   formTitle.value = '';
   formMessage.value = '';
   formActive.value = true;
@@ -72,6 +74,7 @@ function openCreateModal() {
 
 function openEditModal(item: NotificationItem) {
   editingId.value = item.id;
+  formError.value = null;
   formTitle.value = item.title;
   formMessage.value = item.message;
   formActive.value = item.is_active;
@@ -81,22 +84,31 @@ function openEditModal(item: NotificationItem) {
 }
 
 async function handleSave() {
+  formError.value = null;
   const title = formTitle.value.trim();
   const message = formMessage.value.trim();
   if (!title) {
-    showToast('Vui lòng nhập tiêu đề thông báo', 2500);
+    const msg = 'Vui lòng nhập tiêu đề thông báo';
+    formError.value = msg;
+    showToast(msg, 2500);
     return;
   }
   if (!message) {
-    showToast('Vui lòng nhập nội dung thông báo', 2500);
+    const msg = 'Vui lòng nhập nội dung thông báo';
+    formError.value = msg;
+    showToast(msg, 2500);
     return;
   }
   if (title.length > 200) {
-    showToast('Tiêu đề tối đa 200 ký tự', 2500);
+    const msg = 'Tiêu đề tối đa 200 ký tự';
+    formError.value = msg;
+    showToast(msg, 2500);
     return;
   }
   if (message.length > 1000) {
-    showToast('Nội dung tối đa 1000 ký tự', 2500);
+    const msg = 'Nội dung tối đa 1000 ký tự';
+    formError.value = msg;
+    showToast(msg, 2500);
     return;
   }
 
@@ -123,7 +135,9 @@ async function handleSave() {
     emit('count-changed', notifications.value.filter((n) => n.is_active).length);
     showFormModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể lưu thông báo', 3000);
+    const msg = err?.message || 'Không thể lưu thông báo';
+    formError.value = msg;
+    showToast(msg, 3000);
   } finally {
     saving.value = false;
   }
@@ -180,8 +194,13 @@ onMounted(loadNotifications);
     </PageHeader>
 
     <div class="card table-card">
-      <div v-if="loading && notifications.length === 0" class="empty-state">
-        Đang tải danh sách thông báo...
+      <div v-if="loading && notifications.length === 0" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
+        <div v-for="n in 4" :key="n" style="display: grid; grid-template-columns: 2fr 3fr 1fr 1fr; gap: 12px; align-items: center;">
+          <span class="skeleton-box" style="height: 14px; width: 80%;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 92%;"></span>
+          <span class="skeleton-box" style="height: 20px; width: 64px; border-radius: 99px;"></span>
+          <span class="skeleton-box" style="height: 14px; width: 70%;"></span>
+        </div>
       </div>
       <div v-else-if="notifications.length === 0" class="empty-state">
         <Bell :size="36" class="empty-icon" />
@@ -244,7 +263,10 @@ onMounted(loadNotifications);
       :prevent-close="saving"
       :dirty="isModalDirty"
     >
-      <div class="form-stack">
+      <form id="notificationForm" class="form-stack" novalidate @submit.prevent="handleSave">
+        <div v-if="formError" class="alert alert-error" role="alert" style="margin-bottom: 0;">
+          {{ formError }}
+        </div>
         <label class="field">
           <span>Tiêu đề <b class="req">*</b></span>
           <input
@@ -253,6 +275,7 @@ onMounted(loadNotifications);
             maxlength="200"
             :class="{ 'is-dirty-input': notifDirtyMap.title }"
             placeholder="Ví dụ: Cập nhật quán ăn mới tại Gia Lâm..."
+            required
           />
         </label>
         <label class="field">
@@ -263,6 +286,7 @@ onMounted(loadNotifications);
             maxlength="1000"
             :class="{ 'is-dirty-input': notifDirtyMap.message }"
             placeholder="Nhập nội dung thông báo gửi tới người dùng..."
+            required
           ></textarea>
           <small class="char-count">{{ formMessage.length }}/1000</small>
         </label>
@@ -273,10 +297,10 @@ onMounted(loadNotifications);
         <div v-if="notifChangedLabels.length > 0" class="dirty-summary-bar">
           <b>Chưa lưu ({{ notifChangedLabels.length }}):</b> {{ notifChangedLabels.join(', ') }}
         </div>
-      </div>
+      </form>
       <template #footer="{ close }">
         <button type="button" class="btn btn-outline" :disabled="saving" @click="close">Hủy</button>
-        <button type="button" class="btn btn-primary" :disabled="saving" @click="handleSave">
+        <button type="submit" form="notificationForm" class="btn btn-primary" :disabled="saving">
           {{ saving ? 'Đang lưu...' : (editingId != null ? 'Lưu thay đổi' : 'Phát thông báo') }}
         </button>
       </template>

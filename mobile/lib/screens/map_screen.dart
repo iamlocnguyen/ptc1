@@ -163,6 +163,29 @@ class MapScreen extends StatefulWidget {
     LatLng(21.1180, 105.9120),
   ];
 
+  static bool overlapsRightControlColumn(
+    Offset pos,
+    Size mapSize, {
+    double topPadding = 0.0,
+    bool isRouting = false,
+  }) {
+    if (mapSize.width <= 0 || mapSize.height <= 0) return false;
+    final controlsTop = topPadding + (isRouting ? 96.0 : 68.0) - 8.0;
+    final controlsRect = Rect.fromLTWH(
+      mapSize.width - 72.0,
+      controlsTop,
+      68.0,
+      276.0,
+    );
+    final labelRect = Rect.fromLTWH(
+      pos.dx - 48.0,
+      pos.dy - 4.0,
+      96.0,
+      40.0,
+    );
+    return controlsRect.overlaps(labelRect);
+  }
+
   static bool isPointInHaNoi(LatLng point) {
     if (point.latitude < haNoiMinLat ||
         point.latitude > haNoiMaxLat ||
@@ -313,6 +336,7 @@ class _MapScreenState extends State<MapScreen> {
   double? _routeDistanceMeters;
   double? _routeDurationSeconds;
   bool _isRouteFallback = false;
+  bool _routeGpsFallbackUsed = false;
   bool _isLoadingRoute = false;
   int _routeRequestId = 0;
   String? _routeOriginName;
@@ -382,6 +406,7 @@ class _MapScreenState extends State<MapScreen> {
         _savedRestaurantIds.clear();
         if (_selectedRestaurant != null && !_selectedRestaurant!.isSponsor) {
           _selectedRestaurant = null;
+          _resetRouteState();
         }
       } else {
         _loadFavoriteRestaurants();
@@ -830,21 +855,8 @@ class _MapScreenState extends State<MapScreen> {
         _routeDistanceMeters = routeData.distanceMeters;
         _routeDurationSeconds = routeData.durationSeconds;
         _isRouteFallback = routeData.isFallback;
+        _routeGpsFallbackUsed = gpsFallbackUsed;
       });
-
-      if (gpsFallbackUsed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isVi
-                  ? 'Vị trí GPS cách quán hơn 50 km — đang chỉ đường từ $originLabel.'
-                  : 'Your GPS is over 50 km away — routing from $originLabel.',
-            ),
-            backgroundColor: const Color(0xFFB45309),
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
 
       // Fit camera bao quát toàn bộ hành trình
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -907,6 +919,7 @@ class _MapScreenState extends State<MapScreen> {
     _routeDistanceMeters = null;
     _routeDurationSeconds = null;
     _isRouteFallback = false;
+    _routeGpsFallbackUsed = false;
     _routeOriginName = null;
   }
 
@@ -1159,14 +1172,22 @@ class _MapScreenState extends State<MapScreen> {
     final displayedRegulars = inViewRegulars.take(maxRegularMarkers);
 
     final hasSelection = selectedTarget != null;
+    final mapSize = MediaQuery.sizeOf(context);
+    final topPadding = MediaQuery.paddingOf(context).top;
 
     for (final r in displayedRegulars) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
-      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 15.0 và không đè nhãn khác
+      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 15.0, không đè nhãn khác và không đè cụm nút phải
       bool showLabel = false;
       if (!hasSelection && _currentZoom >= 15.0) {
-        if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
+        if (pos == null ||
+            (!_hasLabelCollision(pos, placedLabelOffsets) &&
+                !MapScreen.overlapsRightControlColumn(
+                  pos,
+                  mapSize,
+                  topPadding: topPadding,
+                ))) {
           showLabel = true;
         }
       }
@@ -1181,10 +1202,16 @@ class _MapScreenState extends State<MapScreen> {
     for (final r in inViewSponsors) {
       final pos = _getScreenOffset(LatLng(r.latitude, r.longitude));
 
-      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 14.0 và không đè nhãn khác
+      // Chỉ hiện nhãn khi không chọn quán khác, zoom >= 14.0, không đè nhãn khác và không đè cụm nút phải
       bool showLabel = false;
       if (!hasSelection && _currentZoom >= 14.0) {
-        if (pos == null || !_hasLabelCollision(pos, placedLabelOffsets)) {
+        if (pos == null ||
+            (!_hasLabelCollision(pos, placedLabelOffsets) &&
+                !MapScreen.overlapsRightControlColumn(
+                  pos,
+                  mapSize,
+                  topPadding: topPadding,
+                ))) {
           showLabel = true;
         }
       }
@@ -1211,7 +1238,7 @@ class _MapScreenState extends State<MapScreen> {
       isSelected: isSelected,
       isSponsor: r.isSponsor,
       showLabel: showLabel,
-      hasRating: showLabel && ratingText != null,
+      hasRating: ratingText != null,
     );
     final dimUnselected = !isSelected && _selectedRestaurant != null;
 
@@ -1395,15 +1422,15 @@ class _MapScreenState extends State<MapScreen> {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: isActive ? const Color(0xFFE8F0FE) : Colors.white,
+            color: isActive ? kPrimarySoft : kSurfaceWhite,
             shape: BoxShape.circle,
             border: Border.all(
-              color: isActive ? const Color(0xFF1A73E8) : const Color(0x18000000),
-              width: isActive ? 1.2 : 0.6,
+              color: isActive ? kPrimary : kBorderStrong,
+              width: isActive ? 1.2 : 0.8,
             ),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x24000000),
+                color: Color(0x1F000000),
                 blurRadius: 8,
                 offset: Offset(0, 2),
               ),
@@ -1438,11 +1465,12 @@ class _MapScreenState extends State<MapScreen> {
             onTap: () => Navigator.of(ctx).pop(),
             child: const SizedBox.expand(),
           ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.92,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            builder: (_, scrollController) {
+          MouseDraggable(
+            child: DraggableScrollableSheet(
+              initialChildSize: 0.92,
+              minChildSize: 0.5,
+              maxChildSize: 0.95,
+              builder: (_, scrollController) {
               return Container(
                 decoration: const BoxDecoration(
                   color: Colors.white,
@@ -1465,6 +1493,7 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               );
             },
+            ),
           ),
         ],
       ),
@@ -1551,7 +1580,7 @@ class _MapScreenState extends State<MapScreen> {
                       max: 20.0,
                       divisions: 198,
                       activeColor: kBtnPrimaryBg,
-                      inactiveColor: const Color(0xFFE2E8F0),
+                      inactiveColor: kBorderColor,
                       label: _formatRadiusLabel(_radiusKm),
                       onChanged: (val) {
                         final rounded = double.parse(val.toStringAsFixed(1));
@@ -1579,41 +1608,43 @@ class _MapScreenState extends State<MapScreen> {
               ),
               const SizedBox(height: 8),
               // Các mốc bán kính nhanh
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [0.2, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0].map((km) {
-                    final isSelected = (_radiusKm - km).abs() < 0.05;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: InkWell(
-                        onTap: () {
-                          setSheetState(() => _radiusKm = km);
-                          setState(() => _radiusKm = km);
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected ? kBtnPrimaryBg : const Color(0xFFFFFFFF),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected ? kBtnPrimaryBg : const Color(0xFFE2E8F0),
+              MouseDraggable(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [0.2, 0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0].map((km) {
+                      final isSelected = (_radiusKm - km).abs() < 0.05;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          onTap: () {
+                            setSheetState(() => _radiusKm = km);
+                            setState(() => _radiusKm = km);
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isSelected ? kBtnPrimaryBg : kSurfaceWhite,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected ? kBtnPrimaryBg : kBorderStrong,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            _formatRadiusLabel(km),
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected ? Colors.white : const Color(0xFF334155),
+                            child: Text(
+                              _formatRadiusLabel(km),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected ? kBtnPrimaryFg : kTextBody,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -1623,7 +1654,8 @@ class _MapScreenState extends State<MapScreen> {
                   width: double.infinity,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: Colors.black,
+                      backgroundColor: kBtnPrimaryBg,
+                      foregroundColor: kBtnPrimaryFg,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () {
@@ -2129,7 +2161,7 @@ class _MapScreenState extends State<MapScreen> {
                   isActive: _isSatelliteMode,
                   child: Icon(
                     _isSatelliteMode ? Icons.map_rounded : Icons.layers_rounded,
-                    color: _isSatelliteMode ? const Color(0xFF1A73E8) : const Color(0xFF3C4043),
+                    color: _isSatelliteMode ? kPrimary : kTextBody,
                     size: 20,
                   ),
                   onTap: toggleMapLayer,
@@ -2144,10 +2176,10 @@ class _MapScreenState extends State<MapScreen> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF1A73E8),
+                            color: kPrimary,
                           ),
                         )
-                      : const Icon(Icons.my_location_rounded, color: Color(0xFF1A73E8), size: 20),
+                      : const Icon(Icons.my_location_rounded, color: kPrimary, size: 20),
                   onTap: () {
                     if (_userLocation != null) {
                       _mapController.move(_userLocation!, 15.0);
@@ -2159,7 +2191,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Nút 2: Zoom +
                 _buildMapControlCircle(
                   tooltip: 'Phóng to',
-                  child: const Icon(Icons.add_rounded, color: Color(0xFF3C4043), size: 21),
+                  child: const Icon(Icons.add_rounded, color: kTextDark, size: 21),
                   onTap: () {
                     _mapController.move(
                       _mapController.camera.center,
@@ -2171,7 +2203,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Nút 3: Zoom -
                 _buildMapControlCircle(
                   tooltip: 'Thu nhỏ',
-                  child: const Icon(Icons.remove_rounded, color: Color(0xFF3C4043), size: 21),
+                  child: const Icon(Icons.remove_rounded, color: kTextDark, size: 21),
                   onTap: () {
                     _mapController.move(
                       _mapController.camera.center,
@@ -2180,12 +2212,12 @@ class _MapScreenState extends State<MapScreen> {
                   },
                 ),
                 const SizedBox(height: 10),
-                // Nút 4: Compass / Hướng Bắc (kim đỏ Google Maps)
+                // Nút 4: Compass / Hướng Bắc
                 _buildMapControlCircle(
                   tooltip: 'Khôi phục hướng Bắc',
                   child: Transform.rotate(
                     angle: -0.785,
-                    child: const Icon(Icons.navigation_rounded, color: Color(0xFFEA4335), size: 19),
+                    child: const Icon(Icons.navigation_rounded, color: kBadgeRed, size: 19),
                   ),
                   onTap: () {
                     _mapController.rotate(0.0);
@@ -2196,61 +2228,60 @@ class _MapScreenState extends State<MapScreen> {
           ),
 
           // 4. SHEET ĐIỀU HƯỚNG CHỈ ĐƯỜNG HOẶC CHI TIẾT QUÁN
-          if (_routePoints.isNotEmpty)
+          if (_routePoints.isNotEmpty && _selectedRestaurant != null)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(45),
-                      blurRadius: 16,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                child: SafeArea(
-                  top: false,
-                  child: _buildDirectionsOverviewSheet(),
+              child: EditorialSheetEntrance(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: kSurfaceWhite,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    border: const Border(top: BorderSide(color: kBorderColor)),
+                    boxShadow: kElevatedShadow,
+                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  child: SafeArea(
+                    top: false,
+                    child: _buildDirectionsOverviewSheet(),
+                  ),
                 ),
               ),
             )
           else if (_selectedRestaurant != null)
-            DraggableScrollableSheet(
-              key: const ValueKey('restaurant_details_sheet'),
-              controller: _draggableSheetController,
-              initialChildSize: 0.46,
-              minChildSize: 0.18,
-              maxChildSize: 0.58,
-              snap: true,
-              snapSizes: const [0.18, 0.46, 0.58],
-              builder: (context, scrollController) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: kSurfaceWhite,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: kBorderColor),
-                      boxShadow: kElevatedShadow,
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: SmoothContentSwitcher(
-                        child: KeyedSubtree(
-                          key: ValueKey<int>(_selectedRestaurant!.id),
-                          child: _buildRestaurantDetailsSheet(scrollController),
+            MouseDraggable(
+              child: DraggableScrollableSheet(
+                key: const ValueKey('restaurant_details_sheet'),
+                controller: _draggableSheetController,
+                initialChildSize: 0.46,
+                minChildSize: 0.18,
+                maxChildSize: 0.58,
+                snap: true,
+                snapSizes: const [0.18, 0.46, 0.58],
+                builder: (context, scrollController) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: kSurfaceWhite,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: kBorderColor),
+                        boxShadow: kElevatedShadow,
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: SmoothContentSwitcher(
+                          child: KeyedSubtree(
+                            key: ValueKey<int>(_selectedRestaurant!.id),
+                            child: _buildRestaurantDetailsSheet(scrollController),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
         ],
       ),
@@ -2395,6 +2426,37 @@ class _MapScreenState extends State<MapScreen> {
           overflow: TextOverflow.ellipsis,
         ),
 
+        if (_routeGpsFallbackUsed) ...[
+          const SizedBox(height: 6),
+          Container(
+            key: const ValueKey('route_gps_fallback_banner'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: kAmberSoftBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFDE68A)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFFB45309)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    AppLanguage.instance.isVietnamese
+                        ? 'Vị trí GPS cách quán hơn 50 km — đang chỉ đường từ ${_routeOriginName ?? 'HVNN'}.'
+                        : 'Your GPS is over 50 km away — routing from ${_routeOriginName ?? 'HVNN'}.',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFB45309),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (_isRouteFallback) ...[
           const SizedBox(height: 4),
           Text(
@@ -2541,7 +2603,29 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
     final r = _selectedRestaurant!;
     final isVi = AppLanguage.instance.isVietnamese;
-    final refPos = _userLocation ?? _currentCenter;
+    final anchor = _userLocation != null
+        ? LocationGuard.resolveQueryAnchor(
+            deviceLat: _userLocation!.latitude,
+            deviceLon: _userLocation!.longitude,
+            isVietnamese: isVi,
+          )
+        : null;
+    final rawUserDistKm = _userLocation != null
+        ? _calculateDistanceKm(
+            _userLocation!.latitude,
+            _userLocation!.longitude,
+            r.latitude,
+            r.longitude,
+          )
+        : 0.0;
+    final usingFallbackOrigin = _userLocation != null &&
+        ((anchor?.isOutOfCoverage ?? false) || rawUserDistKm * 1000.0 > _maxRouteDistanceMeters);
+    final refPos = usingFallbackOrigin
+        ? LatLng(
+            anchor?.lat ?? LocationGuard.giaLamCenterLat,
+            anchor?.lon ?? LocationGuard.giaLamCenterLon,
+          )
+        : (_userLocation ?? _currentCenter);
     final localDistKm = _calculateDistanceKm(
       refPos.latitude,
       refPos.longitude,
@@ -2573,7 +2657,7 @@ class _MapScreenState extends State<MapScreen> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
+                color: kBorderStrong,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -2590,7 +2674,7 @@ class _MapScreenState extends State<MapScreen> {
                     style: appFont(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
-                      color: const Color(0xFF0F291E),
+                      color: kTextDark,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -2598,13 +2682,16 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
-                key: const ValueKey('restaurant_sheet_close_btn'),
-                onTap: () => setState(() => _selectedRestaurant = null),
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+              PressableScale(
+                scale: 0.9,
+                child: InkWell(
+                  key: const ValueKey('restaurant_sheet_close_btn'),
+                  onTap: () => setState(() => _selectedRestaurant = null),
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close_rounded, size: 20, color: kTextSecondary),
+                  ),
                 ),
               ),
             ],
@@ -2616,7 +2703,7 @@ class _MapScreenState extends State<MapScreen> {
               children: [
                 const Padding(
                   padding: EdgeInsets.only(top: 2),
-                  child: Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                  child: Icon(Icons.location_on_outlined, size: 14, color: kTextSecondary),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -2627,7 +2714,7 @@ class _MapScreenState extends State<MapScreen> {
                     style: appFont(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF64748B),
+                      color: kTextSecondary,
                     ),
                   ),
                 ),
@@ -2651,18 +2738,35 @@ class _MapScreenState extends State<MapScreen> {
                     style: appFont(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                      color: const Color(0xFF1E293B),
+                      color: kTextDark,
                     ),
                   ),
                 ],
               ),
+              if (usingFallbackOrigin)
+                Container(
+                  key: const ValueKey('restaurant_distance_fallback_label'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: kAmberSoftBg,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    isVi ? 'Từ HVNN (Gia Lâm)' : 'From HVNN (Gia Lam)',
+                    style: appFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFB45309),
+                    ),
+                  ),
+                ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                 decoration: BoxDecoration(
-                  color: isCurrentlyOpen ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                  color: isCurrentlyOpen ? kSurfaceMuted : const Color(0xFFFCE8E8),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isCurrentlyOpen ? const Color(0xFF86EFAC) : const Color(0xFFFECACA),
+                    color: isCurrentlyOpen ? kBorderStrong : const Color(0xFFE8B8B8),
                     width: 0.8,
                   ),
                 ),
@@ -2674,7 +2778,7 @@ class _MapScreenState extends State<MapScreen> {
                       height: 5,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isCurrentlyOpen ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                        color: isCurrentlyOpen ? kBadgeGreen : kBadgeRed,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -2685,7 +2789,7 @@ class _MapScreenState extends State<MapScreen> {
                       style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: isCurrentlyOpen ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                        color: isCurrentlyOpen ? kBadgeGreen : kBadgeRed,
                       ),
                     ),
                   ],
@@ -2695,14 +2799,14 @@ class _MapScreenState extends State<MapScreen> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
+                    const Icon(Icons.star_rounded, size: 15, color: kAmberGold),
                     const SizedBox(width: 2),
                     Text(
                       r.rating!.toStringAsFixed(1),
                       style: appFont(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1E293B),
+                        color: kTextDark,
                       ),
                     ),
                   ],

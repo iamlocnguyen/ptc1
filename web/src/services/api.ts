@@ -418,7 +418,7 @@ export const api = {
   },
   getIngredientDetail: (id: number) =>
     request<import("../types").IngredientDetail>(`/ingredients/${id}`),
-  getAllergenOptions: () => request<string[]>("/ingredients/allergens"),
+  getAllergenOptions: () => request<string[]>("/ingredients/allergens?canonical_only=true"),
   createIngredient: (data: {
     name: string;
     description?: string;

@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
-import { normalizeText, splitCommaList } from '../../utils/text';
+import { normalizeText, splitCommaList, formatCoord, toNullableNumber } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
@@ -40,10 +40,13 @@ const { showToast } = useToast();
 
 const failedImageMap = ref<Record<number, boolean>>({});
 
-// --- MASTER LIST STATE (SEARCH & FILTER) ---
+// --- MASTER LIST STATE (SEARCH, FILTER & PAGINATION) ---
+const PAGE_SIZE = 20;
 const searchQuery = ref('');
 const statusFilter = ref<'all' | 'on' | 'off'>('all');
 const selectedRestaurantId = ref<number | null>(null);
+const page = ref(1);
+const pendingRevealId = ref<number | null>(null);
 
 // Filtered restaurants
 const filteredRestaurants = computed(() => {
@@ -55,6 +58,44 @@ const filteredRestaurants = computed(() => {
     const textTarget = normalizeText(`${r.name} ${r.phone || ''} ${r.address || ''}`);
     return textTarget.includes(q);
   });
+});
+
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredRestaurants.value.length / PAGE_SIZE)));
+
+const pagedRestaurants = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE;
+  return filteredRestaurants.value.slice(start, start + PAGE_SIZE);
+});
+
+watch([searchQuery, statusFilter], () => {
+  page.value = 1;
+});
+
+watch(pageCount, (nextCount) => {
+  if (page.value > nextCount) {
+    page.value = nextCount;
+  }
+});
+
+function revealInList(id: number) {
+  const idx = filteredRestaurants.value.findIndex((r) => r.id === id);
+  if (idx !== -1) {
+    page.value = Math.floor(idx / PAGE_SIZE) + 1;
+    pendingRevealId.value = null;
+  } else {
+    pendingRevealId.value = id;
+  }
+}
+
+watch(filteredRestaurants, () => {
+  if (pendingRevealId.value != null) {
+    const target = pendingRevealId.value;
+    const idx = filteredRestaurants.value.findIndex((r) => r.id === target);
+    if (idx !== -1) {
+      page.value = Math.floor(idx / PAGE_SIZE) + 1;
+      pendingRevealId.value = null;
+    }
+  }
 });
 
 const currentSelectedRestaurant = computed(() => {
@@ -82,6 +123,7 @@ const formRating = ref<number | undefined>(undefined);
 const formAdminRating = ref<number | undefined>(undefined);
 const formLicenses = ref('');
 const formSaving = ref(false);
+const formError = ref<string | null>(null);
 
 // --- LEAFLET MAP STATE ---
 const mapContainer = ref<HTMLElement | null>(null);
@@ -114,8 +156,8 @@ function createCustomPin(isSponsor = false) {
 function initMap() {
   if (!mapContainer.value || mapInstance) return;
 
-  const initialLat = formLat.value || HVNN_CENTER.lat;
-  const initialLon = formLon.value || HVNN_CENTER.lng;
+  const initialLat = toNullableNumber(formLat.value) ?? HVNN_CENTER.lat;
+  const initialLon = toNullableNumber(formLon.value) ?? HVNN_CENTER.lng;
 
   mapInstance = L.map(mapContainer.value, {
     center: [initialLat, initialLon],
@@ -229,9 +271,9 @@ function centerToCurrentRestaurant() {
 
 // Watch coordinate input changes manually typed
 watch([formLat, formLon], ([newLat, newLon]) => {
-  const lat = Number(newLat);
-  const lon = Number(newLon);
-  if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+  const lat = toNullableNumber(newLat);
+  const lon = toNullableNumber(newLon);
+  if (lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
     if (markerInstance) {
       markerInstance.setLatLng([lat, lon]);
     }
@@ -254,8 +296,8 @@ function getFormFieldsSnapshot() {
     name: { label: 'Tên quán', value: formName.value },
     phone: { label: 'Số điện thoại', value: formPhone.value },
     address: { label: 'Địa chỉ', value: formAddress.value },
-    lat: { label: 'Vĩ độ', value: Number(formLat.value) },
-    lon: { label: 'Kinh độ', value: Number(formLon.value) },
+    lat: { label: 'Vĩ độ', value: toNullableNumber(formLat.value) },
+    lon: { label: 'Kinh độ', value: toNullableNumber(formLon.value) },
     hours: { label: 'Giờ mở cửa', value: `${formOpenTime.value}-${formCloseTime.value}` },
     rating: { label: 'Đánh giá khách', value: formRating.value ?? null },
     adminRating: { label: 'Admin đánh giá', value: formAdminRating.value ?? null },
@@ -325,6 +367,7 @@ function confirmDiscardForm() {
 // --- SELECT / SWITCH LOGIC ---
 function selectRestaurant(r: Restaurant, pan = true) {
   mode.value = 'edit';
+  formError.value = null;
   selectedRestaurantId.value = r.id;
   pendingImageFile.value = null;
   formName.value = r.name;
@@ -356,6 +399,7 @@ function requestSelectRestaurant(r: Restaurant) {
 
 function switchToCreateMode() {
   mode.value = 'create';
+  formError.value = null;
   selectedRestaurantId.value = null;
   pendingImageFile.value = null;
   formName.value = '';
@@ -447,8 +491,11 @@ function handleUploadedRestaurant(updated: Restaurant) {
 }
 
 async function handleSubmitForm() {
+  formError.value = null;
   if (!formName.value.trim() || !formAddress.value.trim()) {
-    showToast('Vui lòng nhập tên quán và địa chỉ');
+    const msg = 'Vui lòng nhập tên quán và địa chỉ';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
   const cleanPhone = formPhone.value.trim();
@@ -456,29 +503,44 @@ async function handleSubmitForm() {
     const rawDigits = cleanPhone.replace(/[-. ]/g, '');
     const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
     if (!phoneRegex.test(rawDigits)) {
-      showToast('Số điện thoại không hợp lệ (phải từ 10-11 chữ số)');
+      const msg = 'Số điện thoại không hợp lệ (phải từ 10-11 chữ số)';
+      formError.value = msg;
+      showToast(msg);
       return;
     }
   }
-  const latNum = Number(formLat.value);
-  const lonNum = Number(formLon.value);
-  if (isNaN(latNum) || latNum < -90 || latNum > 90 || isNaN(lonNum) || lonNum < -180 || lonNum > 180) {
-    showToast('Toạ độ (vĩ độ / kinh độ) không hợp lệ');
+  const latNum = toNullableNumber(formLat.value);
+  const lonNum = toNullableNumber(formLon.value);
+  if (
+    latNum === null ||
+    lonNum === null ||
+    latNum < -90 ||
+    latNum > 90 ||
+    lonNum < -180 ||
+    lonNum > 180
+  ) {
+    const msg = 'Toạ độ (vĩ độ / kinh độ) không hợp lệ';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
 
   if (formRating.value !== undefined && formRating.value !== null && String(formRating.value).trim() !== '') {
     const rNum = Number(formRating.value);
-    if (isNaN(rNum) || rNum < 0 || rNum > 5) {
-      showToast('Điểm đánh giá phải từ 0.0 đến 5.0 sao');
+    if (!Number.isFinite(rNum) || rNum < 0 || rNum > 5) {
+      const msg = 'Điểm đánh giá phải từ 0.0 đến 5.0 sao';
+      formError.value = msg;
+      showToast(msg);
       return;
     }
   }
 
   if (formAdminRating.value !== undefined && formAdminRating.value !== null && String(formAdminRating.value).trim() !== '') {
     const arNum = Number(formAdminRating.value);
-    if (isNaN(arNum) || arNum < 0 || arNum > 5) {
-      showToast('Điểm Admin thẩm định phải từ 0.0 đến 5.0 sao');
+    if (!Number.isFinite(arNum) || arNum < 0 || arNum > 5) {
+      const msg = 'Điểm Admin thẩm định phải từ 0.0 đến 5.0 sao';
+      formError.value = msg;
+      showToast(msg);
       return;
     }
   }
@@ -529,6 +591,7 @@ async function handleSubmitForm() {
       delete failedImageMap.value[finalRestaurant.id];
       emit('restaurantCreated', finalRestaurant);
       selectRestaurant(finalRestaurant);
+      revealInList(finalRestaurant.id);
     } else {
       if (!selectedRestaurantId.value) return;
       const updated = await api.updateRestaurantAsAdmin(selectedRestaurantId.value, {
@@ -542,7 +605,9 @@ async function handleSubmitForm() {
       selectRestaurant(updated);
     }
   } catch (err: any) {
-    showToast(err.message || 'Lỗi khi lưu thông tin quán ăn');
+    const msg = err.message || 'Lỗi khi lưu thông tin quán ăn';
+    formError.value = msg;
+    showToast(msg);
   } finally {
     formSaving.value = false;
   }
@@ -571,6 +636,7 @@ async function handleDeleteSubmit() {
     const remaining = props.restaurants.filter((r) => r.id !== targetId);
     if (remaining.length > 0) {
       selectRestaurant(remaining[0]);
+      revealInList(remaining[0].id);
     } else {
       switchToCreateMode();
     }
@@ -643,7 +709,7 @@ async function handleDeleteSubmit() {
           </div>
 
           <div
-            v-for="r in filteredRestaurants"
+            v-for="r in pagedRestaurants"
             :key="r.id"
             class="restaurant-list-item"
             :class="{ active: mode === 'edit' && selectedRestaurantId === r.id }"
@@ -655,6 +721,8 @@ async function handleDeleteSubmit() {
                 :src="r.image_url"
                 :alt="r.name"
                 class="item-avatar"
+                loading="lazy"
+                decoding="async"
                 @error="failedImageMap[r.id] = true"
               />
               <div v-else class="item-avatar-placeholder">
@@ -677,9 +745,34 @@ async function handleDeleteSubmit() {
                 <span v-if="r.dish_count !== undefined" class="item-dishes" style="font-size: 11px; color: var(--mut); margin-left: 6px;">
                   · {{ r.dish_count }} món
                 </span>
-                <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
+                <span v-if="r.rating != null && Number.isFinite(Number(r.rating))" class="item-rating">★ {{ Number(r.rating).toFixed(1) }}</span>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div v-if="filteredRestaurants.length > 0" class="master-pagination">
+          <span class="pg-summary">{{ filteredRestaurants.length }} quán</span>
+          <div v-if="pageCount > 1" class="pg-btns">
+            <button
+              type="button"
+              class="pg-btn"
+              :disabled="page <= 1"
+              aria-label="Trang trước"
+              @click="page--"
+            >
+              ‹
+            </button>
+            <span class="pg-text">{{ page }} / {{ pageCount }}</span>
+            <button
+              type="button"
+              class="pg-btn"
+              :disabled="page >= pageCount"
+              aria-label="Trang tiếp theo"
+              @click="page++"
+            >
+              ›
+            </button>
           </div>
         </div>
       </aside>
@@ -718,8 +811,11 @@ async function handleDeleteSubmit() {
             </div>
           </div>
 
-          <form class="restaurant-form" @submit.prevent="handleSubmitForm">
+          <form class="restaurant-form" novalidate @submit.prevent="handleSubmitForm">
             <div class="restaurant-form-body">
+              <div v-if="formError" class="alert alert-error" role="alert" style="margin-bottom: 4px;">
+                {{ formError }}
+              </div>
               <!-- Row 1: Tên quán -->
               <div class="form-row">
                 <div class="form-group flex-2">
@@ -963,7 +1059,7 @@ async function handleDeleteSubmit() {
               <MapPin :size="15" class="text-primary" />
               <span class="map-title">Bản đồ toạ độ</span>
               <span class="coord-badge">
-                {{ formLat.toFixed(5) }}, {{ formLon.toFixed(5) }}
+                {{ formatCoord(formLat) }}, {{ formatCoord(formLon) }}
               </span>
             </div>
 
@@ -1051,10 +1147,16 @@ async function handleDeleteSubmit() {
   overflow: hidden;
 }
 
+.restaurants-management-view :deep(.hd) {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
 /* MASTER - DETAIL LAYOUT */
 .master-detail-container {
   display: grid;
   grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   flex: 1;
   min-height: 0;
@@ -1066,35 +1168,6 @@ async function handleDeleteSubmit() {
 
 .master-detail-container.is-create-mode {
   grid-template-columns: minmax(0, 1fr);
-}
-
-@media (max-width: 1024px) {
-  .restaurants-management-view {
-    height: auto;
-    max-height: none;
-    overflow: visible;
-  }
-  .master-detail-container {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-  .master-column {
-    height: 360px;
-  }
-  .detail-column {
-    height: auto;
-    overflow: visible;
-  }
-  .map-panel {
-    position: sticky;
-    top: 10px;
-    z-index: 20;
-  }
-  .form-panel {
-    overflow: visible;
-    height: auto;
-  }
 }
 
 /* MASTER COLUMN (LEFT) */
@@ -1342,31 +1415,11 @@ async function handleDeleteSubmit() {
   align-items: stretch;
 }
 
-@media (max-width: 1200px) {
-  .detail-column {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow: visible;
-  }
-  .map-panel {
-    order: -1;
-    height: 280px;
-  }
-  .form-panel {
-    height: auto;
-    overflow: visible;
-  }
-  .restaurant-form {
-    height: auto;
-    overflow: visible;
-  }
-  .restaurant-form-body {
-    overflow: visible;
-  }
-}
-
 /* MAP PANEL (RIGHT SIDE OF DETAIL) */
 .map-panel {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -1712,5 +1765,110 @@ async function handleDeleteSubmit() {
   border-right: none;
   border-bottom: none;
   flex-shrink: 0;
+}
+
+.master-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line, #e2e8f0);
+  background: var(--bg, #fafaf8);
+  font-size: 12px;
+  color: var(--mut, #64748b);
+  flex-shrink: 0;
+}
+
+.pg-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-text {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink, #111816);
+}
+
+.pg-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--card, #ffffff);
+  color: var(--ink, #111816);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pg-btn:hover:not(:disabled) {
+  border-color: var(--pri);
+}
+
+.pg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 1200px) {
+  .detail-column {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    overflow: visible;
+  }
+  .map-panel {
+    order: -1;
+    height: 280px;
+  }
+  .form-panel {
+    height: auto;
+    overflow: visible;
+  }
+  .restaurant-form {
+    height: auto;
+    overflow: visible;
+  }
+  .restaurant-form-body {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 1024px) {
+  .restaurants-management-view {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .master-detail-container {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    overflow: visible;
+  }
+  .master-column {
+    height: 360px;
+  }
+  .detail-column {
+    height: auto;
+    overflow: visible;
+  }
+  .map-panel {
+    position: relative;
+    z-index: 1;
+  }
+  .form-panel {
+    overflow: visible;
+    height: auto;
+  }
 }
 </style>

@@ -274,7 +274,7 @@ function onImgLoad() {
         <img
           v-if="!imageError"
           :src="currentValue"
-          alt="Xem trước ảnh món"
+          :alt="uploadMode === 'restaurant' ? 'Xem trước ảnh cửa hàng' : 'Xem trước ảnh món'"
           class="thumb-img"
           @error="onImgError"
           @load="onImgLoad"

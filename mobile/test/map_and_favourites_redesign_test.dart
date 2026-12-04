@@ -92,8 +92,8 @@ void main() {
       expect(find.text('Quán ăn quanh bạn'), findsNothing);
       expect(find.byKey(const ValueKey('restaurant_details_sheet')), findsNothing);
 
-      // Nút định vị GPS và Chú thích marker vẫn hiển thị nổi trên bản đồ
-      expect(find.byIcon(Icons.my_location), findsOneWidget);
+      // Nút định vị GPS và Chú thích marker vẫn hiển thị nổi trên bản đồ (REQ-113 dùng rounded icon)
+      expect(find.byIcon(Icons.my_location_rounded), findsOneWidget);
       expect(find.byIcon(Icons.info_outline), findsOneWidget);
     });
 
@@ -184,9 +184,7 @@ void main() {
       expect(find.text('0 món • 1 quán'), findsOneWidget);
       expect(find.byIcon(Icons.auto_awesome), findsOneWidget);
 
-      // 3. Tab bar với icon
-      expect(find.byIcon(Icons.restaurant_menu_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.storefront_rounded), findsWidgets);
+      // 3. Tab bar Editorial (underline tabs không dùng tab icon)
       expect(find.text('Món ăn'), findsOneWidget);
       expect(find.text('Quán ăn'), findsOneWidget);
 
@@ -198,8 +196,8 @@ void main() {
       expect(find.text(testRes.name), findsOneWidget);
       expect(find.text(testRes.address!), findsOneWidget);
 
-      // Nút bookmark
-      expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+      // Nút bỏ lưu EditorialFavoriteButton
+      expect(find.byKey(ValueKey('fav_restaurant_remove_${testRes.id}')), findsOneWidget);
     });
 
     testWidgets('FavouritesScreen (Case SAI S1): Khách vãng lai hiển thị Guest Auth Gate với nút Đăng nhập', (WidgetTester tester) async {

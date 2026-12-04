@@ -319,19 +319,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Kiểm tra nút cờ báo cáo quán xuất hiện trong BottomSheet chi tiết quán
-      expect(find.byIcon(Icons.outlined_flag_rounded), findsOneWidget);
+      // Cluster 5 (Editorial MapSheet): nút báo cáo được chuyển sang RestaurantDetailScreen;
+      // mở Chi tiết quán từ nút 'Xem thực đơn & Chi tiết' rồi kiểm tra luồng báo cáo.
+      await tester.tap(find.text('Xem thực đơn & Chi tiết'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
 
       // Nhấn vào nút cờ báo cáo
-      await tester.tap(find.byIcon(Icons.outlined_flag_rounded));
+      await tester.tap(find.byIcon(Icons.flag_outlined));
       await tester.pumpAndSettle();
 
       // Kiểm tra dialog báo cáo mở ra với tiêu đề xác nhận
       expect(find.text('Báo cáo quán ăn'), findsOneWidget);
-      expect(find.text('Báo cáo'), findsWidgets);
+      expect(find.byKey(const ValueKey('report_submit_btn')), findsOneWidget);
 
       // Nhấn gửi báo cáo
-      await tester.tap(find.widgetWithText(FilledButton, 'Báo cáo'));
+      await tester.tap(find.byKey(const ValueKey('report_submit_btn')));
       await tester.pumpAndSettle();
 
       // Kiểm tra dialog đóng lại và toast cảm ơn xuất hiện
@@ -365,8 +368,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Kiểm tra nút bookmark xuất hiện
-      final bookmarkBtn = find.byKey(const ValueKey('restaurant_bookmark_btn'));
+      // Cluster 5 (Editorial MapSheet): nút yêu thích nằm ở RestaurantDetailScreen
+      await tester.tap(find.text('Xem thực đơn & Chi tiết'));
+      await tester.pumpAndSettle();
+
+      final bookmarkBtn = find.byKey(const ValueKey('btn_detail_save'));
       expect(bookmarkBtn, findsOneWidget);
 
       // Khách bấm lưu yêu thích
@@ -423,9 +429,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final bookmarkBtn = find.byKey(const ValueKey('restaurant_bookmark_btn'));
+      // Cluster 5 (Editorial MapSheet): nút yêu thích nằm ở RestaurantDetailScreen
+      await tester.tap(find.text('Xem thực đơn & Chi tiết'));
+      await tester.pumpAndSettle();
+
+      final bookmarkBtn = find.byKey(const ValueKey('btn_detail_save'));
       expect(bookmarkBtn, findsOneWidget);
-      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
 
       // Bấm lưu
       await tester.tap(bookmarkBtn);
@@ -433,9 +443,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Hiển thị thông báo đã thêm yêu thích và đổi icon sang bookmark_rounded
+      // Hiển thị thông báo đã thêm yêu thích và đổi icon sang favorite_rounded
       expect(find.text('Đã thêm quán vào danh sách yêu thích'), findsOneWidget);
-      expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
 
       // Chờ SnackBar 1 tự đóng
       await tester.pump(const Duration(seconds: 2));
@@ -447,9 +457,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Hiển thị thông báo đã xóa quán khỏi yêu thích và đổi icon về bookmark_border_rounded
+      // Hiển thị thông báo đã xóa quán khỏi yêu thích và đổi icon về favorite_border_rounded
       expect(find.text('Đã xóa quán khỏi danh sách yêu thích'), findsOneWidget);
-      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
     });
 
     testWidgets('MapScreen loại bỏ hoàn toàn hàng chip lọc (Gần tôi, Theo khu vực, Tất cả, Đang mở cửa)', (tester) async {
@@ -545,12 +555,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Xác minh CircleLayer hiển thị vòng tròn bán kính 2km (2000 mét)
+      // Xác minh CircleLayer hiển thị vòng tròn bán kính mặc định 5km (5000 mét)
       final circleLayerFinder = find.byType(CircleLayer);
       expect(circleLayerFinder, findsOneWidget);
       final circleLayerWidget = tester.widget<CircleLayer>(circleLayerFinder);
       expect(circleLayerWidget.circles.length, 1);
-      expect(circleLayerWidget.circles.first.radius, 2000.0);
+      expect(circleLayerWidget.circles.first.radius, 5000.0);
       expect(circleLayerWidget.circles.first.useRadiusInMeter, true);
 
       // Xác minh CHỈ 2 quán trong bán kính 2km (101 và 102) được vẽ marker, quán 103 ngoài 2km bị lọc bỏ

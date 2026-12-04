@@ -300,6 +300,7 @@ const editWeatherHumidity = ref<number | null>(null);
 const editWeatherDesc = ref('');
 const editWeatherIsActive = ref(true);
 const editWeatherSaving = ref(false);
+const editWeatherError = ref<string | null>(null);
 
 const editWeatherSnapshot = ref('');
 
@@ -346,6 +347,7 @@ function openEditWeatherModal(w: Weather) {
   editWeatherHumidity.value = w.humidity ?? w.min_humidity ?? null;
   editWeatherDesc.value = w.description || '';
   editWeatherIsActive.value = w.is_active ?? true;
+  editWeatherError.value = null;
   editWeatherSnapshot.value = currentEditWeatherState();
   captureWeatherDirty();
   showEditWeatherModal.value = true;
@@ -353,8 +355,11 @@ function openEditWeatherModal(w: Weather) {
 
 async function handleEditWeatherSubmit() {
   if (!editingWeather.value) return;
+  editWeatherError.value = null;
   if (!editWeatherName.value.trim()) {
-    showToast('Tên kiểu thời tiết không được để trống');
+    const msg = 'Tên kiểu thời tiết không được để trống';
+    editWeatherError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -363,7 +368,9 @@ async function handleEditWeatherSubmit() {
     String(editWeatherTemp.value).trim() !== '' &&
     (isNaN(Number(editWeatherTemp.value)) || Number(editWeatherTemp.value) < -50 || Number(editWeatherTemp.value) > 60)
   ) {
-    showToast('Nhiệt độ phải nằm trong khoảng từ -50°C đến 60°C');
+    const msg = 'Nhiệt độ phải nằm trong khoảng từ -50°C đến 60°C';
+    editWeatherError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -372,7 +379,9 @@ async function handleEditWeatherSubmit() {
     String(editWeatherHumidity.value).trim() !== '' &&
     (isNaN(Number(editWeatherHumidity.value)) || Number(editWeatherHumidity.value) < 0 || Number(editWeatherHumidity.value) > 100)
   ) {
-    showToast('Độ ẩm phải nằm trong khoảng từ 0% đến 100%');
+    const msg = 'Độ ẩm phải nằm trong khoảng từ 0% đến 100%';
+    editWeatherError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -396,7 +405,9 @@ async function handleEditWeatherSubmit() {
     showToast(`Đã cập nhật kiểu thời tiết "${updated.name}"!`);
     showEditWeatherModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật kiểu thời tiết');
+    const msg = err?.message || 'Không thể cập nhật kiểu thời tiết';
+    editWeatherError.value = msg;
+    showToast(msg);
   } finally {
     editWeatherSaving.value = false;
   }
@@ -439,6 +450,7 @@ const showCreateCatModal = ref(false);
 const newCatName = ref('');
 const newCatDesc = ref('');
 const newCatSaving = ref(false);
+const createCatError = ref<string | null>(null);
 
 
 // ====================================================
@@ -451,6 +463,7 @@ const editCatDesc = ref('');
 const editCatDisplayOrder = ref(0);
 const editCatIsActive = ref(true);
 const editCatSaving = ref(false);
+const editCatError = ref<string | null>(null);
 
 const editCatSnapshot = ref('');
 
@@ -483,6 +496,7 @@ const {
 
 function openEditCategoryModal(cat: Category) {
   editingCat.value = cat;
+  editCatError.value = null;
   editCatName.value = cat.name;
   editCatDesc.value = cat.description || '';
   editCatDisplayOrder.value = cat.display_order ?? 0;
@@ -494,8 +508,11 @@ function openEditCategoryModal(cat: Category) {
 
 async function handleEditCatSubmit() {
   if (!editingCat.value) return;
+  editCatError.value = null;
   if (!editCatName.value.trim()) {
-    showToast('Tên danh mục không được để trống');
+    const msg = 'Tên danh mục không được để trống';
+    editCatError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -512,7 +529,9 @@ async function handleEditCatSubmit() {
     showToast(`Đã cập nhật danh mục "${updated.name}" thành công!`);
     showEditCatModal.value = false;
   } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật danh mục');
+    const msg = err?.message || 'Không thể cập nhật danh mục';
+    editCatError.value = msg;
+    showToast(msg);
   } finally {
     editCatSaving.value = false;
   }
@@ -560,13 +579,20 @@ function getCategoryLinkedLabelCount(categoryId: number): number {
   return categoryLinkedCountMap.value[categoryId] || 0;
 }
 
-const isCreateCatDirty = computed(
-  () =>
-    showCreateCatModal.value &&
-    (newCatName.value !== '' || newCatDesc.value !== '' || newCatLabelIds.value.length > 0)
-);
-
 const newCatLabelIds = ref<number[]>([]);
+const createCatSnapshot = ref('');
+
+function currentCreateCatState(): string {
+  return JSON.stringify([
+    newCatName.value,
+    newCatDesc.value,
+    [...newCatLabelIds.value].sort((a, b) => a - b),
+  ]);
+}
+
+const isCreateCatDirty = computed(
+  () => showCreateCatModal.value && currentCreateCatState() !== createCatSnapshot.value
+);
 
 function toggleNewCatLabel(labelId: number) {
   const idx = newCatLabelIds.value.indexOf(labelId);
@@ -580,13 +606,18 @@ function toggleNewCatLabel(labelId: number) {
 function openCreateCatModal() {
   newCatName.value = '';
   newCatDesc.value = '';
-  newCatLabelIds.value = selectedLabel.value ? [selectedLabel.value.label] : [];
+  newCatLabelIds.value = [];
+  createCatError.value = null;
+  createCatSnapshot.value = currentCreateCatState();
   showCreateCatModal.value = true;
 }
 
 async function handleCreateCatSubmit() {
+  createCatError.value = null;
   if (!newCatName.value.trim()) {
-    showToast('Tên danh mục không được để trống');
+    const msg = 'Tên danh mục không được để trống';
+    createCatError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -685,11 +716,12 @@ async function handleCreateCatSubmit() {
       </template>
     </PageHeader>
 
-    <ContextRulesPanel v-if="viewMode === 'context_rules'" />
-    <AlgorithmConfigPanel v-else-if="viewMode === 'algorithm_config'" />
+    <Transition name="tab-fade-slide" mode="out-in">
+      <ContextRulesPanel v-if="viewMode === 'context_rules'" key="context_rules" />
+      <AlgorithmConfigPanel v-else-if="viewMode === 'algorithm_config'" key="algorithm_config" />
 
-    <!-- Master-Detail 2 Column Split Layout -->
-    <div v-else class="split">
+      <!-- Master-Detail 2 Column Split Layout -->
+      <div v-else key="weather_split" class="split">
       <!-- Cột Trái: 15 nhãn tổng hợp (mặc định) hoặc tra cứu 96,000 mẫu phân trang từ server -->
       <div class="card master-pane">
         <!-- Chuyển chế độ: 15 Nhãn vs Tra cứu mẫu -->
@@ -892,8 +924,9 @@ async function handleCreateCatSubmit() {
 
       <!-- Cột Phải: Thông tin chi tiết & danh mục liên kết -->
       <div class="card detail-pane">
-        <!-- Chi tiết 15 Nhãn (chế độ cấu hình chính - cho phép bật/tắt nhóm món) -->
-        <div v-if="viewMode === 'labels' && selectedLabel" class="detail-container">
+        <Transition name="fade" mode="out-in">
+          <!-- Chi tiết 15 Nhãn (chế độ cấu hình chính - cho phép bật/tắt nhóm món) -->
+          <div v-if="viewMode === 'labels' && selectedLabel" :key="`lbl-${selectedLabel.label}`" class="detail-container">
           <div class="pad detail-header">
             <div class="header-top-row">
               <div class="detail-titles">
@@ -1040,7 +1073,7 @@ async function handleCreateCatSubmit() {
         </div>
 
         <!-- Weather sample detail content (Read-only) -->
-        <div v-else class="detail-container">
+        <div v-else :key="`sample-${selectedWeather.id}`" class="detail-container">
           <div class="pad detail-header">
             <div class="header-top-row">
               <div class="detail-titles">
@@ -1120,8 +1153,10 @@ async function handleCreateCatSubmit() {
             </div>
           </div>
         </div>
+        </Transition>
       </div>
     </div>
+    </Transition>
 
     <!-- BaseModal: Sửa kiểu thời tiết -->
     <BaseModal
@@ -1132,7 +1167,10 @@ async function handleCreateCatSubmit() {
       :prevent-close="editWeatherSaving"
       :dirty="isEditWeatherDirty"
     >
-      <form id="editWeatherForm" @submit.prevent="handleEditWeatherSubmit">
+      <form id="editWeatherForm" novalidate @submit.prevent="handleEditWeatherSubmit">
+        <div v-if="editWeatherError" class="alert alert-error" role="alert">
+          {{ editWeatherError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên kiểu thời tiết *</label>
           <input
@@ -1249,7 +1287,10 @@ async function handleCreateCatSubmit() {
       :prevent-close="newCatSaving"
       :dirty="isCreateCatDirty"
     >
-      <form id="createCatForm" @submit.prevent="handleCreateCatSubmit">
+      <form id="createCatForm" novalidate @submit.prevent="handleCreateCatSubmit">
+        <div v-if="createCatError" class="alert alert-error" role="alert">
+          {{ createCatError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên nhóm món *</label>
           <input
@@ -1340,11 +1381,13 @@ async function handleCreateCatSubmit() {
       :title="`Sửa nhóm món: ${editingCat?.name || ''}`"
       subtitle="Chỉnh sửa thông tin phân loại món dùng chung toàn hệ thống"
       max-width="460px"
-      :close-on-backdrop="false"
       :prevent-close="editCatSaving"
       :dirty="isEditCatDirty"
     >
-      <form id="editCatForm" @submit.prevent="handleEditCatSubmit">
+      <form id="editCatForm" novalidate @submit.prevent="handleEditCatSubmit">
+        <div v-if="editCatError" class="alert alert-error" role="alert">
+          {{ editCatError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên nhóm món ăn *</label>
           <input

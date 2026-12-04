@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_language.dart';
@@ -130,6 +131,7 @@ class StaggeredFadeSlide extends StatelessWidget {
             opacity: progress.clamp(0.0, 1.0),
             child: Transform.translate(
               offset: Offset(0.0, (1.0 - progress) * clampedOffset * 180.0),
+              transformHitTests: false,
               child: animatedChild,
             ),
           );
@@ -169,14 +171,43 @@ class PressableScale extends StatefulWidget {
   State<PressableScale> createState() => _PressableScaleState();
 }
 
-class _PressableScaleState extends State<PressableScale> {
+class _PressableScaleState extends State<PressableScale>
+    with SingleTickerProviderStateMixin {
   bool _isPressed = false;
+  late final AnimationController _controller;
+  Animation<double> _scaleAnim = const AlwaysStoppedAnimation<double>(1.0);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _updatePressed(bool value) {
     if (!mounted || _isPressed == value) return;
-    setState(() {
-      _isPressed = value;
-    });
+    _isPressed = value;
+    final target = value ? widget.effectiveScale : 1.0;
+    _scaleAnim = Tween<double>(
+      begin: _scaleAnim.value,
+      end: target,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: value ? Curves.easeOutCubic : Curves.easeOutBack,
+      ),
+    );
+    _controller
+      ..duration = value ? widget.duration : AppAnimationConfig.releaseDuration
+      ..forward(from: 0.0);
   }
 
   @override
@@ -185,17 +216,20 @@ class _PressableScaleState extends State<PressableScale> {
       return widget.child;
     }
 
-    final targetScale = _isPressed ? widget.effectiveScale : 1.0;
-
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _updatePressed(true),
       onPointerUp: (_) => _updatePressed(false),
       onPointerCancel: (_) => _updatePressed(false),
-      child: AnimatedScale(
-        scale: targetScale,
-        duration: _isPressed ? widget.duration : AppAnimationConfig.releaseDuration,
-        curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _scaleAnim.value,
+            transformHitTests: false,
+            child: child,
+          );
+        },
         child: widget.child,
       ),
     );
@@ -430,6 +464,7 @@ class SmoothContentSwitcher extends StatelessWidget {
   final Widget child;
   final Duration duration;
   final Offset beginOffset;
+  final AlignmentGeometry alignment;
   final bool enabled;
 
   const SmoothContentSwitcher({
@@ -437,6 +472,7 @@ class SmoothContentSwitcher extends StatelessWidget {
     required this.child,
     this.duration = AppAnimationConfig.switchDuration,
     this.beginOffset = const Offset(0.0, 0.05),
+    this.alignment = Alignment.topCenter,
     this.enabled = true,
   });
 
@@ -450,6 +486,15 @@ class SmoothContentSwitcher extends StatelessWidget {
       duration: duration,
       switchInCurve: AppAnimationConfig.switchInCurve,
       switchOutCurve: AppAnimationConfig.switchOutCurve,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          alignment: alignment,
+          children: <Widget>[
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
+      },
       transitionBuilder: (widgetChild, animation) {
         final offsetAnimation = Tween<Offset>(
           begin: beginOffset,
@@ -463,6 +508,29 @@ class SmoothContentSwitcher extends StatelessWidget {
           ),
         );
       },
+      child: child,
+    );
+  }
+}
+
+/// Cho phép kéo bằng chuột cục bộ cho danh sách ngang / PageView / DraggableScrollableSheet
+/// mà không tranh chấp gesture arena với các ListView dọc thông thường trên Web/Desktop.
+class MouseDraggable extends StatelessWidget {
+  final Widget child;
+
+  const MouseDraggable({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: const {
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.trackpad,
+        },
+      ),
       child: child,
     );
   }

@@ -129,8 +129,12 @@ class IngredientGroupService:
                 )
             grp.name = new_name
 
-        if data.description is not None:
-            grp.description = data.description.strip() if data.description else None
+        if "description" in data.model_fields_set:
+            grp.description = (
+                data.description.strip()
+                if (data.description and data.description.strip())
+                else None
+            )
 
         if data.display_order is not None:
             grp.display_order = data.display_order

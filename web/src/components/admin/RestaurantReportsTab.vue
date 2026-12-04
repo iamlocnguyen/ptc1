@@ -295,8 +295,14 @@ onMounted(() => {
         </select>
 
         <div class="master-list-scroll">
-          <div v-if="loading" class="master-empty">
-            Đang tải báo cáo...
+          <div v-if="loading" style="display: flex; flex-direction: column; gap: 10px; padding: 8px 4px;">
+            <div v-for="n in 4" :key="n" style="display: flex; align-items: center; gap: 10px;">
+              <span class="skeleton-box" style="width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0;"></span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                <span class="skeleton-box" style="height: 12px; width: 70%;"></span>
+                <span class="skeleton-box" style="height: 10px; width: 50%;"></span>
+              </div>
+            </div>
           </div>
 
           <template v-else>
@@ -335,13 +341,14 @@ onMounted(() => {
 
       <!-- Cột Phải: Chi tiết quán & danh sách phản ánh -->
       <section class="card detail-pane">
-        <div v-if="!selectedGroup" class="empty-detail-guide">
+        <Transition name="fade" mode="out-in">
+        <div v-if="!selectedGroup" key="report-empty" class="empty-detail-guide">
           <CheckCircle class="guide-icon" />
           <h4>{{ filterMode === 'RESOLVED' ? 'Chưa có lịch sử báo cáo' : 'Không có báo cáo nào cần xử lý' }}</h4>
           <p>{{ filterMode === 'RESOLVED' ? 'Hệ thống chưa ghi nhận báo cáo đã xử lý.' : 'Chọn một quán ở cột bên trái để xem chi tiết và duyệt.' }}</p>
         </div>
 
-        <div v-else class="detail-container">
+        <div v-else :key="selectedGroup.restaurant_id" class="detail-container">
           <!-- Header quán đang chọn -->
           <div class="pad detail-header">
             <div class="header-top-row">
@@ -480,6 +487,7 @@ onMounted(() => {
             </div>
           </div>
         </div>
+        </Transition>
       </section>
     </div>
 

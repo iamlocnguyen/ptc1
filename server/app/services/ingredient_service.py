@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from typing import Optional, List, Set, Dict
 from fastapi import HTTPException, status
 from sqlalchemy import select, func, delete, text
@@ -66,8 +67,17 @@ class IngredientService:
     @staticmethod
     def get_allergen_options(db: Session, canonical_only: bool = False) -> List[str]:
         """Lấy danh sách các nhóm và chất gây dị ứng thực phẩm từ cơ sở liệu và cấu hình động."""
-        allergens_set: Set[str] = set()
+        allergens_map: Dict[str, str] = {}
+        alias_to_canonical: Dict[str, str] = {}
         hidden_in_canonical_cf: Set[str] = set()
+
+        def _add_option(raw_val: str) -> None:
+            clean = (raw_val or "").strip()
+            if not clean:
+                return
+            cf = clean.lower()
+            if cf not in allergens_map:
+                allergens_map[cf] = clean
 
         # 1. Lấy từ từ điển dị ứng động `algorithm_configs`
         try:
@@ -76,27 +86,34 @@ class IngredientService:
             cfg = AlgorithmConfigService.get_active_config(db)
             rules = cfg.allergen_rules
 
+            canonical_names_cf = {
+                (r.name or "").strip().lower()
+                for r in rules
+                if (r.name or "").strip()
+            }
+
+            rule_children_map: Dict[str, Set[str]] = {}
+            for rule in rules:
+                name = (rule.name or "").strip()
+                name_cf = name.lower()
+                if not name_cf:
+                    continue
+                for al in rule.aliases:
+                    al_cf = (al or "").strip().lower()
+                    if al_cf and al_cf != name_cf and al_cf not in canonical_names_cf:
+                        alias_to_canonical.setdefault(al_cf, name)
+                        hidden_in_canonical_cf.add(al_cf)
+                ch_set: Set[str] = set()
+                for ch in rule.children:
+                    ch_cf = (ch or "").strip().lower()
+                    if ch_cf and ch_cf != name_cf:
+                        hidden_in_canonical_cf.add(ch_cf)
+                        ch_set.add(ch_cf)
+                if ch_set:
+                    rule_children_map[name_cf] = ch_set
+
             if canonical_only:
                 # Ẩn các alias, nhãn con thuộc nhóm cha khác, và nhóm nhỏ nằm gọn trong nhóm lớn hơn
-                rule_children_map: Dict[str, Set[str]] = {}
-                for rule in rules:
-                    name = (rule.name or "").strip()
-                    name_cf = name.lower()
-                    if not name_cf:
-                        continue
-                    for al in rule.aliases:
-                        al_cf = (al or "").strip().lower()
-                        if al_cf and al_cf != name_cf:
-                            hidden_in_canonical_cf.add(al_cf)
-                    ch_set: Set[str] = set()
-                    for ch in rule.children:
-                        ch_cf = (ch or "").strip().lower()
-                        if ch_cf and ch_cf != name_cf:
-                            hidden_in_canonical_cf.add(ch_cf)
-                            ch_set.add(ch_cf)
-                    if ch_set:
-                        rule_children_map[name_cf] = ch_set
-
                 for sub_name_cf, sub_children in rule_children_map.items():
                     for sup_name_cf, sup_children in rule_children_map.items():
                         if sub_name_cf == sup_name_cf:
@@ -110,12 +127,10 @@ class IngredientService:
             for rule in rules:
                 name = (rule.name or "").strip()
                 if name and not (canonical_only and name.lower() in hidden_in_canonical_cf):
-                    allergens_set.add(name)
+                    _add_option(name)
                 if not canonical_only:
                     for item in (*rule.aliases, *rule.children):
-                        clean = (item or "").strip()
-                        if clean:
-                            allergens_set.add(clean)
+                        _add_option(item)
         except Exception:
             pass
 
@@ -131,21 +146,30 @@ class IngredientService:
             ).scalars().all(),
         ):
             try:
-                for raw in query_fn():
+                ctx = db.begin_nested() if hasattr(db, "begin_nested") else nullcontext()
+                with ctx:
+                    rows = query_fn()
+                for raw in rows:
                     val = str(raw).strip() if raw else ""
                     if not val:
                         continue
-                    if canonical_only and val.lower() in hidden_in_canonical_cf:
-                        continue
-                    allergens_set.add(val)
+                    if canonical_only:
+                        mapped = alias_to_canonical.get(val.lower(), val)
+                        if mapped.lower() in hidden_in_canonical_cf:
+                            continue
+                        _add_option(mapped)
+                    else:
+                        _add_option(val)
             except Exception:
                 pass
 
+        allergens_set = set(allergens_map.values())
+
         # 3. Sắp xếp: nhóm phổ biến ưu tiên đứng trước, các dị ứng khác xếp theo chữ cái
         priority_order = [
-            "Hải sản", "Đậu phộng", "Trứng", "Sữa", "Sữa bò", "Gluten", "Đậu nành",
+            "Hải sản", "Đậu phộng", "Trứng", "Sữa", "Gluten", "Đậu nành",
             "Động vật có vỏ", "Tôm", "Cá", "Mực", "Ốc", "Các loại hạt",
-            "Phô mai", "Bơ (sữa)", "Vừng", "Mè (vừng)", "Mì chính", "Bột ngọt (mì chính)", "Trái cây",
+            "Phô mai", "Bơ (sữa)", "Vừng", "Mì chính", "Trái cây",
         ]
         first_part = [item for item in priority_order if item in allergens_set]
         remaining = sorted([item for item in allergens_set if item not in first_part])
@@ -346,14 +370,31 @@ class IngredientService:
                 )
             ing.name = new_name
 
-        if data.description is not None:
-            ing.description = data.description.strip() if data.description else None
+        if "description" in data.model_fields_set:
+            ing.description = (
+                data.description.strip()
+                if (data.description and data.description.strip())
+                else None
+            )
 
-        if data.group_id is not None:
-            ing.group_id = data.group_id if data.group_id > 0 else None
+        if "group_id" in data.model_fields_set:
+            if data.group_id is not None and data.group_id > 0:
+                group_obj = db.get(IngredientGroup, data.group_id)
+                if not group_obj:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail=f"Không tìm thấy nhóm nguyên liệu có ID {data.group_id}",
+                    )
+                ing.group_id = data.group_id
+            else:
+                ing.group_id = None
 
-        if data.allergen_group is not None:
-            ing.allergen_group = data.allergen_group.strip() if data.allergen_group else None
+        if "allergen_group" in data.model_fields_set:
+            ing.allergen_group = (
+                data.allergen_group.strip()
+                if (data.allergen_group and data.allergen_group.strip())
+                else None
+            )
 
         if "weather_season_id" in data.model_fields_set:
             ing.weather_season_id = data.weather_season_id

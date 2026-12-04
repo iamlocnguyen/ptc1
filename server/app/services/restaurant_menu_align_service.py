@@ -11,10 +11,11 @@ Lẩu nướng BBQ, Dê núi, Vịt & Ngan, Gà Mạnh Hoạch, Đồ chay, Sush
 """
 
 import logging
-from typing import Dict, List, Tuple, Any
-from sqlalchemy import text, select
+from typing import Dict, List, Tuple, Any, Set
+from sqlalchemy import text, select, update
 from sqlalchemy.orm import Session
 
+from server.app.core.url_validation import canonical_image_url_key
 from server.app.models.restaurant import Restaurant
 from server.app.models.dish import Dish
 from server.app.models.category import Category
@@ -1526,6 +1527,17 @@ class RestaurantMenuAlignService:
         return "nha_hang_viet"
 
     @staticmethod
+    def _build_dish_description(name: str, restaurant_name: str, ing_names: List[str]) -> str:
+        """Sinh mô tả món ăn khớp đúng tên món, tên quán và nguyên liệu."""
+        clean_ings = [str(i).strip() for i in (ing_names or []) if str(i).strip()]
+        if clean_ings:
+            ing_preview = ", ".join(clean_ings[:4])
+            desc = f"{name} tại {restaurant_name}, chế biến từ {ing_preview} tươi ngon chuẩn vị."
+        else:
+            desc = f"{name} đặc sản chuẩn vị tại {restaurant_name}, chế biến tươi ngon mỗi ngày."
+        return desc[:1000]
+
+    @staticmethod
     def align_menus_for_all_restaurants(db: Session) -> Dict[str, Any]:
         """
         Duyệt qua toàn bộ quán ăn trong CSDL và cập nhật thực đơn món ăn
@@ -1544,6 +1556,7 @@ class RestaurantMenuAlignService:
         theme_counts: Dict[str, int] = {}
         total_dishes_realigned = 0
         total_links_created = 0
+        used_image_keys: Set[str] = set()
 
         for rest in restaurants:
             theme = RestaurantMenuAlignService.classify_restaurant_theme(rest.name)
@@ -1562,16 +1575,40 @@ class RestaurantMenuAlignService:
                 name, price, cal, spicy, cat_name, meal_types, ing_names = t_dish
 
                 cat_id = cat_map.get(cat_name)
+                generated_desc = RestaurantMenuAlignService._build_dish_description(name, rest.name, ing_names)
 
                 if idx < len(existing_dishes):
                     # Cập nhật món hiện có
                     dish = existing_dishes[idx]
+                    old_name_cf = (dish.name or "").strip().casefold()
+                    new_name_cf = name.strip().casefold()
+                    is_renamed = old_name_cf != new_name_cf
+
                     dish.name = name
                     dish.price = price
                     dish.calories = cal
                     dish.spicy_level = spicy
                     dish.category_id = cat_id
+
+                    existing_desc = (dish.description or "").strip()
+                    if is_renamed or not existing_desc or new_name_cf not in existing_desc.casefold():
+                        dish.description = generated_desc
+
+                    # Tuân thủ DEC-025 (Zero-Duplicate Image Policy):
+                    # nếu đổi sang món khác thì xóa ảnh cũ tránh gắn ảnh món cũ cho món mới;
+                    # nếu giữ nguyên món thì chỉ giữ ảnh duy nhất chưa bị trùng lặp.
+                    if is_renamed:
+                        dish.image_url = None
+                    elif dish.image_url and dish.image_url.strip():
+                        img_key = canonical_image_url_key(dish.image_url)
+                        if img_key in used_image_keys:
+                            dish.image_url = None
+                        else:
+                            used_image_keys.add(img_key)
+                    else:
+                        dish.image_url = None
                 else:
+                    is_renamed = True
                     # Tạo thêm món mới nếu quán có ít hơn 3 món
                     dish = Dish(
                         restaurant_id=rest.id,
@@ -1580,6 +1617,7 @@ class RestaurantMenuAlignService:
                         calories=cal,
                         spicy_level=spicy,
                         category_id=cat_id,
+                        description=generated_desc,
                     )
                     db.add(dish)
                     db.flush()
@@ -1589,8 +1627,9 @@ class RestaurantMenuAlignService:
 
                 total_dishes_realigned += 1
 
-                # Đồng bộ bảng dish_ingredients
+                # Đồng bộ bảng dish_ingredients và allergens từ nguyên liệu mới
                 db.execute(text("DELETE FROM dish_ingredients WHERE dish_id = :d_id"), {"d_id": dish.id})
+                linked_ings: List[Ingredient] = []
                 for ing_name in ing_names:
                     ing_obj = name_to_ing.get(ing_name.lower().strip())
                     if not ing_obj:
@@ -1600,7 +1639,18 @@ class RestaurantMenuAlignService:
                         name_to_ing[ing_name.lower().strip()] = ing_obj
 
                     db.add(DishIngredient(dish_id=dish.id, ingredient_id=ing_obj.id))
+                    linked_ings.append(ing_obj)
                     total_links_created += 1
+
+                derived_allergens = {
+                    ig.allergen_group.strip()
+                    for ig in linked_ings
+                    if ig.allergen_group and ig.allergen_group.strip()
+                }
+                if is_renamed:
+                    dish.allergens = sorted(derived_allergens)
+                else:
+                    dish.allergens = sorted(set(dish.allergens or []) | derived_allergens)
 
             # Nếu quán có nhiều hơn num_dishes món, xóa bớt các món dư thừa để thực đơn gọn gàng
             if len(existing_dishes) > num_dishes:
@@ -1619,4 +1669,86 @@ class RestaurantMenuAlignService:
             "total_restaurants": len(restaurants),
             "total_dishes": total_dishes_realigned,
             "theme_counts": theme_counts,
+        }
+
+    @staticmethod
+    def repair_mismatched_dish_descriptions(
+        db: Session,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        """Sửa có kiểm soát (Compare-And-Swap) các `dishes.description` bị lệch tên món do mẫu cũ.
+
+        Chỉ cập nhật cột `dishes.description` cho các dòng đang chứa mẫu tự động cũ
+        (`thơm ngon đậm đà tại` hoặc `đặc sản chuẩn vị tại`) mà không chứa tên món hiện tại;
+        giữ nguyên `image_url` và các mô tả thủ công khác.
+        """
+        rows = db.execute(
+            select(Dish.id, Dish.name, Dish.description, Restaurant.name.label("rest_name"))
+            .join(Restaurant, Dish.restaurant_id == Restaurant.id)
+            .order_by(Dish.id.asc())
+        ).all()
+
+        # Nạp danh sách nguyên liệu theo từng dish_id để tạo mô tả sát thực tế
+        ing_rows = db.execute(
+            select(DishIngredient.dish_id, Ingredient.name)
+            .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
+            .order_by(DishIngredient.is_main.desc(), DishIngredient.id.asc())
+        ).all()
+        ings_by_dish: Dict[int, List[str]] = {}
+        for d_id, ing_name in ing_rows:
+            if d_id is not None and ing_name:
+                ings_by_dish.setdefault(int(d_id), []).append(str(ing_name))
+
+        candidates: List[Tuple[int, str, str]] = []
+        already_matched = 0
+        skipped_non_template = 0
+
+        for d_id, d_name, d_desc, r_name in rows:
+            clean_name = (d_name or "").strip()
+            clean_desc = (d_desc or "").strip()
+            if not clean_name:
+                skipped_non_template += 1
+                continue
+            if clean_name.casefold() in clean_desc.casefold():
+                already_matched += 1
+                continue
+            is_stale_template = (
+                "thơm ngon đậm đà tại" in clean_desc
+                or "đặc sản chuẩn vị tại" in clean_desc
+            )
+            if not is_stale_template:
+                skipped_non_template += 1
+                continue
+
+            new_desc = RestaurantMenuAlignService._build_dish_description(
+                clean_name,
+                (r_name or "").strip(),
+                ings_by_dish.get(int(d_id), []),
+            )
+            candidates.append((int(d_id), d_desc, new_desc))
+
+        updated = 0
+        skipped_cas_conflict = 0
+        if not dry_run and candidates:
+            for d_id, expected_old_desc, new_desc in candidates:
+                res = db.execute(
+                    update(Dish)
+                    .where(Dish.id == d_id, Dish.description == expected_old_desc)
+                    .values(description=new_desc)
+                )
+                if res.rowcount == 1:
+                    updated += 1
+                else:
+                    skipped_cas_conflict += 1
+            db.commit()
+
+        return {
+            "dry_run": dry_run,
+            "total_scanned": len(rows),
+            "already_matched": already_matched,
+            "skipped_non_template": skipped_non_template,
+            "mismatched_template_found": len(candidates),
+            "updated": updated,
+            "skipped_cas_conflict": skipped_cas_conflict,
+            "sample_ids": [c[0] for c in candidates[:10]],
         }

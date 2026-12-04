@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import type { Ingredient, IngredientDetail, IngredientGroup } from '../../types';
+import type { Ingredient, IngredientDetail, IngredientGroup, AllergenRule } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
-import { normalizeText } from '../../utils/text';
+import { normalizeText, toNullableText, dedupeAllergenOptions } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import DataTable from '../common/DataTable.vue';
 import StatusPill from '../common/StatusPill.vue';
@@ -36,6 +36,8 @@ const activeSubTab = ref<'ingredients' | 'allergens'>('ingredients');
 // Dữ liệu nguyên liệu & nhóm
 const ingredients = ref<Ingredient[]>([]);
 const groups = ref<IngredientGroup[]>([]);
+const allergenRules = ref<AllergenRule[]>([]);
+const rawAllergenOptions = ref<string[]>([]);
 const allergenOptions = ref<string[]>([]);
 const loading = ref(false);
 const loadingGroups = ref(false);
@@ -59,20 +61,9 @@ const formDescription = ref('');
 const formGroupId = ref<number | null>(null);
 const formAllergenGroup = ref('');
 const isCustomAllergen = ref(false);
-const availableAllergenSelectOptions = computed(() => {
-  const seen = new Set<string>();
-  const list: string[] = [];
-  for (const raw of [...allergenOptions.value, formAllergenGroup.value]) {
-    const clean = (raw || '').trim();
-    if (!clean) continue;
-    const cf = clean.toLowerCase();
-    if (!seen.has(cf)) {
-      seen.add(cf);
-      list.push(clean);
-    }
-  }
-  return list;
-});
+const availableAllergenSelectOptions = computed(() =>
+  dedupeAllergenOptions(allergenRules.value, allergenOptions.value, formAllergenGroup.value),
+);
 
 function handleAllergenSelectChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value;
@@ -87,6 +78,8 @@ function handleAllergenSelectChange(e: Event) {
 const formWeatherSeasonId = ref<number | null>(5);
 const formIsActive = ref(true);
 const formSaving = ref(false);
+const formError = ref<string | null>(null);
+const groupFormError = ref<string | null>(null);
 
 const SEASON_OPTIONS = [
   { id: 1, label: 'Mùa Xuân' },
@@ -197,31 +190,13 @@ async function fetchAllergenOptions() {
       api.getAllergenOptions(),
       api.getAlgorithmConfig(),
     ]);
-    const seen = new Set<string>();
-    const merged: string[] = [];
-    const pushUnique = (raw?: string) => {
-      const clean = (raw || '').trim();
-      if (!clean) return;
-      const cf = clean.toLowerCase();
-      if (!seen.has(cf)) {
-        seen.add(cf);
-        merged.push(clean);
-      }
-    };
-    if (cfgRes.status === 'fulfilled' && cfgRes.value?.allergen_rules) {
-      for (const r of cfgRes.value.allergen_rules) {
-        pushUnique(r.name);
-        for (const ch of r.children || []) {
-          pushUnique(ch);
-        }
-      }
+    if (cfgRes.status === 'fulfilled' && Array.isArray(cfgRes.value?.allergen_rules)) {
+      allergenRules.value = cfgRes.value.allergen_rules;
     }
     if (optsRes.status === 'fulfilled' && Array.isArray(optsRes.value)) {
-      for (const opt of optsRes.value) {
-        pushUnique(opt);
-      }
+      rawAllergenOptions.value = optsRes.value;
     }
-    allergenOptions.value = merged;
+    allergenOptions.value = dedupeAllergenOptions(allergenRules.value, rawAllergenOptions.value);
   } catch (_) {
     // fallback an toàn nếu chưa tải được danh sách gợi ý
   }
@@ -299,6 +274,7 @@ const isModalDirty = computed(() => showModal.value && currentModalState() !== m
 function openCreateModal() {
   isEditing.value = false;
   editId.value = null;
+  formError.value = null;
   formName.value = '';
   formDescription.value = '';
   // Nếu đang chọn một nhóm cụ thể thì mặc định gán vào nhóm đó
@@ -316,6 +292,7 @@ function openCreateModal() {
 function openEditModal(ing: Ingredient) {
   isEditing.value = true;
   editId.value = ing.id;
+  formError.value = null;
   formName.value = ing.name;
   formDescription.value = ing.description || '';
   formGroupId.value = ing.group_id ?? null;
@@ -330,21 +307,25 @@ function openEditModal(ing: Ingredient) {
 
 // Lưu nguyên liệu (Thêm mới hoặc Cập nhật)
 async function saveIngredient() {
+  formError.value = null;
   const cleanName = formName.value.trim();
   if (!cleanName) {
-    showToast('Tên nguyên liệu không được để trống.');
+    const msg = 'Tên nguyên liệu không được để trống.';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
 
   formSaving.value = true;
   try {
-    const cleanAllergen = formAllergenGroup.value.trim();
+    const normalizedDescription = toNullableText(formDescription.value);
+    const normalizedAllergen = toNullableText(formAllergenGroup.value);
     if (isEditing.value && editId.value != null) {
       const updated = await api.updateIngredient(editId.value, {
         name: cleanName,
-        description: formDescription.value.trim() || null,
+        description: normalizedDescription,
         group_id: formGroupId.value,
-        allergen_group: cleanAllergen || null,
+        allergen_group: normalizedAllergen,
         weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
@@ -356,9 +337,9 @@ async function saveIngredient() {
     } else {
       const created = await api.createIngredient({
         name: cleanName,
-        description: formDescription.value.trim() || undefined,
+        description: normalizedDescription ?? undefined,
         group_id: formGroupId.value,
-        allergen_group: cleanAllergen || undefined,
+        allergen_group: normalizedAllergen ?? undefined,
         weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
@@ -370,7 +351,9 @@ async function saveIngredient() {
     fetchGroups(); // cập nhật lại số lượng nguyên liệu trong nhóm
     fetchAllergenOptions(); // đồng bộ ngay nhóm dị ứng mới nếu có
   } catch (err: any) {
-    showToast(err.message || 'Lỗi lưu nguyên liệu');
+    const msg = err.message || 'Lỗi lưu nguyên liệu';
+    formError.value = msg;
+    showToast(msg);
   } finally {
     formSaving.value = false;
   }
@@ -440,6 +423,7 @@ async function confirmDelete() {
 // ==========================================
 function toggleAddGroupInline() {
   showAddGroupInline.value = !showAddGroupInline.value;
+  groupFormError.value = null;
   if (showAddGroupInline.value) {
     newGroupName.value = '';
     newGroupDesc.value = '';
@@ -449,9 +433,12 @@ function toggleAddGroupInline() {
 
 // Tạo nhóm nguyên liệu mới
 async function createGroup() {
+  groupFormError.value = null;
   const cleanName = newGroupName.value.trim();
   if (!cleanName) {
-    showToast('Tên nhóm nguyên liệu không được để trống.');
+    const msg = 'Tên nhóm nguyên liệu không được để trống.';
+    groupFormError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -459,7 +446,7 @@ async function createGroup() {
   try {
     const created = await api.createIngredientGroup({
       name: cleanName,
-      description: newGroupDesc.value.trim() || undefined,
+      description: toNullableText(newGroupDesc.value) ?? undefined,
     });
     groups.value.push(created);
     newGroupName.value = '';
@@ -492,7 +479,7 @@ async function saveEditGroup(grp: IngredientGroup) {
   try {
     const updated = await api.updateIngredientGroup(grp.id, {
       name: cleanName,
-      description: editGroupDesc.value.trim() || null,
+      description: toNullableText(editGroupDesc.value),
     });
     const idx = groups.value.findIndex((g) => g.id === grp.id);
     if (idx !== -1) {
@@ -616,12 +603,14 @@ onMounted(() => {
       </template>
     </div>
 
-    <AllergenRulesPanel
-      v-if="activeSubTab === 'allergens'"
-      @updated="fetchAllergenOptions"
-    />
+    <Transition name="tab-fade-slide" mode="out-in">
+      <AllergenRulesPanel
+        v-if="activeSubTab === 'allergens'"
+        key="allergens"
+        @updated="fetchAllergenOptions"
+      />
 
-    <template v-else>
+      <div v-else key="ingredients_panel" class="ingredients-subpanel">
     <!-- Tóm tắt nhanh 1 dòng -->
     <div class="summary-strip">
       <span><b>{{ totalCount }}</b> nguyên liệu</span>
@@ -654,11 +643,16 @@ onMounted(() => {
         </div>
 
         <!-- Form thêm nhóm nhanh -->
+        <Transition name="fade">
         <form
           v-if="showAddGroupInline"
           class="sidebar-add-form"
+          novalidate
           @submit.prevent="createGroup"
         >
+          <div v-if="groupFormError" class="alert alert-error" role="alert" style="margin-bottom: 2px; padding: 6px 8px; font-size: 12px;">
+            {{ groupFormError }}
+          </div>
           <input
             v-model="newGroupName"
             type="text"
@@ -690,6 +684,7 @@ onMounted(() => {
             </button>
           </div>
         </form>
+        </Transition>
 
         <!-- Danh sách nhóm dọc -->
         <nav class="master-list-scroll" role="tablist" aria-label="Lọc theo nhóm nguyên liệu">
@@ -862,12 +857,12 @@ onMounted(() => {
           <!-- Table headers -->
           <thead>
             <tr>
-              <th>Tên nguyên liệu</th>
-              <th style="width: 170px;">Nhóm</th>
+              <th style="width: 150px;">Tên nguyên liệu</th>
+              <th style="width: 155px;">Nhóm</th>
               <th>Mô tả / Ghi chú</th>
-              <th style="width: 120px; text-align: center;">Món ăn</th>
-              <th style="width: 90px; text-align: center;">Hiển thị</th>
-              <th style="width: 88px; text-align: right;">Thao tác</th>
+              <th style="width: 104px; text-align: center;">Món ăn</th>
+              <th style="width: 82px; text-align: center;">Hiển thị</th>
+              <th style="width: 100px; text-align: right;">Thao tác</th>
             </tr>
           </thead>
 
@@ -971,7 +966,8 @@ onMounted(() => {
         </DataTable>
       </div>
     </div>
-    </template>
+    </div>
+    </Transition>
 
     <!-- MODAL: THÊM / SỬA NGUYÊN LIỆU -->
     <BaseModal
@@ -980,7 +976,10 @@ onMounted(() => {
       :prevent-close="formSaving"
       :dirty="isModalDirty"
     >
-      <form id="ingredientForm" class="modal-form" @submit.prevent="saveIngredient">
+      <form id="ingredientForm" class="modal-form" novalidate @submit.prevent="saveIngredient">
+        <div v-if="formError" class="alert alert-error" role="alert" style="margin-bottom: 0;">
+          {{ formError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên nguyên liệu <span class="req">*</span></label>
           <input
@@ -1219,6 +1218,15 @@ onMounted(() => {
 .ingredients-tab :deep(.hd) {
   margin-bottom: 0;
   flex-shrink: 0;
+}
+
+.ingredients-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 }
 
 .btn-icon {
@@ -1494,6 +1502,12 @@ onMounted(() => {
   overflow-y: auto;
 }
 
+.ingredients-main :deep(.wrap table) {
+  table-layout: fixed;
+  min-width: 0;
+  width: 100%;
+}
+
 .filter-select {
   height: 34px;
   padding: 0 10px;
@@ -1546,7 +1560,7 @@ onMounted(() => {
   font-size: 13px;
   color: var(--mut);
   display: block;
-  max-width: 300px;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

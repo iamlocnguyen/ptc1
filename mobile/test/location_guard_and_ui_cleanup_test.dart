@@ -361,7 +361,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Ngôn ngữ'), findsOneWidget);
+      // Cluster 6 (REQ-070): AccountScreen không còn mục chuyển đổi Ngôn ngữ
+      expect(find.text('Ngôn ngữ'), findsNothing);
       expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
       expect(find.text('Chiều cao'), findsNothing);
     });

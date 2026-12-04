@@ -110,6 +110,7 @@ async function fetchData() {
 onMounted(fetchData);
 
 const modalSnapshot = ref('');
+const formError = ref<string | null>(null);
 
 const {
   capture: captureRuleDirty,
@@ -148,6 +149,7 @@ const isModalDirty = computed(() => showModal.value && currentModalState() !== m
 
 function openCreate() {
   editingRule.value = null;
+  formError.value = null;
   formCode.value = `RULE_${Date.now().toString().slice(-4)}`;
   formName.value = '';
   formCondition.value = 'SUNNY';
@@ -164,6 +166,7 @@ function openCreate() {
 
 function openEdit(rule: ContextRule) {
   editingRule.value = rule;
+  formError.value = null;
   formCode.value = rule.rule_code;
   formName.value = rule.rule_name;
   formCondition.value = rule.weather_condition;
@@ -179,8 +182,11 @@ function openEdit(rule: ContextRule) {
 }
 
 async function handleSave() {
+  formError.value = null;
   if (!formCode.value.trim() || !formName.value.trim()) {
-    showToast('Vui lòng nhập mã luật và tên luật');
+    const msg = 'Vui lòng nhập mã luật và tên luật';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
   const minTempRaw = String(formMinTemp.value ?? '').trim();
@@ -188,11 +194,15 @@ async function handleSave() {
   const minTemp = Number(minTempRaw);
   const maxTemp = Number(maxTempRaw);
   if (!minTempRaw || !maxTempRaw || isNaN(minTemp) || isNaN(maxTemp)) {
-    showToast('Vui lòng nhập đầy đủ nhiệt độ tối thiểu và tối đa hợp lệ');
+    const msg = 'Vui lòng nhập đầy đủ nhiệt độ tối thiểu và tối đa hợp lệ';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
   if (minTemp > maxTemp) {
-    showToast('Nhiệt độ tối thiểu phải nhỏ hơn hoặc bằng tối đa');
+    const msg = 'Nhiệt độ tối thiểu phải nhỏ hơn hoặc bằng tối đa';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
   const tags = splitCommaList(formTags.value);
@@ -224,7 +234,9 @@ async function handleSave() {
     showModal.value = false;
     loadTagSuggestions();
   } catch (err: any) {
-    showToast(err?.message || 'Lưu luật ngữ cảnh thất bại');
+    const msg = err?.message || 'Lưu luật ngữ cảnh thất bại';
+    formError.value = msg;
+    showToast(msg);
   } finally {
     saving.value = false;
   }
@@ -371,7 +383,10 @@ async function handleDelete() {
       :prevent-close="saving"
       :dirty="isModalDirty"
     >
-      <form id="contextRuleForm" @submit.prevent="handleSave">
+      <form id="contextRuleForm" novalidate @submit.prevent="handleSave">
+        <div v-if="formError" class="alert alert-error" role="alert">
+          {{ formError }}
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Mã luật *</label>
@@ -437,7 +452,7 @@ async function handleDelete() {
       </form>
 
       <template #footer="{ close }">
-        <button type="button" class="btn btn-secondary" :disabled="saving" @click="close">Huỷ</button>
+        <button type="button" class="btn btn-secondary" :disabled="saving" @click="close">Hủy</button>
         <button type="submit" form="contextRuleForm" class="btn btn-primary" :disabled="saving">
           {{ saving ? 'Đang lưu...' : 'Lưu luật' }}
         </button>

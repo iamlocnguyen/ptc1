@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, X } from 'lucide-vue-next';
+
+const SIZE_MAX_WIDTH: Record<'sm' | 'md' | 'lg', string> = {
+  sm: '420px',
+  md: '520px',
+  lg: '720px',
+};
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean;
     title?: string;
     subtitle?: string;
+    size?: 'sm' | 'md' | 'lg';
     maxWidth?: string;
     closeOnBackdrop?: boolean;
     preventClose?: boolean;
@@ -17,7 +24,8 @@ const props = withDefaults(
   {
     title: '',
     subtitle: '',
-    maxWidth: '520px',
+    size: 'md',
+    maxWidth: undefined,
     closeOnBackdrop: true,
     preventClose: false,
     dirty: false,
@@ -25,6 +33,8 @@ const props = withDefaults(
     discardMessage: 'Bạn đang có thay đổi chưa được lưu. Nếu hủy bây giờ, dữ liệu vừa chỉnh sửa sẽ bị mất.',
   }
 );
+
+const resolvedMaxWidth = computed(() => props.maxWidth || SIZE_MAX_WIDTH[props.size] || '520px');
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
@@ -98,7 +108,7 @@ onUnmounted(() => {
         aria-modal="true"
         @click.self="handleBackdropClick"
       >
-        <div class="modal-sheet" :style="{ maxWidth: maxWidth }">
+        <div class="modal-sheet" :style="{ maxWidth: resolvedMaxWidth }">
           <div class="modal-sheet-header">
             <div class="header-titles">
               <slot name="title">

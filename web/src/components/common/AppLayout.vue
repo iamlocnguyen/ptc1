@@ -410,6 +410,9 @@ nav {
   display: grid;
   place-items: center;
   flex: none;
+  cursor: pointer;
+  min-width: 34px;
+  min-height: 34px;
   transition: all 0.15s ease;
 }
 
@@ -436,7 +439,7 @@ main {
 
 @media (max-width: 860px) {
   .app {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
     max-height: none;
     overflow: visible;
@@ -444,41 +447,55 @@ main {
   main {
     height: auto;
     overflow: visible;
-    padding: 14px 16px;
+    padding: 16px 14px 36px;
   }
   aside {
     position: static;
     height: auto;
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand me'
+      'nav nav';
+    gap: 10px 12px;
     padding: 10px 14px;
     align-items: center;
     border-right: none;
     border-bottom: 1px solid var(--line);
+    overflow: visible;
   }
   .brand {
-    padding: 0 12px 0 0;
+    grid-area: brand;
+    padding: 0;
+    min-width: 0;
   }
+  .me {
+    grid-area: me;
+    margin-top: 0;
+    padding: 0;
+    border-top: none;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .me-info,
   .brand-text small,
-  .me,
   .nav-btn em,
   .nav-group-label {
     display: none;
   }
   nav {
+    grid-area: nav;
     display: flex;
     flex-direction: row;
     gap: 4px;
-    flex: 1;
+    min-width: 0;
     overflow-x: auto;
+    padding-bottom: 2px;
   }
   .nav-btn {
     white-space: nowrap;
     width: auto;
     padding: 7px 12px;
-  }
-  main {
-    padding: 20px 16px 40px;
   }
 }
 </style>

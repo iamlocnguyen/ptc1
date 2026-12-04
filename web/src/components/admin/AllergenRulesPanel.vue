@@ -33,6 +33,7 @@ const modalAliases = ref('');
 const modalChildren = ref('');
 const modalKeywords = ref('');
 const modalExcludes = ref('');
+const formError = ref<string | null>(null);
 
 // Xác nhận xóa
 const showDeleteConfirm = ref(false);
@@ -190,6 +191,7 @@ const isModalDirty = computed(() => showModal.value && currentModalState() !== m
 
 function openCreateTopLevel() {
   modalTitle.value = 'Thêm nhóm / chất dị ứng chính';
+  formError.value = null;
   editingTargetName.value = null;
   attachToParentName.value = null;
   modalName.value = '';
@@ -203,6 +205,7 @@ function openCreateTopLevel() {
 
 function openEditRule(rule: AllergenRule, isChild = false) {
   modalTitle.value = isChild ? `Sửa thành phần con: ${rule.name}` : `Sửa dị ứng: ${rule.name}`;
+  formError.value = null;
   editingTargetName.value = rule.name;
   attachToParentName.value = null;
   modalName.value = rule.name;
@@ -216,6 +219,7 @@ function openEditRule(rule: AllergenRule, isChild = false) {
 
 function openAddChild(parentRule: AllergenRule) {
   modalTitle.value = `Thêm thành phần con vào "${parentRule.name}"`;
+  formError.value = null;
   editingTargetName.value = null;
   attachToParentName.value = parentRule.name;
   modalName.value = '';
@@ -228,9 +232,12 @@ function openAddChild(parentRule: AllergenRule) {
 }
 
 async function saveModal() {
+  formError.value = null;
   const cleanName = modalName.value.trim();
   if (!cleanName) {
-    showToast('Vui lòng nhập tên chất gây dị ứng');
+    const msg = 'Vui lòng nhập tên chất gây dị ứng';
+    formError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -248,7 +255,9 @@ async function saveModal() {
       (r) => r.name.toLowerCase() === cleanName.toLowerCase() && r.name.toLowerCase() !== oldLower
     );
     if (dup) {
-      showToast(`Tên "${cleanName}" đã tồn tại`);
+      const msg = `Tên "${cleanName}" đã tồn tại`;
+      formError.value = msg;
+      showToast(msg);
       return;
     }
     const idx = rules.value.findIndex((r) => r.name.toLowerCase() === oldLower);
@@ -283,7 +292,9 @@ async function saveModal() {
     }
   } else {
     if (rules.value.some((r) => r.name.toLowerCase() === cleanName.toLowerCase())) {
-      showToast(`Dị ứng "${cleanName}" đã tồn tại`);
+      const msg = `Dị ứng "${cleanName}" đã tồn tại`;
+      formError.value = msg;
+      showToast(msg);
       return;
     }
     rules.value.unshift(nextRule);
@@ -523,7 +534,10 @@ onMounted(fetchRules);
       :prevent-close="saving"
       :dirty="isModalDirty"
     >
-      <form id="allergenTreeForm" @submit.prevent="saveModal">
+      <form id="allergenTreeForm" novalidate @submit.prevent="saveModal">
+        <div v-if="formError" class="alert alert-error" role="alert">
+          {{ formError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên chuẩn *</label>
           <input v-model="modalName" type="text" class="form-input" placeholder="VD: Hải sản hoặc Tôm hùm" required />

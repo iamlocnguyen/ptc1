@@ -61,9 +61,14 @@ class SearchHistoryManager {
     } catch (_) {}
   }
 
+  static const int maxHistoryQueryLength = 60;
+  static final RegExp _hasLetterOrDigitRegex = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
   static void add(String query) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
+    if (trimmed.length > maxHistoryQueryLength) return;
+    if (!_hasLetterOrDigitRegex.hasMatch(trimmed)) return;
     history.remove(trimmed);
     history.insert(0, trimmed);
     if (history.length > 10) {

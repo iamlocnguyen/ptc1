@@ -201,8 +201,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('explore_editorial_bento_grid')), findsOneWidget);
-      expect(find.text('Giảm cân / Healthy'), findsOneWidget);
-      expect(find.text('Tăng cơ săn chắc'), findsOneWidget);
+      // Cluster 7 (Editorial ExploreScreen): nhãn mục tiêu rút gọn thành 'Giảm cân' / 'Tăng cơ'
+      expect(find.text('Giảm cân'), findsOneWidget);
+      expect(find.text('Tăng cơ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -248,7 +249,8 @@ void main() {
       expect(find.text('Món ăn'), findsNothing);
       expect(find.text('Đánh giá'), findsNothing);
       expect(find.byKey(const ValueKey('restaurant_details_sheet')), findsOneWidget);
-      expect(find.text('Xem chi tiết'), findsOneWidget);
+      // Cluster 5 (Editorial MapSheet): CTA gộp thành 'Xem thực đơn & Chi tiết'
+      expect(find.text('Xem thực đơn & Chi tiết'), findsOneWidget);
       expect(find.text('Chỉ đường'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -10,6 +10,18 @@ import 'services/api_service.dart';
 import 'shell/main_shell.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_typography.dart';
+import 'widgets/app_animations.dart';
+
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.trackpad,
+      };
+}
 
 class Ptc1App extends StatelessWidget {
   final ApiService? apiService;
@@ -30,14 +42,7 @@ class Ptc1App extends StatelessWidget {
           title: '${AppConstants.brandName} Spatial Food',
           debugShowCheckedModeBanner: false,
           locale: AppLanguage.instance.locale,
-          scrollBehavior: const MaterialScrollBehavior().copyWith(
-            dragDevices: {
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.touch,
-              PointerDeviceKind.stylus,
-              PointerDeviceKind.trackpad,
-            },
-          ),
+          scrollBehavior: const AppScrollBehavior(),
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             final insets = mq.viewInsets;
@@ -127,38 +132,38 @@ class Ptc1App extends StatelessWidget {
             final uri = Uri.parse(settings.name ?? '/');
             switch (uri.path) {
               case '/welcome':
-                return MaterialPageRoute(builder: (_) => const WelcomeScreen());
+                return AppPageRoutes.fadeSlide(const WelcomeScreen());
               case '/survey':
-                return MaterialPageRoute(
-                  builder: (_) => NutritionSurveyScreen(api: effectiveApiService),
+                return AppPageRoutes.fadeSlide(
+                  NutritionSurveyScreen(api: effectiveApiService),
                 );
               case '/detail':
-                return MaterialPageRoute(
-                  builder: (_) => RestaurantDetailScreen(api: effectiveApiService),
+                return AppPageRoutes.fadeSlide(
+                  RestaurantDetailScreen(api: effectiveApiService),
                 );
               case '/home':
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 0),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 0),
                 );
               case '/explore':
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 1),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 1),
                 );
               case '/map':
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 2),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 2),
                 );
               case '/favourites':
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 3),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 3),
                 );
               case '/account':
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 4),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 4),
                 );
               default:
-                return MaterialPageRoute(
-                  builder: (_) => MainShell(apiService: effectiveApiService, initialIndex: 0),
+                return AppPageRoutes.fadeSlide(
+                  MainShell(apiService: effectiveApiService, initialIndex: 0),
                 );
             }
           },

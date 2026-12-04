@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BRAND_NAME } from '../../constants/app';
-import { formatLocalDateTime } from '../../utils/text';
+import { formatLocalDateTime, normalizeChartCount } from '../../utils/text';
 import { computed, ref } from 'vue';
 import {
   Chart as ChartJS,
@@ -55,6 +55,15 @@ const newestRestaurants = computed(() => {
     .slice(0, 5);
 });
 
+const EDITORIAL_CHART_PALETTE = [
+  '#111816',
+  '#c88a2e',
+  '#3f5b45',
+  '#8c2f39',
+  '#4b5563',
+  '#b7afa3',
+] as const;
+
 const distributionMode = ref<'time_slot' | 'weather'>('time_slot');
 
 const topRouteChartData = computed(() => {
@@ -66,13 +75,19 @@ const topRouteChartData = computed(() => {
     datasets: [
       {
         label: 'Lượt bấm chỉ đường',
-        data: items.map((r) => r.count),
-        backgroundColor: '#0d9488',
+        data: items.map((r) => normalizeChartCount(r.count)),
+        backgroundColor: '#111816',
+        hoverBackgroundColor: '#1c2723',
         borderRadius: 6,
         maxBarThickness: 38,
       },
     ],
   };
+});
+
+const hasTopRouteData = computed(() => {
+  const items = props.behaviorStats?.top_route_restaurants ?? [];
+  return items.some((r) => normalizeChartCount(r.count) > 0);
 });
 
 const barChartOptions = {
@@ -82,9 +97,14 @@ const barChartOptions = {
     legend: { display: false },
   },
   scales: {
+    x: {
+      grid: { display: false },
+      ticks: { color: '#4b5563' },
+    },
     y: {
       beginAtZero: true,
-      ticks: { precision: 0 },
+      grid: { color: '#efece6' },
+      ticks: { precision: 0, color: '#4b5563' },
     },
   },
 };
@@ -94,15 +114,15 @@ const distributionChartData = computed(() => {
     distributionMode.value === 'time_slot'
       ? props.behaviorStats?.by_time_slot ?? []
       : props.behaviorStats?.by_weather ?? [];
-  const palette = ['#0d9488', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
   return {
     labels: raw.map((i) => i.label),
     datasets: [
       {
-        data: raw.map((i) => i.count),
-        backgroundColor: raw.map((_, idx) => palette[idx % palette.length]),
+        data: raw.map((i) => normalizeChartCount(i.count)),
+        backgroundColor: raw.map((_, idx) => EDITORIAL_CHART_PALETTE[idx % EDITORIAL_CHART_PALETTE.length]),
         borderWidth: 2,
         borderColor: '#ffffff',
+        hoverOffset: 5,
       },
     ],
   };
@@ -113,7 +133,7 @@ const hasDistributionData = computed(() => {
     distributionMode.value === 'time_slot'
       ? props.behaviorStats?.by_time_slot ?? []
       : props.behaviorStats?.by_weather ?? [];
-  return raw.some((i) => i.count > 0);
+  return raw.some((i) => normalizeChartCount(i.count) > 0);
 });
 
 const doughnutChartOptions = {
@@ -122,13 +142,18 @@ const doughnutChartOptions = {
   plugins: {
     legend: {
       position: 'bottom' as const,
-      labels: { boxWidth: 12, padding: 12 },
+      labels: { boxWidth: 12, padding: 12, color: '#4b5563' },
     },
   },
 };
 
 const formatCreatedAt = (dateStr?: string | null) =>
   formatLocalDateTime(dateStr, 'Mới thêm gần đây');
+
+const formattedAverageRating = computed(() => {
+  const num = Number(props.stats?.average_rating ?? 0);
+  return (Number.isFinite(num) ? num : 0).toFixed(2);
+});
 </script>
 
 <template>
@@ -180,7 +205,7 @@ const formatCreatedAt = (dateStr?: string | null) =>
       <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'reviews')" @keyup.enter="emit('switchTab', 'reviews')">
         <StatCard
           title="Điểm đánh giá trung bình"
-          :value="`${(stats?.average_rating ?? 0).toFixed(2)} ★`"
+          :value="`${formattedAverageRating} ★`"
           :sub="`Từ ${stats?.total_reviews ?? 0} lượt đánh giá`"
           :loading="loading"
         />
@@ -215,7 +240,7 @@ const formatCreatedAt = (dateStr?: string | null) =>
       <div class="card pad editorial-card-lift">
         <h3>Top 5 quán ăn được tìm đường nhiều nhất</h3>
         <p>Xếp hạng theo số lượt bấm chỉ đường</p>
-        <div v-if="(behaviorStats?.top_route_restaurants?.length ?? 0) > 0" class="chartjs-box">
+        <div v-if="hasTopRouteData" class="chartjs-box">
           <Bar :data="topRouteChartData" :options="barChartOptions" />
         </div>
         <div v-else class="empty-cats">
@@ -249,12 +274,14 @@ const formatCreatedAt = (dateStr?: string | null) =>
             </button>
           </div>
         </div>
-        <div v-if="hasDistributionData" class="chartjs-box">
-          <Doughnut :data="distributionChartData" :options="doughnutChartOptions" />
-        </div>
-        <div v-else class="empty-cats">
-          <span>Chưa có dữ liệu tương tác.</span>
-        </div>
+        <Transition name="fade" mode="out-in">
+          <div v-if="hasDistributionData" :key="distributionMode" class="chartjs-box">
+            <Doughnut :data="distributionChartData" :options="doughnutChartOptions" />
+          </div>
+          <div v-else :key="'empty-' + distributionMode" class="empty-cats">
+            <span>Chưa có dữ liệu tương tác.</span>
+          </div>
+        </Transition>
       </div>
     </div>
 
@@ -482,6 +509,11 @@ const formatCreatedAt = (dateStr?: string | null) =>
   margin-top: 2px;
 }
 
+.recent-card table {
+  min-width: 0;
+  width: 100%;
+}
+
 .recent-header {
   padding-bottom: 8px;
 }
@@ -513,6 +545,37 @@ const formatCreatedAt = (dateStr?: string | null) =>
 @media (max-width: 860px) {
   .grid2 {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .recent-card thead {
+    display: none;
+  }
+  .recent-card tbody,
+  .recent-card tr,
+  .recent-card td {
+    display: block;
+    width: 100%;
+  }
+  .recent-card tbody tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .recent-card tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .recent-card tbody td {
+    padding: 0;
+    border-bottom: 0;
+    text-align: left !important;
+  }
+  .recent-card tbody td.empty {
+    padding: 20px 8px;
+    text-align: center !important;
   }
 }
 </style>

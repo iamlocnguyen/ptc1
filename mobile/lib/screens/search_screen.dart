@@ -451,8 +451,8 @@ class _SearchScreenState extends State<SearchScreen> {
           errorBuilder: (_, __, ___) => Container(
             width: width,
             height: height,
-            color: const Color(0xFFFED7AA),
-            child: const Icon(Icons.restaurant_rounded, color: Color(0xFFC2410C), size: 28),
+            color: kAmberSoftBg,
+            child: const Icon(Icons.restaurant_rounded, color: kAmberGold, size: 28),
           ),
         ),
       ),
@@ -475,22 +475,24 @@ class _SearchScreenState extends State<SearchScreen> {
       TextPosition(offset: term.length),
     );
     _focusNode.unfocus();
-    SearchHistoryManager.add(term);
     setState(() {
       _currentQuery = term;
       _applyFilter(term);
+      if (_filteredRestaurants.isNotEmpty) {
+        SearchHistoryManager.add(term);
+      }
     });
   }
 
   void _submitSearch(String term) {
     final trimmed = term.trim();
-    if (trimmed.isNotEmpty) {
-      SearchHistoryManager.add(trimmed);
-    }
     _focusNode.unfocus();
     setState(() {
       _currentQuery = trimmed;
       _applyFilter(trimmed);
+      if (trimmed.isNotEmpty && _filteredRestaurants.isNotEmpty) {
+        SearchHistoryManager.add(trimmed);
+      }
     });
   }
 
@@ -534,10 +536,11 @@ class _SearchScreenState extends State<SearchScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: kSurfaceWhite,
+                border: const Border(bottom: BorderSide(color: kBorderColor)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -546,7 +549,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: Color(0xFF1E293B)),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: kTextDark),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   Expanded(
@@ -554,13 +557,13 @@ class _SearchScreenState extends State<SearchScreen> {
                       height: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: kSurfaceMuted,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: kBorderColor),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
+                          const Icon(Icons.search_rounded, size: 20, color: kTextSecondary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
@@ -570,14 +573,14 @@ class _SearchScreenState extends State<SearchScreen> {
                               style: appFont(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF0F172A),
+                                color: kTextDark,
                               ),
                               decoration: InputDecoration(
                                 hintText: tr('search_place_dish'),
                                 hintStyle: appFont(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF94A3B8),
+                                  color: kTextMuted,
                                 ),
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
@@ -590,15 +593,18 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                           ),
                           if (_searchController.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: _clearSearch,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFCBD5E1),
-                                  shape: BoxShape.circle,
+                            PressableScale(
+                              scale: 0.9,
+                              child: GestureDetector(
+                                onTap: _clearSearch,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: kBorderStrong,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.close_rounded, size: 14, color: kTextDark),
                                 ),
-                                child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
                               ),
                             ),
                         ],
@@ -606,18 +612,21 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  TextButton(
-                    onPressed: () => _submitSearch(_searchController.text),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      foregroundColor: kPrimary,
-                    ),
-                    child: Text(
-                      tr('btn_search'),
-                      style: appFont(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: kPrimary,
+                  PressableScale(
+                    scale: 0.94,
+                    child: TextButton(
+                      onPressed: () => _submitSearch(_searchController.text),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        foregroundColor: kPrimary,
+                      ),
+                      child: Text(
+                        tr('btn_search'),
+                        style: appFont(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: kPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -629,9 +638,47 @@ class _SearchScreenState extends State<SearchScreen> {
             Expanded(
               child: SmoothContentSwitcher(
                 child: _isLoading
-                    ? const Center(
-                        key: ValueKey<String>('search_loading'),
-                        child: CircularProgressIndicator(color: kPrimary),
+                    ? ListView.separated(
+                        key: const ValueKey<String>('search_loading'),
+                        padding: const EdgeInsets.all(16),
+                        itemCount: 4,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (_, __) => ShimmerLoadingWrapper(
+                          isLoading: true,
+                          child: Container(
+                            height: 84,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: kSurfaceWhite,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: kBorderColor),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: kSurfaceMuted,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Container(height: 14, width: 140, color: kSurfaceMuted),
+                                      const SizedBox(height: 8),
+                                      Container(height: 12, width: 90, color: kSurfaceMuted),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       )
                     : hasQuery
                         ? KeyedSubtree(
@@ -670,7 +717,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.history_rounded, size: 18, color: Color(0xFF64748B)),
+                      const Icon(Icons.history_rounded, size: 18, color: kTextSecondary),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
@@ -680,28 +727,31 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: appFont(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: kTextDark,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      SearchHistoryManager.clear();
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Text(
-                      tr('clear_all'),
-                      style: appFont(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFEF4444),
+                PressableScale(
+                  scale: 0.94,
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        SearchHistoryManager.clear();
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Text(
+                        tr('clear_all'),
+                        style: appFont(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: kBadgeRed,
+                        ),
                       ),
                     ),
                   ),
@@ -714,44 +764,47 @@ class _SearchScreenState extends State<SearchScreen> {
               runSpacing: 8,
               children: historyList.map((item) {
                 final displayItem = DisplayFormat.searchTagLabel(item);
-                return Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => _selectSearchTerm(displayItem),
+                return PressableScale(
+                  scale: 0.96,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: kSurfaceWhite,
                       borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                displayItem,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: appFont(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF334155),
+                      border: Border.all(color: kBorderColor),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _selectSearchTerm(displayItem),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  displayItem,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: appFont(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextBody,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  SearchHistoryManager.remove(item);
-                                });
-                              },
-                              child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF94A3B8)),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    SearchHistoryManager.remove(item);
+                                  });
+                                },
+                                child: const Icon(Icons.close_rounded, size: 14, color: kTextMuted),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -765,7 +818,7 @@ class _SearchScreenState extends State<SearchScreen> {
           // 3. Top 5 quán tài trợ (donate)
           Row(
             children: [
-              const Icon(Icons.workspace_premium_rounded, size: 18, color: Color(0xFF8A6420)),
+              const Icon(Icons.workspace_premium_rounded, size: 18, color: kAmberGold),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -775,7 +828,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   style: appFont(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F172A),
+                    color: kTextDark,
                   ),
                 ),
               ),
@@ -786,13 +839,13 @@ class _SearchScreenState extends State<SearchScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: kSurfaceWhite,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: kBorderColor),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.wifi_off_rounded, size: 16, color: Color(0xFF64748B)),
+                  const Icon(Icons.wifi_off_rounded, size: 16, color: kTextSecondary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -800,7 +853,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: const Color(0xFF64748B),
+                        color: kTextSecondary,
                       ),
                     ),
                   ),
@@ -826,7 +879,7 @@ class _SearchScreenState extends State<SearchScreen> {
               style: appFont(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: kTextSecondary,
               ),
             )
           else
@@ -841,9 +894,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: kSurfaceWhite,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE2EBE9)),
+                        border: Border.all(color: kBorderColor),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.02),
@@ -855,7 +908,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.storefront_rounded, size: 15, color: Color(0xFF8A6420)),
+                          const Icon(Icons.storefront_rounded, size: 15, color: kAmberGold),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
@@ -868,20 +921,20 @@ class _SearchScreenState extends State<SearchScreen> {
                               style: appFont(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1E293B),
+                                color: kTextDark,
                               ),
                             ),
                           ),
                           if (restaurant.rating != null && restaurant.rating! > 0) ...[
                             const SizedBox(width: 6),
-                            const Icon(Icons.star_rounded, size: 13, color: Color(0xFFB8893A)),
+                            const Icon(Icons.star_rounded, size: 13, color: kAmberGold),
                             const SizedBox(width: 2),
                             Text(
                               restaurant.rating!.toStringAsFixed(1),
                               style: appFont(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
+                                color: kTextSecondary,
                               ),
                             ),
                           ],
@@ -908,11 +961,12 @@ class _SearchScreenState extends State<SearchScreen> {
               Container(
                 width: 72,
                 height: 72,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF1F5F9),
+                decoration: BoxDecoration(
+                  color: kSurfaceMuted,
                   shape: BoxShape.circle,
+                  border: Border.all(color: kBorderColor),
                 ),
-                child: const Icon(Icons.search_off_rounded, size: 36, color: Color(0xFF94A3B8)),
+                child: const Icon(Icons.search_off_rounded, size: 36, color: kTextMuted),
               ),
               const SizedBox(height: 14),
               Text(
@@ -920,7 +974,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: appFont(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1E293B),
+                  color: kTextDark,
                 ),
               ),
               const SizedBox(height: 6),
@@ -930,7 +984,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 style: appFont(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+                  color: kTextSecondary,
                 ),
               ),
             ],
@@ -951,7 +1005,7 @@ class _SearchScreenState extends State<SearchScreen> {
             style: appFont(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF64748B),
+              color: kTextSecondary,
             ),
           ),
         ),
@@ -994,9 +1048,9 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: kSurfaceWhite,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2EBE9)),
+          border: Border.all(color: kBorderColor),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
@@ -1028,7 +1082,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     style: appFont(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF0F172A),
+                      color: kTextDark,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1040,7 +1094,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: const Color(0xFF64748B),
+                        color: kTextMuted,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1049,27 +1103,27 @@ class _SearchScreenState extends State<SearchScreen> {
                   Row(
                     children: [
                       if (rating != null) ...[
-                        const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
+                        const Icon(Icons.star_rounded, size: 16, color: kAmberGold),
                         const SizedBox(width: 2),
                         Text(
                           rating,
                           style: appFont(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F172A),
+                            color: kTextDark,
                           ),
                         ),
                         const SizedBox(width: 8),
                       ],
                       if (distanceText.isNotEmpty) ...[
-                        const Icon(Icons.place_rounded, size: 14, color: Color(0xFF64748B)),
+                        const Icon(Icons.place_rounded, size: 14, color: kTextMuted),
                         const SizedBox(width: 2),
                         Text(
                           distanceText,
                           style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF64748B),
+                            color: kTextMuted,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1077,7 +1131,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: open ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                          color: open ? kPrimarySoft : const Color(0xFFFCE8E8),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -1085,7 +1139,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: open ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                            color: open ? kBadgeGreen : kBadgeRed,
                           ),
                         ),
                       ),

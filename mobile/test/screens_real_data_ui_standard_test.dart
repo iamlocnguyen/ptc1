@@ -279,7 +279,8 @@ void main() {
 
       expect(find.textContaining('Phở Xinh'), findsNothing);
       expect(find.textContaining('1.2k'), findsNothing);
-      expect(find.textContaining('35 đánh giá'), findsOneWidget);
+      // Cluster 5 (Editorial MapSheet): hiển thị rating số thực '4.4' (không mock 1.2k/đánh giá thừa trên sheet map)
+      expect(find.text('4.4'), findsWidgets);
     });
 
     testWidgets('FavouritesScreen tab Đã lưu gộp quán & món thật và không mock 1.2k', (tester) async {

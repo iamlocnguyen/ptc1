@@ -91,9 +91,10 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
             color: Colors.white,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            child: MouseDraggable(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                 children: [
                   _FilterChipBtn(
                     label: isVi ? 'Tất cả' : 'All',
@@ -122,6 +123,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                     },
                   ),
                 ],
+              ),
               ),
             ),
           ),

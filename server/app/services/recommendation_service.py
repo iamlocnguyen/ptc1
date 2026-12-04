@@ -4,9 +4,12 @@ import random
 import re
 import unicodedata
 from collections import defaultdict
+from contextlib import nullcontext
 from datetime import datetime, time
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, TypeVar
 from zoneinfo import ZoneInfo
+
+_T = TypeVar("_T")
 
 from sqlalchemy import and_, select, text
 from sqlalchemy.orm import Session, joinedload
@@ -274,6 +277,40 @@ def _matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
     return any(any(k in cw for k in grp) and any(k in rw for k in grp) for grp in WEATHER_CONDITION_KEYWORD_GROUPS)
 
 
+def _clean_range_float(val: Any, low: float, high: float) -> Optional[float]:
+    """Chuẩn hóa số thực hữu hạn trong đoạn [low, high]; loại bool, NaN/Inf và giá trị ngoài miền."""
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(num) or not (low <= num <= high):
+        return None
+    return num
+
+
+def _clean_weather_label(val: Any) -> Optional[int]:
+    """Chuẩn hóa nhãn thời tiết hợp lệ (0..14), loại bool hoặc giá trị ngoài miền."""
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        lbl = int(val)
+    except (TypeError, ValueError):
+        return None
+    return lbl if 0 <= lbl <= 14 else None
+
+
+def _run_optional_db_query(db: Session, fn: Callable[[], _T], default: _T) -> _T:
+    """Thực thi truy vấn DB phụ trợ trong savepoint an toàn để lỗi không làm gãy transaction ngoài."""
+    try:
+        ctx = db.begin_nested() if hasattr(db, "begin_nested") else nullcontext()
+        with ctx:
+            return fn()
+    except Exception:
+        return default
+
+
 def get_active_context_bundle(
     db: Session,
     temp: Optional[float],
@@ -282,10 +319,12 @@ def get_active_context_bundle(
 ) -> Tuple[List[str], List[str]]:
     """Chọn luật phù hợp nhất trong `context_rules`, trả về `(suggested_tags, suggested_categories_raw)`."""
     try:
-        t = float(temp) if temp is not None else 24.0
-        rules = db.execute(
-            select(ContextRule).options(joinedload(ContextRule.meal_type_ref)).where(ContextRule.is_active == True)
-        ).scalars().all()
+        t = float(temp) if (temp is not None and not isinstance(temp, bool) and math.isfinite(float(temp))) else 24.0
+        ctx = db.begin_nested() if hasattr(db, "begin_nested") else nullcontext()
+        with ctx:
+            rules = db.execute(
+                select(ContextRule).options(joinedload(ContextRule.meal_type_ref)).where(ContextRule.is_active == True)
+            ).scalars().all()
         temp_rules = [r for r in rules if r.min_temp <= t <= r.max_temp]
         if not temp_rules:
             return [], []
@@ -674,7 +713,7 @@ class RecommendationService:
             condition=condition,
             seed=seed,
         )
-        pool = ([rec.hero_restaurant] if rec.hero_restaurant else []) + list(rec.recommended_restaurants[:10])
+        pool = ([rec.hero_restaurant] if rec.hero_restaurant else []) + list((rec.recommended_restaurants or [])[:10])
         if not pool:
             return LuckyPickResponse(
                 context=rec.context,
@@ -805,7 +844,9 @@ class RecommendationService:
         algo_cfg: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """Bước 1: Nạp hồ sơ người dùng, xử lý dị ứng động từ `algorithm_configs` + `ingredients` và tính Calo."""
-        user: Optional[User] = db.get(User, user_id) if user_id else None
+        user: Optional[User] = None
+        if isinstance(user_id, int) and not isinstance(user_id, bool) and 1 <= user_id <= 2_147_483_647:
+            user = _run_optional_db_query(db, lambda: db.get(User, user_id), None)
         guest_notice = (
             None
             if user
@@ -827,9 +868,13 @@ class RecommendationService:
         db_dynamic_name_terms: List[str] = []
         if raw_allergies:
             try:
-                ing_rows = db.execute(
-                    select(Ingredient.name, Ingredient.allergen_group).where(Ingredient.is_active == True)
-                ).all()
+                ing_rows = _run_optional_db_query(
+                    db,
+                    lambda: db.execute(
+                        select(Ingredient.name, Ingredient.allergen_group).where(Ingredient.is_active == True)
+                    ).all(),
+                    [],
+                )
                 db_ing_groups = {
                     normalize_text(g).casefold()
                     for _, g in ing_rows
@@ -930,12 +975,9 @@ class RecommendationService:
         weather_label: Optional[int],
     ) -> Dict[str, Any]:
         """Bước 2: Xác định mùa hiện tại, nhãn thời tiết (0..14), danh mục hợp thời tiết & thẻ context_rules."""
-        if temp is not None and not (-10.0 <= temp <= 50.0):
-            temp = None
-        if humidity is not None and not (0.0 <= humidity <= 100.0):
-            humidity = None
-        if precipitation is not None and not (0.0 <= precipitation <= 500.0):
-            precipitation = None
+        temp = _clean_range_float(temp, -10.0, 50.0)
+        humidity = _clean_range_float(humidity, 0.0, 100.0)
+        precipitation = _clean_range_float(precipitation, 0.0, 500.0)
 
         current_season = None
         try:
@@ -955,35 +997,51 @@ class RecommendationService:
         eff_precip = precipitation if precipitation is not None else snap.get("precipitation", 0.0)
         eff_cond = condition if (isinstance(condition, str) and condition.strip()) else snap.get("condition")
 
-        effective_weather_label: Optional[int] = weather_label
+        effective_weather_label: Optional[int] = _clean_weather_label(weather_label)
         if effective_weather_label is None and code_norm:
-            weather_row = db.scalar(select(Weather).where(Weather.code == code_norm))
-            if weather_row and weather_row.label is not None:
-                effective_weather_label = weather_row.label
+            weather_row = _run_optional_db_query(
+                db,
+                lambda: db.scalar(select(Weather).where(Weather.code == code_norm)),
+                None,
+            )
+            if weather_row:
+                effective_weather_label = _clean_weather_label(weather_row.label)
 
         if effective_weather_label is None:
             db_cond = normalize_to_db_condition(condition=eff_cond, precipitation=eff_precip)
-            effective_weather_label = predict_weather_label(
-                temperature=eff_temp if eff_temp is not None else 24.0,
-                humidity=eff_humidity if eff_humidity is not None else 70.0,
-                precipitation=eff_precip,
-                condition=db_cond,
-                season=season_code or None,
-                hour=now_local.hour,
-            )
+            try:
+                predicted_lbl = predict_weather_label(
+                    temperature=eff_temp if eff_temp is not None else 24.0,
+                    humidity=eff_humidity if eff_humidity is not None else 70.0,
+                    precipitation=eff_precip,
+                    condition=db_cond,
+                    season=season_code or None,
+                    hour=now_local.hour,
+                )
+                effective_weather_label = _clean_weather_label(predicted_lbl)
+            except Exception:
+                effective_weather_label = None
+            if effective_weather_label is None:
+                effective_weather_label = 10  # warm_pleasant fallback an toàn trong miền 0..14
 
         # Ưu tiên tuyệt đối cấu hình từ DB (`category_weather_labels`); chỉ fallback Rule Engine khi DB chưa có bất kỳ cấu hình nhãn nào
-        db_label_category_ids = list(
-            db.scalars(
-                select(CategoryWeatherLabel.category_id).where(
-                    CategoryWeatherLabel.weather_label_id == effective_weather_label
-                )
-            ).all()
-        )
-        if db_label_category_ids:
-            weather_category_ids = set(db_label_category_ids)
-        elif db.scalar(select(CategoryWeatherLabel.category_id).limit(1)) is not None:
-            weather_category_ids = set()
+        def _query_weather_categories() -> Optional[Set[int]]:
+            db_label_category_ids = list(
+                db.scalars(
+                    select(CategoryWeatherLabel.category_id).where(
+                        CategoryWeatherLabel.weather_label_id == effective_weather_label
+                    )
+                ).all()
+            )
+            if db_label_category_ids:
+                return set(db_label_category_ids)
+            if db.scalar(select(CategoryWeatherLabel.category_id).limit(1)) is not None:
+                return set()
+            return None
+
+        db_weather_cats = _run_optional_db_query(db, _query_weather_categories, None)
+        if db_weather_cats is not None:
+            weather_category_ids = db_weather_cats
         else:
             weather_category_ids = set(
                 classify_food_categories(
@@ -1029,9 +1087,18 @@ class RecommendationService:
 
         if user:
             favourite_dish_ids = set(
-                db.scalars(select(FavouriteDish.dish_id).where(FavouriteDish.user_id == user.id)).all()
+                _run_optional_db_query(
+                    db,
+                    lambda: db.scalars(select(FavouriteDish.dish_id).where(FavouriteDish.user_id == user.id)).all(),
+                    [],
+                )
             )
-            for opt in db.scalars(select(Opinion).where(Opinion.user_id == user.id)).all():
+            opinion_rows = _run_optional_db_query(
+                db,
+                lambda: db.scalars(select(Opinion).where(Opinion.user_id == user.id)).all(),
+                [],
+            )
+            for opt in opinion_rows:
                 opinion_scores[opt.category_id] = max(opinion_scores.get(opt.category_id, 0), opt.score or 0)
                 if not opt.hide or (opt.score or 0) >= 100:
                     explicit_category_ids.add(opt.category_id)
@@ -1365,7 +1432,7 @@ class RecommendationService:
         effective_goal: str,
     ) -> float:
         """Điểm Calo bất đối xứng: giảm cân phạt nặng khi dư, tăng cơ phạt nặng khi thiếu."""
-        if calories is None:
+        if calories is None or target_meal_cal <= 0:
             return 55.0 if effective_goal in ("lose_weight", "gain_muscle") else 70.0
         delta = (float(calories) - target_meal_cal) / target_meal_cal
         if effective_goal == "lose_weight":
@@ -1507,18 +1574,22 @@ class RecommendationService:
         """Truy vấn batch `weather_season_id` của nguyên liệu chính (`is_main=TRUE`) cho danh sách món."""
         if not dish_ids:
             return {}
-        rows = db.execute(
-            select(DishIngredient.dish_id, Ingredient.weather_season_id)
-            .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
-            .where(
-                and_(
-                    DishIngredient.dish_id.in_(dish_ids),
-                    DishIngredient.is_main.is_(True),
-                    Ingredient.weather_season_id.is_not(None),
+        rows = _run_optional_db_query(
+            db,
+            lambda: db.execute(
+                select(DishIngredient.dish_id, Ingredient.weather_season_id)
+                .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
+                .where(
+                    and_(
+                        DishIngredient.dish_id.in_(dish_ids),
+                        DishIngredient.is_main.is_(True),
+                        Ingredient.weather_season_id.is_not(None),
+                    )
                 )
-            )
-            .distinct()
-        ).all()
+                .distinct()
+            ).all(),
+            [],
+        )
         result: Dict[int, Set[int]] = defaultdict(set)
         for did, sid in rows:
             if sid is not None:

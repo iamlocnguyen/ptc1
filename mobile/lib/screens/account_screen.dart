@@ -60,6 +60,28 @@ class AccountScreen extends StatefulWidget {
     this.isActive = true,
   });
 
+  static String computeUserInitials({String? fullName, String? email}) {
+    final raw = (fullName ?? '').trim();
+    if (raw.isNotEmpty) {
+      final stripped = raw.replaceAll(RegExp(r'\([^)]*\)'), ' ').trim();
+      final parts = stripped
+          .split(RegExp(r'\s+'))
+          .map((p) => p.replaceAll(RegExp(r'[^\p{L}]', unicode: true), ''))
+          .where((p) => p.isNotEmpty)
+          .toList();
+      if (parts.length >= 2) {
+        return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+      }
+      if (parts.length == 1) {
+        final word = parts.first;
+        return word.substring(0, word.length >= 2 ? 2 : 1).toUpperCase();
+      }
+    }
+    final cleanEmail = (email ?? '').trim();
+    if (cleanEmail.isNotEmpty) return cleanEmail[0].toUpperCase();
+    return 'U';
+  }
+
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
@@ -300,17 +322,13 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String _userInitials() {
-    final name = widget.currentUser?.fullName?.trim() ?? '';
-    if (name.isNotEmpty) {
-      final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-      if (parts.length >= 2) {
-        return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-      }
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
-    }
-    final email = widget.currentUser?.email.trim() ?? '';
-    if (email.isNotEmpty) return email[0].toUpperCase();
-    return 'U';
+    final fullName = (_profile?.fullName?.trim().isNotEmpty == true)
+        ? _profile!.fullName!.trim()
+        : widget.currentUser?.fullName;
+    return AccountScreen.computeUserInitials(
+      fullName: fullName,
+      email: widget.currentUser?.email,
+    );
   }
 
   Widget _buildEditorialMonogramAvatar() {
@@ -498,22 +516,40 @@ class _AccountScreenState extends State<AccountScreen> {
     showEditorialDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(tr('confirm_logout_title'), style: appFont(fontSize: 18, fontWeight: FontWeight.bold)),
-        content: Text(tr('confirm_logout_desc')),
+        backgroundColor: kSurfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: kBorderColor),
+        ),
+        title: Text(
+          tr('confirm_logout_title'),
+          style: appFont(fontSize: 18, fontWeight: FontWeight.w700, color: kTextDark),
+        ),
+        content: Text(
+          tr('confirm_logout_desc'),
+          style: appFont(fontSize: 14, color: kTextSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('cancel'), style: const TextStyle(color: Colors.grey)),
+            child: Text(tr('cancel'), style: const TextStyle(color: kTextSecondary, fontWeight: FontWeight.w600)),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() => _resetInsightsState());
-              widget.onLogout();
-            },
-            child: Text(tr('btn_logout')),
+          PressableScale(
+            scale: 0.96,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: kBadgeRed,
+                foregroundColor: kBtnPrimaryFg,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() => _resetInsightsState());
+                widget.onLogout();
+              },
+              child: Text(tr('btn_logout')),
+            ),
           ),
         ],
       ),
@@ -648,7 +684,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                   : (user.fullName?.trim().isNotEmpty == true
                                       ? user.fullName!.trim()
                                       : (user.email.isNotEmpty ? user.email.split('@').first : tr('account_title_member'))),
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 18,
@@ -1247,50 +1283,52 @@ class _AccountScreenState extends State<AccountScreen> {
     return PressableScale(
       scale: 0.985,
       enabled: onTap != null,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: kTextDark),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 3,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: kTextDark,
-                  ),
-                ),
-              ),
-              if (trailingText != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 2,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: kTextDark),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Text(
-                    trailingText,
-                    maxLines: 1,
+                    title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: kTextSecondary,
+                      color: kTextDark,
                     ),
                   ),
                 ),
+                if (trailingText != null) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    child: Text(
+                      trailingText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: kTextSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+                if (showChevron) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
+                ],
               ],
-              if (showChevron) ...[
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1441,7 +1479,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
+                  color: kBorderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1452,39 +1490,22 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
               style: appFont(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
-                color: const Color(0xFF1E293B),
+                color: kTextDark,
               ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('avatar_pick_gallery_btn'),
-                    onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.gallery),
-                    icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: Text(
-                      tr('avatar_pick_gallery'),
-                      overflow: TextOverflow.ellipsis,
-                      style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: kTextDark,
-                      side: const BorderSide(color: kBorderColor),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                    ),
-                  ),
-                ),
-                if (!kIsWeb) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
+                  child: PressableScale(
+                    enabled: !_isSaving,
+                    scale: 0.97,
                     child: OutlinedButton.icon(
-                      key: const ValueKey('avatar_pick_camera_btn'),
-                      onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.camera),
-                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      key: const ValueKey('avatar_pick_gallery_btn'),
+                      onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
                       label: Text(
-                        tr('avatar_pick_camera'),
+                        tr('avatar_pick_gallery'),
                         overflow: TextOverflow.ellipsis,
                         style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
@@ -1493,6 +1514,31 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                         side: const BorderSide(color: kBorderColor),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                      ),
+                    ),
+                  ),
+                ),
+                if (!kIsWeb) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PressableScale(
+                      enabled: !_isSaving,
+                      scale: 0.97,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('avatar_pick_camera_btn'),
+                        onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: Text(
+                          tr('avatar_pick_camera'),
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kTextDark,
+                          side: const BorderSide(color: kBorderColor),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                        ),
                       ),
                     ),
                   ),
@@ -1539,28 +1585,37 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
               children: [
                 if (widget.initialAvatarUrl != null) ...[
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isSaving ? null : () => _submitAvatar(null, isRemove: true),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFDC2626),
-                        side: const BorderSide(color: Color(0xFFFECACA)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: PressableScale(
+                      enabled: !_isSaving,
+                      scale: 0.97,
+                      child: OutlinedButton(
+                        onPressed: _isSaving ? null : () => _submitAvatar(null, isRemove: true),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kBadgeRed,
+                          side: const BorderSide(color: Color(0xFFE8B8B8)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text(tr('avatar_remove_btn'), style: appFont(fontWeight: FontWeight.w700)),
                       ),
-                      child: Text(tr('avatar_remove_btn'), style: appFont(fontWeight: FontWeight.w700)),
                     ),
                   ),
                   const SizedBox(width: 10),
                 ],
                 Expanded(
-                  child: FilledButton(
-                    onPressed: _isSaving ? null : () => _submitAvatar(_controller.text, isRemove: false),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kPrimary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: PressableScale(
+                    enabled: !_isSaving,
+                    scale: 0.97,
+                    child: FilledButton(
+                      onPressed: _isSaving ? null : () => _submitAvatar(_controller.text, isRemove: false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: kBtnPrimaryBg,
+                        foregroundColor: kBtnPrimaryFg,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text(tr('avatar_save_btn'), style: appFont(fontWeight: FontWeight.w700)),
                     ),
-                    child: Text(tr('avatar_save_btn'), style: appFont(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

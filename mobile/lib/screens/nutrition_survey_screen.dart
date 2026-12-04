@@ -118,7 +118,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAF9),
+      backgroundColor: kScaffoldBg,
       body: SafeArea(
         child: Column(
           children: [
@@ -128,19 +128,21 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: Color(0xFF1E293B)),
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: kTextDark),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const Spacer(),
                   Row(
                     children: List.generate(4, (index) {
                       final isActive = index == 1; // Màn 2/4 đang active theo mockup
-                      return Container(
+                      return AnimatedContainer(
+                        duration: context.motion(const Duration(milliseconds: 220)),
+                        curve: AppAnimationConfig.entranceCurve,
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         width: isActive ? 20 : 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: isActive ? kPrimaryTeal : const Color(0xFFCBD5E1),
+                          color: isActive ? kPrimary : kBorderStrong,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       );
@@ -167,7 +169,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                           style: appFont(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF0F2423),
+                            color: kTextDark,
                             height: 1.2,
                           ),
                         ),
@@ -178,7 +180,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                           style: appFont(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFF64748B),
+                            color: kTextSecondary,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -252,10 +254,10 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                             curve: AppAnimationConfig.entranceCurve,
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
+                              color: isSelected ? kPrimary : kSurfaceWhite,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
+                                color: isSelected ? kPrimary : kBorderColor,
                                 width: 1.2,
                               ),
                             ),
@@ -264,7 +266,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                               style: appFont(
                                 fontSize: 13,
                                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                                color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
+                                color: isSelected ? kBtnPrimaryFg : kTextBody,
                               ),
                             ),
                           ),
@@ -280,9 +282,9 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: kSurfaceWhite,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2EBE9)),
+                      border: Border.all(color: kBorderColor),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -291,13 +293,18 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         final isHot = level <= _spiceLevel;
                         return GestureDetector(
                           onTap: () => setState(() => _spiceLevel = level),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.all(6),
-                            child: Icon(
-                              Icons.local_fire_department_rounded,
-                              size: 28,
-                              color: isHot ? const Color(0xFFEF4444) : const Color(0xFFCBD5E1),
+                          child: AnimatedScale(
+                            scale: isHot ? 1.12 : 1.0,
+                            duration: context.motion(const Duration(milliseconds: 180)),
+                            curve: Curves.easeOutBack,
+                            child: AnimatedContainer(
+                              duration: context.motion(const Duration(milliseconds: 200)),
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.local_fire_department_rounded,
+                                size: 28,
+                                color: isHot ? kBadgeRed : kBorderStrong,
+                              ),
                             ),
                           ),
                         );
@@ -335,8 +342,8 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                     child: ElevatedButton(
                       onPressed: _submitSurvey,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: kPrimaryTeal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: kBtnPrimaryBg,
+                        foregroundColor: kBtnPrimaryFg,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(28),
@@ -376,7 +383,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
       style: appFont(
         fontSize: 15,
         fontWeight: FontWeight.w700,
-        color: const Color(0xFF1E293B),
+        color: kTextDark,
       ),
     );
   }
@@ -392,13 +399,13 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: kSurfaceWhite,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2EBE9)),
+          border: Border.all(color: kBorderColor),
         ),
         child: Column(
           children: [
-            Icon(icon, size: 18, color: const Color(0xFF64748B)),
+            Icon(icon, size: 18, color: kTextSecondary),
             const SizedBox(height: 4),
             Text(
               title,
@@ -406,7 +413,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               style: appFont(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF64748B),
+                color: kTextSecondary,
                 height: 1.1,
               ),
             ),
@@ -416,7 +423,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F2423),
+                color: kTextDark,
               ),
             ),
           ],
@@ -429,13 +436,13 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: kSurfaceWhite,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2EBE9)),
+        border: Border.all(color: kBorderColor),
       ),
       child: Column(
         children: [
-          const Icon(Icons.wc_rounded, size: 18, color: Color(0xFF64748B)),
+          const Icon(Icons.wc_rounded, size: 18, color: kTextSecondary),
           const SizedBox(height: 4),
           Text(
             tr('survey_gender'),
@@ -443,7 +450,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             style: appFont(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF64748B),
+              color: kTextSecondary,
               height: 1.1,
             ),
           ),
@@ -458,7 +465,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _gender == 'male' ? const Color(0xFF0284C7) : const Color(0xFFCBD5E1),
+                    color: _gender == 'male' ? kBadgeBlue : kBorderStrong,
                   ),
                 ),
               ),
@@ -470,7 +477,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _gender == 'female' ? const Color(0xFFEC4899) : const Color(0xFFCBD5E1),
+                    color: _gender == 'female' ? kTerracotta : kBorderStrong,
                   ),
                 ),
               ),
@@ -492,10 +499,10 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
           curve: AppAnimationConfig.entranceCurve,
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFD6EEEC) : Colors.white,
+            color: isSelected ? kPrimary : kSurfaceWhite,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isSelected ? kPrimaryTeal : const Color(0xFFE2EBE9),
+              color: isSelected ? kPrimary : kBorderColor,
               width: 1.2,
             ),
           ),
@@ -508,7 +515,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 style: appFont(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: isSelected ? kPrimaryTeal : const Color(0xFF334155),
+                  color: isSelected ? kBtnPrimaryFg : kTextBody,
                 ),
               ),
             ],
@@ -582,10 +589,16 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               hintText: trArgs('enter_prefix', {'title': title}),
               errorText: errorMsg,
             ),
-            onChanged: (_) {
-              if (errorMsg != null) {
-                setDialogState(() => errorMsg = null);
-              }
+            onChanged: (raw) {
+              final trimmed = raw.trim();
+              final val = int.tryParse(trimmed);
+              setDialogState(() {
+                if (trimmed.isEmpty || val == null || val < min || val > max) {
+                  errorMsg = trArgs('invalid_value_range', {'min': '$min', 'max': '$max'});
+                } else {
+                  errorMsg = null;
+                }
+              });
             },
           ),
           actions: [
@@ -596,7 +609,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kPrimaryTeal),
               onPressed: () {
-                final val = int.tryParse(ctrl.text);
+                final val = int.tryParse(ctrl.text.trim());
                 if (val == null || val < min || val > max) {
                   setDialogState(() {
                     errorMsg = trArgs('invalid_value_range', {'min': '$min', 'max': '$max'});

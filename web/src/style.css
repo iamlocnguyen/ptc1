@@ -1,14 +1,17 @@
 /* PTC1 Admin Design Tokens & Global Styles */
 :root {
-  --bg: #ffffff;
+  --bg: #fafaf8;
+  --bg-alt: #faf9f6;
   --card: #ffffff;
-  --ink: #0f172a;
-  --mut: #475569;
-  --line: #e2e8f0;
+  --surface-muted: #f3f1ec;
+  --ink: #18181b;
+  --mut: #4b5563;
+  --line: #efece6;
+  --line-strong: #ddd8ce;
   --color-primary: #111816;
   --color-primary-soft: #f3f0ea;
   --color-primary-dark: #090e0c;
-  --color-text-secondary: #334155;
+  --color-text-secondary: #374151;
   --pri: #111816;
   --pri-s: #f3f0ea;
   --ok: #15803d;

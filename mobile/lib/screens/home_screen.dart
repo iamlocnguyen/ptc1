@@ -651,9 +651,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Container(
         width: 106,
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
+          color: kSurfaceMuted,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: kBorderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,7 +691,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: const Icon(
                           Icons.local_fire_department_rounded,
                           size: 14,
-                          color: Color(0xFFEA580C),
+                          color: kTerracotta,
                         ),
                       ),
                     ),
@@ -740,19 +740,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildFeaturedDishStrip(FeaturedDish featured, Restaurant r) {
     return SizedBox(
       height: 120,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        children: [
-          _buildDishChip(
-            name: featured.name,
-            price: featured.price,
-            imageUrl: featured.imageUrl,
-            bestSeller: featured.bestSeller,
-            dishId: featured.id,
-            r: r,
-          ),
-        ],
+      child: MouseDraggable(
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          children: [
+            _buildDishChip(
+              name: featured.name,
+              price: featured.price,
+              imageUrl: featured.imageUrl,
+              bestSeller: featured.bestSeller,
+              dishId: featured.id,
+              r: r,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -772,36 +774,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 3,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, __) => Container(
-            width: 106,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFF1F5F9)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 70,
-                  width: 106,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+          itemBuilder: (_, __) => ShimmerLoadingWrapper(
+            isLoading: true,
+            child: Container(
+              width: 106,
+              decoration: BoxDecoration(
+                color: kSurfaceWhite,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kBorderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 70,
+                    width: 106,
+                    decoration: const BoxDecoration(
+                      color: kSurfaceMuted,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(height: 10, width: 70, color: const Color(0xFFE2E8F0)),
-                      const SizedBox(height: 4),
-                      Container(height: 9, width: 45, color: const Color(0xFFE2E8F0)),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(height: 10, width: 70, color: kSurfaceMuted),
+                        const SizedBox(height: 4),
+                        Container(height: 9, width: 45, color: kSurfaceMuted),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -818,22 +823,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return SizedBox(
       height: 120,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: dishes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, idx) {
-          final d = dishes[idx];
-          return _buildDishChip(
-            name: d.displayName,
-            price: d.price,
-            imageUrl: d.imageUrl,
-            bestSeller: d.bestSeller,
-            dishId: d.id,
-            r: r,
-          );
-        },
+      child: MouseDraggable(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: dishes.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, idx) {
+            final d = dishes[idx];
+            return _buildDishChip(
+              name: d.displayName,
+              price: d.price,
+              imageUrl: d.imageUrl,
+              bestSeller: d.bestSeller,
+              dishId: d.id,
+              r: r,
+            );
+          },
+        ),
       ),
     );
   }
@@ -1037,7 +1044,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Divider(
                 height: 1,
                 thickness: 0.8,
-                color: Color(0xFFF1F5F9),
+                color: kBorderSubtle,
               ),
             ),
 

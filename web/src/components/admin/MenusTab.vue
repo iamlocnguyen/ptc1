@@ -230,6 +230,7 @@ const newDishImageUrl = ref('');
 const newDishIsAvailable = ref(true);
 const newDishBestSeller = ref(false);
 const newDishSaving = ref(false);
+const createDishError = ref<string | null>(null);
 
 const bestSellerCount = computed(() =>
   props.dishes.filter((d) => Boolean(d.best_seller)).length
@@ -280,6 +281,7 @@ function openCreateDish() {
   newDishImageUrl.value = '';
   newDishIsAvailable.value = true;
   newDishBestSeller.value = false;
+  createDishError.value = null;
   createDishSnapshot.value = currentCreateDishState();
   loadMasterIngredients();
   loadIngredientGroups();
@@ -288,35 +290,37 @@ function openCreateDish() {
 
 async function handleCreateDishSubmit() {
   if (!props.selectedRestaurantId) return;
+  createDishError.value = null;
   if (!newDishName.value.trim()) {
-    showToast('Tên món ăn không được để trống');
+    const msg = 'Tên món ăn không được để trống';
+    createDishError.value = msg;
+    showToast(msg);
     return;
   }
-  if (newDishPrice.value < 0) {
-    showToast('Đơn giá không được âm');
+  const priceRaw = String(newDishPrice.value ?? '').trim();
+  const priceNum = Number(priceRaw);
+  if (!priceRaw || !Number.isFinite(priceNum) || priceNum < 0) {
+    const msg = 'Đơn giá không hợp lệ (phải là số >= 0)';
+    createDishError.value = msg;
+    showToast(msg);
+    return;
+  }
+
+  const calNum = newDishCalories.value != null && String(newDishCalories.value).trim() !== ''
+    ? Number(newDishCalories.value)
+    : undefined;
+  if (calNum !== undefined && (!Number.isFinite(calNum) || calNum < 0 || calNum > 20000)) {
+    const msg = 'Lượng calo phải là số từ 0 đến 20,000 kcal';
+    createDishError.value = msg;
+    showToast(msg);
     return;
   }
 
   newDishSaving.value = true;
   try {
-    const priceNum = Number(newDishPrice.value);
-    if (isNaN(priceNum) || priceNum < 0) {
-      showToast('Đơn giá không hợp lệ (phải là số >= 0)');
-      return;
-    }
-
     const ingList = splitCommaList(newDishIngredients.value);
     const tagsList = splitCommaList(newDishTags.value);
-
-    const calNum = newDishCalories.value != null && String(newDishCalories.value).trim() !== ''
-      ? Number(newDishCalories.value)
-      : undefined;
-    if (calNum !== undefined && (isNaN(calNum) || calNum < 0 || calNum > 20000)) {
-      showToast('Lượng calo phải là số từ 0 đến 20,000 kcal');
-      newDishSaving.value = false;
-      return;
-    }
-    const calories = calNum !== undefined && !isNaN(calNum) && calNum >= 0 ? calNum : undefined;
+    const calories = calNum !== undefined && Number.isFinite(calNum) && calNum >= 0 ? calNum : undefined;
 
     const created = await api.createDish(props.selectedRestaurantId, {
       name: newDishName.value.trim(),
@@ -338,7 +342,9 @@ async function handleCreateDishSubmit() {
     showToast(`Đã thêm món "${created.name}" thành công!`);
     showCreateDishModal.value = false;
   } catch (err: any) {
-    showToast(err.message || 'Không thể tạo món ăn');
+    const msg = err.message || 'Không thể tạo món ăn';
+    createDishError.value = msg;
+    showToast(msg);
   } finally {
     newDishSaving.value = false;
   }
@@ -362,6 +368,7 @@ const editDishImageUrl = ref('');
 const editDishIsAvailable = ref(true);
 const editDishBestSeller = ref(false);
 const editDishSaving = ref(false);
+const editDishError = ref<string | null>(null);
 
 const editDishSnapshot = ref('');
 
@@ -425,6 +432,7 @@ function openEditDish(d: Dish) {
   editDishImageUrl.value = d.image_url || '';
   editDishIsAvailable.value = d.is_available ?? true;
   editDishBestSeller.value = Boolean(d.best_seller);
+  editDishError.value = null;
   editDishSnapshot.value = currentEditDishState();
   captureEditDishDirty();
   loadMasterIngredients();
@@ -434,13 +442,28 @@ function openEditDish(d: Dish) {
 
 async function handleEditDishSubmit() {
   if (!editingDish.value) return;
+  editDishError.value = null;
   if (!editDishName.value.trim()) {
-    showToast('Tên món ăn không được để trống');
+    const msg = 'Tên món ăn không được để trống';
+    editDishError.value = msg;
+    showToast(msg);
     return;
   }
-  const priceNum = Number(editDishPrice.value);
-  if (isNaN(priceNum) || priceNum < 0) {
-    showToast('Đơn giá không được âm');
+  const priceRaw = String(editDishPrice.value ?? '').trim();
+  const priceNum = Number(priceRaw);
+  if (!priceRaw || !Number.isFinite(priceNum) || priceNum < 0) {
+    const msg = 'Đơn giá không hợp lệ (phải là số >= 0)';
+    editDishError.value = msg;
+    showToast(msg);
+    return;
+  }
+
+  const calRawStr = editDishCalories.value != null ? String(editDishCalories.value).trim() : '';
+  const calories = toNullableNumber(editDishCalories.value);
+  if (calRawStr !== '' && (calories === null || calories < 0 || calories > 20000)) {
+    const msg = 'Lượng calo phải là số từ 0 đến 20,000 kcal';
+    editDishError.value = msg;
+    showToast(msg);
     return;
   }
 
@@ -448,14 +471,6 @@ async function handleEditDishSubmit() {
   try {
     const ingList = splitCommaList(editDishIngredients.value);
     const tagsList = splitCommaList(editDishTags.value);
-
-    const calRawStr = editDishCalories.value != null ? String(editDishCalories.value).trim() : '';
-    const calories = toNullableNumber(editDishCalories.value);
-    if (calRawStr !== '' && (calories === null || calories < 0 || calories > 20000)) {
-      showToast('Lượng calo phải là số từ 0 đến 20,000 kcal');
-      editDishSaving.value = false;
-      return;
-    }
 
     const updated = await api.updateDish(editingDish.value.id, {
       name: editDishName.value.trim(),
@@ -477,7 +492,9 @@ async function handleEditDishSubmit() {
     showToast(`Đã lưu thay đổi cho món "${updated.name}"!`);
     showEditDishModal.value = false;
   } catch (err: any) {
-    showToast(err.message || 'Không thể cập nhật món ăn');
+    const msg = err.message || 'Không thể cập nhật món ăn';
+    editDishError.value = msg;
+    showToast(msg);
   } finally {
     editDishSaving.value = false;
   }
@@ -596,7 +613,7 @@ async function handleDeleteDishSubmit() {
                 <span v-if="r.dish_count !== undefined" class="item-dishes">
                   · {{ r.dish_count }} món
                 </span>
-                <span v-if="r.rating" class="item-rating">★ {{ r.rating.toFixed(1) }}</span>
+                <span v-if="r.rating != null && Number.isFinite(Number(r.rating))" class="item-rating">★ {{ Number(r.rating).toFixed(1) }}</span>
               </div>
             </div>
           </button>
@@ -609,13 +626,14 @@ async function handleDeleteDishSubmit() {
 
       <!-- Cột Phải: Thực đơn món của quán đang chọn -->
       <div class="card detail-pane">
-        <div v-if="!currentRestaurant" class="empty-detail-guide">
+        <Transition name="fade" mode="out-in">
+        <div v-if="!currentRestaurant" key="menu-empty" class="empty-detail-guide">
           <UtensilsCrossed class="guide-icon" />
           <h4>Chưa chọn cơ sở quán ăn</h4>
           <p>Vui lòng chọn một quán ăn ở cột bên trái để quản lý danh sách món và thực đơn.</p>
         </div>
 
-        <div v-else class="detail-container">
+        <div v-else :key="currentRestaurant.id" class="detail-container">
           <!-- Header quán đang chọn -->
           <div class="pad detail-header">
             <div class="detail-titles">
@@ -763,6 +781,7 @@ async function handleDeleteDishSubmit() {
             </div>
           </div>
         </div>
+        </Transition>
       </div>
     </div>
 
@@ -772,11 +791,13 @@ async function handleDeleteDishSubmit() {
       title="Thêm món ăn mới"
       subtitle="Bổ sung món vào thực đơn của quán"
       max-width="540px"
-      :close-on-backdrop="false"
       :prevent-close="newDishSaving"
       :dirty="isCreateDishDirty"
     >
-      <form id="createDishForm" @submit.prevent="handleCreateDishSubmit">
+      <form id="createDishForm" novalidate @submit.prevent="handleCreateDishSubmit">
+        <div v-if="createDishError" class="alert alert-error" role="alert">
+          {{ createDishError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên món ăn *</label>
           <input
@@ -939,11 +960,13 @@ async function handleDeleteDishSubmit() {
       :title="`Sửa món: ${editingDish?.name || ''}`"
       subtitle="Cập nhật thông tin chi tiết và nguyên liệu món ăn"
       max-width="540px"
-      :close-on-backdrop="false"
       :prevent-close="editDishSaving"
       :dirty="isEditDishDirty"
     >
-      <form id="editDishForm" @submit.prevent="handleEditDishSubmit">
+      <form id="editDishForm" novalidate @submit.prevent="handleEditDishSubmit">
+        <div v-if="editDishError" class="alert alert-error" role="alert">
+          {{ editDishError }}
+        </div>
         <div class="form-group">
           <label class="form-label">Tên món ăn *</label>
           <input
