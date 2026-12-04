@@ -9,6 +9,7 @@ import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
+import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
@@ -514,7 +515,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Text(
@@ -530,59 +531,65 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      InkWell(
+                      EditorialFavoriteButton(
+                        key: ValueKey('fav_restaurant_remove_${r.id}'),
+                        isFavorite: true,
                         onTap: () => _removeFavoriteRestaurant(r),
-                        borderRadius: BorderRadius.circular(20),
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(
-                            Icons.favorite_rounded,
-                            color: kBadgeRed,
-                            size: 20,
-                          ),
-                        ),
+                        semanticsLabel: isVi
+                            ? 'Bỏ yêu thích ${r.displayName}'
+                            : 'Remove ${r.displayName} from favourites',
+                        tooltip: isVi ? 'Bỏ yêu thích' : 'Remove favourite',
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (ratingVal != null) ...[
-                        const Icon(Icons.star_rounded, color: kAmberGold, size: 15),
-                        const SizedBox(width: 3),
-                        Text(
-                          ratingVal,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: kTextDark,
-                          ),
-                        ),
-                        if (reviewsVal != null)
-                          Text(
-                            ' $reviewsVal',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kTextSecondary,
+                  if (ratingVal != null || distVal.isNotEmpty)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (ratingVal != null) ...[
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: EdgeInsets.only(right: 3),
+                                child: Icon(Icons.star_rounded, color: kAmberGold, size: 15),
+                              ),
                             ),
-                          ),
-                      ],
-                      if (ratingVal != null && distVal.isNotEmpty)
-                        const Text(' • ', style: TextStyle(color: kTextSecondary, fontSize: 12)),
-                      if (distVal.isNotEmpty)
-                        Flexible(
-                          child: Text(
-                            distVal,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kTextSecondary,
+                            TextSpan(
+                              text: ratingVal,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: kTextDark,
+                              ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
+                            if (reviewsVal != null)
+                              TextSpan(
+                                text: ' $reviewsVal',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                          ],
+                          if (ratingVal != null && distVal.isNotEmpty)
+                            const TextSpan(
+                              text: ' • ',
+                              style: TextStyle(color: kTextSecondary, fontSize: 12),
+                            ),
+                          if (distVal.isNotEmpty)
+                            TextSpan(
+                              text: distVal,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: kTextSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -652,6 +659,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
+              clipBehavior: Clip.none,
               children: [
                 AspectRatio(
                   aspectRatio: 16 / 10.5,
@@ -663,19 +671,19 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   ),
                 ),
                 Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Material(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      onTap: () => _removeFavourite(fav.dishId),
-                      customBorder: const CircleBorder(),
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(Icons.favorite_rounded, color: kBadgeRed, size: 16),
-                      ),
-                    ),
+                  top: 6,
+                  right: 6,
+                  child: EditorialFavoriteButton(
+                    key: ValueKey('fav_dish_remove_${fav.dishId}'),
+                    isFavorite: true,
+                    surface: FavoriteButtonSurface.imageOverlay,
+                    onTap: () => _removeFavourite(fav.dishId),
+                    semanticsLabel: AppLanguage.instance.isVietnamese
+                        ? 'Bỏ yêu thích ${dish?.displayName ?? 'món ăn'}'
+                        : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
+                    tooltip: AppLanguage.instance.isVietnamese
+                        ? 'Bỏ yêu thích'
+                        : 'Remove favourite',
                   ),
                 ),
               ],

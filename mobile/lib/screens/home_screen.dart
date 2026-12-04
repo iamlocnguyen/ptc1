@@ -16,6 +16,7 @@ import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
+import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'notification_screen.dart';
@@ -900,12 +901,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Text(
                               r.displayName,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 16,
@@ -916,20 +917,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              key: ValueKey('home_featured_fav_${r.id}'),
-                              onTap: () => _toggleFavoriteRestaurant(r),
-                              customBorder: const CircleBorder(),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: AnimatedFavoriteHeart(
-                                  isFavorite: isSaved,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
+                          EditorialFavoriteButton(
+                            key: ValueKey('home_featured_fav_${r.id}'),
+                            isFavorite: isSaved,
+                            onTap: () => _toggleFavoriteRestaurant(r),
+                            semanticsLabel: isSaved
+                                ? (isVi
+                                    ? 'Bỏ yêu thích ${r.displayName}'
+                                    : 'Remove ${r.displayName} from favourites')
+                                : (isVi
+                                    ? 'Thêm ${r.displayName} vào yêu thích'
+                                    : 'Add ${r.displayName} to favourites'),
+                            tooltip: isSaved
+                                ? (isVi ? 'Bỏ yêu thích' : 'Remove favourite')
+                                : (isVi ? 'Thêm vào yêu thích' : 'Add to favourites'),
                           ),
                         ],
                       ),
