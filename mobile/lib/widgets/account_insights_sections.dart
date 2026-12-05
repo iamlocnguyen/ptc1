@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../utils/display_format.dart';
 import 'app_animations.dart';
+import 'editorial/editorial_image.dart';
 import 'editorial/editorial_surface.dart';
 
 /// Loader lịch sử xem & chỉ đường có thể inject để tương thích cả runtime và test.
@@ -74,6 +75,29 @@ class AccountHistorySummary {
         reachedLimit = false;
 
   int get totalCount => viewedCount + routedCount;
+}
+
+/// Kế hoạch năng lượng & phân bổ bữa ăn tính từ hồ sơ thật khớp Backend (`REQ-117`).
+class AccountNutritionPlan {
+  final int dailyKcal;
+  final int breakfastKcal;
+  final int lunchKcal;
+  final int dinnerKcal;
+  final int snackKcal;
+  final String effectiveGoal;
+  final bool protectedFromDeficit;
+  final String currentMealKey;
+
+  const AccountNutritionPlan({
+    required this.dailyKcal,
+    required this.breakfastKcal,
+    required this.lunchKcal,
+    required this.dinnerKcal,
+    required this.snackKcal,
+    required this.effectiveGoal,
+    required this.protectedFromDeficit,
+    required this.currentMealKey,
+  });
 }
 
 /// Bộ hàm thuần xử lý chuẩn hóa & hiển thị dữ liệu thật cho `AccountScreen` (S1–S11).
@@ -250,6 +274,118 @@ class AccountInsightsHelper {
     if (count > 999) return '999+';
     return '$count';
   }
+
+  /// Tính TDEE & phân bổ calo bữa ăn khớp logic Backend (`Mifflin-St Jeor` + bảo vệ BMI < 18.5).
+  static AccountNutritionPlan? calculateNutritionPlan(
+    UserProfile? profile, {
+    DateTime? now,
+  }) {
+    if (profile == null) return null;
+    final h = profile.heightCm;
+    final w = profile.weightKg;
+    final birthYear = profile.birthYear;
+    final genderRaw = profile.gender;
+    if (h == null || w == null || birthYear == null || genderRaw == null) {
+      return null;
+    }
+    if (!h.isFinite || !w.isFinite || h < 100.0 || h > 230.0 || w < 25.0 || w > 250.0) {
+      return null;
+    }
+    final currentTime = now ?? DateTime.now();
+    final age = currentTime.year - birthYear;
+    if (age < 10 || age > 100) return null;
+
+    final genderNorm = genderRaw.trim().toLowerCase();
+    int? genderOffset;
+    if (genderNorm == 'male' || genderNorm == 'nam') {
+      genderOffset = 5;
+    } else if (genderNorm == 'female' || genderNorm == 'nữ' || genderNorm == 'nu') {
+      genderOffset = -161;
+    }
+    if (genderOffset == null) return null;
+
+    final bmr = 10.0 * w + 6.25 * h - 5.0 * age + genderOffset;
+    const palMap = <String, double>{
+      'sedentary': 1.2,
+      'light': 1.375,
+      'moderate': 1.55,
+      'active': 1.725,
+      'very_active': 1.9,
+    };
+    final palKey = (profile.activityLevel ?? '').trim().toLowerCase();
+    final pal = palMap[palKey] ?? 1.375;
+    var tdee = bmr * pal;
+    if (!tdee.isFinite || tdee <= 0) return null;
+
+    final bmi = resolveValidBmi(profile) ?? (w / ((h / 100.0) * (h / 100.0)));
+    final goalRaw = (profile.targetGoal ?? '').trim().toLowerCase();
+    var effectiveGoal = (goalRaw == 'maintain' ||
+            goalRaw == 'lose_weight' ||
+            goalRaw == 'gain_muscle' ||
+            goalRaw == 'eat_healthy')
+        ? goalRaw
+        : 'maintain';
+
+    var protectedFromDeficit = false;
+    if (bmi < 18.5 && effectiveGoal == 'lose_weight') {
+      effectiveGoal = 'maintain';
+      protectedFromDeficit = true;
+    }
+
+    if (effectiveGoal == 'lose_weight') {
+      tdee *= 0.85;
+    } else if (effectiveGoal == 'gain_muscle') {
+      tdee *= 1.10;
+    }
+
+    final daily = tdee.round();
+    final minuteOfDay = currentTime.hour * 60 + currentTime.minute;
+    final String currentMealKey;
+    if (minuteOfDay >= 6 * 60 && minuteOfDay < 10 * 60) {
+      currentMealKey = 'breakfast';
+    } else if (minuteOfDay >= 10 * 60 && minuteOfDay < 14 * 60) {
+      currentMealKey = 'lunch';
+    } else if (minuteOfDay >= 17 * 60 && minuteOfDay < 23 * 60) {
+      currentMealKey = 'dinner';
+    } else {
+      currentMealKey = 'snack';
+    }
+
+    return AccountNutritionPlan(
+      dailyKcal: daily,
+      breakfastKcal: (tdee * 0.25).round(),
+      lunchKcal: (tdee * 0.35).round(),
+      dinnerKcal: (tdee * 0.30).round(),
+      snackKcal: (tdee * 0.10).round(),
+      effectiveGoal: effectiveGoal,
+      protectedFromDeficit: protectedFromDeficit,
+      currentMealKey: currentMealKey,
+    );
+  }
+
+  /// Quy đổi chỉ số BMI sang vị trí chuẩn `[0.0..1.0]` trên thanh tham chiếu Châu Á (`14..32`).
+  static double? asianBmiProgress(double? bmi) {
+    if (bmi == null || !bmi.isFinite || bmi <= 0) return null;
+    return ((bmi - 14.0) / 18.0).clamp(0.03, 0.97);
+  }
+
+  /// Lọc trùng `UserHistoryItem` theo `restaurantId`, giữ lượt tương tác mới nhất (tối đa `maxItems`).
+  static List<UserHistoryItem> dedupeRecentHistory(
+    List<UserHistoryItem> items, {
+    int maxItems = 8,
+  }) {
+    if (items.isEmpty || maxItems <= 0) return const [];
+    final seen = <int>{};
+    final out = <UserHistoryItem>[];
+    for (final item in items) {
+      if (item.restaurantId <= 0 || item.restaurantName.trim().isEmpty) continue;
+      if (seen.add(item.restaurantId)) {
+        out.add(item);
+        if (out.length >= maxItems) break;
+      }
+    }
+    return out;
+  }
 }
 
 /// Thẻ tóm tắt Khẩu vị & Ngân sách hiển thị ngay dưới Bento sức khỏe.
@@ -282,149 +418,292 @@ class AccountTasteBudgetCard extends StatelessWidget {
     final visibleTags = tags.take(3).toList();
     final extraTagsCount = tags.length > 3 ? tags.length - 3 : 0;
 
-    final inner = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.tune_rounded, size: 17, color: kTextDark),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: kTextDark,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: kScaffoldBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: kBorderColor),
-              ),
-              child: Text(
-                isVi ? 'Tùy chỉnh' : 'Edit',
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: kTextDark,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 12,
-          runSpacing: 5,
-          children: [
-            _TasteInfoRow(
-              icon: Icons.payments_outlined,
-              label: isVi ? 'Ngân sách' : 'Budget',
-              value: budgetText,
-            ),
-            _TasteInfoRow(
-              icon: Icons.local_fire_department_outlined,
-              label: isVi ? 'Độ cay' : 'Spicy',
-              value: spicyText,
-            ),
-            _TasteInfoRow(
-              icon: Icons.radar_rounded,
-              label: isVi ? 'Bán kính' : 'Radius',
-              value: radiusText,
-            ),
-          ],
-        ),
-        if (visibleTags.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 5,
+    final inner = LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final maxVisibleTags = (textScale > 1.2 || constraints.maxWidth < 310) ? 2 : 3;
+        final shownTags = tags.take(maxVisibleTags).toList();
+        final extraTags = tags.length > maxVisibleTags ? tags.length - maxVisibleTags : 0;
+
+        if (embedded) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final tag in visibleTags)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: kScaffoldBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: kBorderColor),
-                    ),
+              Row(
+                children: [
+                  const Icon(Icons.tune_rounded, size: 16, color: kTextDark),
+                  const SizedBox(width: 6),
+                  Expanded(
                     child: Text(
-                      tag,
+                      isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: appFont(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                         color: kTextDark,
                       ),
                     ),
                   ),
-                ),
-              if (extraTagsCount > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: kPrimary,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    '+$extraTagsCount',
+                  const SizedBox(width: 8),
+                  Text(
+                    isVi ? 'Tùy chỉnh' : 'Edit',
                     style: appFont(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: kScaffoldBg,
+                      color: kTextSecondary,
                     ),
                   ),
-                ),
-            ],
-          ),
-        ],
-        if (!hasValidBmi) ...[
-          const SizedBox(height: 8),
-          const Divider(height: 1, color: kBorderSubtle),
-          const SizedBox(height: 6),
-          InkWell(
-            key: const ValueKey('account_complete_bmi_cta'),
-            onTap: onCompleteBodyMetrics,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_right_rounded, size: 16, color: kTextSecondary),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Icon(Icons.monitor_weight_outlined, size: 15, color: kAmberGold),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      isVi
-                          ? 'Bổ sung chiều cao & cân nặng để tính BMI'
-                          : 'Add height & weight to calculate BMI',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: appFont(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: kTextDark,
+                  _CompactTasteMetric(icon: Icons.payments_outlined, value: budgetText),
+                  Text('·', style: appFont(fontSize: 12, color: kTextSecondary)),
+                  _CompactTasteMetric(icon: Icons.local_fire_department_outlined, value: spicyText),
+                  Text('·', style: appFont(fontSize: 12, color: kTextSecondary)),
+                  _CompactTasteMetric(icon: Icons.radar_rounded, value: radiusText),
+                ],
+              ),
+              if (shownTags.isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    for (final tag in shownTags)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: kScaffoldBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: kBorderColor),
+                          ),
+                          child: Text(
+                            tag,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: appFont(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: kTextDark,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (extraTags > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: kPrimary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '+$extraTags',
+                          style: appFont(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: kScaffoldBg,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (!hasValidBmi) ...[
+                const SizedBox(height: 6),
+                const Divider(height: 1, color: kBorderSubtle),
+                InkWell(
+                  key: const ValueKey('account_complete_bmi_cta'),
+                  onTap: onCompleteBodyMetrics,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.monitor_weight_outlined, size: 15, color: kAmberGold),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              isVi
+                                  ? 'Bổ sung chiều cao & cân nặng để tính BMI'
+                                  : 'Add height & weight to calculate BMI',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: appFont(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: kTextDark,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
+                ),
+              ],
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.tune_rounded, size: 17, color: kTextDark),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: kTextDark,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: kScaffoldBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: kBorderColor),
+                  ),
+                  child: Text(
+                    isVi ? 'Tùy chỉnh' : 'Edit',
+                    style: appFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: kTextDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 5,
+              children: [
+                _TasteInfoRow(
+                  icon: Icons.payments_outlined,
+                  label: isVi ? 'Ngân sách' : 'Budget',
+                  value: budgetText,
+                ),
+                _TasteInfoRow(
+                  icon: Icons.local_fire_department_outlined,
+                  label: isVi ? 'Độ cay' : 'Spicy',
+                  value: spicyText,
+                ),
+                _TasteInfoRow(
+                  icon: Icons.radar_rounded,
+                  label: isVi ? 'Bán kính' : 'Radius',
+                  value: radiusText,
+                ),
+              ],
+            ),
+            if (visibleTags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 5,
+                children: [
+                  for (final tag in visibleTags)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: kScaffoldBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: kBorderColor),
+                        ),
+                        child: Text(
+                          tag,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: kTextDark,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (extraTagsCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: kPrimary,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '+$extraTagsCount',
+                        style: appFont(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: kScaffoldBg,
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
-          ),
-        ],
-      ],
+            ],
+            if (!hasValidBmi) ...[
+              const SizedBox(height: 8),
+              const Divider(height: 1, color: kBorderSubtle),
+              const SizedBox(height: 6),
+              InkWell(
+                key: const ValueKey('account_complete_bmi_cta'),
+                onTap: onCompleteBodyMetrics,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.monitor_weight_outlined, size: 15, color: kAmberGold),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          isVi
+                              ? 'Bổ sung chiều cao & cân nặng để tính BMI'
+                              : 'Add height & weight to calculate BMI',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: kTextDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
 
     if (embedded) {
@@ -432,9 +711,12 @@ class AccountTasteBudgetCard extends StatelessWidget {
         key: const ValueKey('account_editorial_taste_budget_card'),
         onTap: onEditPreferences,
         borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: inner,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: inner,
+          ),
         ),
       );
     }
@@ -445,6 +727,37 @@ class AccountTasteBudgetCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
       onTap: onEditPreferences,
       child: inner,
+    );
+  }
+}
+
+class _CompactTasteMetric extends StatelessWidget {
+  final IconData icon;
+  final String value;
+
+  const _CompactTasteMetric({
+    required this.icon,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: kTextSecondary),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: appFont(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: kTextDark,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -501,6 +814,8 @@ class AccountActivityStrip extends StatelessWidget {
   final AccountHistorySummary historySummary;
   final VoidCallback onOpenFavourites;
   final VoidCallback onOpenHistory;
+  final bool embedded;
+  final bool showRecentLabel;
 
   const AccountActivityStrip({
     super.key,
@@ -510,6 +825,8 @@ class AccountActivityStrip extends StatelessWidget {
     required this.historySummary,
     required this.onOpenFavourites,
     required this.onOpenHistory,
+    this.embedded = false,
+    this.showRecentLabel = true,
   });
 
   @override
@@ -540,6 +857,90 @@ class AccountActivityStrip extends StatelessWidget {
         break;
     }
 
+    final tilesRow = embedded
+        ? Container(
+            decoration: BoxDecoration(
+              color: kScaffoldBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: kBorderColor),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _ActivityTile(
+                      key: const ValueKey('account_activity_saved_restaurants'),
+                      label: isVi ? 'Quán đã lưu' : 'Saved spots',
+                      value: AccountInsightsHelper.formatCountBadge(savedRestaurantsCount),
+                      sub: isVi ? 'Địa điểm' : 'Places',
+                      embedded: true,
+                      onTap: onOpenFavourites,
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1, color: kBorderSubtle),
+                  Expanded(
+                    child: _ActivityTile(
+                      key: const ValueKey('account_activity_saved_dishes'),
+                      label: isVi ? 'Món đã lưu' : 'Saved dishes',
+                      value: AccountInsightsHelper.formatCountBadge(savedDishesCount),
+                      sub: isVi ? 'Thực đơn' : 'Menu items',
+                      embedded: true,
+                      onTap: onOpenFavourites,
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1, color: kBorderSubtle),
+                  Expanded(
+                    child: _ActivityTile(
+                      key: const ValueKey('account_activity_history'),
+                      label: isVi ? 'Khám phá' : 'Explored',
+                      value: historyValue,
+                      sub: historySub,
+                      embedded: true,
+                      onTap: onOpenHistory,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _ActivityTile(
+                    key: const ValueKey('account_activity_saved_restaurants'),
+                    label: isVi ? 'Quán đã lưu' : 'Saved spots',
+                    value: AccountInsightsHelper.formatCountBadge(savedRestaurantsCount),
+                    sub: isVi ? 'Địa điểm' : 'Places',
+                    onTap: onOpenFavourites,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActivityTile(
+                    key: const ValueKey('account_activity_saved_dishes'),
+                    label: isVi ? 'Món đã lưu' : 'Saved dishes',
+                    value: AccountInsightsHelper.formatCountBadge(savedDishesCount),
+                    sub: isVi ? 'Thực đơn' : 'Menu items',
+                    onTap: onOpenFavourites,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActivityTile(
+                    key: const ValueKey('account_activity_history'),
+                    label: isVi ? 'Khám phá' : 'Explored',
+                    value: historyValue,
+                    sub: historySub,
+                    onTap: onOpenHistory,
+                  ),
+                ),
+              ],
+            ),
+          );
+
     return Column(
       key: const ValueKey('account_editorial_activity_strip'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,66 +948,37 @@ class AccountActivityStrip extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            if (embedded) ...[
+              const Icon(Icons.insights_rounded, size: 16, color: kTextDark),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Text(
                 isVi ? 'Hoạt động của bạn' : 'Your activity',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: appFont(
-                  fontSize: 15,
+                  fontSize: embedded ? 14 : 15,
                   fontWeight: FontWeight.w700,
                   color: kTextDark,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              isVi ? 'Gần đây' : 'Recent',
-              style: appFont(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: kTextSecondary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _ActivityTile(
-                  key: const ValueKey('account_activity_saved_restaurants'),
-                  label: isVi ? 'Quán đã lưu' : 'Saved spots',
-                  value: AccountInsightsHelper.formatCountBadge(savedRestaurantsCount),
-                  sub: isVi ? 'Địa điểm' : 'Places',
-                  onTap: onOpenFavourites,
-                ),
-              ),
+            if (showRecentLabel) ...[
               const SizedBox(width: 8),
-              Expanded(
-                child: _ActivityTile(
-                  key: const ValueKey('account_activity_saved_dishes'),
-                  label: isVi ? 'Món đã lưu' : 'Saved dishes',
-                  value: AccountInsightsHelper.formatCountBadge(savedDishesCount),
-                  sub: isVi ? 'Thực đơn' : 'Menu items',
-                  onTap: onOpenFavourites,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ActivityTile(
-                  key: const ValueKey('account_activity_history'),
-                  label: isVi ? 'Khám phá' : 'Explored',
-                  value: historyValue,
-                  sub: historySub,
-                  onTap: onOpenHistory,
+              Text(
+                isVi ? 'Gần đây' : 'Recent',
+                style: appFont(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: kTextSecondary,
                 ),
               ),
             ],
-          ),
+          ],
         ),
+        const SizedBox(height: 8),
+        tilesRow,
       ],
     );
   }
@@ -616,6 +988,7 @@ class _ActivityTile extends StatelessWidget {
   final String label;
   final String value;
   final String sub;
+  final bool embedded;
   final VoidCallback onTap;
 
   const _ActivityTile({
@@ -623,60 +996,75 @@ class _ActivityTile extends StatelessWidget {
     required this.label,
     required this.value,
     required this.sub,
+    this.embedded = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: appFont(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: kTextSecondary,
+          ),
+        ),
+        SizedBox(height: embedded ? 2 : 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: appFont(
+              fontSize: embedded ? 16 : 17,
+              fontWeight: FontWeight.w700,
+              color: kTextDark,
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          sub,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: appFont(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: kTextSecondary,
+          ),
+        ),
+      ],
+    );
+
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
-      child: EditorialSurface(
-        borderRadius: 14,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: appFont(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: kTextSecondary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: appFont(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: kTextDark,
+      child: embedded
+          ? Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                  child: content,
                 ),
               ),
+            )
+          : EditorialSurface(
+              borderRadius: 14,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              onTap: onTap,
+              child: content,
             ),
-            const SizedBox(height: 2),
-            Text(
-              sub,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: appFont(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: kTextSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -705,12 +1093,14 @@ class AccountSupportSection extends StatelessWidget {
           key: const ValueKey('account_support_link'),
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 12 : 14,
-              vertical: compact ? 11 : 13.5,
-            ),
-            child: compact
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 12 : 14,
+                vertical: compact ? 10 : 13.5,
+              ),
+              child: compact
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -766,6 +1156,7 @@ class AccountSupportSection extends StatelessWidget {
                       const Icon(Icons.north_east_rounded, size: 17, color: kTextSecondary),
                     ],
                   ),
+            ),
           ),
         ),
       ),
@@ -882,4 +1273,685 @@ Future<void> showAccountSupportSheet(BuildContext context, {required bool isVi})
       ),
     ),
   );
+}
+
+/// Khối Mục tiêu Calo/ngày, phân bổ theo bữa & thanh thang BMI Châu Á (`REQ-117`).
+class AccountNutritionPlanSection extends StatelessWidget {
+  final bool isVi;
+  final double? bmi;
+  final AccountNutritionPlan? plan;
+  final VoidCallback onCompleteProfile;
+
+  const AccountNutritionPlanSection({
+    super.key,
+    required this.isVi,
+    required this.bmi,
+    required this.plan,
+    required this.onCompleteProfile,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bmiProgress = AccountInsightsHelper.asianBmiProgress(bmi);
+    if (plan == null && bmiProgress == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      key: const ValueKey('account_nutrition_plan_section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (bmiProgress != null) ...[
+          _AsianBmiScaleBar(isVi: isVi, progress: bmiProgress),
+          if (plan != null) const SizedBox(height: 8),
+        ],
+        if (plan != null) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final compactRow = constraints.maxWidth >= 320 && textScale <= 1.15;
+
+              final mealRow = Row(
+                children: [
+                  Expanded(
+                    child: _MealCaloriePill(
+                      label: isVi ? 'Sáng' : 'Breakfast',
+                      kcal: plan!.breakfastKcal,
+                      active: plan!.currentMealKey == 'breakfast',
+                      compact: compactRow,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _MealCaloriePill(
+                      label: isVi ? 'Trưa' : 'Lunch',
+                      kcal: plan!.lunchKcal,
+                      active: plan!.currentMealKey == 'lunch',
+                      compact: compactRow,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: _MealCaloriePill(
+                      label: isVi ? 'Tối' : 'Dinner',
+                      kcal: plan!.dinnerKcal,
+                      active: plan!.currentMealKey == 'dinner',
+                      compact: compactRow,
+                    ),
+                  ),
+                ],
+              );
+
+              if (compactRow) {
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 96, maxWidth: 112),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: kScaffoldBg,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: kBorderColor),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.local_fire_department_outlined,
+                                    size: 13,
+                                    color: kPrimary,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Flexible(
+                                    child: Text(
+                                      isVi ? 'Mục tiêu' : 'Target',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: appFont(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: kTextSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 1),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${plan!.dailyKcal} kcal/${isVi ? 'ngày' : 'day'}',
+                                  key: const ValueKey('account_daily_kcal_value'),
+                                  maxLines: 1,
+                                  style: appFont(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: kPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(child: mealRow),
+                    ],
+                  ),
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.local_fire_department_outlined, size: 16, color: kTextDark),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          isVi ? 'Mục tiêu năng lượng' : 'Daily calorie target',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kTextDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${plan!.dailyKcal} kcal/${isVi ? 'ngày' : 'day'}',
+                        key: const ValueKey('account_daily_kcal_value'),
+                        style: appFont(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: kPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  mealRow,
+                ],
+              );
+            },
+          ),
+          if (plan!.protectedFromDeficit) ...[
+            const SizedBox(height: 5),
+            Text(
+              isVi
+                  ? 'Đã giữ mức duy trì để bảo vệ thể trạng (BMI < 18.5)'
+                  : 'Kept at maintenance calories to protect underweight BMI',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: appFont(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: kAmberGold,
+              ),
+            ),
+          ],
+        ] else ...[
+          const SizedBox(height: 4),
+          InkWell(
+            key: const ValueKey('account_complete_calorie_cta'),
+            onTap: onCompleteProfile,
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.bolt_outlined, size: 15, color: kAmberGold),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        isVi
+                            ? 'Bổ sung giới tính & năm sinh để tính mục tiêu Calo'
+                            : 'Add gender & birth year to compute daily calories',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: appFont(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: kTextDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AsianBmiScaleBar extends StatelessWidget {
+  final bool isVi;
+  final double progress;
+
+  const _AsianBmiScaleBar({
+    required this.isVi,
+    required this.progress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final markerLeft = ((width - 10) * progress).clamp(0.0, width - 10);
+            return SizedBox(
+              height: 14,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 25,
+                          child: Container(height: 5, color: kAmberGold.withValues(alpha: 0.45)),
+                        ),
+                        Expanded(
+                          flex: 25,
+                          child: Container(height: 5, color: kBadgeGreen.withValues(alpha: 0.72)),
+                        ),
+                        Expanded(
+                          flex: 25,
+                          child: Container(height: 5, color: kAmberGold.withValues(alpha: 0.8)),
+                        ),
+                        Expanded(
+                          flex: 25,
+                          child: Container(height: 5, color: kBadgeRed.withValues(alpha: 0.75)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: markerLeft,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: kPrimary,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: kCardShadow,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  isVi ? 'Gầy' : 'Low',
+                  maxLines: 1,
+                  style: appFont(fontSize: 12, color: kTextSecondary),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  isVi ? 'Chuẩn (18.5–22.9)' : 'Normal (18.5–22.9)',
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: appFont(fontSize: 12, fontWeight: FontWeight.w600, color: kTextDark),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  isVi ? 'Cao' : 'High',
+                  maxLines: 1,
+                  style: appFont(fontSize: 12, color: kTextSecondary),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MealCaloriePill extends StatelessWidget {
+  final String label;
+  final int kcal;
+  final bool active;
+  final bool compact;
+
+  const _MealCaloriePill({
+    required this.label,
+    required this.kcal,
+    required this.active,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 4 : 6,
+        vertical: compact ? 5 : 7,
+      ),
+      decoration: BoxDecoration(
+        color: active ? kPrimary : kScaffoldBg,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: active ? kPrimary : kBorderColor),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: appFont(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: active ? Colors.white.withValues(alpha: 0.85) : kTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$kcal kcal',
+              maxLines: 1,
+              style: appFont(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : kTextDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dải preview "Xem & chỉ đường gần đây" từ dữ liệu thật `UserHistory` (`REQ-117`).
+class AccountRecentHistoryStrip extends StatelessWidget {
+  final bool isVi;
+  final AccountLoadStatus status;
+  final List<UserHistoryItem> items;
+  final ValueChanged<UserHistoryItem> onSelectItem;
+  final VoidCallback onSeeAll;
+  final bool embedded;
+
+  const AccountRecentHistoryStrip({
+    super.key,
+    required this.isVi,
+    required this.status,
+    required this.items,
+    required this.onSelectItem,
+    required this.onSeeAll,
+    this.embedded = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (status == AccountLoadStatus.empty ||
+        status == AccountLoadStatus.error ||
+        (status == AccountLoadStatus.data && items.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.35);
+    final stripHeight = embedded
+        ? (68 * textScale).ceilToDouble()
+        : (102 * textScale).ceilToDouble();
+    final cardWidth = embedded ? 196.0 : 224.0;
+    final imageSize = embedded ? 50.0 : 76.0;
+
+    return Column(
+      key: const ValueKey('account_recent_history_strip'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                isVi ? 'Gần đây bạn đã xem' : 'Recently explored',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: embedded ? 13 : 15,
+                  fontWeight: embedded ? FontWeight.w600 : FontWeight.w700,
+                  color: kTextDark,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const ValueKey('account_recent_history_see_all'),
+              onPressed: onSeeAll,
+              style: TextButton.styleFrom(
+                foregroundColor: kPrimary,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                isVi ? 'Tất cả' : 'See all',
+                style: appFont(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: kPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: embedded ? 4 : 6),
+        SizedBox(
+          height: stripHeight,
+          child: status == AccountLoadStatus.loading
+              ? ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 3,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, __) => ShimmerLoadingWrapper(
+                    isLoading: true,
+                    child: Container(
+                      width: cardWidth,
+                      decoration: BoxDecoration(
+                        color: kSurfaceMuted,
+                        borderRadius: BorderRadius.circular(embedded ? 12 : 14),
+                        border: Border.all(color: kBorderColor),
+                      ),
+                    ),
+                  ),
+                )
+              : MouseDraggable(
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, idx) {
+                      final item = items[idx];
+                      final isRoute = item.actionType.trim().toLowerCase() == 'click_route' ||
+                          item.actionType.trim().toLowerCase() == 'route' ||
+                          item.actionType.trim().toLowerCase() == 'directions';
+                      final ratingVal = DisplayFormat.rating(item.restaurantRating);
+
+                      final cardBody = Row(
+                        children: [
+                          EditorialImage(
+                            imageUrl: item.restaurantImageUrl,
+                            width: imageSize,
+                            height: imageSize,
+                            borderRadius: BorderRadius.circular(embedded ? 8 : 10),
+                            semanticLabel: item.restaurantName,
+                          ),
+                          SizedBox(width: embedded ? 8 : 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  DisplayFormat.restaurantName(item.restaurantName),
+                                  maxLines: embedded ? 1 : 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: appFont(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: kTextDark,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                SizedBox(height: embedded ? 3 : 5),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      isRoute ? Icons.directions_rounded : Icons.visibility_outlined,
+                                      size: 13,
+                                      color: kTextSecondary,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        isRoute
+                                            ? (isVi ? 'Đã chỉ đường' : 'Routed')
+                                            : (isVi ? 'Đã xem' : 'Viewed'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: appFont(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: kTextSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    if (ratingVal != null) ...[
+                                      const SizedBox(width: 6),
+                                      const Icon(Icons.star_rounded, size: 13, color: kAmberGold),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        ratingVal,
+                                        style: appFont(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: kTextDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+
+                      return SizedBox(
+                        width: cardWidth,
+                        child: embedded
+                            ? Material(
+                                color: kScaffoldBg,
+                                borderRadius: BorderRadius.circular(12),
+                                child: InkWell(
+                                  key: ValueKey('account_recent_history_item_${item.restaurantId}'),
+                                  onTap: () => onSelectItem(item),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(7),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: kBorderColor),
+                                    ),
+                                    child: cardBody,
+                                  ),
+                                ),
+                              )
+                            : EditorialSurface(
+                                key: ValueKey('account_recent_history_item_${item.restaurantId}'),
+                                borderRadius: 14,
+                                padding: const EdgeInsets.all(10),
+                                onTap: () => onSelectItem(item),
+                                child: cardBody,
+                              ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Thẻ giới thiệu quyền lợi cá nhân hóa dành cho Khách vãng lai (`REQ-117`).
+class AccountGuestBenefitsCard extends StatelessWidget {
+  final bool isVi;
+  final VoidCallback onLoginTap;
+
+  const AccountGuestBenefitsCard({
+    super.key,
+    required this.isVi,
+    required this.onLoginTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(IconData, String)>[
+      (
+        Icons.local_fire_department_outlined,
+        isVi ? 'Tính mục tiêu Calo & bữa ăn theo thể trạng' : 'Daily calorie & meal plan for your body',
+      ),
+      (
+        Icons.no_meals_outlined,
+        isVi ? 'Tự động lọc món chứa thành phần dị ứng' : 'Filter out allergens automatically',
+      ),
+      (
+        Icons.bookmark_outline_rounded,
+        isVi ? 'Lưu quán, món ngon & đồng bộ lịch sử xem' : 'Save favourite spots, dishes & history',
+      ),
+    ];
+
+    return EditorialSurface(
+      key: const ValueKey('account_guest_benefits_card'),
+      borderRadius: 16,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      onTap: onLoginTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isVi ? 'Đặc quyền thành viên' : 'Member benefits',
+            style: appFont(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: kTextDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < items.length; i++) ...[
+            Row(
+              children: [
+                Icon(items[i].$1, size: 16, color: kPrimary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    items[i].$2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: kTextSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (i < items.length - 1) const SizedBox(height: 6),
+          ],
+        ],
+      ),
+    );
+  }
 }

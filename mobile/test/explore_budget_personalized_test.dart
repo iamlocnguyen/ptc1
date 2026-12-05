@@ -135,6 +135,8 @@ void main() {
 
     final mainScroll = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('Mở khóa ngay'), 250, scrollable: mainScroll);
+    await tester.ensureVisible(find.text('Mở khóa ngay'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Bữa Ăn Tiết Kiệm'), findsOneWidget);
     expect(find.text('Gợi ý theo mức chi'), findsOneWidget);
@@ -168,7 +170,8 @@ void main() {
       final mainScroll = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(find.text(entry.value), 250, scrollable: mainScroll);
       expect(find.text(entry.value), findsOneWidget);
-      expect(find.text('Quán Tiết Kiệm 4'), findsWidgets);
+      expect(find.text('Bún riêu hợp gu'), findsWidgets);
+      expect(find.text('Quán Tiết Kiệm 4'), findsNothing);
     }
   });
 

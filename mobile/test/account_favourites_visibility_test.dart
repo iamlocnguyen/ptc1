@@ -4,6 +4,9 @@ import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/account_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/services/favorite_dishes_service.dart';
+import 'package:mobile/services/favorite_restaurants_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _StubApiService extends ApiService {
   int getUserProfileCalls = 0;
@@ -93,7 +96,26 @@ void main() {
     expect(find.text('Đăng nhập khách hàng'), findsOneWidget);
   });
 
-  testWidgets('User đã đăng nhập mở Yêu thích qua Hoạt động của bạn và Cài đặt gọn 2 mục không trùng lặp', (tester) async {
+  testWidgets('User đã đăng nhập mở Yêu thích từ nhóm Hoạt động & Khẩu vị với tổng số lượng và Cài đặt 2 nhóm 3+3 gọn sạch', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final favRest = FavoriteRestaurantsService()
+      ..setMockPrefs(prefs)
+      ..clearCache();
+    final favDish = FavoriteDishesService()
+      ..setMockPrefs(prefs)
+      ..clearCache();
+    for (var i = 1; i <= 3; i++) {
+      await favRest.toggleFavorite(
+        1,
+        Restaurant(id: i, name: 'Quán $i', latitude: 21.0, longitude: 105.8),
+      );
+    }
+    await favDish.toggleFavorite(
+      1,
+      Dish(id: 50, restaurantId: 1, name: 'Phở bò', price: 45000),
+    );
+
     var openedFavourites = false;
 
     await tester.pumpWidget(
@@ -102,6 +124,8 @@ void main() {
           body: AccountScreen(
             api: _StubApiService(),
             currentUser: _sampleUser(),
+            favoriteRestaurantsService: favRest,
+            favoriteDishesService: favDish,
             onLoginSuccess: (_) {},
             onLogout: () {},
             onNavigateToFavourites: () {
@@ -113,21 +137,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Cài đặt'), findsOneWidget);
-    expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsOneWidget);
-    expect(find.byKey(const ValueKey('account_activity_saved_restaurants')), findsOneWidget);
-    expect(find.byKey(const ValueKey('account_activity_saved_dishes')), findsOneWidget);
-    expect(find.byKey(const ValueKey('account_activity_history')), findsOneWidget);
-
-    // Không lặp dòng Danh sách yêu thích / Lịch sử trong Cài đặt
-    expect(find.byKey(const ValueKey('account_favourites_link')), findsNothing);
-    expect(find.byKey(const ValueKey('account_history_link')), findsNothing);
-    expect(find.text('Cá nhân hóa'), findsNothing);
-    expect(find.text('Personalization'), findsNothing);
+    expect(find.text('Hoạt động & Khẩu vị'), findsOneWidget);
+    expect(find.text('Tài khoản'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsNothing);
+    expect(find.byKey(const ValueKey('account_favourites_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_history_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_taste_preferences_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_support_link')), findsOneWidget);
+    expect(find.text('4'), findsOneWidget); // 3 quán + 1 món
 
-    final favTile = find.byKey(const ValueKey('account_activity_saved_restaurants'));
+    final favTile = find.byKey(const ValueKey('account_favourites_link'));
     await tester.ensureVisible(favTile);
     await tester.pumpAndSettle();
     await tester.tap(favTile);

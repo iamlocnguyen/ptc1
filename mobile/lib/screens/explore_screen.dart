@@ -15,7 +15,7 @@ import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
-import '../widgets/editorial/editorial_image.dart';
+import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -236,6 +236,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final isVi = AppLanguage.instance.isVietnamese;
     final hub = _curatedHub;
 
+    final exploreCardH = EditorialMagazineCard.heightFor(
+      context,
+      MagazineCardVariant.explore,
+      222,
+    );
+
     return Scaffold(
       backgroundColor: kScaffoldBg,
       body: SafeArea(
@@ -341,18 +347,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: hub.top3QuickPicks.length == 1
                       ? Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: SizedBox(
-                            height: 224,
-                            child: _buildMagazineFeaturedCard(
-                              hub.top3QuickPicks.first,
-                              isVi,
-                              isFullWidth: true,
-                              index: 0,
-                            ),
+                          child: _buildMagazineFeaturedCard(
+                            hub.top3QuickPicks.first,
+                            isVi,
+                            isFullWidth: true,
+                            index: 0,
                           ),
                         )
                       : SizedBox(
-                          height: 224,
+                          height: exploreCardH,
                           child: MouseDraggable(
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
@@ -406,7 +409,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                               )
                             : SizedBox(
-                                height: 206,
+                                height: exploreCardH,
                                 child: MouseDraggable(
                                   child: ListView.separated(
                                     scrollDirection: Axis.horizontal,
@@ -454,7 +457,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                               )
                             : SizedBox(
-                                height: 206,
+                                height: exploreCardH,
                                 child: MouseDraggable(
                                   child: ListView.separated(
                                     scrollDirection: Axis.horizontal,
@@ -512,7 +515,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           )
                         else
                           SizedBox(
-                            height: 206,
+                            height: exploreCardH,
                             child: MouseDraggable(
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
@@ -725,154 +728,62 @@ class _ExploreScreenState extends State<ExploreScreen> {
       index: index,
     );
 
-    return PressableScale(
-      child: GestureDetector(
-        onTap: () => _openDetail(r, heroTag: heroTag),
-        child: Container(
-          width: isFullWidth ? double.infinity : 222,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: kElevatedShadow,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Hero(
-                  tag: heroTag,
-                  transitionOnUserGestures: true,
-                  child: EditorialImage(
-                    imageUrl: imageUrl,
-                    semanticLabel: r.displayName,
-                  ),
-                ),
-                // Lớp chuyển sắc tối sâu ở đáy giúp che watermark ảnh món và làm nổi bật chữ trắng
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.28, 0.56, 0.78, 1.0],
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.42),
-                        Colors.black.withValues(alpha: 0.88),
-                        const Color(0xF5111816),
-                      ],
-                    ),
-                  ),
-                ),
-                if (topBadge != null)
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: ContextualBadgePill(
-                      badge: topBadge,
-                      maxWidth: isFullWidth ? 220 : 180,
-                    ),
-                  ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (dish != null && dish.displayName.isNotEmpty) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: kAmberGold.withValues(alpha: 0.86),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            dish.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-                      Text(
-                        r.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (ratingVal != null) ...[
-                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF5B74F)),
-                            const SizedBox(width: 3),
-                            Text(
-                              ratingVal,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFF5B74F),
-                              ),
-                            ),
-                            if (reviewsVal != null)
-                              Flexible(
-                                child: Text(
-                                  ' $reviewsVal',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                  ),
-                                ),
-                              ),
-                            if (distVal.isNotEmpty)
-                              Text(
-                                ' • ',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
-                              ),
-                          ],
-                          if (distVal.isNotEmpty)
-                            Flexible(
-                              child: Text(
-                                distVal,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return EditorialMagazineCard(
+      variant: isFullWidth ? MagazineCardVariant.exploreWide : MagazineCardVariant.explore,
+      heroTag: heroTag,
+      onTap: () => _openDetail(r, heroTag: heroTag),
+      data: MagazineCardData(
+        title: r.displayName,
+        imageUrl: imageUrl,
+        semanticLabel: r.displayName,
+        rating: ratingVal,
+        reviews: reviewsVal,
+        metaParts: distVal.isNotEmpty ? [distVal] : const [],
+        badge: topBadge != null
+            ? ContextualBadgePill(
+                badge: topBadge,
+                maxWidth: isFullWidth ? 220 : 180,
+              )
+            : null,
       ),
     );
   }
 
-  
+  Widget _buildCuratedMagazineCard(
+    Restaurant r, {
+    required BadgeSlot badgeSlot,
+    bool isBudget = false,
+    bool isFullWidth = false,
+    String scope = HeroScopes.exploreQuick,
+    int index = 0,
+  }) {
+    final dish = r.recommendation?.featuredDish;
+    final badge = ContextualBadgeResolver.resolve(
+      badgeSlot,
+      BadgeInput.fromRestaurant(r, selectedByServer: true),
+    );
+    final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
+    final dishTitle = (dish != null && dish.displayName.isNotEmpty) ? dish.displayName : r.displayName;
+    final priceLabel = (dish != null && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
 
-
+    return EditorialMagazineCard(
+      variant: isFullWidth ? MagazineCardVariant.exploreWide : MagazineCardVariant.explore,
+      heroTag: heroTag,
+      onTap: () => _openDetail(r, heroTag: heroTag),
+      data: MagazineCardData(
+        title: dishTitle,
+        imageUrl: dish?.imageUrl ?? r.imageUrl,
+        semanticLabel: dishTitle,
+        priceText: priceLabel,
+        badge: badge != null
+            ? ContextualBadgePill(
+                badge: badge,
+                maxWidth: isFullWidth ? 220 : 180,
+              )
+            : null,
+      ),
+    );
+  }
 
   Widget _buildHorizontalCuratedCard(
     Restaurant r, {
@@ -881,107 +792,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     String scope = HeroScopes.exploreQuick,
     int index = 0,
   }) {
-    final dish = r.recommendation?.featuredDish;
-    final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
-    final badge = ContextualBadgeResolver.resolve(
-      badgeSlot,
-      BadgeInput.fromRestaurant(r, selectedByServer: true),
-    );
-    final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
-
-    return PressableScale(
-      child: SizedBox(
-        width: 172,
-        child: EditorialSurface(
-          borderRadius: 16,
-          onTap: () => _openDetail(r, heroTag: heroTag),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  Hero(
-                    tag: heroTag,
-                    transitionOnUserGestures: true,
-                    child: EditorialImage(
-                      width: 172,
-                      height: 108,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                      imageUrl: dish?.imageUrl ?? r.imageUrl,
-                      semanticLabel: dish?.displayName ?? r.displayName,
-                    ),
-                  ),
-                  if (badge != null)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: ContextualBadgePill(
-                        badge: badge,
-                        maxWidth: 156,
-                      ),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      dish?.displayName ?? r.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: kTextDark,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      r.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: kTextSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (dish != null && dish.price > 0)
-                          Text(
-                            DisplayFormat.priceShort(dish.price),
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isBudget ? kBadgeGreen : kPrimary,
-                            ),
-                          ),
-                        if (dist.isNotEmpty)
-                          Flexible(
-                            child: Text(
-                              dist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: kTextSecondary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _buildCuratedMagazineCard(
+      r,
+      badgeSlot: badgeSlot,
+      isBudget: isBudget,
+      isFullWidth: false,
+      scope: scope,
+      index: index,
     );
   }
 
@@ -992,121 +809,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     String scope = HeroScopes.exploreQuick,
     int index = 0,
   }) {
-    final dish = r.recommendation?.featuredDish;
-    final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
-    final ratingVal = DisplayFormat.rating(r.rating);
-    final badge = ContextualBadgeResolver.resolve(
-      badgeSlot,
-      BadgeInput.fromRestaurant(r, selectedByServer: true),
-    );
-    final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
-
-    return PressableScale(
-      child: EditorialSurface(
-        borderRadius: 16,
-        onTap: () => _openDetail(r, heroTag: heroTag),
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                children: [
-                  Hero(
-                    tag: heroTag,
-                    transitionOnUserGestures: true,
-                    child: EditorialImage(
-                      width: 104,
-                      height: 104,
-                      imageUrl: dish?.imageUrl ?? r.imageUrl,
-                      semanticLabel: dish?.displayName ?? r.displayName,
-                    ),
-                  ),
-                  if (badge != null)
-                    Positioned(
-                      top: 5,
-                      left: 5,
-                      child: ContextualBadgePill(
-                        badge: badge,
-                        maxWidth: 94,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    dish?.displayName ?? r.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    r.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: kTextSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      if (ratingVal != null) ...[
-                        const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF5B74F)),
-                        const SizedBox(width: 3),
-                        Text(
-                          ratingVal,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFF5B74F),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (dish != null && dish.price > 0) ...[
-                        Text(
-                          DisplayFormat.priceShort(dish.price),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: isBudget ? kBadgeGreen : kPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (dist.isNotEmpty)
-                        Flexible(
-                          child: Text(
-                            dist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kTextSecondary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _buildCuratedMagazineCard(
+      r,
+      badgeSlot: badgeSlot,
+      isBudget: isBudget,
+      isFullWidth: true,
+      scope: scope,
+      index: index,
     );
   }
 

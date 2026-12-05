@@ -42,6 +42,13 @@ class _StubAccountApi extends ApiService {
   }
 
   @override
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async => const [];
+
+  @override
+  Future<RestaurantReviewsData> getRestaurantReviews(int restaurantId, {int skip = 0, int limit = 20}) async =>
+      RestaurantReviewsData(restaurantId: restaurantId);
+
+  @override
   Future<List<UserHistoryItem>> getUserHistory({
     required int userId,
     String? actionType,
@@ -297,39 +304,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Khẩu vị & Ngân sách
-      expect(find.byKey(const ValueKey('account_editorial_taste_budget_card')), findsOneWidget);
+      // 1. Khẩu vị & Ngân sách hiển thị trong nhóm menu gọn
+      expect(find.byKey(const ValueKey('account_taste_preferences_link')), findsOneWidget);
       expect(find.text('≤ 50.000đ'), findsOneWidget);
-      expect(find.text('Cay nhẹ'), findsOneWidget);
-      expect(find.text('3 km'), findsOneWidget);
-      expect(find.text('+2'), findsOneWidget); // 5 tags -> 3 chips + +2
-      expect(find.byKey(const ValueKey('account_complete_bmi_cta')), findsNothing);
 
-      // 2. Hoạt động của bạn (2 quán, 1 món, 3 lượt khám phá)
-      expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsOneWidget);
-      expect(find.text('Quán đã lưu'), findsOneWidget);
-      expect(find.text('Món đã lưu'), findsOneWidget);
-      expect(find.text('2 xem · 1 đường'), findsOneWidget);
+      // 2. Yêu thích (2 quán + 1 món = 3) & Lịch sử (3 lượt)
+      expect(find.byKey(const ValueKey('account_favourites_link')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_history_link')), findsOneWidget);
+      expect(find.text('3'), findsNWidgets(2));
 
-      // 3. Cập nhật live qua ChangeNotifier khi bỏ 1 quán yêu thích
+      // 3. Cập nhật live qua ChangeNotifier khi bỏ 1 quán yêu thích (3 -> 2)
       await favRest.toggleFavorite(10, _sampleRestaurant(1));
       await tester.pumpAndSettle();
-      // Cả Quán đã lưu và Món đã lưu đều là 1 -> có 2 widget '1'
-      expect(find.text('1'), findsNWidgets(2));
+      expect(find.text('2'), findsOneWidget);
 
       // 4. Chạm Khẩu vị & Ngân sách -> mở StudentPreferencesSheet
-      await tester.ensureVisible(find.byKey(const ValueKey('account_editorial_taste_budget_card')));
+      await tester.ensureVisible(find.byKey(const ValueKey('account_taste_preferences_link')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('account_editorial_taste_budget_card')));
+      await tester.tap(find.byKey(const ValueKey('account_taste_preferences_link')));
       await tester.pumpAndSettle();
       expect(find.byType(StudentPreferencesSheet), findsOneWidget);
       Navigator.of(tester.element(find.byType(StudentPreferencesSheet))).pop();
       await tester.pumpAndSettle();
 
-      // 5. Chạm Hoạt động Quán đã lưu -> gọi onNavigateToFavourites
-      await tester.ensureVisible(find.byKey(const ValueKey('account_activity_saved_restaurants')));
+      // 5. Chạm Danh sách yêu thích -> gọi onNavigateToFavourites
+      await tester.ensureVisible(find.byKey(const ValueKey('account_favourites_link')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('account_activity_saved_restaurants')));
+      await tester.tap(find.byKey(const ValueKey('account_favourites_link')));
       await tester.pumpAndSettle();
       expect(openedFav, isTrue);
 
@@ -420,8 +421,9 @@ void main() {
 
       expect(find.text('Chưa nhập'), findsOneWidget);
       expect(find.text('Chưa khảo sát'), findsNothing);
-      expect(find.byKey(const ValueKey('account_complete_bmi_cta')), findsOneWidget);
-      expect(find.text('0'), findsNWidgets(3));
+      expect(find.text('--'), findsOneWidget);
+      expect(find.text('Chưa tính'), findsOneWidget);
+      expect(find.text('0'), findsNWidgets(2)); // Yêu thích = 0, Lịch sử = 0
       expect(historyCalls, 1);
       expect(prefsCalls, 1);
       expect(tester.takeException(), isNull);
@@ -467,16 +469,14 @@ void main() {
 
       // Khẩu vị vẫn lấy từ UserProfile dù preferencesLoader lỗi
       expect(find.text('Tiết kiệm (< 40k)'), findsOneWidget);
-      expect(find.text('Rất cay'), findsOneWidget);
       // Lịch sử lỗi hiện '—' thay vì 0 giả, không hiện SnackBar lỗi
       expect(find.text('—'), findsOneWidget);
-      expect(find.text('Chưa tải được'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
 
       // Vẫn chạm mở UserHistoryScreen được
-      await tester.ensureVisible(find.byKey(const ValueKey('account_activity_history')));
+      await tester.ensureVisible(find.byKey(const ValueKey('account_history_link')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('account_activity_history')));
+      await tester.tap(find.byKey(const ValueKey('account_history_link')));
       await tester.pumpAndSettle();
       expect(find.byType(UserHistoryScreen), findsOneWidget);
     });
@@ -518,20 +518,20 @@ void main() {
       await tester.pump();
       expect(historyCalls, 1);
 
-      // Đổi sang user 2 khi request của user 1 chưa xong
+      // Đổi sang user 2 khi request của user 1 chưa xong -> history count = 1
       await tester.pumpWidget(buildAccount(_user(2)));
       await tester.pumpAndSettle();
-      expect(find.text('0 xem · 1 đường'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
-      // Response muộn của user 1 trả về -> bị loại bỏ bởi generation token
+      // Response muộn của user 1 trả về (3 item) -> bị loại bỏ bởi generation token
       user1Completer.complete([
         _historyItem(1, 1, 'view'),
         _historyItem(2, 1, 'view'),
         _historyItem(3, 1, 'view'),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('0 xem · 1 đường'), findsOneWidget);
-      expect(find.text('3 xem · 0 đường'), findsNothing);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('3'), findsNothing);
 
       // Dispose khi đang có listener -> không lỗi và không còn listener rò rỉ
       await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
@@ -560,7 +560,7 @@ void main() {
         },
       );
 
-      // 1. Standard phone 390x844 scale 1.0 -> scroll extent compact (<= 160dp extra)
+      // 1. Standard phone 390x844 scale 1.0 -> well-proportioned layout with nutrition & recent strip
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -590,8 +590,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Sức khỏe & Khẩu vị'), findsOneWidget);
-      expect(controller.position.maxScrollExtent, lessThanOrEqualTo(40.0));
+      expect(find.text('Hoạt động & Khẩu vị'), findsOneWidget);
+      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
+      expect(controller.position.maxScrollExtent, lessThanOrEqualTo(220.0));
       expect(tester.takeException(), isNull);
 
       // 2. Narrow phone 360x640 scale 1.3 -> zero overflow, Đăng xuất hittable
@@ -630,6 +633,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(loggedOut, isTrue);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('REQ-119: AccountScreen displays 3-metric summary (BMI, Goal, Kcal) and keeps Guest benefits',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final api = _StubAccountApi(
+        profilesByUser: {
+          11: UserProfile(
+            id: 1,
+            userId: 11,
+            fullName: 'Lê Minh Anh',
+            heightCm: 170,
+            weightKg: 65,
+            birthYear: 2000,
+            gender: 'male',
+            activityLevel: 'moderate',
+            targetGoal: 'maintain',
+            isOnboarded: true,
+          ),
+        },
+      );
+
+      // 1. Guest mode shows benefits card without calling APIs
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountScreen(
+            api: api,
+            currentUser: null,
+            onLoginSuccess: (_) {},
+            onLogout: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account_guest_benefits_card')), findsOneWidget);
+      expect(api.getUserProfileCalls, 0);
+
+      // 2. Logged-in user sees 3-metric summary (BMI, Goal, Daily Kcal) and clean history link
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountScreen(
+            api: api,
+            currentUser: _user(11),
+            historyLoader: (userId, {int limit = 50}) async => [
+              _historyItem(1, userId, 'click_route'),
+              _historyItem(1, userId, 'view'),
+            ],
+            preferencesLoader: () async => const AccountPreferencesSnapshot(radiusKm: 2.0),
+            onLoginSuccess: (_) {},
+            onLogout: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('account_daily_kcal_value')), findsOneWidget);
+      expect(find.text('Chỉ số BMI'), findsOneWidget);
+      expect(find.text('Mục tiêu'), findsOneWidget);
+      expect(find.text('Kcal / ngày'), findsOneWidget);
+      expect(find.text('Sáng'), findsNothing);
+      expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
+
+      // Tapping history menu row opens UserHistoryScreen
+      await tester.ensureVisible(find.byKey(const ValueKey('account_history_link')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account_history_link')));
+      await tester.pumpAndSettle();
+      expect(find.byType(UserHistoryScreen), findsOneWidget);
     });
   });
 }

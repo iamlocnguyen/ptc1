@@ -13,6 +13,7 @@ import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
+import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -364,23 +365,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                           onAction: widget.onExplore,
                         )
                       else
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 14,
-                            childAspectRatio: 0.78,
-                          ),
-                          itemCount: _favourites.length,
-                          itemBuilder: (context, index) {
-                            final card = _buildFavDishCard(_favourites[index]);
-                            return index < 8
-                                ? StaggeredFadeSlide(index: index, child: card)
-                                : card;
-                          },
-                        ),
+                        _buildFavDishGrid(),
                     ] else ...[
                       if (_favRestaurants.isEmpty && _favourites.isEmpty)
                         EditorialEmptyState(
@@ -419,23 +404,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             ),
                             const SizedBox(height: 12),
                           ],
-                          GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 14,
-                              childAspectRatio: 0.78,
-                            ),
-                            itemCount: _favourites.length,
-                            itemBuilder: (context, index) {
-                              final card = _buildFavDishCard(_favourites[index]);
-                              return index < 8
-                                  ? StaggeredFadeSlide(index: index, child: card)
-                                  : card;
-                            },
-                          ),
+                          _buildFavDishGrid(),
                         ],
                       ],
                     ],
@@ -659,122 +628,71 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     );
   }
 
-  Widget _buildFavDishCard(FavouriteDish fav) {
+  Widget _buildFavDishGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileWidth = ((constraints.maxWidth - 12) / 2).clamp(120.0, 400.0);
+        final extent = EditorialMagazineCard.heightFor(
+          context,
+          MagazineCardVariant.favouriteGrid,
+          tileWidth,
+        );
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 14,
+            mainAxisExtent: extent,
+          ),
+          itemCount: _favourites.length,
+          itemBuilder: (context, index) {
+            final card = _buildFavDishCard(_favourites[index], width: tileWidth);
+            return index < 8
+                ? StaggeredFadeSlide(index: index, child: card)
+                : card;
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildFavDishCard(FavouriteDish fav, {double? width}) {
     final dish = fav.dish;
     final priceText = dish != null && dish.price > 0 ? DisplayFormat.priceShort(dish.price) : '';
-    final kcalText = DisplayFormat.caloriesDisplay(dish?.calories);
     final dishBadge = ContextualBadgeResolver.resolve(
       BadgeSlot.favouriteDish,
       BadgeInput.fromFavouriteDish(fav),
     );
-    final showMetaKcal = kcalText != null && dishBadge?.kind != BadgeKind.calories;
 
-    return PressableScale(
-      scale: 0.97,
-      child: EditorialSurface(
-        borderRadius: 16,
-        onTap: dish != null ? () => _showDishDetailSheet(dish) : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final badgeMaxW = (constraints.maxWidth - 62).clamp(48.0, 140.0);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 16 / 10.5,
-                      child: EditorialImage(
-                        imageUrl: dish?.imageUrl,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                        fallbackIcon: Icons.ramen_dining_outlined,
-                        semanticLabel: dish?.displayName ?? 'Dish',
-                      ),
-                    ),
-                    if (dishBadge != null)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: ContextualBadgePill(
-                          badge: dishBadge,
-                          maxWidth: badgeMaxW,
-                        ),
-                      ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: EditorialFavoriteButton(
-                        key: ValueKey('fav_dish_remove_${fav.dishId}'),
-                        isFavorite: true,
-                        surface: FavoriteButtonSurface.imageOverlay,
-                        onTap: () => _removeFavourite(fav.dishId),
-                        semanticsLabel: AppLanguage.instance.isVietnamese
-                            ? 'Bỏ yêu thích ${dish?.displayName ?? 'món ăn'}'
-                            : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
-                        tooltip: AppLanguage.instance.isVietnamese
-                            ? 'Bỏ yêu thích'
-                            : 'Remove favourite',
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      dish?.displayName ?? '#${fav.dishId}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: kTextDark,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (priceText.isNotEmpty || showMetaKcal)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (priceText.isNotEmpty)
-                            Text(
-                              priceText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: kPrimary,
-                              ),
-                            ),
-                          if (showMetaKcal)
-                            Text(
-                              kcalText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: kTextSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    return EditorialMagazineCard(
+      variant: MagazineCardVariant.favouriteGrid,
+      width: width,
+      onTap: dish != null ? () => _showDishDetailSheet(dish) : null,
+      topRightReservedWidth: 50,
+      topRightAction: EditorialFavoriteButton(
+        key: ValueKey('fav_dish_remove_${fav.dishId}'),
+        isFavorite: true,
+        surface: FavoriteButtonSurface.imageOverlay,
+        onTap: () => _removeFavourite(fav.dishId),
+        semanticsLabel: AppLanguage.instance.isVietnamese
+            ? 'Bỏ yêu thích ${dish?.displayName ?? 'món ăn'}'
+            : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
+        tooltip: AppLanguage.instance.isVietnamese ? 'Bỏ yêu thích' : 'Remove favourite',
+      ),
+      data: MagazineCardData(
+        title: dish?.displayName ?? '#${fav.dishId}',
+        imageUrl: dish?.imageUrl,
+        fallbackIcon: Icons.ramen_dining_outlined,
+        semanticLabel: dish?.displayName ?? 'Dish',
+        priceText: priceText.isNotEmpty ? priceText : null,
+        badge: dishBadge != null
+            ? ContextualBadgePill(
+                badge: dishBadge,
+                maxWidth: 140,
+              )
+            : null,
       ),
     );
   }

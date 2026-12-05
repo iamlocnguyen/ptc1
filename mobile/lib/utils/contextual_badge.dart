@@ -187,7 +187,8 @@ abstract final class ContextualBadgeResolver {
       case BadgeSlot.exploreCritic:
         return _critic(input);
       case BadgeSlot.exploreBudget:
-        return _budget(input);
+        // Bữa ăn tiết kiệm đã hiển thị giá bên dưới thẻ, không gắn pill đè ảnh.
+        return null;
       case BadgeSlot.homeRestaurantCard:
         // Tuân thủ demo_ui_fixes_test.dart: không gắn nhãn text đè lên thẻ quán HomeScreen.
         return null;
@@ -278,13 +279,12 @@ abstract final class ContextualBadgeResolver {
   }
 
   static ContextualBadge _scoreBadge(String scoreStr, {bool isAdmin = false}) {
-    final full = trArgs('badge_score_value', {'score': scoreStr});
     final semantics = isAdmin
         ? trArgs('badge_admin_score_value', {'score': scoreStr})
-        : full;
+        : trArgs('badge_score_value', {'score': scoreStr});
     return ContextualBadge(
       kind: BadgeKind.highScore,
-      variants: [full, '$scoreStr/5', scoreStr],
+      variants: ['$scoreStr/5', scoreStr],
       semanticsLabel: semantics,
       icon: Icons.star_rounded,
     );
@@ -320,7 +320,7 @@ abstract final class ContextualBadgeResolver {
       final attp = tr('badge_attp');
       return ContextualBadge(
         kind: BadgeKind.license,
-        variants: [attp, 'ATTP'],
+        variants: const ['ATTP'],
         semanticsLabel: attp,
         icon: Icons.verified_outlined,
       );
@@ -335,33 +335,13 @@ abstract final class ContextualBadgeResolver {
     );
   }
 
-  static ContextualBadge _budget(BadgeInput input) {
-    final p = compactPrice(input.price);
-    if (p == null) {
-      final label = tr('badge_saving');
-      return ContextualBadge(
-        kind: BadgeKind.saving,
-        variants: [label],
-        semanticsLabel: label,
-        icon: Icons.local_offer_outlined,
-      );
-    }
-    final full = trArgs('badge_budget_price', {'price': p});
-    return ContextualBadge(
-      kind: BadgeKind.saving,
-      variants: [full, p],
-      semanticsLabel: full,
-      icon: Icons.local_offer_outlined,
-    );
-  }
-
   static ContextualBadge _featured(BadgeInput input) {
     final rank = input.rank;
     if (rank == null || rank < 1) {
       final top = tr('badge_top_favorite');
       return ContextualBadge(
         kind: BadgeKind.topFavorite,
-        variants: [top, 'Top'],
+        variants: const ['Top'],
         semanticsLabel: top,
         icon: Icons.favorite_rounded,
       );
@@ -371,16 +351,15 @@ abstract final class ContextualBadgeResolver {
     if (s == null) {
       return ContextualBadge(
         kind: BadgeKind.topFavorite,
-        variants: ['Top #$rank'],
+        variants: ['#$rank'],
         semanticsLabel: 'Top #$rank',
         icon: Icons.favorite_rounded,
       );
     }
 
-    final full = 'Top #$rank · $s★';
     return ContextualBadge(
       kind: BadgeKind.topFavorite,
-      variants: [full, '#$rank · $s★', 'Top #$rank'],
+      variants: ['#$rank · $s★', '#$rank'],
       semanticsLabel: 'Top #$rank, ${trArgs('badge_score_value', {'score': s})}',
       icon: Icons.favorite_rounded,
     );
@@ -400,11 +379,10 @@ abstract final class ContextualBadgeResolver {
   }
 
   static ContextualBadge _bestSeller({bool iconOnly = false}) {
-    final label = tr('badge_bestseller');
     return ContextualBadge(
       kind: BadgeKind.bestSeller,
-      variants: [label],
-      semanticsLabel: label,
+      variants: [tr('badge_hot')],
+      semanticsLabel: tr('badge_bestseller'),
       icon: Icons.local_fire_department_rounded,
       isIconOnly: iconOnly,
     );

@@ -19,6 +19,7 @@ import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
+import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'notification_screen.dart';
 import 'restaurant_detail_screen.dart';
@@ -651,104 +652,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       density: BadgeDensity.compact,
     );
 
-    return InkWell(
+    final fireIcon = (chipBadge != null && chipBadge.icon != null)
+        ? IgnorePointer(
+            child: Semantics(
+              label: chipBadge.label,
+              child: Container(
+                key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.94),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  chipBadge.icon,
+                  size: 15,
+                  color: kTerracotta,
+                ),
+              ),
+            ),
+          )
+        : null;
+
+    return EditorialMagazineCard(
+      variant: MagazineCardVariant.homeDish,
       onTap: () => _openRestaurantDetail(r),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 106,
-        decoration: BoxDecoration(
-          color: kSurfaceMuted,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: kBorderColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-              child: Stack(
-                children: [
-                  EditorialImage(
-                    imageUrl: imageUrl,
-                    width: 106,
-                    height: 70,
-                    fit: BoxFit.cover,
-                    semanticLabel: name,
-                  ),
-                  if (chipBadge != null && chipBadge.icon != null)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Semantics(
-                        label: chipBadge.label,
-                        child: Container(
-                          key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
-                          padding: const EdgeInsets.all(3.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.94),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            chipBadge.icon,
-                            size: 14,
-                            color: kTerracotta,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 3, 6, 3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                      letterSpacing: 0,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    priceStr,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: kPrimary,
-                      height: 1.15,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      topRightReservedWidth: 34,
+      topRightAction: fireIcon,
+      data: MagazineCardData(
+        title: name,
+        imageUrl: imageUrl,
+        semanticLabel: name,
+        priceText: priceStr.isNotEmpty ? priceStr : null,
       ),
     );
   }
 
   Widget _buildFeaturedDishStrip(FeaturedDish featured, Restaurant r) {
+    final cardH = EditorialMagazineCard.heightFor(context, MagazineCardVariant.homeDish, 152);
     return SizedBox(
-      height: 120,
+      height: cardH,
       child: MouseDraggable(
         child: ListView(
           scrollDirection: Axis.horizontal,
@@ -770,6 +719,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildHorizontalDishes(Restaurant r, bool isVi) {
     final dishes = _restaurantDishes[r.id];
+    final cardH = EditorialMagazineCard.heightFor(context, MagazineCardVariant.homeDish, 152);
 
     if (dishes == null) {
       final featured = r.recommendation?.featuredDish;
@@ -777,40 +727,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return _buildFeaturedDishStrip(featured, r);
       }
       return SizedBox(
-        height: 120,
+        height: cardH,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 3,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
           itemBuilder: (_, __) => ShimmerLoadingWrapper(
             isLoading: true,
             child: Container(
-              width: 106,
+              width: 152,
+              height: cardH,
               decoration: BoxDecoration(
                 color: kSurfaceWhite,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: kBorderColor),
               ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 70,
-                    width: 106,
-                    decoration: const BoxDecoration(
-                      color: kSurfaceMuted,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
-                    ),
-                  ),
+                  Container(height: 120, color: kSurfaceMuted),
                   Padding(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(9),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(height: 10, width: 70, color: kSurfaceMuted),
-                        const SizedBox(height: 4),
-                        Container(height: 9, width: 45, color: kSurfaceMuted),
+                        Container(height: 12, width: 108, color: kSurfaceMuted),
+                        const SizedBox(height: 6),
+                        Container(height: 10, width: 64, color: kSurfaceMuted),
                       ],
                     ),
                   ),
@@ -831,13 +776,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return SizedBox(
-      height: 120,
+      height: cardH,
       child: MouseDraggable(
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           itemCount: dishes.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
           itemBuilder: (context, idx) {
             final d = dishes[idx];
             return _buildDishChip(

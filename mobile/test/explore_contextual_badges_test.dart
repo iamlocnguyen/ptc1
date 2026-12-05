@@ -211,7 +211,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Top #1 · 4.6★'), findsOneWidget);
+    expect(find.text('#1 · 4.6★'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is Text && (w.data == '480 kcal' || w.data == '480kcal')),
       findsOneWidget,
@@ -220,16 +220,19 @@ void main() {
     await tester.scrollUntilVisible(find.text('Bữa Ăn Tiết Kiệm'), 250);
     await tester.pumpAndSettle();
 
-    expect(
-      find.byWidgetPredicate((w) => w is Text && (w.data == 'Điểm 4.8/5' || w.data == '4.8/5')),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate((w) => w is Text && (w.data == 'Chỉ 25k' || w.data == '25k')),
-      findsOneWidget,
-    );
+    expect(find.text('4.8/5'), findsOneWidget);
+    expect(find.text('25k'), findsNothing);
+    expect(find.text('Tiết kiệm'), findsNothing);
     expect(find.text('390 kcal'), findsNothing);
     expect(find.text('390kcal'), findsNothing);
+    // Thẻ món ăn chỉ hiển thị tên món + giá, không hiển thị tên quán và không gắn giá vào pill label
+    expect(find.text('Cơm gạo lứt ức gà'), findsOneWidget);
+    expect(find.text('Phở bò tái lăn'), findsOneWidget);
+    expect(find.text('Bánh mì thịt nướng'), findsOneWidget);
+    expect(find.textContaining('25.000đ'), findsOneWidget);
+    expect(find.text('Quán Calo'), findsNothing);
+    expect(find.text('Quán Điểm Cao'), findsNothing);
+    expect(find.text('Quán Tiết Kiệm'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -317,7 +320,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('SearchScreen shows Điểm 4.7/5 label for verified high-rated restaurants and hides it for low/unverified',
+  testWidgets('SearchScreen shows 4.7/5 label for verified high-rated restaurants and hides it for low/unverified',
       (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -373,8 +376,8 @@ void main() {
 
     expect(find.text('Phở Ngon Cao Điểm'), findsOneWidget);
     expect(find.text('Phở Bình Thường'), findsOneWidget);
-    expect(find.text('Điểm 4.7/5'), findsOneWidget);
-    expect(find.text('Điểm 4.2/5'), findsNothing);
+    expect(find.text('4.7/5'), findsOneWidget);
+    expect(find.text('4.2/5'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

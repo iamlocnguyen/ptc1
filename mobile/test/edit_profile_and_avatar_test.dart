@@ -212,6 +212,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byKey(const ValueKey('account_edit_profile_link')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('account_edit_profile_link')));
       await tester.pumpAndSettle();
 
@@ -248,6 +250,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byKey(const ValueKey('account_edit_profile_link')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('account_edit_profile_link')));
       await tester.pumpAndSettle();
 
@@ -286,6 +290,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byKey(const ValueKey('account_edit_profile_link')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('account_edit_profile_link')));
       await tester.pumpAndSettle();
 

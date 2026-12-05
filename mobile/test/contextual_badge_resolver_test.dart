@@ -40,18 +40,17 @@ void main() {
       final budget = ContextualBadgeResolver.resolve(BadgeSlot.exploreBudget, fullInput);
 
       expect(featured?.kind, BadgeKind.topFavorite);
-      expect(featured?.variants, ['Top #1 · 4.8★', '#1 · 4.8★', 'Top #1']);
+      expect(featured?.variants, ['#1 · 4.8★', '#1']);
 
       expect(nutrition?.kind, BadgeKind.calories);
       expect(nutrition?.variants, ['520 kcal', '520kcal']);
 
       // Critic prioritizes adminRating when valid
       expect(critic?.kind, BadgeKind.highScore);
-      expect(critic?.variants, ['Điểm 4.9/5', '4.9/5', '4.9']);
+      expect(critic?.variants, ['4.9/5', '4.9']);
       expect(critic?.semanticsLabel, 'Điểm thẩm định 4.9/5');
 
-      expect(budget?.kind, BadgeKind.saving);
-      expect(budget?.variants, ['Chỉ 25k', '25k']);
+      expect(budget, isNull);
     });
 
     test('S1 & S2: Invalid/null/zero/negative/over-limit/NaN calories return null', () {
@@ -95,13 +94,13 @@ void main() {
         expect(ContextualBadgeResolver.resolve(BadgeSlot.favouriteRestaurant, input), isNull);
       }
 
-      // Valid boundary: 4.5 with 5 reviews -> Điểm 4.5/5
+      // Valid boundary: 4.5 with 5 reviews -> 4.5/5
       final valid = ContextualBadgeResolver.resolve(
         BadgeSlot.searchRestaurant,
         const BadgeInput(rating: 4.5, reviewCount: 5),
       );
       expect(valid?.kind, BadgeKind.highScore);
-      expect(valid?.variants, ['Điểm 4.5/5', '4.5/5', '4.5']);
+      expect(valid?.variants, ['4.5/5', '4.5']);
 
       // Critic fallback chain: adminRating -> rating -> exact ATTP -> Điểm cao
       expect(
@@ -109,14 +108,14 @@ void main() {
           BadgeSlot.exploreCritic,
           const BadgeInput(adminRating: double.nan, rating: 4.4, selectedByServer: true),
         )?.variants,
-        ['Điểm 4.4/5', '4.4/5', '4.4'],
+        ['4.4/5', '4.4'],
       );
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.exploreCritic,
           const BadgeInput(selectedByServer: true, serviceLicenses: ['ATTP']),
         )?.variants,
-        ['Chuẩn ATTP', 'ATTP'],
+        ['ATTP'],
       );
       // Non-exact ATTP string does not match
       expect(
@@ -149,22 +148,13 @@ void main() {
       expect(ContextualBadgeResolver.compactPrice(double.nan), isNull);
       expect(ContextualBadgeResolver.compactPrice(1000000001), isNull);
 
-      // Valid price -> Chỉ 25k even with calories present
-      final priced = ContextualBadgeResolver.resolve(
-        BadgeSlot.exploreBudget,
-        const BadgeInput(price: 25000, calories: 600, rating: 4.9, reviewCount: 50),
-      );
-      expect(priced?.kind, BadgeKind.saving);
-      expect(priced?.variants, ['Chỉ 25k', '25k']);
-
-      // Invalid/missing price -> Tiết kiệm, never kcal
-      for (final p in [null, 0, -50, double.nan]) {
-        final fallback = ContextualBadgeResolver.resolve(
+      // exploreBudget always returns null (no overlay badge on Bữa ăn tiết kiệm)
+      for (final p in [null, 0, -50, double.nan, 25000]) {
+        final budgetBadge = ContextualBadgeResolver.resolve(
           BadgeSlot.exploreBudget,
-          BadgeInput(price: p, calories: 480),
+          BadgeInput(price: p, calories: 480, rating: 4.9, reviewCount: 50),
         );
-        expect(fallback?.kind, BadgeKind.saving);
-        expect(fallback?.variants, ['Tiết kiệm']);
+        expect(budgetBadge, isNull);
       }
     });
 
@@ -174,15 +164,14 @@ void main() {
           BadgeSlot.favouriteDish,
           const BadgeInput(rating: 4.8, reviewCount: 10, isBestSeller: true, calories: 420),
         )?.label,
-        'Điểm 4.8/5',
+        '4.8/5',
       );
-      expect(
-        ContextualBadgeResolver.resolve(
-          BadgeSlot.favouriteDish,
-          const BadgeInput(isBestSeller: true, calories: 420),
-        )?.kind,
-        BadgeKind.bestSeller,
+      final best = ContextualBadgeResolver.resolve(
+        BadgeSlot.favouriteDish,
+        const BadgeInput(isBestSeller: true, calories: 420),
       );
+      expect(best?.kind, BadgeKind.bestSeller);
+      expect(best?.label, 'Hot');
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.favouriteDish,
@@ -191,20 +180,20 @@ void main() {
         '420 kcal',
       );
 
-      // Rank <= 0 or null never prints Top #0
+      // Rank <= 0 or null never prints #0
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.exploreFeatured,
           const BadgeInput(rank: 0, rating: 4.8),
         )?.variants,
-        ['Top yêu thích', 'Top'],
+        ['Top'],
       );
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.exploreFeatured,
           const BadgeInput(rank: 2, rating: null),
         )?.variants,
-        ['Top #2'],
+        ['#2'],
       );
     });
 
@@ -251,7 +240,7 @@ void main() {
       var tappedUnderlying = false;
       const scoreBadge = ContextualBadge(
         kind: BadgeKind.highScore,
-        variants: ['Điểm 4.8/5', '4.8/5', '4.8'],
+        variants: ['4.8/5', '4.8'],
         semanticsLabel: 'Điểm 4.8/5',
         icon: Icons.star_rounded,
       );
@@ -285,7 +274,7 @@ void main() {
       final renderedText = tester.widget<Text>(
         find.byWidgetPredicate((w) => w is Text && scoreBadge.variants.contains(w.data)),
       );
-      expect(renderedText.data, anyOf('Điểm 4.8/5', '4.8/5', '4.8'));
+      expect(renderedText.data, anyOf('4.8/5', '4.8'));
       expect(renderedText.style?.fontSize, greaterThanOrEqualTo(12));
       expect(tester.getSize(find.byType(ContextualBadgePill)).width, lessThanOrEqualTo(94));
       expect(tester.takeException(), isNull);
