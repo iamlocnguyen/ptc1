@@ -20,7 +20,7 @@ Tài liệu này mô tả đầy đủ, dễ hiểu và chính xác theo mã ngu
 
 - **Thông tin hoàn cảnh hiện tại (`ContextInfo`):** tên bữa ăn & khung giờ, mô tả thời tiết dễ hiểu, nhãn kiểu thời tiết (`0..14`) và tên nhãn, tên mùa, các từ khóa ngữ cảnh đang áp dụng, khoảng calo gợi ý cho bữa ăn (`±15%`), danh sách dị ứng chưa xác minh (nếu có) và cảnh báo an toàn thực phẩm.
 - **3 kiểu kết quả gợi ý cho từng màn hình:**
-  1. **Màn hình chính (`/contextual`):** chọn ra **1 quán nổi bật nhất (Hero)** bằng Softmax từ Top 3 + danh sách các quán xếp hạng tiếp theo (đã lọc đa dạng và chèn thêm **1 quán khám phá hương vị mới** ở vị trí thứ 3).
+  1. **Màn hình chính (`/contextual`):** chọn ra **1 quán nổi bật nhất (Hero)** bằng Softmax từ Top 8 + danh sách các quán xếp hạng tiếp theo (xáo trộn Softmax trong Top 10, đã lọc đa dạng và chèn thêm **1 quán khám phá hương vị mới** ở vị trí thứ 3).
   2. **Trung tâm 4 nhóm (`/curated-hub`):** chia riêng 4 danh sách có cơ chế chống trùng quán/trùng món với nhau:
      - *Top 3 chốt đơn nhanh:* 3 quán điểm cao và đa dạng nhất.
      - *Chuẩn calo thể trạng:* ưu tiên món có thông tin Calo và nằm trong trần ngân sách người dùng.
@@ -53,7 +53,7 @@ Hệ thống áp dụng kiến trúc **Gợi ý theo ngữ cảnh 3 tầng — 7
   - Chấm điểm từng món theo **5 trục thành phần**, nhân **hệ số ngân sách**, cộng **điểm thưởng mùa / bán chạy / gu tích lũy**, rồi tổng hợp thành **điểm cả quán** (kèm điểm uy tín).
 - **Tầng 3 — Đa dạng hóa, chọn Hero Softmax & Khám phá (Bước 7):**
   - Sắp xếp và tách các quán trùng danh mục hoặc trùng tên món tiêu biểu.
-  - Bốc **Hero** từ Top 3 bằng phân phối **Softmax (`T = 12`)** để xoay vòng tự nhiên mà vẫn ưu tiên quán điểm cao nhất.
+  - Bốc **Hero** từ Top 8 bằng phân phối **Softmax (`T = 12`)** và xáo trộn danh sách còn lại trong Top 10 (`T = 12`) để xoay vòng tự nhiên mà vẫn ưu tiên quán điểm cao nhất.
   - Chèn **1 quán ngoài gu quen thuộc** (thuộc danh mục người dùng chưa từng tương tác và có chứng nhận `ATTP`) vào **vị trí thứ 3** để giúp người dùng đổi gió an toàn.
 
 ---
