@@ -32,6 +32,7 @@ EXPECTED_SCRIPTS_ENTRIES = {
     "__init__.py",
     "_paths.py",
     "README.md",
+    "env",
     "data",
     "seed",
     "diagrams",
@@ -163,11 +164,23 @@ def test_weather_paths_cwd_independent_s3_s6(tmp_path: Path, monkeypatch: pytest
     assert seasonal_path.name == "weather_4000_mau_so_2000_2025.json"
 
 
-def test_setup_ps1_and_gitignore_rules_s9_s10() -> None:
-    """`setup.ps1` trỏ đúng `database_dump.sql` mới và `.gitignore` khớp `docs/media/demo-captures/`."""
-    setup_text = (REPO_ROOT / "setup.ps1").read_text(encoding="utf-8")
-    assert r"scripts\data\sql\database_dump.sql" in setup_text
+def test_evn_scripts_and_gitignore_rules_s9_s10() -> None:
+    """`CAI_DAT.bat`/`setup.ps1` đã gỡ bỏ, `scripts/env/` đầy đủ và `.gitignore` chặn `/evn/` lẫn `docs/media/demo-captures/`."""
+    assert not (REPO_ROOT / "CAI_DAT.bat").exists()
+    assert not (REPO_ROOT / "setup.ps1").exists()
+    assert (REPO_ROOT / "scripts" / "env" / "env.cmd").is_file()
+    assert (REPO_ROOT / "scripts" / "env" / "env.ps1").is_file()
+    assert (REPO_ROOT / "scripts" / "env" / "pg_ctl.cmd").is_file()
+    assert (REPO_ROOT / "scripts" / "env" / "verify_env.ps1").is_file()
     assert (REPO_ROOT / "scripts" / "data" / "sql" / "database_dump.sql").is_file()
+
+    ignored_evn = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "check-ignore", "--no-index", "evn/"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ignored_evn.returncode == 0
 
     ignored_demo = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "check-ignore", "--no-index", "docs/media/demo-captures/manifest.json"],

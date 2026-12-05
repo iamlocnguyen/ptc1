@@ -85,8 +85,9 @@ ptc1/
 │   ├── shaders/            # GLSL Fragment Shader (weather_atmosphere.frag)
 │   ├── test/               # Bộ kiểm thử Flutter Widget & Unit tests
 │   └── pubspec.yaml
-├── scripts/                # Công cụ theo chuyên môn (data, seed, diagrams, ml, media, reports, qa)
+├── scripts/                # Công cụ theo chuyên môn (env, data, seed, diagrams, ml, media, reports, qa)
 │   ├── _paths.py           # Nguồn chuẩn hóa đường dẫn thư mục dự án
+│   ├── env/                # Bộ script kích hoạt & quản lý PostgreSQL trong evn/ (env.cmd, pg_ctl.cmd, verify_env.ps1)
 │   ├── data/               # Bộ dữ liệu JSON thời tiết & SQL dump
 │   ├── seed/               # Nạp, làm giàu thực đơn & đồng bộ ảnh
 │   ├── diagrams/           # Kết xuất sơ đồ ERD, Class, Sequence, Activity
@@ -102,10 +103,9 @@ ptc1/
 │   ├── reports/            # Bảng Excel kiểm thử, thực đơn 50 quán & benchmark JSON
 │   ├── academic/           # Báo cáo đồ án & mô tả thuật toán (.md/.docx)
 │   └── media/              # Video Product Demo 3D (ptc1_product_demo_3d.mp4)
-├── CAI_DAT.bat             # File cài đặt tự động 1-click cho Windows
-├── CHAY_TAT_CA.bat         # File khởi chạy đồng thời toàn bộ hệ thống (3 tab Windows Terminal)
-├── DUNG_TAT_CA.bat         # File dừng toàn bộ tiến trình hệ thống (8001, 5174, 3000)
-├── setup.ps1               # Script PowerShell thiết lập môi trường hoàn chỉnh
+├── evn/                    # Thư mục môi trường hợp nhất (gitignored: python, venv, node, flutter, postgresql, pgdata, cache)
+├── CHAY_TAT_CA.bat         # File khởi chạy đồng thời toàn bộ hệ thống (PostgreSQL evn + 3 tab Windows Terminal)
+├── DUNG_TAT_CA.bat         # File dừng toàn bộ tiến trình hệ thống (8001, 5174, 3000) và PostgreSQL evn
 └── README.md               # Tài liệu hướng dẫn dự án
 ```
 
@@ -113,22 +113,22 @@ ptc1/
 
 ## ⚙️ Cài Đặt Môi Trường
 
-### Cách 1: Cài đặt Tự Động 1-Click (Khuyến nghị trên Windows)
+### Cách 1: Dùng Môi Trường Hợp Nhất `evn\` (Khuyến nghị trên Windows)
 
-Dự án cung cấp script tự động thiết lập toàn bộ môi trường từ A đến Z (tự tải Python, PostgreSQL, PostGIS, tạo Database, nạp thư viện và chạy kiểm thử):
+Toàn bộ runtime của dự án (**Python 3.9.25 + `venv`**, **PostgreSQL 14.15 + PostGIS 3.6.1 + `pgdata`**, **Node.js v24.14.0 + npm**, **Flutter 3.44.9 + Dart 3.12.2 + cache**) được cài đặt tập trung bên trong thư mục **`evn/`** (đã loại trừ trong `.gitignore`), không phụ thuộc cài đặt hệ thống bên ngoài:
 
-1. Nhấp đúp chuột vào file **`CAI_DAT.bat`** (hoặc mở PowerShell với quyền Administrator và chạy):
+1. Kiểm tra nhanh tình trạng toàn bộ môi trường trong `evn/`:
    ```powershell
-   Set-ExecutionPolicy Bypass -Scope Process
-   .\setup.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\env\verify_env.ps1
    ```
-2. Script sẽ tự động:
-   - Cài đặt / nhận diện Python 3.9+ và PostgreSQL 14 (mật khẩu mặc định: `2005`).
-   - Cài đặt tiện ích mở rộng PostGIS spatial.
-   - Khởi tạo 2 database: `ptc1_db` (chính) và `ptc1_test_db` (kiểm thử).
-   - Tự động sinh file cấu hình `.env`.
-   - Tạo môi trường ảo `.venv` và cài đặt đầy đủ dependencies.
-   - Chạy Pytest để xác nhận backend hoạt động ổn định.
+2. Nạp biến môi trường cô lập vào shell hiện tại (nếu chạy thủ công):
+   - Command Prompt (`cmd`): `call scripts\env\env.cmd`
+   - PowerShell: `. .\scripts\env\env.ps1`
+3. Bật / tắt PostgreSQL 14 + PostGIS trong `evn\pgdata` (mặc định lắng nghe `127.0.0.1:54314`, gồm `ptc1_db` và `ptc1_test_db`):
+   ```cmd
+   scripts\env\pg_ctl.cmd start
+   scripts\env\pg_ctl.cmd stop
+   ```
 
 ---
 
@@ -148,12 +148,12 @@ Dự án cung cấp script tự động thiết lập toàn bộ môi trường 
 
 #### 2. Cài đặt Backend FastAPI
 ```bash
-# Tạo và kích hoạt môi trường ảo Python
-python -m venv .venv
+# Tạo và kích hoạt môi trường ảo Python trong evn\venv
+evn\python\python.exe -m venv evn\venv
 # Trên Windows:
-.venv\Scripts\activate
+evn\venv\Scripts\activate
 # Trên Linux/macOS:
-source .venv/bin/activate
+source evn/venv/bin/activate
 
 # Cài đặt thư viện
 pip install -r server/requirements.txt
@@ -196,7 +196,9 @@ cd ..
 
 #### 1. Khởi chạy Backend FastAPI
 ```bash
-.venv\Scripts\python.exe -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001
+call scripts\env\env.cmd
+scripts\env\pg_ctl.cmd start
+python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001
 ```
 - Endpoint gốc (Health Check): `http://localhost:8001/`
 - API Base URL: `http://localhost:8001/api/v1`
@@ -256,11 +258,13 @@ Sau khi nạp dữ liệu khởi tạo, bạn có thể đăng nhập bằng cá
 
 ### 1. Kiểm thử Backend (Pytest)
 ```bash
+call scripts\env\env.cmd
+scripts\env\pg_ctl.cmd start
 # Chạy toàn bộ test suites của Backend
-.venv\Scripts\pytest
+python -m pytest
 
 # Chạy có hiển thị chi tiết:
-.venv\Scripts\pytest -v
+python -m pytest -v
 ```
 
 ### 2. Kiểm thử Web Admin

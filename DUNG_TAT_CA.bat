@@ -3,7 +3,7 @@ chcp 65001 >nul
 title [PTC1] DUNG TOAN BO HE THONG
 cls
 echo ==============================================================================
-echo                 DUNG TOAN BO HE THONG PTC1 (SERVER + WEB + MOBILE)
+echo                 DUNG TOAN BO HE THONG PTC1 (SERVER + WEB + MOBILE + DB)
 echo ==============================================================================
 echo.
 
@@ -22,9 +22,14 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr :3000 ^| findstr LISTENING') 
     taskkill /F /T /PID %%a >nul 2>&1
 )
 
-echo [*] Dang don dep cac tien trinh uvicorn, node dev, dart...
+echo [*] Dang don dep cac tien trinh dart...
 taskkill /F /IM dart.exe >nul 2>&1
 taskkill /F /IM dartvm.exe >nul 2>&1
+
+if exist "%~dp0scripts\env\pg_ctl.cmd" (
+    echo [*] Dang dung PostgreSQL trong evn\pgdata...
+    call "%~dp0scripts\env\pg_ctl.cmd" stop >nul 2>&1
+)
 
 echo.
 echo ==============================================================================
