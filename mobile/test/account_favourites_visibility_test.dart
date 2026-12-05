@@ -93,7 +93,7 @@ void main() {
     expect(find.text('Đăng nhập khách hàng'), findsOneWidget);
   });
 
-  testWidgets('User đã đăng nhập thấy Danh sách yêu thích và mở được khi bấm', (tester) async {
+  testWidgets('User đã đăng nhập mở Yêu thích qua Hoạt động của bạn và Cài đặt gọn 2 mục không trùng lặp', (tester) async {
     var openedFavourites = false;
 
     await tester.pumpWidget(
@@ -113,14 +113,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final favTile = find.text('Danh sách yêu thích');
     expect(find.text('Cài đặt'), findsOneWidget);
-    expect(favTile, findsOneWidget);
+    expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_activity_saved_restaurants')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_activity_saved_dishes')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_activity_history')), findsOneWidget);
+
+    // Không lặp dòng Danh sách yêu thích / Lịch sử trong Cài đặt
+    expect(find.byKey(const ValueKey('account_favourites_link')), findsNothing);
+    expect(find.byKey(const ValueKey('account_history_link')), findsNothing);
     expect(find.text('Cá nhân hóa'), findsNothing);
     expect(find.text('Personalization'), findsNothing);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
 
+    final favTile = find.byKey(const ValueKey('account_activity_saved_restaurants'));
     await tester.ensureVisible(favTile);
     await tester.pumpAndSettle();
     await tester.tap(favTile);

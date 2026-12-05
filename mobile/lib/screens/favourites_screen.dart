@@ -5,9 +5,11 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
@@ -492,6 +494,10 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     final subtitleMeta = dishPrice > 0
         ? DisplayFormat.priceShort(dishPrice)
         : (r.address?.trim() ?? '');
+    final restBadge = ContextualBadgeResolver.resolve(
+      BadgeSlot.favouriteRestaurant,
+      BadgeInput.fromRestaurant(r),
+    );
 
     return PressableScale(
       scale: 0.985,
@@ -590,6 +596,13 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                  if (restBadge != null) ...[
+                    const SizedBox(height: 6),
+                    ContextualBadgePill(
+                      badge: restBadge,
+                      surface: BadgeSurface.inline,
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -649,6 +662,12 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   Widget _buildFavDishCard(FavouriteDish fav) {
     final dish = fav.dish;
     final priceText = dish != null && dish.price > 0 ? DisplayFormat.priceShort(dish.price) : '';
+    final kcalText = DisplayFormat.caloriesDisplay(dish?.calories);
+    final dishBadge = ContextualBadgeResolver.resolve(
+      BadgeSlot.favouriteDish,
+      BadgeInput.fromFavouriteDish(fav),
+    );
+    final showMetaKcal = kcalText != null && dishBadge?.kind != BadgeKind.calories;
 
     return PressableScale(
       scale: 0.97,
@@ -658,35 +677,49 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 10.5,
-                  child: EditorialImage(
-                    imageUrl: dish?.imageUrl,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                    fallbackIcon: Icons.ramen_dining_outlined,
-                    semanticLabel: dish?.displayName ?? 'Dish',
-                  ),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: EditorialFavoriteButton(
-                    key: ValueKey('fav_dish_remove_${fav.dishId}'),
-                    isFavorite: true,
-                    surface: FavoriteButtonSurface.imageOverlay,
-                    onTap: () => _removeFavourite(fav.dishId),
-                    semanticsLabel: AppLanguage.instance.isVietnamese
-                        ? 'Bỏ yêu thích ${dish?.displayName ?? 'món ăn'}'
-                        : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
-                    tooltip: AppLanguage.instance.isVietnamese
-                        ? 'Bỏ yêu thích'
-                        : 'Remove favourite',
-                  ),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final badgeMaxW = (constraints.maxWidth - 62).clamp(48.0, 140.0);
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 16 / 10.5,
+                      child: EditorialImage(
+                        imageUrl: dish?.imageUrl,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                        fallbackIcon: Icons.ramen_dining_outlined,
+                        semanticLabel: dish?.displayName ?? 'Dish',
+                      ),
+                    ),
+                    if (dishBadge != null)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: ContextualBadgePill(
+                          badge: dishBadge,
+                          maxWidth: badgeMaxW,
+                        ),
+                      ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: EditorialFavoriteButton(
+                        key: ValueKey('fav_dish_remove_${fav.dishId}'),
+                        isFavorite: true,
+                        surface: FavoriteButtonSurface.imageOverlay,
+                        onTap: () => _removeFavourite(fav.dishId),
+                        semanticsLabel: AppLanguage.instance.isVietnamese
+                            ? 'Bỏ yêu thích ${dish?.displayName ?? 'món ăn'}'
+                            : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
+                        tooltip: AppLanguage.instance.isVietnamese
+                            ? 'Bỏ yêu thích'
+                            : 'Remove favourite',
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             Expanded(
               child: Padding(
@@ -706,16 +739,35 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         height: 1.25,
                       ),
                     ),
-                    if (priceText.isNotEmpty)
-                      Text(
-                        priceText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: kPrimary,
-                        ),
+                    if (priceText.isNotEmpty || showMetaKcal)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (priceText.isNotEmpty)
+                            Text(
+                              priceText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: kPrimary,
+                              ),
+                            ),
+                          if (showMetaKcal)
+                            Text(
+                              kcalText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: kTextSecondary,
+                              ),
+                            ),
+                        ],
                       ),
                   ],
                 ),

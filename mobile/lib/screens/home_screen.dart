@@ -9,6 +9,7 @@ import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
@@ -644,6 +645,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     int? dishId,
   }) {
     final priceStr = price > 0 ? DisplayFormat.priceShort(price) : '';
+    final chipBadge = ContextualBadgeResolver.resolve(
+      BadgeSlot.homeDishChip,
+      BadgeInput(isBestSeller: bestSeller),
+      density: BadgeDensity.compact,
+    );
 
     return InkWell(
       onTap: () => _openRestaurantDetail(r),
@@ -670,28 +676,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     fit: BoxFit.cover,
                     semanticLabel: name,
                   ),
-                  if (bestSeller)
+                  if (chipBadge != null && chipBadge.icon != null)
                     Positioned(
                       top: 4,
                       right: 4,
-                      child: Container(
-                        key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
-                        padding: const EdgeInsets.all(3.5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.94),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.local_fire_department_rounded,
-                          size: 14,
-                          color: kTerracotta,
+                      child: Semantics(
+                        label: chipBadge.label,
+                        child: Container(
+                          key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
+                          padding: const EdgeInsets.all(3.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.18),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            chipBadge.icon,
+                            size: 14,
+                            color: kTerracotta,
+                          ),
                         ),
                       ),
                     ),

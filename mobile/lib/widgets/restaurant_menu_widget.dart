@@ -8,8 +8,10 @@ import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
+import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import 'app_animations.dart';
+import 'editorial/contextual_badge_pill.dart';
 import 'restaurant_reviews_section.dart';
 
 
@@ -1455,11 +1457,19 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     ],
                                                     const SizedBox(height: 5),
 
-                                                    // Hàng badge (Calo, Cay, Chay, Nguyên liệu)
+                                                    // Hàng badge (Điểm cao, Calo, Cay, Chay, Nguyên liệu)
                                                     Wrap(
                                                       spacing: 5,
                                                       runSpacing: 4,
                                                       children: [
+                                                        if (ContextualBadgeResolver.resolve(
+                                                              BadgeSlot.menuItem,
+                                                              BadgeInput.fromDish(d, restaurant: widget.restaurant),
+                                                            ) case final menuBadge? when menuBadge.kind == BadgeKind.highScore)
+                                                          ContextualBadgePill(
+                                                            badge: menuBadge,
+                                                            surface: BadgeSurface.inline,
+                                                          ),
                                                         if (d.calories != null && d.calories! > 0)
                                                           Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -6,10 +6,12 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
+import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/map/cuisine_kind.dart';
 import '../widgets/search_history_block.dart';
@@ -1167,8 +1169,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           child: Text(
                             '#$rank',
                             style: appFont(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                               color: rank <= 3
                                   ? const Color(0xFF92400E)
                                   : const Color(0xFF475569),
@@ -1207,34 +1209,43 @@ class _SearchScreenState extends State<SearchScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (rating != null) ...[
-                        const Icon(Icons.star_rounded, size: 16, color: kAmberGold),
-                        const SizedBox(width: 2),
-                        Text(
-                          rating,
-                          style: appFont(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: kTextDark,
-                          ),
+                      if (rating != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_rounded, size: 16, color: kAmberGold),
+                            const SizedBox(width: 2),
+                            Text(
+                              rating,
+                              style: appFont(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: kTextDark,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (distanceText.isNotEmpty) ...[
-                        const Icon(Icons.place_rounded, size: 14, color: kTextMuted),
-                        const SizedBox(width: 2),
-                        Text(
-                          distanceText,
-                          style: appFont(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: kTextMuted,
-                          ),
+                      if (distanceText.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.place_rounded, size: 14, color: kTextMuted),
+                            const SizedBox(width: 2),
+                            Text(
+                              distanceText,
+                              style: appFont(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: kTextMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                      ],
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
@@ -1250,6 +1261,18 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ),
                       ),
+                      if (ContextualBadgeResolver.resolve(
+                            BadgeSlot.searchRestaurant,
+                            BadgeInput.fromRestaurant(restaurant),
+                          ) !=
+                          null)
+                        ContextualBadgePill(
+                          badge: ContextualBadgeResolver.resolve(
+                            BadgeSlot.searchRestaurant,
+                            BadgeInput.fromRestaurant(restaurant),
+                          )!,
+                          surface: BadgeSurface.inline,
+                        ),
                     ],
                   ),
                 ],

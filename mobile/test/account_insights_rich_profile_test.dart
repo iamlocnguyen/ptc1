@@ -539,5 +539,97 @@ void main() {
       await favRest.toggleFavorite(2, _sampleRestaurant(50));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('Compact layout guard: AccountScreen fits cleanly at 390x844 and keeps Đăng xuất reachable at 360x640 scale 1.3',
+        (tester) async {
+      final api = _StubAccountApi(
+        profilesByUser: {
+          10: UserProfile(
+            id: 1,
+            userId: 10,
+            fullName: 'Trần Minh Khang',
+            heightCm: 172,
+            weightKg: 65,
+            bmi: 22.0,
+            bmiCategory: 'normal',
+            targetGoal: 'maintain',
+            spicyTolerance: 'mild',
+            dietaryPreferences: const ['clean_eating'],
+            isOnboarded: true,
+          ),
+        },
+      );
+
+      // 1. Standard phone 390x844 scale 1.0 -> scroll extent compact (<= 160dp extra)
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountScreen(
+            api: api,
+            currentUser: _user(10),
+            scrollController: controller,
+            historyLoader: (userId, {int limit = 50}) async => [_historyItem(1, userId, 'view')],
+            preferencesLoader: () async => const AccountPreferencesSnapshot(
+              radiusKm: 2.0,
+              maxBudget: 50000,
+              favoriteTags: ['eat_clean'],
+            ),
+            onLoginSuccess: (_) {},
+            onLogout: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sức khỏe & Khẩu vị'), findsOneWidget);
+      expect(controller.position.maxScrollExtent, lessThanOrEqualTo(40.0));
+      expect(tester.takeException(), isNull);
+
+      // 2. Narrow phone 360x640 scale 1.3 -> zero overflow, Đăng xuất hittable
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+
+      var loggedOut = false;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          child: MaterialApp(
+            home: AccountScreen(
+              api: api,
+              currentUser: _user(10),
+              historyLoader: (userId, {int limit = 50}) async => [_historyItem(1, userId, 'view')],
+              preferencesLoader: () async => const AccountPreferencesSnapshot(
+                radiusKm: 2.0,
+                maxBudget: 50000,
+                favoriteTags: ['eat_clean'],
+              ),
+              onLoginSuccess: (_) {},
+              onLogout: () => loggedOut = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final logoutFinder = find.text('Đăng xuất');
+      await tester.ensureVisible(logoutFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(logoutFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Xác nhận đăng xuất'), findsOneWidget);
+      await tester.tap(find.text('Đăng xuất').last);
+      await tester.pumpAndSettle();
+      expect(loggedOut, isTrue);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

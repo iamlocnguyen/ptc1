@@ -260,6 +260,7 @@ class AccountTasteBudgetCard extends StatelessWidget {
   final bool hasValidBmi;
   final VoidCallback onEditPreferences;
   final VoidCallback onCompleteBodyMetrics;
+  final bool embedded;
 
   const AccountTasteBudgetCard({
     super.key,
@@ -269,6 +270,7 @@ class AccountTasteBudgetCard extends StatelessWidget {
     required this.hasValidBmi,
     required this.onEditPreferences,
     required this.onCompleteBodyMetrics,
+    this.embedded = false,
   });
 
   @override
@@ -280,151 +282,169 @@ class AccountTasteBudgetCard extends StatelessWidget {
     final visibleTags = tags.take(3).toList();
     final extraTagsCount = tags.length > 3 ? tags.length - 3 : 0;
 
-    return EditorialSurface(
-      key: const ValueKey('account_editorial_taste_budget_card'),
-      borderRadius: 16,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      onTap: onEditPreferences,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final inner = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.tune_rounded, size: 17, color: kTextDark),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: kTextDark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: kScaffoldBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: kBorderColor),
+              ),
+              child: Text(
+                isVi ? 'Tùy chỉnh' : 'Edit',
+                style: appFont(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kTextDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 5,
+          children: [
+            _TasteInfoRow(
+              icon: Icons.payments_outlined,
+              label: isVi ? 'Ngân sách' : 'Budget',
+              value: budgetText,
+            ),
+            _TasteInfoRow(
+              icon: Icons.local_fire_department_outlined,
+              label: isVi ? 'Độ cay' : 'Spicy',
+              value: spicyText,
+            ),
+            _TasteInfoRow(
+              icon: Icons.radar_rounded,
+              label: isVi ? 'Bán kính' : 'Radius',
+              value: radiusText,
+            ),
+          ],
+        ),
+        if (visibleTags.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 5,
             children: [
-              const Icon(Icons.tune_rounded, size: 18, color: kTextDark),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: appFont(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: kTextDark,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: kScaffoldBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: kBorderColor),
-                ),
-                child: Text(
-                  isVi ? 'Tùy chỉnh' : 'Edit',
-                  style: appFont(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: kTextDark,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _TasteInfoRow(
-            icon: Icons.payments_outlined,
-            label: isVi ? 'Ngân sách' : 'Budget',
-            value: budgetText,
-          ),
-          const SizedBox(height: 6),
-          _TasteInfoRow(
-            icon: Icons.local_fire_department_outlined,
-            label: isVi ? 'Độ cay' : 'Spicy',
-            value: spicyText,
-          ),
-          const SizedBox(height: 6),
-          _TasteInfoRow(
-            icon: Icons.radar_rounded,
-            label: isVi ? 'Bán kính' : 'Radius',
-            value: radiusText,
-          ),
-          if (visibleTags.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final tag in visibleTags)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: kScaffoldBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: kBorderColor),
-                      ),
-                      child: Text(
-                        tag,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: appFont(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: kTextDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (extraTagsCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              for (final tag in visibleTags)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: kPrimary,
+                      color: kScaffoldBg,
                       borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: kBorderColor),
                     ),
                     child: Text(
-                      '+$extraTagsCount',
+                      tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: appFont(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: kTextDark,
+                      ),
+                    ),
+                  ),
+                ),
+              if (extraTagsCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: kPrimary,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    '+$extraTagsCount',
+                    style: appFont(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: kScaffoldBg,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (!hasValidBmi) ...[
+          const SizedBox(height: 8),
+          const Divider(height: 1, color: kBorderSubtle),
+          const SizedBox(height: 6),
+          InkWell(
+            key: const ValueKey('account_complete_bmi_cta'),
+            onTap: onCompleteBodyMetrics,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  const Icon(Icons.monitor_weight_outlined, size: 15, color: kAmberGold),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      isVi
+                          ? 'Bổ sung chiều cao & cân nặng để tính BMI'
+                          : 'Add height & weight to calculate BMI',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: appFont(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: kScaffoldBg,
+                        color: kTextDark,
                       ),
                     ),
                   ),
-              ],
-            ),
-          ],
-          if (!hasValidBmi) ...[
-            const SizedBox(height: 10),
-            const Divider(height: 1, color: kBorderSubtle),
-            const SizedBox(height: 8),
-            InkWell(
-              key: const ValueKey('account_complete_bmi_cta'),
-              onTap: onCompleteBodyMetrics,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    const Icon(Icons.monitor_weight_outlined, size: 16, color: kAmberGold),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isVi
-                            ? 'Bổ sung chiều cao & cân nặng để tính BMI'
-                            : 'Add height & weight to calculate BMI',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: appFont(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: kTextDark,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
-                  ],
-                ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_forward_rounded, size: 15, color: kTextSecondary),
+                ],
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
+    );
+
+    if (embedded) {
+      return InkWell(
+        key: const ValueKey('account_editorial_taste_budget_card'),
+        onTap: onEditPreferences,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: inner,
+        ),
+      );
+    }
+
+    return EditorialSurface(
+      key: const ValueKey('account_editorial_taste_budget_card'),
+      borderRadius: 16,
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+      onTap: onEditPreferences,
+      child: inner,
     );
   }
 }
@@ -443,9 +463,10 @@ class _TasteInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: kTextSecondary),
-        const SizedBox(width: 6),
+        Icon(icon, size: 14, color: kTextSecondary),
+        const SizedBox(width: 4),
         Text(
           '$label:',
           style: appFont(
@@ -454,7 +475,7 @@ class _TasteInfoRow extends StatelessWidget {
             color: kTextSecondary,
           ),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: 4),
         Flexible(
           child: Text(
             value,
@@ -549,7 +570,7 @@ class AccountActivityStrip extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,7 +584,7 @@ class AccountActivityStrip extends StatelessWidget {
                   onTap: onOpenFavourites,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _ActivityTile(
                   key: const ValueKey('account_activity_saved_dishes'),
@@ -573,7 +594,7 @@ class AccountActivityStrip extends StatelessWidget {
                   onTap: onOpenFavourites,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _ActivityTile(
                   key: const ValueKey('account_activity_history'),
@@ -610,8 +631,8 @@ class _ActivityTile extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: EditorialSurface(
-        borderRadius: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        borderRadius: 14,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -627,7 +648,7 @@ class _ActivityTile extends StatelessWidget {
                 color: kTextSecondary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -635,13 +656,13 @@ class _ActivityTile extends StatelessWidget {
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 style: appFont(
-                  fontSize: 18,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: kTextDark,
                 ),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               sub,
               maxLines: 2,
@@ -660,66 +681,91 @@ class _ActivityTile extends StatelessWidget {
   }
 }
 
-/// Khối Hỗ trợ & Góp ý nhỏ gọn nằm phía trên Đăng xuất.
+/// Khối Hỗ trợ & Góp ý nhỏ gọn nằm phía trên hoặc ngang hàng Đăng xuất.
 class AccountSupportSection extends StatelessWidget {
   final bool isVi;
   final VoidCallback onTap;
+  final bool compact;
 
   const AccountSupportSection({
     super.key,
     required this.isVi,
     required this.onTap,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return EditorialSurface(
       key: const ValueKey('account_editorial_support_group'),
-      borderRadius: 16,
+      borderRadius: 14,
       child: PressableScale(
         scale: 0.985,
         child: InkWell(
           key: const ValueKey('account_support_link'),
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
-            child: Row(
-              children: [
-                const Icon(Icons.support_agent_outlined, size: 20, color: kTextDark),
-                const SizedBox(width: 14),
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: appFont(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: kTextDark,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 2,
-                  child: Text(
-                    AccountInsightsHelper.supportEmail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: appFont(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: kTextSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(Icons.north_east_rounded, size: 17, color: kTextSecondary),
-              ],
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 12 : 14,
+              vertical: compact ? 11 : 13.5,
             ),
+            child: compact
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.support_agent_outlined, size: 18, color: kTextDark),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kTextDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      const Icon(Icons.support_agent_outlined, size: 20, color: kTextDark),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appFont(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: kTextDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 2,
+                        child: Text(
+                          AccountInsightsHelper.supportEmail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: appFont(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: kTextSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.north_east_rounded, size: 17, color: kTextSecondary),
+                    ],
+                  ),
           ),
         ),
       ),

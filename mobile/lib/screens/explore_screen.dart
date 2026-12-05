@@ -8,10 +8,12 @@ import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
+import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_surface.dart';
@@ -398,6 +400,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 index: 0,
                                 child: _buildFullWidthCuratedCard(
                                   hub.nutritionPicks.first,
+                                  badgeSlot: BadgeSlot.exploreNutrition,
                                   scope: HeroScopes.exploreBento,
                                   index: 0,
                                 ),
@@ -413,6 +416,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                       index: idx,
                                       child: _buildHorizontalCuratedCard(
                                         hub.nutritionPicks[idx],
+                                        badgeSlot: BadgeSlot.exploreNutrition,
                                         scope: HeroScopes.exploreBento,
                                         index: idx,
                                       ),
@@ -444,7 +448,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 index: 0,
                                 child: _buildFullWidthCuratedCard(
                                   hub.criticPicks.first,
-                                  badgeOverride: tr('badge_high_score'),
+                                  badgeSlot: BadgeSlot.exploreCritic,
                                   scope: HeroScopes.exploreQuick,
                                   index: 0,
                                 ),
@@ -460,7 +464,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                       index: idx,
                                       child: _buildHorizontalCuratedCard(
                                         hub.criticPicks[idx],
-                                        badgeOverride: tr('badge_high_score'),
+                                        badgeSlot: BadgeSlot.exploreCritic,
                                         scope: HeroScopes.exploreQuick,
                                         index: idx,
                                       ),
@@ -500,6 +504,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             index: 0,
                             child: _buildFullWidthCuratedCard(
                               hub.budgetPicks.first,
+                              badgeSlot: BadgeSlot.exploreBudget,
                               isBudget: true,
                               scope: HeroScopes.exploreBudget,
                               index: 0,
@@ -517,6 +522,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   index: idx,
                                   child: _buildHorizontalCuratedCard(
                                     hub.budgetPicks[idx],
+                                    badgeSlot: BadgeSlot.exploreBudget,
                                     isBudget: true,
                                     scope: HeroScopes.exploreBudget,
                                     index: idx,
@@ -709,6 +715,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
     final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final imageUrl = dish?.imageUrl ?? r.imageUrl;
+    final topBadge = ContextualBadgeResolver.resolve(
+      BadgeSlot.exploreFeatured,
+      BadgeInput.fromRestaurant(r, selectedByServer: true, rank: index + 1),
+    );
     final heroTag = HeroTags.restaurantImage(
       r.id,
       scope: HeroScopes.exploreFeatured,
@@ -753,6 +763,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                   ),
                 ),
+                if (topBadge != null)
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: ContextualBadgePill(
+                      badge: topBadge,
+                      maxWidth: isFullWidth ? 220 : 180,
+                    ),
+                  ),
                 Positioned(
                   left: 14,
                   right: 14,
@@ -857,13 +876,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _buildHorizontalCuratedCard(
     Restaurant r, {
-    String? badgeOverride,
+    required BadgeSlot badgeSlot,
     bool isBudget = false,
     String scope = HeroScopes.exploreQuick,
     int index = 0,
   }) {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final badge = ContextualBadgeResolver.resolve(
+      badgeSlot,
+      BadgeInput.fromRestaurant(r, selectedByServer: true),
+    );
     final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
 
     return PressableScale(
@@ -888,36 +911,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       semanticLabel: dish?.displayName ?? r.displayName,
                     ),
                   ),
-                  if (badgeOverride != null)
+                  if (badge != null)
                     Positioned(
                       top: 8,
                       left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          badgeOverride,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
-                        ),
-                      ),
-                    )
-                  else if (dish?.calories != null)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: kPrimary.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${dish!.calories} kcal',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
-                        ),
+                      child: ContextualBadgePill(
+                        badge: badge,
+                        maxWidth: 156,
                       ),
                     ),
                 ],
@@ -987,7 +987,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _buildFullWidthCuratedCard(
     Restaurant r, {
-    String? badgeOverride,
+    required BadgeSlot badgeSlot,
     bool isBudget = false,
     String scope = HeroScopes.exploreQuick,
     int index = 0,
@@ -995,6 +995,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final dish = r.recommendation?.featuredDish;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final ratingVal = DisplayFormat.rating(r.rating);
+    final badge = ContextualBadgeResolver.resolve(
+      badgeSlot,
+      BadgeInput.fromRestaurant(r, selectedByServer: true),
+    );
     final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
 
     return PressableScale(
@@ -1018,36 +1022,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       semanticLabel: dish?.displayName ?? r.displayName,
                     ),
                   ),
-                  if (badgeOverride != null)
+                  if (badge != null)
                     Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          badgeOverride,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                      ),
-                    )
-                  else if (dish?.calories != null)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                        decoration: BoxDecoration(
-                          color: kPrimary.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${dish!.calories} kcal',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
+                      top: 5,
+                      left: 5,
+                      child: ContextualBadgePill(
+                        badge: badge,
+                        maxWidth: 94,
                       ),
                     ),
                 ],

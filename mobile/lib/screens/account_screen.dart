@@ -331,11 +331,11 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _buildEditorialMonogramAvatar() {
+  Widget _buildEditorialMonogramAvatar({double size = 68}) {
     return Container(
       key: const ValueKey('account_editorial_monogram_avatar'),
-      width: 68,
-      height: 68,
+      width: size,
+      height: size,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -347,8 +347,8 @@ class _AccountScreenState extends State<AccountScreen> {
       alignment: Alignment.center,
       child: Text(
         _userInitials(),
-        style: const TextStyle(
-          fontSize: 22,
+        style: TextStyle(
+          fontSize: size < 60 ? 19 : 22,
           fontWeight: FontWeight.w700,
           color: Colors.white,
           letterSpacing: 0.5,
@@ -363,24 +363,24 @@ class _AccountScreenState extends State<AccountScreen> {
     return '$url${sep}v=$_avatarRevision';
   }
 
-  Widget _buildUserAvatarContent() {
+  Widget _buildUserAvatarContent({double size = 68}) {
     final avatarUrl = _effectiveAvatarUrl;
     if (avatarUrl == null) {
-      return _buildEditorialMonogramAvatar();
+      return _buildEditorialMonogramAvatar(size: size);
     }
     return ClipOval(
       child: Image.network(
         _cacheBustedAvatarUrl(avatarUrl),
         key: ValueKey('$avatarUrl#$_avatarRevision'),
-        width: 68,
-        height: 68,
-        cacheWidth: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
-        cacheHeight: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
+        width: size,
+        height: size,
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildEditorialMonogramAvatar(),
+        errorBuilder: (_, __, ___) => _buildEditorialMonogramAvatar(size: size),
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
-          return _buildEditorialMonogramAvatar();
+          return _buildEditorialMonogramAvatar(size: size);
         },
       ),
     );
@@ -586,11 +586,11 @@ class _AccountScreenState extends State<AccountScreen> {
         body: SafeArea(
           child: SingleChildScrollView(
             controller: widget.scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              // 1. HEADER EDITORIAL
+              // Hook tương thích ngược cho test cũ (không chiếm diện tích hiển thị)
               Opacity(
                 opacity: 0.001,
                 child: SizedBox(
@@ -609,33 +609,14 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isVi ? 'Cá nhân' : 'Profile',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  AppNotificationBell(
-                    onTap: _openNotifications,
-                    size: 40,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
 
-              // 2. THẺ HỒ SƠ NGƯỜI DÙNG (CHUẨN EDITORIAL, KHÔNG AVATAR ANIME)
+              // 1. THẺ HỒ SƠ GỌN KÈM CHUÔNG THÔNG BÁO
               StaggeredFadeSlide(
                 index: 0,
                 child: EditorialSurface(
                   key: const ValueKey('account_editorial_profile_card'),
-                  borderRadius: 20,
-                  padding: const EdgeInsets.all(16),
+                  borderRadius: 18,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
                   child: Row(
                     children: [
                       PressableScale(
@@ -646,34 +627,34 @@ class _AccountScreenState extends State<AccountScreen> {
                             clipBehavior: Clip.none,
                             children: [
                               Container(
-                                width: 70,
-                                height: 70,
+                                width: 56,
+                                height: 56,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: kBorderColor, width: 2),
+                                  border: Border.all(color: kBorderColor, width: 1.5),
                                 ),
-                                child: _buildUserAvatarContent(),
+                                child: _buildUserAvatarContent(size: 54),
                               ),
                               Positioned(
                                 right: -2,
                                 bottom: -2,
                                 child: Container(
-                                  width: 24,
-                                  height: 24,
+                                  width: 21,
+                                  height: 21,
                                   decoration: BoxDecoration(
                                     color: kSurfaceWhite,
                                     shape: BoxShape.circle,
                                     border: Border.all(color: kBorderColor),
                                     boxShadow: kCardShadow,
                                   ),
-                                  child: const Icon(Icons.edit_outlined, color: kTextDark, size: 13),
+                                  child: const Icon(Icons.edit_outlined, color: kTextDark, size: 12),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,14 +668,14 @@ class _AccountScreenState extends State<AccountScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w700,
                                 color: kTextDark,
                                 letterSpacing: -0.2,
                               ),
                             ),
                             if (user.email.isNotEmpty) ...[
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Text(
                                 user.email,
                                 maxLines: 1,
@@ -708,65 +689,106 @@ class _AccountScreenState extends State<AccountScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      AppNotificationBell(
+                        onTap: _openNotifications,
+                        size: 38,
+                      ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
 
-              // 3. HÀNG BENTO 3 Ô CHỈ SỐ DINH DƯỠNG (APPLE HEALTH STYLE — 100% DỮ LIỆU THẬT)
+              // 2. THẺ HỢP NHẤT: SỨC KHỎE & KHẨU VỊ (100% DỮ LIỆU THẬT, GỌN HƠN ~40%)
               StaggeredFadeSlide(
                 index: 1,
-                child: _buildHealthBentoRow(
-                  isVi: isVi,
-                  bmi: bmi,
-                  bmiValueText: bmiValueText,
-                  bmiCategory: bmiCategory,
-                  goalText: goalText,
-                  goalSub: _profile?.dietaryPreferences.isNotEmpty == true
-                      ? DisplayFormat.dietaryLabel(_profile!.dietaryPreferences)
-                      : (isVi ? 'Cập nhật' : 'Update'),
-                  allergyText: allergyText,
-                  allergySub: isOnboarded
-                      ? (isVi ? 'Đã lọc dị ứng' : 'Allergies filtered')
-                      : (isVi ? 'Chưa lọc' : 'Not set'),
-                  onTap: _openNutritionSurvey,
+                child: EditorialSurface(
+                  borderRadius: 18,
+                  padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.monitor_heart_outlined, size: 17, color: kTextDark),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              tr('account_health_taste_title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: appFont(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: kTextDark,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: _openNutritionSurvey,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    tr('account_update_action'),
+                                    style: appFont(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: kTextSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  const Icon(Icons.chevron_right_rounded, size: 16, color: kTextSecondary),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _buildHealthBentoRow(
+                        isVi: isVi,
+                        bmi: bmi,
+                        bmiValueText: bmiValueText,
+                        bmiCategory: bmiCategory,
+                        goalText: goalText,
+                        goalSub: _profile?.dietaryPreferences.isNotEmpty == true
+                            ? DisplayFormat.dietaryLabel(_profile!.dietaryPreferences)
+                            : (isVi ? 'Cập nhật' : 'Update'),
+                        allergyText: allergyText,
+                        allergySub: isOnboarded
+                            ? (isVi ? 'Đã lọc dị ứng' : 'Allergies filtered')
+                            : (isVi ? 'Chưa lọc' : 'Not set'),
+                        compact: true,
+                        onTap: _openNutritionSurvey,
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 9),
+                        child: Divider(height: 1, color: kBorderSubtle),
+                      ),
+                      AccountTasteBudgetCard(
+                        isVi: isVi,
+                        profile: _profile,
+                        prefs: _prefsSnapshot,
+                        hasValidBmi: bmi != null,
+                        embedded: true,
+                        onEditPreferences: _openStudentPreferences,
+                        onCompleteBodyMetrics: _openNutritionSurvey,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // 4. THẺ KHẨU VỊ & NGÂN SÁCH (DỮ LIỆU THẬT TỪ PROFILE & STUDENT PREFERENCES)
+              // 3. DẢI HOẠT ĐỘNG CỦA BẠN (MỞ TRỰC TIẾP YÊU THÍCH & LỊCH SỬ)
               StaggeredFadeSlide(
                 index: 2,
-                child: AccountTasteBudgetCard(
-                  isVi: isVi,
-                  profile: _profile,
-                  prefs: _prefsSnapshot,
-                  hasValidBmi: bmi != null,
-                  onEditPreferences: _openStudentPreferences,
-                  onCompleteBodyMetrics: _openNutritionSurvey,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 5. NHÓM CÀI ĐẶT (GIỮ NGUYÊN CÁC MỤC HIỆN CÓ)
-              StaggeredFadeSlide(
-                index: 3,
-                child: _buildSettingsSection(
-                  isVi: isVi,
-                  isGuest: false,
-                  isOnboarded: isOnboarded,
-                  onEditProfile: _openEditProfile,
-                  onNutritionSurvey: _openNutritionSurvey,
-                  onFavourites: _openFavourites,
-                  onHistory: _openHistory,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 6. DẢI HOẠT ĐỘNG CỦA BẠN (SỐ LIỆU THẬT TỪ FAVORITES & HISTORY)
-              StaggeredFadeSlide(
-                index: 4,
                 child: AccountActivityStrip(
                   isVi: isVi,
                   savedRestaurantsCount: _savedRestaurantsCount,
@@ -776,35 +798,28 @@ class _AccountScreenState extends State<AccountScreen> {
                   onOpenHistory: _openHistory,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              // 7. HỖ TRỢ & GÓP Ý
+              // 4. NHÓM CÀI ĐẶT TINH GỌN (KHÔNG LẶP YÊU THÍCH / LỊCH SỬ)
               StaggeredFadeSlide(
-                index: 5,
-                child: AccountSupportSection(
+                index: 3,
+                child: _buildSettingsSection(
                   isVi: isVi,
-                  onTap: () => _openSupportSheet(isVi),
+                  isGuest: false,
+                  isOnboarded: isOnboarded,
+                  includeActivityLinks: false,
+                  onEditProfile: _openEditProfile,
+                  onNutritionSurvey: _openNutritionSurvey,
+                  onFavourites: _openFavourites,
+                  onHistory: _openHistory,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
 
-              // 8. ĐĂNG XUẤT TỐI GIẢN
-              Center(
-                child: TextButton(
-                  onPressed: _confirmLogout,
-                  style: TextButton.styleFrom(
-                    foregroundColor: kTerracotta,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  ),
-                  child: Text(
-                    tr('btn_logout'),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: kTerracotta,
-                    ),
-                  ),
-                ),
+              // 5. CHÂN TRANG GỌN: HỖ TRỢ & ĐĂNG XUẤT + PHIÊN BẢN
+              StaggeredFadeSlide(
+                index: 4,
+                child: _buildCompactFooter(isVi),
               ),
               ],
             ),
@@ -979,6 +994,7 @@ class _AccountScreenState extends State<AccountScreen> {
     String? goalSub,
     required String allergyText,
     String? allergySub,
+    bool compact = false,
     required VoidCallback onTap,
   }) {
     return IntrinsicHeight(
@@ -995,24 +1011,27 @@ class _AccountScreenState extends State<AccountScreen> {
               progressRatio: bmi != null ? ((bmi - 14.0) / 18.0).clamp(0.08, 1.0) : null,
               sub: bmiCategory,
               subColor: bmi != null ? kPrimary : kTextSecondary,
+              compact: compact,
               onTap: onTap,
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: compact ? 8 : 10),
           Expanded(
             child: _buildMetricBentoTile(
               label: isVi ? 'Mục tiêu' : 'Goal',
               value: goalText,
               sub: goalSub,
+              compact: compact,
               onTap: onTap,
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: compact ? 8 : 10),
           Expanded(
             child: _buildMetricBentoTile(
               label: isVi ? 'Dị ứng' : 'Allergies',
               value: allergyText,
               sub: allergySub,
+              compact: compact,
               onTap: onTap,
             ),
           ),
@@ -1025,6 +1044,7 @@ class _AccountScreenState extends State<AccountScreen> {
     required bool isVi,
     required bool isGuest,
     required bool isOnboarded,
+    bool includeActivityLinks = true,
     required VoidCallback onEditProfile,
     required VoidCallback onNutritionSurvey,
     required VoidCallback onFavourites,
@@ -1035,24 +1055,25 @@ class _AccountScreenState extends State<AccountScreen> {
       children: [
         Text(
           isVi ? 'Cài đặt' : 'Settings',
-          style: const TextStyle(
-            fontSize: 15,
+          style: TextStyle(
+            fontSize: includeActivityLinks ? 15 : 14,
             fontWeight: FontWeight.w700,
             color: kTextDark,
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: includeActivityLinks ? 10 : 8),
         EditorialSurface(
-          borderRadius: 16,
+          borderRadius: includeActivityLinks ? 16 : 14,
           child: Column(
             children: [
               _buildEditorialSettingsTile(
                 key: const ValueKey('account_edit_profile_link'),
                 icon: Icons.manage_accounts_outlined,
                 title: tr('edit_profile_btn'),
+                compact: !includeActivityLinks,
                 onTap: onEditProfile,
               ),
-              const Divider(height: 1, indent: 52, color: kBorderSubtle),
+              const Divider(height: 1, indent: 48, color: kBorderSubtle),
               _buildEditorialSettingsTile(
                 key: const ValueKey('account_nutrition_profile_link'),
                 icon: Icons.assignment_outlined,
@@ -1064,31 +1085,135 @@ class _AccountScreenState extends State<AccountScreen> {
                     : (isOnboarded
                         ? (isVi ? 'Đã thiết lập' : 'Completed')
                         : (isVi ? 'Chưa thiết lập' : 'Not set')),
+                compact: !includeActivityLinks,
                 onTap: onNutritionSurvey,
               ),
-              const Divider(height: 1, indent: 52, color: kBorderSubtle),
-              _buildEditorialSettingsTile(
-                key: const ValueKey('account_favourites_link'),
-                icon: Icons.favorite_border_rounded,
-                title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                onTap: onFavourites,
-              ),
-              const Divider(height: 1, indent: 52, color: kBorderSubtle),
-              _buildEditorialSettingsTile(
-                key: const ValueKey('account_history_link'),
-                icon: Icons.history_rounded,
-                title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
-                onTap: onHistory,
-              ),
-              const Divider(height: 1, indent: 52, color: kBorderSubtle),
-              _buildEditorialSettingsTile(
-                icon: Icons.info_outline_rounded,
-                title: tr('item_app_version'),
-                trailingText: 'v1.0.0',
-                showChevron: false,
-              ),
+              if (includeActivityLinks) ...[
+                const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                _buildEditorialSettingsTile(
+                  key: const ValueKey('account_favourites_link'),
+                  icon: Icons.favorite_border_rounded,
+                  title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                  onTap: onFavourites,
+                ),
+                const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                _buildEditorialSettingsTile(
+                  key: const ValueKey('account_history_link'),
+                  icon: Icons.history_rounded,
+                  title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
+                  onTap: onHistory,
+                ),
+                const Divider(height: 1, indent: 52, color: kBorderSubtle),
+                _buildEditorialSettingsTile(
+                  icon: Icons.info_outline_rounded,
+                  title: tr('item_app_version'),
+                  trailingText: 'v1.0.0',
+                  showChevron: false,
+                ),
+              ],
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactLogoutButton() {
+    return PressableScale(
+      scale: 0.975,
+      child: OutlinedButton.icon(
+        onPressed: _confirmLogout,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: kTerracotta,
+          backgroundColor: kSurfaceWhite,
+          side: BorderSide(color: kTerracotta.withValues(alpha: 0.35)),
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        icon: const Icon(Icons.logout_rounded, size: 17, color: kTerracotta),
+        label: Text(
+          tr('btn_logout'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: appFont(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: kTerracotta,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactFooter(bool isVi) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final stacked = constraints.maxWidth < 300 || textScale > 1.2;
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AccountSupportSection(
+                    isVi: isVi,
+                    compact: true,
+                    onTap: () => _openSupportSheet(isVi),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildCompactLogoutButton(),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: AccountSupportSection(
+                    isVi: isVi,
+                    compact: true,
+                    onTap: () => _openSupportSheet(isVi),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: _buildCompactLogoutButton(),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                tr('item_app_version'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: kTextSecondary,
+                ),
+              ),
+            ),
+            Text(
+              ' · v1.0.0',
+              style: appFont(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: kTextSecondary,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1199,76 +1324,98 @@ class _AccountScreenState extends State<AccountScreen> {
     double? progressRatio,
     String? sub,
     Color subColor = kTextSecondary,
+    bool compact = false,
     VoidCallback? onTap,
   }) {
     const valueStyle = TextStyle(
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: FontWeight.w700,
       color: kTextDark,
       letterSpacing: 0,
     );
+    final inner = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: kTextSecondary,
+          ),
+        ),
+        SizedBox(height: compact ? 4 : 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: animatedNumericValue != null
+              ? AnimatedCounter(
+                  value: animatedNumericValue,
+                  fractionDigits: fractionDigits,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: valueStyle,
+                )
+              : Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: valueStyle,
+                ),
+        ),
+        if (progressRatio != null) ...[
+          const SizedBox(height: 4),
+          AnimatedProgressBar(
+            value: progressRatio,
+            height: 3.5,
+            backgroundColor: kBorderColor,
+            fillColor: subColor,
+          ),
+        ],
+        if (sub != null && sub.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            sub,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: subColor,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (compact) {
+      return Material(
+        color: kScaffoldBg,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: kBorderColor),
+            ),
+            child: inner,
+          ),
+        ),
+      );
+    }
+
     return EditorialSurface(
       borderRadius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: kTextSecondary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: animatedNumericValue != null
-                ? AnimatedCounter(
-                    value: animatedNumericValue,
-                    fractionDigits: fractionDigits,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: valueStyle,
-                  )
-                : Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: valueStyle,
-                  ),
-          ),
-          if (progressRatio != null) ...[
-            const SizedBox(height: 5),
-            AnimatedProgressBar(
-              value: progressRatio,
-              height: 3.5,
-              backgroundColor: kBorderColor,
-              fillColor: subColor,
-            ),
-          ],
-          if (sub != null && sub.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              sub,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: subColor,
-              ),
-            ),
-          ],
-        ],
-      ),
+      child: inner,
     );
   }
 
@@ -1278,6 +1425,7 @@ class _AccountScreenState extends State<AccountScreen> {
     required String title,
     String? trailingText,
     bool showChevron = true,
+    bool compact = false,
     VoidCallback? onTap,
   }) {
     return PressableScale(
@@ -1289,18 +1437,21 @@ class _AccountScreenState extends State<AccountScreen> {
           key: key,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13.5),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: compact ? 11 : 13.5,
+            ),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: kTextDark),
-                const SizedBox(width: 14),
+                Icon(icon, size: compact ? 19 : 20, color: kTextDark),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: TextStyle(
+                      fontSize: compact ? 14 : 15,
                       fontWeight: FontWeight.w500,
                       color: kTextDark,
                     ),
@@ -1315,8 +1466,8 @@ class _AccountScreenState extends State<AccountScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        fontSize: 14,
+                      style: TextStyle(
+                        fontSize: compact ? 13 : 14,
                         fontWeight: FontWeight.w500,
                         color: kTextSecondary,
                       ),
