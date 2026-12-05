@@ -23,6 +23,14 @@ from server.app.services.image_upload_service import (
 # Lớp nghiệp vụ quản lý cơ sở ẩm thực và xử lý truy vấn không gian PostGIS
 class RestaurantService:
     @staticmethod
+    def _populate_dish_count(db: Session, restaurant: Restaurant) -> None:
+        """Gán số lượng món ăn thực tế cho instance Restaurant sau khi commit/refresh."""
+        restaurant.dish_count = (
+            db.scalar(select(func.count(Dish.id)).where(Dish.restaurant_id == restaurant.id))
+            or 0
+        )
+
+    @staticmethod
     def _raise_duplicate_image_conflict(conflict_type: str, conflict_id: int) -> None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -183,6 +191,7 @@ class RestaurantService:
             ImageUploadService.cleanup_managed_image_url(
                 old_image_url, profile=RESTAURANT_UPLOAD_PROFILE
             )
+        RestaurantService._populate_dish_count(db, restaurant)
         return restaurant
 
     @staticmethod
@@ -222,6 +231,7 @@ class RestaurantService:
             ImageUploadService.cleanup_managed_image_url(
                 old_image_url, profile=RESTAURANT_UPLOAD_PROFILE
             )
+        RestaurantService._populate_dish_count(db, restaurant)
         return restaurant
 
     # Xoá cơ sở quán ăn khỏi hệ thống

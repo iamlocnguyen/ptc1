@@ -638,3 +638,31 @@ class InitialSeedService:
             logger.debug("Metadata quán ăn đã được đồng bộ từ trước (idempotent): %d matched.", matched_count)
 
         return {"total": len(items), "matched": matched_count, "updated": updated_count}
+
+    @staticmethod
+    def sync_restaurant_images(db: Session) -> Dict[str, int]:
+        """Đồng bộ image_url của các quán ăn từ restaurant_images.json (idempotent, chỉ điền khi còn trống)."""
+        json_path = Path(__file__).resolve().parent / "restaurant_images.json"
+        if not json_path.exists():
+            return {"total": 0, "updated": 0}
+
+        try:
+            with open(json_path, encoding="utf-8") as f:
+                image_map: Dict[str, str] = json.load(f)
+        except Exception as err:
+            logger.error("Lỗi khi đọc file restaurant_images.json: %s", err)
+            return {"total": 0, "updated": 0}
+
+        updated_count = 0
+        for r in db.query(Restaurant).filter(
+            (Restaurant.image_url.is_(None)) | (Restaurant.image_url == "")
+        ).all():
+            url = image_map.get(r.name)
+            if url:
+                r.image_url = url
+                updated_count += 1
+
+        if updated_count > 0:
+            db.commit()
+            logger.info("Đồng bộ ảnh quán ăn hoàn tất: %d updated.", updated_count)
+        return {"total": len(image_map), "updated": updated_count}

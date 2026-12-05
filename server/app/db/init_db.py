@@ -1168,6 +1168,7 @@ def init_database() -> None:
             from server.app.services.image_deduplication_service import run_image_deduplication
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
+            InitialSeedService.sync_restaurant_images(db)
             IngredientSeedService.seed_master_ingredients(db)
             from server.app.models.seed_meta import SeedMeta
             if not db.query(SeedMeta).filter(SeedMeta.key == "initial_menu_aligned_v1").first():

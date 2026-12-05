@@ -689,14 +689,6 @@ async function handleDeleteSubmit() {
               placeholder="Tìm quán, địa chỉ, SĐT..."
             />
           </div>
-
-          <div class="filter-row">
-            <select v-model="statusFilter" class="filter-select">
-              <option value="all">Tất cả trạng thái ({{ props.restaurants.length }})</option>
-              <option value="on">Đang hoạt động</option>
-              <option value="off">Tạm dừng</option>
-            </select>
-          </div>
         </div>
 
         <div class="restaurant-scroll-list">
