@@ -1325,20 +1325,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           child: Row(
             children: [
               // Ảnh món tròn bo góc
-              ClipRRect(
+              EditorialImage(
+                imageUrl: dish.imageUrl,
+                width: 68,
+                height: 68,
                 borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: 68,
-                  height: 68,
-                  color: const Color(0xFFF1F5F9),
-                  child: Image.network(
-                    dish.imageUrl ?? 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400',
-                    cacheWidth: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
-                    cacheHeight: (68 * MediaQuery.devicePixelRatioOf(context)).round(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.restaurant_rounded, color: Color(0xFF94A3B8)),
-                  ),
-                ),
+                fallbackIcon: Icons.ramen_dining_outlined,
+                semanticLabel: dish.displayName,
               ),
               const SizedBox(width: 14),
               // Tên món & Calo

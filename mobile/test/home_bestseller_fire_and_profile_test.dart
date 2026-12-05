@@ -5,6 +5,7 @@ import 'package:mobile/l10n/app_language.dart';
 import 'package:mobile/models/models.dart';
 import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/services/api_service.dart';
+import 'package:mobile/widgets/editorial/editorial_magazine_card.dart';
 import 'package:mobile/widgets/onboarding_survey_dialog.dart';
 
 class _TestApiService extends Fake implements ApiService {
@@ -76,7 +77,7 @@ void main() {
   });
 
   testWidgets(
-    'HomeScreen hides location downward arrow and shows fire icon on best seller dish cards',
+    'HomeScreen hides location downward arrow and highlights best seller dish cards with bright border instead of fire icon',
     (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -133,10 +134,33 @@ void main() {
       expect(find.text('Gia Lâm - Hà Nội'), findsOneWidget);
       expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
 
-      // Fire icon appears only on the best seller dish card
-      expect(find.byKey(const ValueKey('home_dish_bestseller_fire_101')), findsOneWidget);
+      // Best seller dish card shows bright highlight border without fire icon
+      expect(find.byKey(const ValueKey('home_dish_bestseller_fire_101')), findsNothing);
       expect(find.byKey(const ValueKey('home_dish_bestseller_fire_102')), findsNothing);
-      expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.local_fire_department_rounded), findsNothing);
+      expect(find.byKey(const ValueKey('editorial_magazine_bestseller_highlight')), findsOneWidget);
+      final bestCard = find.ancestor(
+        of: find.text('Suất nem nướng đặc biệt'),
+        matching: find.byType(EditorialMagazineCard),
+      );
+      expect(
+        find.descendant(
+          of: bestCard,
+          matching: find.byKey(const ValueKey('editorial_magazine_bestseller_highlight')),
+        ),
+        findsOneWidget,
+      );
+      final normalCard = find.ancestor(
+        of: find.text('Ram bắp giòn rụm'),
+        matching: find.byType(EditorialMagazineCard),
+      );
+      expect(
+        find.descendant(
+          of: normalCard,
+          matching: find.byKey(const ValueKey('editorial_magazine_bestseller_highlight')),
+        ),
+        findsNothing,
+      );
     },
   );
 

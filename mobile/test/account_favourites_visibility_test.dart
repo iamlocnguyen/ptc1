@@ -39,7 +39,9 @@ void main() {
     AppLanguage.instance.setLocale(const Locale('vi'));
   });
 
-  testWidgets('Guest (chưa đăng nhập) hiển thị đầy đủ bố cục như đăng nhập và yêu cầu đăng nhập khi chạm tính năng cá nhân', (tester) async {
+  testWidgets(
+      'Guest (chưa đăng nhập) hiển thị đầy đủ bố cục như đăng nhập và yêu cầu đăng nhập khi chạm tính năng cá nhân',
+      (tester) async {
     final api = _StubApiService();
     var openedFavourites = false;
 
@@ -64,8 +66,9 @@ void main() {
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
     expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
     expect(find.text('Chỉ số BMI'), findsOneWidget);
-    expect(find.text('Mục tiêu'), findsOneWidget);
-    expect(find.text('Dị ứng'), findsOneWidget);
+    expect(find.text('Kcal / ngày'), findsOneWidget);
+    expect(find.text('Đã lưu'), findsOneWidget);
+    expect(find.text('Lịch sử'), findsOneWidget);
     expect(find.text('Cài đặt'), findsOneWidget);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
@@ -96,7 +99,9 @@ void main() {
     expect(find.text('Đăng nhập khách hàng'), findsOneWidget);
   });
 
-  testWidgets('User đã đăng nhập mở Yêu thích từ nhóm Hoạt động & Khẩu vị với tổng số lượng và Cài đặt 2 nhóm 3+3 gọn sạch', (tester) async {
+  testWidgets(
+      'User đã đăng nhập mở Yêu thích từ nhóm Hoạt động & Khẩu vị với tổng số lượng và Cài đặt 2 nhóm 3+3 gọn sạch',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final favRest = FavoriteRestaurantsService()
@@ -137,13 +142,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hoạt động & Khẩu vị'), findsOneWidget);
-    expect(find.text('Tài khoản'), findsOneWidget);
+    expect(find.text('Tài khoản & Hỗ trợ'), findsOneWidget);
     expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsNothing);
     expect(find.byKey(const ValueKey('account_favourites_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_history_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_taste_preferences_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
+    expect(find.text('Chỉnh sửa hồ sơ'), findsNothing);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_support_link')), findsOneWidget);
     expect(find.text('4'), findsOneWidget); // 3 quán + 1 món

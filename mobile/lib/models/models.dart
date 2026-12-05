@@ -34,25 +34,16 @@ class Restaurant {
   final RestaurantRecommendation? recommendation;
 
   int? get categoryId => recommendation?.featuredDish.categoryId;
-  bool get hasStoreImage => isValidImageUrl(rawImageUrl);
-  String? get storeImageUrl => hasStoreImage ? rawImageUrl!.trim() : null;
-  String? get dishFallbackImageUrl {
-    final dishUrl = recommendation?.featuredDish.imageUrl;
-    return isValidImageUrl(dishUrl) ? dishUrl!.trim() : null;
-  }
+  bool get hasStoreImage => storeImageUrl != null;
+  String? get storeImageUrl => sanitizeStoreImageUrl(rawImageUrl);
+  String? get dishFallbackImageUrl => null;
 
   RestaurantImageSource get imageSource {
     if (hasStoreImage) return RestaurantImageSource.store;
-    if (dishFallbackImageUrl != null) return RestaurantImageSource.dish;
     return RestaurantImageSource.none;
   }
 
-  String? get imageUrl {
-    if (storeImageUrl != null) {
-      return storeImageUrl;
-    }
-    return recommendation?.featuredDish.imageUrl;
-  }
+  String? get imageUrl => storeImageUrl;
   double get lat => latitude;
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
@@ -252,6 +243,28 @@ bool isValidImageUrl(String? raw) {
   if (uri.host.isEmpty) return false;
   if (uri.userInfo.isNotEmpty) return false;
   return true;
+}
+
+bool isDishAssetUrl(String? raw) {
+  if (raw == null) return false;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return false;
+  final uri = Uri.tryParse(trimmed);
+  final rawSegments = uri != null ? uri.pathSegments : trimmed.split('/');
+  final segments = rawSegments.map((s) => s.trim().toLowerCase()).where((s) => s.isNotEmpty).toList();
+  for (var i = 0; i + 1 < segments.length; i++) {
+    if ((segments[i] == 'ptc1' || segments[i] == 'uploads') && segments[i + 1] == 'dishes') {
+      return true;
+    }
+  }
+  return false;
+}
+
+String? sanitizeStoreImageUrl(String? raw) {
+  if (!isValidImageUrl(raw)) return null;
+  final trimmed = raw!.trim();
+  if (isDishAssetUrl(trimmed)) return null;
+  return trimmed;
 }
 
 bool isValidAvatarUrl(String? raw) => isValidImageUrl(raw);
@@ -1185,12 +1198,14 @@ class UserHistoryItem {
     );
   }
 
+  String? get safeRestaurantImageUrl => sanitizeStoreImageUrl(restaurantImageUrl);
+
   Restaurant toRestaurant() {
     return Restaurant(
       id: restaurantId,
       name: restaurantName,
       address: restaurantAddress,
-      rawImageUrl: restaurantImageUrl,
+      rawImageUrl: safeRestaurantImageUrl,
       rating: restaurantRating,
       reviewsCount: restaurantReviewsCount,
       latitude: latitude ?? 21.0285,

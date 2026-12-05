@@ -2,7 +2,7 @@ import logging
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from server.app.core.config import settings
-from server.app.core.url_validation import image_url_check_sql
+from server.app.core.url_validation import image_url_check_sql, restaurant_image_not_dish_check_sql
 from server.app.db.base import Base
 from server.app.db.session import engine, SessionLocal
 from server.app.models.context_rule import ContextRule
@@ -90,6 +90,28 @@ def apply_restaurant_image_url_constraint(conn) -> None:
             text(
                 f"ALTER TABLE restaurants ADD CONSTRAINT ck_restaurants_image_url_format "
                 f"CHECK ({check_sql})"
+            )
+        )
+
+    not_dish_exists = conn.execute(
+        text(
+            "SELECT 1 FROM pg_constraint "
+            "WHERE conname = 'ck_restaurants_image_url_not_dish' "
+            "AND conrelid = 'restaurants'::regclass"
+        )
+    ).first()
+    if not not_dish_exists:
+        conn.execute(
+            text(
+                "UPDATE restaurants SET image_url = NULL "
+                "WHERE image_url IS NOT NULL AND image_url ~* '/(ptc1|uploads)/dishes/'"
+            )
+        )
+        not_dish_sql = restaurant_image_not_dish_check_sql("image_url")
+        conn.execute(
+            text(
+                f"ALTER TABLE restaurants ADD CONSTRAINT ck_restaurants_image_url_not_dish "
+                f"CHECK ({not_dish_sql})"
             )
         )
 
@@ -1143,7 +1165,6 @@ def init_database() -> None:
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
             from server.app.services.hub_precompute_service import HubPrecomputeService
-            from server.app.services.restaurant_signature_service import sync_all_restaurant_signature_images
             from server.app.services.image_deduplication_service import run_image_deduplication
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
@@ -1154,9 +1175,8 @@ def init_database() -> None:
                 db.add(SeedMeta(key="initial_menu_aligned_v1", version=1))
             backfill_dish_best_sellers(db.connection())
             db.commit()
-            # Khử trùng lặp ảnh trên món ăn và quán ăn (Zero-Duplicate Image Policy)
-            run_image_deduplication(db)
-            sync_all_restaurant_signature_images(db, force_overwrite=False, ensure_unique=True)
+            # Khử trùng lặp ảnh trên món ăn và quán ăn (Zero-Duplicate Image Policy);
+            # không tự ghi đè ảnh món ăn vào restaurants.image_url (REQ-126).
             run_image_deduplication(db)
             HubPrecomputeService.sync_hub_presets(db)
 

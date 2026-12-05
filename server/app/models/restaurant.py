@@ -4,7 +4,7 @@ from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint,
 from sqlalchemy.dialects.postgresql import ARRAY
 from geoalchemy2 import Geography
 from sqlmodel import Field, Relationship
-from server.app.core.url_validation import image_url_check_sql
+from server.app.core.url_validation import image_url_check_sql, restaurant_image_not_dish_check_sql
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
@@ -21,6 +21,7 @@ class Restaurant(Base, table=True):
         CheckConstraint("rating IS NULL OR (rating >= 0.0 AND rating <= 5.0)", name="ck_restaurant_rating"),
         CheckConstraint("admin_rating IS NULL OR (admin_rating >= 0.0 AND admin_rating <= 5.0)", name="ck_restaurant_admin_rating"),
         CheckConstraint("reviews_count >= 0", name="ck_restaurant_reviews_count"),
+        CheckConstraint(restaurant_image_not_dish_check_sql("image_url"), name="ck_restaurants_image_url_not_dish"),
         Index("ix_restaurants_lat_lon", "latitude", "longitude"),
         Index("ix_restaurants_is_sponsor", "is_sponsor"),
         Index("ix_restaurants_service_licenses_gin", "service_licenses", postgresql_using="gin"),

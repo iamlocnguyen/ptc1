@@ -6,7 +6,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from geoalchemy2 import Geography
 
-from server.app.core.url_validation import canonical_image_url_key
+from server.app.core.url_validation import (
+    canonical_image_url_key,
+    public_restaurant_image,
+    validate_restaurant_image_url,
+)
 from server.app.models.dish import Dish
 from server.app.models.restaurant import Restaurant
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantUpdate
@@ -197,8 +201,16 @@ class RestaurantService:
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
 
+        try:
+            normalized_url = validate_restaurant_image_url(image_url)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+
         old_image_url = restaurant.image_url
-        restaurant.image_url = image_url
+        restaurant.image_url = normalized_url
         try:
             db.commit()
             db.refresh(restaurant)
@@ -318,7 +330,7 @@ class RestaurantService:
                 "longitude": restaurant.longitude,
                 "phone": restaurant.phone,
                 "description": restaurant.description,
-                "image_url": restaurant.image_url,
+                "image_url": public_restaurant_image(restaurant.image_url),
                 "open_time": restaurant.open_time,
                 "close_time": restaurant.close_time,
                 "service_licenses": restaurant.service_licenses or [],

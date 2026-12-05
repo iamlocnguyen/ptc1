@@ -78,8 +78,7 @@ class _AuditMockApi extends ApiService {
   Future<List<String>> getDishTags({bool forceRefresh = false}) async => ['#cơm_bình_dân', '#ăn_vặt'];
 
   @override
-  Future<CurrentWeather> getCurrentWeather({double? lat, double? lon}) async =>
-      CurrentWeather(
+  Future<CurrentWeather> getCurrentWeather({double? lat, double? lon}) async => CurrentWeather(
         temperature: 26.0,
         feelsLike: 28.0,
         condition: 'Clear',
@@ -280,7 +279,9 @@ void main() {
       expect(Env.activePort, 8001);
     });
 
-    testWidgets('S2 & S6/S7: Far GPS resolves to HVNN anchor; network error shows retry error UI (not empty msg); 200 null shows empty msg', (
+    testWidgets(
+        'S2 & S6/S7: Far GPS resolves to HVNN anchor; network error shows retry error UI (not empty msg); 200 null shows empty msg',
+        (
       tester,
     ) async {
       LocationService.debugProvider = () async => {'lat': 10.7769, 'lon': 106.7009}; // TP.HCM (>1000km)
@@ -376,7 +377,9 @@ void main() {
   });
 
   group('MOB-004: Live inline height/weight validation', () {
-    testWidgets('S1/S2: OnboardingSurveyDialog validates height (50..260) and weight (10..300) live and preserves Save message', (
+    testWidgets(
+        'S1/S2: OnboardingSurveyDialog validates height (50..260) and weight (10..300) live and preserves Save message',
+        (
       tester,
     ) async {
       final api = _AuditMockApi();
@@ -444,7 +447,8 @@ void main() {
       expect(find.text('Chiều cao phải là số từ 50 đến 260 cm.'), findsOneWidget);
     });
 
-    testWidgets('S1/S2: NutritionSurveyScreen _editNumber shows live inline error on invalid/empty input', (tester) async {
+    testWidgets('S1/S2: NutritionSurveyScreen _editNumber shows live inline error on invalid/empty input',
+        (tester) async {
       final api = _AuditMockApi();
       await tester.pumpWidget(
         MaterialApp(
@@ -561,7 +565,9 @@ void main() {
   });
 
   group('MOB-006: Concurrent favorites sync & listener notification', () {
-    test('S7: Concurrent FavoriteRestaurantsService.getFavorites shares one in-flight future, retries after failure, and notifies listeners', () async {
+    test(
+        'S7: Concurrent FavoriteRestaurantsService.getFavorites shares one in-flight future, retries after failure, and notifies listeners',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final service = FavoriteRestaurantsService();
@@ -601,7 +607,8 @@ void main() {
       expect(notifyCount, greaterThanOrEqualTo(1));
     });
 
-    test('S7: Concurrent FavoriteDishesService.getFavorites shares one in-flight future and notifies listeners', () async {
+    test('S7: Concurrent FavoriteDishesService.getFavorites shares one in-flight future and notifies listeners',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final service = FavoriteDishesService();
@@ -653,7 +660,8 @@ void main() {
       expect(MapScreen.overlapsRightControlColumn(const Offset(350, 500), mapSize), isFalse);
     });
 
-    testWidgets('Far GPS (>50km) uses HVNN anchor distance in sheet and shows inline route banner without bottom SnackBar', (
+    testWidgets(
+        'Far GPS (>50km) uses HVNN anchor distance in sheet and shows inline route banner without bottom SnackBar', (
       tester,
     ) async {
       LocationService.debugProvider = () async => {'lat': 20.3000, 'lon': 105.932365}; // ~78 km south
@@ -711,7 +719,8 @@ void main() {
       expect(SearchHistoryManager.history.first, 'Phở Bò 123');
     });
 
-    testWidgets('Initial suggestions top-aligned (no ~210px gap) & no-result query not added to history', (tester) async {
+    testWidgets('Initial suggestions top-aligned (no ~210px gap) & no-result query not added to history',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -761,7 +770,8 @@ void main() {
       expect(AccountScreen.computeUserInitials(fullName: '', email: 'guest@ptc1.vn'), 'G');
     });
 
-    testWidgets('RestaurantDetailScreen guest favorite uses restaurant-specific prompt (not dish copy)', (tester) async {
+    testWidgets('RestaurantDetailScreen guest favorite uses restaurant-specific prompt (not dish copy)',
+        (tester) async {
       final res = _makeRestaurant(id: 88, name: 'Bún Chả Phố Cổ', isSponsor: true);
       final api = _AuditMockApi(restaurants: [res], dishes: []);
 
@@ -790,7 +800,8 @@ void main() {
       );
     });
 
-    testWidgets('S10: Narrow 360x640 textScale 1.3 renders labels without 1-line clipping/overflow errors', (tester) async {
+    testWidgets('S10: Narrow 360x640 textScale 1.3 renders labels without 1-line clipping/overflow errors',
+        (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -825,7 +836,7 @@ void main() {
       // 2. ExploreScreen: "Gợi ý theo mức chi"
       await tester.pumpWidget(wrapScaled(ExploreScreen(api: api, currentUser: null, onRequireLogin: () {})));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.scrollUntilVisible(find.text('Gợi ý theo mức chi'), 200);
       await tester.pumpAndSettle();
       final budgetTitle = tester.widget<Text>(find.text('Gợi ý theo mức chi'));
       expect(budgetTitle.maxLines, 2);

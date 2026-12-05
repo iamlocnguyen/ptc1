@@ -100,12 +100,21 @@ class AccountNutritionPlan {
   });
 }
 
+/// Trạng thái hoàn thiện hồ sơ thực khách cho SaaS Identity Header (`REQ-124`).
+enum AccountProfileStatus {
+  loading,
+  unknown,
+  complete,
+  incomplete,
+}
+
 /// Bộ hàm thuần xử lý chuẩn hóa & hiển thị dữ liệu thật cho `AccountScreen` (S1–S11).
 class AccountInsightsHelper {
   AccountInsightsHelper._();
 
   static const int historyWindowLimit = 50;
   static const String supportEmail = 'hotro@ptc1.vn';
+  static const String emptyValue = '--';
 
   /// Tính BMI hợp lệ từ profile (từ chối `NaN`, `<= 0`, `> 100` hoặc chiều cao/cân nặng ngoài biên).
   static double? resolveValidBmi(UserProfile? profile) {
@@ -319,12 +328,10 @@ class AccountInsightsHelper {
 
     final bmi = resolveValidBmi(profile) ?? (w / ((h / 100.0) * (h / 100.0)));
     final goalRaw = (profile.targetGoal ?? '').trim().toLowerCase();
-    var effectiveGoal = (goalRaw == 'maintain' ||
-            goalRaw == 'lose_weight' ||
-            goalRaw == 'gain_muscle' ||
-            goalRaw == 'eat_healthy')
-        ? goalRaw
-        : 'maintain';
+    var effectiveGoal =
+        (goalRaw == 'maintain' || goalRaw == 'lose_weight' || goalRaw == 'gain_muscle' || goalRaw == 'eat_healthy')
+            ? goalRaw
+            : 'maintain';
 
     var protectedFromDeficit = false;
     if (bmi < 18.5 && effectiveGoal == 'lose_weight') {
@@ -385,6 +392,29 @@ class AccountInsightsHelper {
       }
     }
     return out;
+  }
+
+  /// Đếm số trường thể chất/dinh dưỡng cốt lõi còn thiếu thật (không bịa % hoàn thành).
+  static int missingProfileFieldCount(UserProfile? profile) {
+    var missing = 0;
+    if (resolveValidBmi(profile) == null) missing++;
+    if (profile?.birthYear == null) missing++;
+    if (profile?.gender == null || profile!.gender!.trim().isEmpty) missing++;
+    if (profile?.targetGoal == null || profile!.targetGoal!.trim().isEmpty) missing++;
+    return missing;
+  }
+
+  /// Suy diễn trạng thái hồ sơ nhất quán cho header & badge SaaS (`REQ-124`, `DEC-014`).
+  static AccountProfileStatus profileStatus(
+    UserProfile? profile, {
+    required bool isLoading,
+    required bool hasError,
+  }) {
+    if (isLoading && profile == null) return AccountProfileStatus.loading;
+    if (hasError && profile == null) return AccountProfileStatus.unknown;
+    if (profile == null) return AccountProfileStatus.incomplete;
+    final ok = profile.isOnboarded == true && missingProfileFieldCount(profile) == 0;
+    return ok ? AccountProfileStatus.complete : AccountProfileStatus.incomplete;
   }
 }
 
@@ -682,9 +712,7 @@ class AccountTasteBudgetCard extends StatelessWidget {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          isVi
-                              ? 'Bổ sung chiều cao & cân nặng để tính BMI'
-                              : 'Add height & weight to calculate BMI',
+                          isVi ? 'Bổ sung chiều cao & cân nặng để tính BMI' : 'Add height & weight to calculate BMI',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: appFont(
@@ -1101,61 +1129,61 @@ class AccountSupportSection extends StatelessWidget {
                 vertical: compact ? 10 : 13.5,
               ),
               child: compact
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.support_agent_outlined, size: 18, color: kTextDark),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: appFont(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: kTextDark,
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.support_agent_outlined, size: 18, color: kTextDark),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: appFont(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: kTextDark,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      const Icon(Icons.support_agent_outlined, size: 20, color: kTextDark),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: appFont(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: kTextDark,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        const Icon(Icons.support_agent_outlined, size: 20, color: kTextDark),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: appFont(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: kTextDark,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        flex: 2,
-                        child: Text(
-                          AccountInsightsHelper.supportEmail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: appFont(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: kTextSecondary,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          flex: 2,
+                          child: Text(
+                            AccountInsightsHelper.supportEmail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: appFont(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: kTextSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.north_east_rounded, size: 17, color: kTextSecondary),
-                    ],
-                  ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.north_east_rounded, size: 17, color: kTextSecondary),
+                      ],
+                    ),
             ),
           ),
         ),
@@ -1698,9 +1726,7 @@ class AccountRecentHistoryStrip extends StatelessWidget {
     }
 
     final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.35);
-    final stripHeight = embedded
-        ? (68 * textScale).ceilToDouble()
-        : (102 * textScale).ceilToDouble();
+    final stripHeight = embedded ? (68 * textScale).ceilToDouble() : (102 * textScale).ceilToDouble();
     final cardWidth = embedded ? 196.0 : 224.0;
     final imageSize = embedded ? 50.0 : 76.0;
 
@@ -1780,10 +1806,11 @@ class AccountRecentHistoryStrip extends StatelessWidget {
                       final cardBody = Row(
                         children: [
                           EditorialImage(
-                            imageUrl: item.restaurantImageUrl,
+                            imageUrl: item.safeRestaurantImageUrl,
                             width: imageSize,
                             height: imageSize,
                             borderRadius: BorderRadius.circular(embedded ? 8 : 10),
+                            fallbackIcon: Icons.storefront_outlined,
                             semanticLabel: item.restaurantName,
                           ),
                           SizedBox(width: embedded ? 8 : 10),
@@ -1814,9 +1841,7 @@ class AccountRecentHistoryStrip extends StatelessWidget {
                                     const SizedBox(width: 3),
                                     Flexible(
                                       child: Text(
-                                        isRoute
-                                            ? (isVi ? 'Đã chỉ đường' : 'Routed')
-                                            : (isVi ? 'Đã xem' : 'Viewed'),
+                                        isRoute ? (isVi ? 'Đã chỉ đường' : 'Routed') : (isVi ? 'Đã xem' : 'Viewed'),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: appFont(

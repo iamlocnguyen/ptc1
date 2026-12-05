@@ -28,7 +28,6 @@ class AppStrings {
     // NHÃN & HUY HIỆU DÙNG CHUNG (Common Badges & Labels)
     // ----------------------------------------------------
     'badge_new': {'vi': 'Mới', 'en': 'New'},
-    'badge_hot': {'vi': 'Hot', 'en': 'Hot'},
     'badge_bestseller': {'vi': 'Bán chạy', 'en': 'Bestseller'},
     'sponsored': {'vi': 'Tài trợ', 'en': 'Sponsored'},
     'featured': {'vi': 'Đặc sắc', 'en': 'Featured'},

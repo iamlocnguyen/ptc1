@@ -6,17 +6,22 @@ import 'package:mobile/screens/explore_screen.dart';
 import 'package:mobile/screens/favourites_screen.dart';
 import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/screens/map_screen.dart';
+import 'package:mobile/screens/restaurant_detail_screen.dart';
+import 'package:mobile/screens/search_screen.dart';
 import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
 import 'package:mobile/shell/main_shell.dart';
 import 'package:mobile/utils/display_format.dart';
+import 'package:mobile/widgets/editorial/editorial_image.dart';
+import 'package:mobile/widgets/editorial/editorial_magazine_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _StandardTestApi extends ApiService {
   final List<Restaurant> restaurants;
   final List<FavouriteDish> favouriteDishes;
+  final Map<int, List<Dish>> dishesByRestaurant;
   final CurrentWeather? weather;
   final UserProfile? profile;
   final bool shouldFail;
@@ -24,10 +29,25 @@ class _StandardTestApi extends ApiService {
   _StandardTestApi({
     this.restaurants = const [],
     this.favouriteDishes = const [],
+    this.dishesByRestaurant = const {},
     this.weather,
     this.profile,
     this.shouldFail = false,
   });
+
+  @override
+  Future<List<Dish>> getRestaurantDishes(int restaurantId, {int? categoryId}) async {
+    if (shouldFail) throw Exception('Dishes error');
+    return dishesByRestaurant[restaurantId] ?? const [];
+  }
+
+  @override
+  Future<RestaurantReviewsData> getRestaurantReviews(
+    int restaurantId, {
+    int skip = 0,
+    int limit = 20,
+  }) async =>
+      RestaurantReviewsData(restaurantId: restaurantId);
 
   @override
   Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) async {
@@ -154,7 +174,8 @@ void main() {
       expect(find.byIcon(Icons.favorite_border_rounded), findsWidgets);
     });
 
-    testWidgets('HomeScreen không mock Mai Lan, 1.2k, 24° - 32° và chặn guest lưu tim không side-effect', (tester) async {
+    testWidgets('HomeScreen không mock Mai Lan, 1.2k, 24° - 32° và chặn guest lưu tim không side-effect',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -236,7 +257,11 @@ void main() {
 
       expect(find.textContaining('2.8k'), findsNothing);
       expect(find.textContaining('520 kcal'), findsNothing);
-      expect(find.textContaining('18 đánh giá'), findsOneWidget);
+      expect(find.text('Cơm Tấm Thật'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+      expect(find.textContaining('4.5'), findsOneWidget);
+      expect(find.textContaining('Gần bạn'), findsOneWidget);
+      expect(find.text('45.000đ'), findsNothing);
       expect(find.text('Chuẩn Thể Trạng & Calo'), findsOneWidget);
     });
 
@@ -396,7 +421,8 @@ void main() {
       expect(navigatedToFav, isTrue);
     });
 
-    testWidgets('S8: Khi API lỗi toàn bộ, HomeScreen và ExploreScreen không crash và không hiện dữ liệu mock', (tester) async {
+    testWidgets('S8: Khi API lỗi toàn bộ, HomeScreen và ExploreScreen không crash và không hiện dữ liệu mock',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -419,6 +445,159 @@ void main() {
       expect(find.textContaining('Mai Lan'), findsNothing);
       expect(find.textContaining('1.2k'), findsNothing);
       expect(find.textContaining('24° - 32°'), findsNothing);
+    });
+
+    testWidgets(
+        'REQ-126 HomeScreen và SearchScreen dùng ảnh quán thật hoặc placeholder, không lấy ảnh món hay Unsplash',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final noStoreRest = Restaurant(
+        id: 901,
+        name: 'Quán Phở Không Ảnh',
+        address: '12 Trâu Quỳ',
+        latitude: 21.006,
+        longitude: 105.932,
+        isSponsor: true,
+        rawImageUrl: 'https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r901/d1.jpg',
+        recommendation: RestaurantRecommendation(
+          score: 90,
+          featuredDish: FeaturedDish(
+            id: 9010,
+            name: 'Phở Tái Nạm',
+            price: 45000,
+            imageUrl: 'https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r901/d1.jpg',
+          ),
+        ),
+      );
+      final api = _StandardTestApi(restaurants: [noStoreRest]);
+
+      // 1. HomeScreen: restaurant card shows fallback (imageUrl == null), dish chip keeps dish imageUrl
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            api: api,
+            currentUser: null,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final restaurantCardImages = tester
+          .widgetList<EditorialImage>(
+            find.byWidgetPredicate((w) => w is EditorialImage && w.width == 80 && w.height == 80),
+          )
+          .toList();
+      expect(restaurantCardImages, hasLength(1));
+      expect(restaurantCardImages.first.imageUrl, isNull);
+      expect(restaurantCardImages.first.fallbackIcon, Icons.storefront_outlined);
+
+      final dishCardImages = tester
+          .widgetList<EditorialImage>(
+            find.descendant(of: find.byType(EditorialMagazineCard), matching: find.byType(EditorialImage)),
+          )
+          .toList();
+      expect(dishCardImages, isNotEmpty);
+      expect(
+        dishCardImages.first.imageUrl,
+        'https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r901/d1.jpg',
+      );
+      expect(find.byKey(const ValueKey('editorial_image_fallback')), findsWidgets);
+
+      // 2. SearchScreen: restaurant without store image shows neutral EditorialImage fallback, never Unsplash
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SearchScreen(
+            api: api,
+            currentUser: null,
+            onRequireLogin: () {},
+            initialRestaurants: [noStoreRest],
+            initialQuery: 'Phở',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final searchImage = tester.widget<EditorialImage>(find.byType(EditorialImage).first);
+      expect(searchImage.imageUrl, isNull);
+      expect(find.byKey(const ValueKey('editorial_image_fallback')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'RestaurantDetailScreen dùng ảnh quán (hoặc placeholder quán) cho header và giữ ảnh món ăn (hoặc placeholder món) cho menu',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final rest = Restaurant(
+        id: 902,
+        name: 'Quán Chi Tiết',
+        address: 'Trâu Quỳ, Gia Lâm',
+        latitude: 21.006,
+        longitude: 105.932,
+        isSponsor: true,
+        rawImageUrl: null,
+      );
+      final dishes = [
+        Dish(
+          id: 9021,
+          restaurantId: 902,
+          name: 'Phở Bò Có Ảnh',
+          price: 45000,
+          calories: 420,
+          imageUrl: 'https://cdn.example.com/dish_9021.webp',
+        ),
+        Dish(
+          id: 9022,
+          restaurantId: 902,
+          name: 'Phở Gà Chưa Có Ảnh',
+          price: 40000,
+          calories: 380,
+          imageUrl: null,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RestaurantDetailScreen(
+            api: _StandardTestApi(
+              restaurants: [rest],
+              dishesByRestaurant: {902: dishes},
+            ),
+            restaurant: rest,
+            currentUser: null,
+            onRequireLogin: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Header uses restaurant_image_fallback (storefront)
+      expect(find.byKey(const ValueKey('restaurant_image_fallback')), findsOneWidget);
+
+      // Menu items use EditorialImage with dish imageUrl or ramen_dining_outlined fallback (never Unsplash)
+      final menuDishImages = tester
+          .widgetList<EditorialImage>(
+            find.byWidgetPredicate((w) => w is EditorialImage && w.width == 68 && w.height == 68),
+          )
+          .toList();
+      expect(menuDishImages, hasLength(2));
+      expect(menuDishImages[0].imageUrl, 'https://cdn.example.com/dish_9021.webp');
+      expect(menuDishImages[0].fallbackIcon, Icons.ramen_dining_outlined);
+      expect(menuDishImages[1].imageUrl, isNull);
+      expect(menuDishImages[1].fallbackIcon, Icons.ramen_dining_outlined);
+      expect(tester.takeException(), isNull);
     });
   });
 }

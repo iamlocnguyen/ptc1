@@ -475,3 +475,57 @@ def test_migration_apply_restaurant_image_url_constraint_quarantines_and_is_idem
     assert q_row is not None
     assert q_row[0] == "ftp://legacy.invalid/pic.png"
     db_session.rollback()
+
+
+def test_req126_restaurant_rejects_dish_url_on_write_sanitizes_on_read_and_enforces_db_check(
+    client: TestClient, db_session: Session
+):
+    dish_asset = f"https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/{uuid.uuid4().hex[:8]}.jpg"
+
+    # 1. Admin API POST & PUT must reject /ptc1/dishes/ with 422
+    bad_create = client.post(
+        "/api/v1/admin/restaurants",
+        json={
+            "name": "Quán Bị Gắn Ảnh Món",
+            "address": "Gia Lâm, Hà Nội",
+            "latitude": 21.006,
+            "longitude": 105.932,
+            "image_url": dish_asset,
+        },
+    )
+    assert bad_create.status_code == 422
+
+    created = _create_restaurant_via_api(client)
+    rid = created["id"]
+
+    bad_put = client.put(
+        f"/api/v1/admin/restaurants/{rid}",
+        json={"image_url": dish_asset},
+    )
+    assert bad_put.status_code == 422
+
+    # 2. PostgreSQL CHECK constraint ck_restaurants_image_url_not_dish blocks raw SQL write
+    with pytest.raises(IntegrityError):
+        db_session.execute(
+            text("UPDATE restaurants SET image_url = :url WHERE id = :rid"),
+            {"url": dish_asset, "rid": rid},
+        )
+        db_session.commit()
+    db_session.rollback()
+
+    # 3. Read serializer RestaurantResponse sanitizes legacy /ptc1/dishes/ URLs to None
+    from server.app.schemas.restaurant import RestaurantResponse
+
+    sanitized = RestaurantResponse.model_validate(
+        {
+            "id": rid,
+            "name": "Quán Legacy",
+            "address": "Gia Lâm",
+            "latitude": 21.006,
+            "longitude": 105.932,
+            "image_url": dish_asset,
+            "is_active": True,
+            "created_at": "2026-12-06T00:00:00Z",
+        }
+    )
+    assert sanitized.image_url is None

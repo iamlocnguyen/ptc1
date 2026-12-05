@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from server.app.core.url_validation import public_restaurant_image
 from server.app.models.restaurant import Restaurant
 from server.app.models.user import User
 from server.app.models.user_history import UserHistory
@@ -54,7 +55,7 @@ class UserHistoryService:
             created_at=record.created_at,
             restaurant_name=rest.name if rest else "Quán ăn",
             restaurant_address=rest.address if rest else "",
-            restaurant_image_url=rest.image_url if rest else None,
+            restaurant_image_url=public_restaurant_image(rest.image_url) if rest else None,
             restaurant_rating=rest.rating if rest else None,
             restaurant_reviews_count=int(rest.reviews_count or 0) if rest else 0,
             latitude=rest.latitude if rest else None,

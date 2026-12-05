@@ -13,8 +13,8 @@ import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
-import '../widgets/editorial/contextual_badge_pill.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
+import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
 import 'restaurant_detail_screen.dart';
@@ -98,15 +98,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final lon = anchor.lon;
 
     try {
-      final weatherFuture = widget.api
-          .getCurrentWeather(lat: lat, lon: lon)
-          .then<CurrentWeather?>((v) => v)
-          .catchError((_) => null);
+      final weatherFuture =
+          widget.api.getCurrentWeather(lat: lat, lon: lon).then<CurrentWeather?>((v) => v).catchError((_) => null);
       final profileFuture = widget.currentUser != null
-          ? widget.api
-              .getUserProfile(widget.currentUser!.id)
-              .then<UserProfile?>((v) => v)
-              .catchError((_) => null)
+          ? widget.api.getUserProfile(widget.currentUser!.id).then<UserProfile?>((v) => v).catchError((_) => null)
           : Future<UserProfile?>.value(null);
 
       final results = await Future.wait([weatherFuture, profileFuture]);
@@ -146,9 +141,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (isHubEmpty) {
       try {
         final list = await widget.api.getRestaurants(limit: 100);
-        final filteredList = widget.currentUser == null
-            ? list.where((r) => r.isSponsor).toList()
-            : list;
+        final filteredList = widget.currentUser == null ? list.where((r) => r.isSponsor).toList() : list;
         hub = CuratedHubResponse(
           context: hub?.context ??
               RecommendationContext(
@@ -199,8 +192,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-
-
   Future<void> _openEatWhateverGacha() async {
     HapticFeedback.mediumImpact();
     final anchor = LocationGuard.resolveQueryAnchor(
@@ -236,12 +227,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final isVi = AppLanguage.instance.isVietnamese;
     final hub = _curatedHub;
 
-    final exploreCardH = EditorialMagazineCard.heightFor(
-      context,
-      MagazineCardVariant.explore,
-      222,
-    );
-
     return Scaffold(
       backgroundColor: kScaffoldBg,
       body: SafeArea(
@@ -272,9 +257,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        isVi
-                            ? 'Ẩm thực chuẩn gu & dinh dưỡng'
-                            : 'Curated dining around Gia Lam tailored to you',
+                        isVi ? 'Ẩm thực chuẩn gu & dinh dưỡng' : 'Curated dining around Gia Lam tailored to you',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -302,7 +285,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ],
                           ),
                         ),
-                      ),                      
+                      ),
                     ],
                   ),
                 ),
@@ -354,27 +337,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             index: 0,
                           ),
                         )
-                      : SizedBox(
-                          height: exploreCardH,
-                          child: MouseDraggable(
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(horizontal: 20),
-                              itemCount: hub.top3QuickPicks.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 14),
-                              itemBuilder: (context, idx) {
-                                return StaggeredFadeSlide(
-                                  index: idx,
-                                  child: _buildMagazineFeaturedCard(
-                                    hub.top3QuickPicks[idx],
-                                    isVi,
-                                    index: idx,
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
+                      : _buildFeaturedHorizontalList(hub.top3QuickPicks, isVi),
                 ),
               ],
 
@@ -408,24 +371,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   index: 0,
                                 ),
                               )
-                            : SizedBox(
-                                height: exploreCardH,
-                                child: MouseDraggable(
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: hub.nutritionPicks.length,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                    itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                      index: idx,
-                                      child: _buildHorizontalCuratedCard(
-                                        hub.nutritionPicks[idx],
-                                        badgeSlot: BadgeSlot.exploreNutrition,
-                                        scope: HeroScopes.exploreBento,
-                                        index: idx,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            : _buildCuratedHorizontalList(
+                                hub.nutritionPicks,
+                                badgeSlot: BadgeSlot.exploreNutrition,
+                                scope: HeroScopes.exploreBento,
                               ),
                       ],
                     ],
@@ -456,24 +405,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                   index: 0,
                                 ),
                               )
-                            : SizedBox(
-                                height: exploreCardH,
-                                child: MouseDraggable(
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: hub.criticPicks.length,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                    itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                      index: idx,
-                                      child: _buildHorizontalCuratedCard(
-                                        hub.criticPicks[idx],
-                                        badgeSlot: BadgeSlot.exploreCritic,
-                                        scope: HeroScopes.exploreQuick,
-                                        index: idx,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            : _buildCuratedHorizontalList(
+                                hub.criticPicks,
+                                badgeSlot: BadgeSlot.exploreCritic,
+                                scope: HeroScopes.exploreQuick,
                               ),
                       ],
                     ),
@@ -514,25 +449,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             ),
                           )
                         else
-                          SizedBox(
-                            height: exploreCardH,
-                            child: MouseDraggable(
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: hub.budgetPicks.length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                                itemBuilder: (context, idx) => StaggeredFadeSlide(
-                                  index: idx,
-                                  child: _buildHorizontalCuratedCard(
-                                    hub.budgetPicks[idx],
-                                    badgeSlot: BadgeSlot.exploreBudget,
-                                    isBudget: true,
-                                    scope: HeroScopes.exploreBudget,
-                                    index: idx,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          _buildCuratedHorizontalList(
+                            hub.budgetPicks,
+                            badgeSlot: BadgeSlot.exploreBudget,
+                            scope: HeroScopes.exploreBudget,
                           ),
                       ],
                     ),
@@ -647,9 +567,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    isVi
-                        ? 'Chưa biết ăn gì? Bốc quán chuẩn gu & Calo'
-                        : 'Unsure what to eat? Let AI pick for you',
+                    isVi ? 'Chưa biết ăn gì? Bốc quán chuẩn gu & Calo' : 'Unsure what to eat? Let AI pick for you',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -707,21 +625,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  MagazineCardData _featuredCardData(Restaurant r) {
+    final ratingVal = DisplayFormat.rating(r.rating);
+    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    return MagazineCardData(
+      title: r.displayName,
+      imageUrl: r.storeImageUrl,
+      semanticLabel: r.displayName,
+      fallbackIcon: Icons.storefront_outlined,
+      rating: ratingVal,
+      metaParts: distVal.isNotEmpty ? [distVal] : const [],
+    );
+  }
+
   Widget _buildMagazineFeaturedCard(
     Restaurant r,
     bool isVi, {
     bool isFullWidth = false,
     int index = 0,
+    double? height,
+    MagazineCardData? precomputedData,
   }) {
-    final dish = r.recommendation?.featuredDish;
-    final ratingVal = DisplayFormat.rating(r.rating);
-    final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
-    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
-    final imageUrl = dish?.imageUrl ?? r.imageUrl;
-    final topBadge = ContextualBadgeResolver.resolve(
-      BadgeSlot.exploreFeatured,
-      BadgeInput.fromRestaurant(r, selectedByServer: true, rank: index + 1),
-    );
     final heroTag = HeroTags.restaurantImage(
       r.id,
       scope: HeroScopes.exploreFeatured,
@@ -730,75 +654,121 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     return EditorialMagazineCard(
       variant: isFullWidth ? MagazineCardVariant.exploreWide : MagazineCardVariant.explore,
+      height: height,
       heroTag: heroTag,
       onTap: () => _openDetail(r, heroTag: heroTag),
-      data: MagazineCardData(
-        title: r.displayName,
-        imageUrl: imageUrl,
-        semanticLabel: r.displayName,
-        rating: ratingVal,
-        reviews: reviewsVal,
-        metaParts: distVal.isNotEmpty ? [distVal] : const [],
-        badge: topBadge != null
-            ? ContextualBadgePill(
-                badge: topBadge,
-                maxWidth: isFullWidth ? 220 : 180,
-              )
-            : null,
+      data: precomputedData ?? _featuredCardData(r),
+    );
+  }
+
+  Widget _buildFeaturedHorizontalList(List<Restaurant> picks, bool isVi) {
+    final cardsData = [
+      for (final r in picks) _featuredCardData(r),
+    ];
+    final sectionH = EditorialMagazineCard.heightFor(
+      context,
+      MagazineCardVariant.explore,
+      222,
+      items: cardsData,
+    );
+    return SizedBox(
+      height: sectionH,
+      child: MouseDraggable(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: picks.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, idx) => StaggeredFadeSlide(
+            index: idx,
+            child: _buildMagazineFeaturedCard(
+              picks[idx],
+              isVi,
+              index: idx,
+              height: sectionH,
+              precomputedData: cardsData[idx],
+            ),
+          ),
+        ),
       ),
+    );
+  }
+
+  MagazineCardData _curatedCardData(Restaurant r, BadgeSlot badgeSlot) {
+    final dish = r.recommendation?.featuredDish;
+    final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
+    final badge = ContextualBadgeResolver.resolve(
+      badgeSlot,
+      BadgeInput.fromRestaurant(r, selectedByServer: true),
+    );
+    final title = hasDish ? dish.displayName : r.displayName;
+    final priceLabel = (hasDish && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
+    return MagazineCardData(
+      title: title,
+      imageUrl: hasDish ? dish.imageUrl : r.storeImageUrl,
+      semanticLabel: title,
+      fallbackIcon: hasDish ? Icons.ramen_dining_outlined : Icons.storefront_outlined,
+      priceText: priceLabel,
+      contextualBadge: badge,
+      isBestSeller: dish?.bestSeller ?? false,
     );
   }
 
   Widget _buildCuratedMagazineCard(
     Restaurant r, {
     required BadgeSlot badgeSlot,
-    bool isBudget = false,
     bool isFullWidth = false,
     String scope = HeroScopes.exploreQuick,
     int index = 0,
+    double? height,
+    MagazineCardData? precomputedData,
   }) {
-    final dish = r.recommendation?.featuredDish;
-    final badge = ContextualBadgeResolver.resolve(
-      badgeSlot,
-      BadgeInput.fromRestaurant(r, selectedByServer: true),
-    );
     final heroTag = HeroTags.restaurantImage(r.id, scope: scope, index: index);
-    final dishTitle = (dish != null && dish.displayName.isNotEmpty) ? dish.displayName : r.displayName;
-    final priceLabel = (dish != null && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
 
     return EditorialMagazineCard(
       variant: isFullWidth ? MagazineCardVariant.exploreWide : MagazineCardVariant.explore,
+      height: height,
       heroTag: heroTag,
       onTap: () => _openDetail(r, heroTag: heroTag),
-      data: MagazineCardData(
-        title: dishTitle,
-        imageUrl: dish?.imageUrl ?? r.imageUrl,
-        semanticLabel: dishTitle,
-        priceText: priceLabel,
-        badge: badge != null
-            ? ContextualBadgePill(
-                badge: badge,
-                maxWidth: isFullWidth ? 220 : 180,
-              )
-            : null,
-      ),
+      data: precomputedData ?? _curatedCardData(r, badgeSlot),
     );
   }
 
-  Widget _buildHorizontalCuratedCard(
-    Restaurant r, {
+  Widget _buildCuratedHorizontalList(
+    List<Restaurant> picks, {
     required BadgeSlot badgeSlot,
-    bool isBudget = false,
-    String scope = HeroScopes.exploreQuick,
-    int index = 0,
+    required String scope,
   }) {
-    return _buildCuratedMagazineCard(
-      r,
-      badgeSlot: badgeSlot,
-      isBudget: isBudget,
-      isFullWidth: false,
-      scope: scope,
-      index: index,
+    final cardsData = [
+      for (final r in picks) _curatedCardData(r, badgeSlot),
+    ];
+    final sectionH = EditorialMagazineCard.heightFor(
+      context,
+      MagazineCardVariant.explore,
+      222,
+      items: cardsData,
+    );
+    return SizedBox(
+      height: sectionH + 8,
+      child: MouseDraggable(
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          itemCount: picks.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, idx) => StaggeredFadeSlide(
+            index: idx,
+            child: _buildCuratedMagazineCard(
+              picks[idx],
+              badgeSlot: badgeSlot,
+              scope: scope,
+              index: idx,
+              height: sectionH,
+              precomputedData: cardsData[idx],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -812,7 +782,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return _buildCuratedMagazineCard(
       r,
       badgeSlot: badgeSlot,
-      isBudget: isBudget,
       isFullWidth: true,
       scope: scope,
       index: index,
@@ -1239,9 +1208,10 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
     );
   }
 
-  // CARD QUÁN ĂN DUY NHẤT ĐƯỢC BỐC TRÚNG
+  // CARD QUÁN ĂN / MÓN ĐƯỢC BỐC TRÚNG
   Widget _buildRevealedRestaurantCard(Restaurant r) {
     final dish = r.recommendation?.featuredDish;
+    final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
     final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
 
     return Column(
@@ -1259,17 +1229,13 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
             children: [
               Stack(
                 children: [
-                  if (dish?.imageUrl != null && dish!.imageUrl!.isNotEmpty)
-                    Image.network(
-                      dish.imageUrl!,
-                      width: double.infinity,
-                      height: 160,
-                      cacheHeight: (160 * MediaQuery.devicePixelRatioOf(context)).round(),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildCardFallbackImage(),
-                    )
-                  else
-                    _buildCardFallbackImage(),
+                  EditorialImage(
+                    imageUrl: hasDish ? dish.imageUrl : r.storeImageUrl,
+                    width: double.infinity,
+                    height: 160,
+                    fallbackIcon: hasDish ? Icons.ramen_dining_outlined : Icons.storefront_outlined,
+                    semanticLabel: hasDish ? dish.displayName : r.displayName,
+                  ),
 
                   // Badge Gợi ý cho bạn
                   Positioned(
@@ -1312,7 +1278,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      dish?.displayName ?? r.displayName,
+                      hasDish ? dish.displayName : r.displayName,
                       style: appFont(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -1321,21 +1287,26 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      r.displayName,
-                      style: appFont(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: kTextSecondary,
+                    if (hasDish) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        r.displayName,
+                        style: appFont(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: kTextSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    ],
                     const SizedBox(height: 6),
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (dish != null && dish.price > 0) ...[
+                        if (dish != null && dish.price > 0)
                           Text(
                             DisplayFormat.priceShort(dish.price),
                             style: appFont(
@@ -1344,20 +1315,23 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                               color: kPrimary,
                             ),
                           ),
-                          const SizedBox(width: 10),
-                        ],
-                        const Icon(Icons.location_on_rounded, size: 14, color: kPrimary),
-                        const SizedBox(width: 2),
-                        Text(
-                          dist,
-                          style: appFont(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: kTextBody,
+                        if (dist.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.location_on_rounded, size: 14, color: kPrimary),
+                              const SizedBox(width: 2),
+                              Text(
+                                dist,
+                                style: appFont(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: kTextBody,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        if (dish?.calories != null) ...[
-                          const SizedBox(width: 8),
+                        if (dish?.calories != null)
                           Text(
                             '🔥 ${dish!.calories} kcal',
                             style: appFont(
@@ -1366,7 +1340,6 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                               color: kAmberGold,
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -1451,17 +1424,6 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildCardFallbackImage() {
-    return Container(
-      width: double.infinity,
-      height: 160,
-      color: kSurfaceMuted,
-      child: const Center(
-        child: Icon(Icons.restaurant_rounded, color: kTextSecondary, size: 48),
-      ),
     );
   }
 

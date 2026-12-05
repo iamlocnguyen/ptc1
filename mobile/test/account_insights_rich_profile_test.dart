@@ -19,14 +19,12 @@ class _StubAccountApi extends ApiService {
   int getDishTagsCalls = 0;
   int updateProfileCalls = 0;
 
-  _StubAccountApi({Map<int, UserProfile>? profilesByUser})
-      : profilesByUser = profilesByUser ?? {};
+  _StubAccountApi({Map<int, UserProfile>? profilesByUser}) : profilesByUser = profilesByUser ?? {};
 
   @override
   Future<UserProfile> getUserProfile(int userId) async {
     getUserProfileCalls += 1;
-    return profilesByUser[userId] ??
-        UserProfile(id: userId, userId: userId, isOnboarded: false);
+    return profilesByUser[userId] ?? UserProfile(id: userId, userId: userId, isOnboarded: false);
   }
 
   @override
@@ -231,8 +229,7 @@ void main() {
   });
 
   group('AccountScreen REQ-111 — Widget & Integration Tests (Happy Path & S1–S11)', () {
-    testWidgets('Happy path: Hiển thị đủ Khẩu vị & Ngân sách, Hoạt động thật, Hỗ trợ & cập nhật live',
-        (tester) async {
+    testWidgets('Happy path: Hiển thị đủ Khẩu vị & Ngân sách, Hoạt động thật, Hỗ trợ & cập nhật live', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -429,7 +426,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('S6/S11: Lỗi getUserHistory và lỗi preferencesLoader vẫn cô lập an toàn, chạm vào Khám phá vẫn mở UserHistoryScreen',
+    testWidgets(
+        'S6/S11: Lỗi getUserHistory và lỗi preferencesLoader vẫn cô lập an toàn, chạm vào Khám phá vẫn mở UserHistoryScreen',
         (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
@@ -481,7 +479,8 @@ void main() {
       expect(find.byType(UserHistoryScreen), findsOneWidget);
     });
 
-    testWidgets('S3/S4/S8/S10: Đổi user hoặc dispose giữa chừng bỏ qua response cũ & không gọi lại history khi rebuild cùng user',
+    testWidgets(
+        'S3/S4/S8/S10: Đổi user hoặc dispose giữa chừng bỏ qua response cũ & không gọi lại history khi rebuild cùng user',
         (tester) async {
       final user1Completer = Completer<List<UserHistoryItem>>();
       var historyCalls = 0;
@@ -540,7 +539,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Compact layout guard: AccountScreen fits cleanly at 390x844 and keeps Đăng xuất reachable at 360x640 scale 1.3',
+    testWidgets(
+        'Compact layout guard: AccountScreen fits cleanly at 390x844 and keeps Đăng xuất reachable at 360x640 scale 1.3',
         (tester) async {
       final api = _StubAccountApi(
         profilesByUser: {
@@ -590,11 +590,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Hoạt động & Khẩu vị'), findsOneWidget);
-      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.text('Tài khoản & Hỗ trợ'), findsOneWidget);
+      expect(find.text('Khẩu vị & Ngân sách'), findsOneWidget);
       expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
-      expect(controller.position.maxScrollExtent, lessThanOrEqualTo(220.0));
+      expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsOneWidget);
+      expect(controller.position.maxScrollExtent, lessThanOrEqualTo(420.0));
       expect(tester.takeException(), isNull);
 
       // 2. Narrow phone 360x640 scale 1.3 -> zero overflow, Đăng xuất hittable
@@ -696,8 +697,9 @@ void main() {
 
       expect(find.byKey(const ValueKey('account_daily_kcal_value')), findsOneWidget);
       expect(find.text('Chỉ số BMI'), findsOneWidget);
-      expect(find.text('Mục tiêu'), findsOneWidget);
       expect(find.text('Kcal / ngày'), findsOneWidget);
+      expect(find.text('Đã lưu'), findsOneWidget);
+      expect(find.text('Lịch sử'), findsOneWidget);
       expect(find.text('Sáng'), findsNothing);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
 

@@ -350,9 +350,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                           separatorBuilder: (_, __) => const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             final card = _buildFavRestaurantCard(_favRestaurants[index], isVi);
-                            return index < 8
-                                ? StaggeredFadeSlide(index: index, child: card)
-                                : card;
+                            return index < 8 ? StaggeredFadeSlide(index: index, child: card) : card;
                           },
                         ),
                     ] else if (_selectedTabIndex == 0) ...[
@@ -390,9 +388,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             separatorBuilder: (_, __) => const SizedBox(height: 12),
                             itemBuilder: (context, index) {
                               final card = _buildFavRestaurantCard(_favRestaurants[index], isVi);
-                              return index < 8
-                                  ? StaggeredFadeSlide(index: index, child: card)
-                                  : card;
+                              return index < 8 ? StaggeredFadeSlide(index: index, child: card) : card;
                             },
                           ),
                           if (_favourites.isNotEmpty) const SizedBox(height: 22),
@@ -460,9 +456,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     final reviewsVal = DisplayFormat.reviewsSummary(r.reviewsCount);
     final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     final dishPrice = r.recommendation?.featuredDish.price ?? 0;
-    final subtitleMeta = dishPrice > 0
-        ? DisplayFormat.priceShort(dishPrice)
-        : (r.address?.trim() ?? '');
+    final subtitleMeta = dishPrice > 0 ? DisplayFormat.priceShort(dishPrice) : (r.address?.trim() ?? '');
     final restBadge = ContextualBadgeResolver.resolve(
       BadgeSlot.favouriteRestaurant,
       BadgeInput.fromRestaurant(r),
@@ -478,10 +472,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             EditorialImage(
-              imageUrl: r.imageUrl,
+              imageUrl: r.storeImageUrl,
               width: 96,
               height: 96,
               borderRadius: BorderRadius.circular(12),
+              fallbackIcon: Icons.storefront_outlined,
               semanticLabel: r.displayName,
             ),
             const SizedBox(width: 14),
@@ -510,9 +505,8 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         key: ValueKey('fav_restaurant_remove_${r.id}'),
                         isFavorite: true,
                         onTap: () => _removeFavoriteRestaurant(r),
-                        semanticsLabel: isVi
-                            ? 'Bỏ yêu thích ${r.displayName}'
-                            : 'Remove ${r.displayName} from favourites',
+                        semanticsLabel:
+                            isVi ? 'Bỏ yêu thích ${r.displayName}' : 'Remove ${r.displayName} from favourites',
                         tooltip: isVi ? 'Bỏ yêu thích' : 'Remove favourite',
                       ),
                     ],
@@ -629,6 +623,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   }
 
   Widget _buildFavDishGrid() {
+    final cardsData = [
+      for (final fav in _favourites) _favDishCardData(fav),
+    ];
     return LayoutBuilder(
       builder: (context, constraints) {
         final tileWidth = ((constraints.maxWidth - 12) / 2).clamp(120.0, 400.0);
@@ -636,9 +633,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           context,
           MagazineCardVariant.favouriteGrid,
           tileWidth,
+          items: cardsData,
         );
         return GridView.builder(
           shrinkWrap: true,
+          clipBehavior: Clip.none,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
@@ -648,27 +647,49 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           ),
           itemCount: _favourites.length,
           itemBuilder: (context, index) {
-            final card = _buildFavDishCard(_favourites[index], width: tileWidth);
-            return index < 8
-                ? StaggeredFadeSlide(index: index, child: card)
-                : card;
+            final card = _buildFavDishCard(
+              _favourites[index],
+              width: tileWidth,
+              height: extent,
+              precomputedData: cardsData[index],
+            );
+            return index < 8 ? StaggeredFadeSlide(index: index, child: card) : card;
           },
         );
       },
     );
   }
 
-  Widget _buildFavDishCard(FavouriteDish fav, {double? width}) {
+  MagazineCardData _favDishCardData(FavouriteDish fav) {
     final dish = fav.dish;
     final priceText = dish != null && dish.price > 0 ? DisplayFormat.priceShort(dish.price) : '';
     final dishBadge = ContextualBadgeResolver.resolve(
       BadgeSlot.favouriteDish,
       BadgeInput.fromFavouriteDish(fav),
     );
+    return MagazineCardData(
+      title: dish?.displayName ?? '#${fav.dishId}',
+      imageUrl: dish?.imageUrl,
+      fallbackIcon: Icons.ramen_dining_outlined,
+      semanticLabel: dish?.displayName ?? 'Dish',
+      priceText: priceText.isNotEmpty ? priceText : null,
+      contextualBadge: dishBadge,
+      isBestSeller: dish?.bestSeller ?? false,
+    );
+  }
+
+  Widget _buildFavDishCard(
+    FavouriteDish fav, {
+    double? width,
+    double? height,
+    MagazineCardData? precomputedData,
+  }) {
+    final dish = fav.dish;
 
     return EditorialMagazineCard(
       variant: MagazineCardVariant.favouriteGrid,
       width: width,
+      height: height,
       onTap: dish != null ? () => _showDishDetailSheet(dish) : null,
       topRightReservedWidth: 50,
       topRightAction: EditorialFavoriteButton(
@@ -681,19 +702,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
             : 'Remove ${dish?.displayName ?? 'dish'} from favourites',
         tooltip: AppLanguage.instance.isVietnamese ? 'Bỏ yêu thích' : 'Remove favourite',
       ),
-      data: MagazineCardData(
-        title: dish?.displayName ?? '#${fav.dishId}',
-        imageUrl: dish?.imageUrl,
-        fallbackIcon: Icons.ramen_dining_outlined,
-        semanticLabel: dish?.displayName ?? 'Dish',
-        priceText: priceText.isNotEmpty ? priceText : null,
-        badge: dishBadge != null
-            ? ContextualBadgePill(
-                badge: dishBadge,
-                maxWidth: 140,
-              )
-            : null,
-      ),
+      data: precomputedData ?? _favDishCardData(fav),
     );
   }
 
@@ -744,154 +753,154 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         return SafeArea(
           child: EditorialSheetEntrance(
             child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: EditorialImage(
-                      imageUrl: dish.imageUrl,
-                      fallbackIcon: Icons.ramen_dining_outlined,
-                      semanticLabel: dish.displayName,
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: EditorialImage(
+                        imageUrl: dish.imageUrl,
+                        fallbackIcon: Icons.ramen_dining_outlined,
+                        semanticLabel: dish.displayName,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  dish.displayName,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: kTextDark,
+                  const SizedBox(height: 14),
+                  Text(
+                    dish.displayName,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: kTextDark,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    if (priceText.isNotEmpty)
-                      Text(
-                        priceText,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: kPrimary,
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      if (priceText.isNotEmpty)
+                        Text(
+                          priceText,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: kPrimary,
+                          ),
+                        ),
+                      if (priceText.isNotEmpty && kcalText != null)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text('•', style: TextStyle(color: kTextSecondary)),
+                        ),
+                      if (kcalText != null) ...[
+                        const Icon(Icons.local_fire_department_rounded, size: 15, color: Color(0xFFEF4444)),
+                        const SizedBox(width: 3),
+                        Text(
+                          kcalText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: kTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (macro != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: kSurfaceMuted,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            '${isVi ? 'Tinh bột' : 'Carbs'}: ${macro.carbsG}g',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs),
+                          ),
+                          Text(
+                            '${isVi ? 'Đạm' : 'Protein'}: ${macro.proteinG}g',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein),
+                          ),
+                          Text(
+                            '${isVi ? 'Béo' : 'Fat'}: ${macro.fatG}g',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (dish.description != null && dish.description!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      dish.description!.trim(),
+                      style: const TextStyle(fontSize: 14, color: kTextSecondary, height: 1.4),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          _removeFavourite(dish.id);
+                        },
+                        icon: const Icon(Icons.favorite_rounded, size: 18, color: kBadgeRed),
+                        label: Text(
+                          isVi ? 'Bỏ thích' : 'Remove',
+                          style: const TextStyle(color: kTextDark, fontWeight: FontWeight.w700),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: kBorderColor),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                       ),
-                    if (priceText.isNotEmpty && kcalText != null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text('•', style: TextStyle(color: kTextSecondary)),
-                      ),
-                    if (kcalText != null) ...[
-                      const Icon(Icons.local_fire_department_rounded, size: 15, color: Color(0xFFEF4444)),
-                      const SizedBox(width: 3),
-                      Text(
-                        kcalText,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: kTextSecondary,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: PressableScale(
+                          scale: 0.96,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              _openRestaurantById(dish.restaurantId);
+                            },
+                            icon: const Icon(Icons.storefront_rounded, size: 18),
+                            label: Text(
+                              isVi ? 'Xem quán bán món này' : 'View restaurant',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kBtnPrimaryBg,
+                              foregroundColor: kBtnPrimaryFg,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                          ),
                         ),
                       ),
                     ],
-                  ],
-                ),
-                if (macro != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: kSurfaceMuted,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Text(
-                          '${isVi ? 'Tinh bột' : 'Carbs'}: ${macro.carbsG}g',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs),
-                        ),
-                        Text(
-                          '${isVi ? 'Đạm' : 'Protein'}: ${macro.proteinG}g',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein),
-                        ),
-                        Text(
-                          '${isVi ? 'Béo' : 'Fat'}: ${macro.fatG}g',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
-                if (dish.description != null && dish.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    dish.description!.trim(),
-                    style: const TextStyle(fontSize: 14, color: kTextSecondary, height: 1.4),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        _removeFavourite(dish.id);
-                      },
-                      icon: const Icon(Icons.favorite_rounded, size: 18, color: kBadgeRed),
-                      label: Text(
-                        isVi ? 'Bỏ thích' : 'Remove',
-                        style: const TextStyle(color: kTextDark, fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: kBorderColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: PressableScale(
-                        scale: 0.96,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.of(ctx).pop();
-                            _openRestaurantById(dish.restaurantId);
-                          },
-                          icon: const Icon(Icons.storefront_rounded, size: 18),
-                          label: Text(
-                            isVi ? 'Xem quán bán món này' : 'View restaurant',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kBtnPrimaryBg,
-                            foregroundColor: kBtnPrimaryFg,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
-          ),
           ),
         );
       },

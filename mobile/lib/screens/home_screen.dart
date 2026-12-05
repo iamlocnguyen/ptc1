@@ -9,7 +9,6 @@ import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
-import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
@@ -643,53 +642,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required String? imageUrl,
     required Restaurant r,
     bool bestSeller = false,
-    int? dishId,
   }) {
     final priceStr = price > 0 ? DisplayFormat.priceShort(price) : '';
-    final chipBadge = ContextualBadgeResolver.resolve(
-      BadgeSlot.homeDishChip,
-      BadgeInput(isBestSeller: bestSeller),
-      density: BadgeDensity.compact,
-    );
-
-    final fireIcon = (chipBadge != null && chipBadge.icon != null)
-        ? IgnorePointer(
-            child: Semantics(
-              label: chipBadge.label,
-              child: Container(
-                key: ValueKey('home_dish_bestseller_fire_${dishId ?? name}'),
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  chipBadge.icon,
-                  size: 15,
-                  color: kTerracotta,
-                ),
-              ),
-            ),
-          )
-        : null;
 
     return EditorialMagazineCard(
       variant: MagazineCardVariant.homeDish,
       onTap: () => _openRestaurantDetail(r),
-      topRightReservedWidth: 34,
-      topRightAction: fireIcon,
       data: MagazineCardData(
         title: name,
         imageUrl: imageUrl,
         semanticLabel: name,
+        fallbackIcon: Icons.ramen_dining_outlined,
         priceText: priceStr.isNotEmpty ? priceStr : null,
+        isBestSeller: bestSeller,
       ),
     );
   }
@@ -697,10 +662,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildFeaturedDishStrip(FeaturedDish featured, Restaurant r) {
     final cardH = EditorialMagazineCard.heightFor(context, MagazineCardVariant.homeDish, 152);
     return SizedBox(
-      height: cardH,
+      height: cardH + 8,
       child: MouseDraggable(
         child: ListView(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 4),
           physics: const BouncingScrollPhysics(),
           children: [
             _buildDishChip(
@@ -708,7 +674,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               price: featured.price,
               imageUrl: featured.imageUrl,
               bestSeller: featured.bestSeller,
-              dishId: featured.id,
               r: r,
             ),
           ],
@@ -776,10 +741,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return SizedBox(
-      height: cardH,
+      height: cardH + 8,
       child: MouseDraggable(
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 4),
           physics: const BouncingScrollPhysics(),
           itemCount: dishes.length,
           separatorBuilder: (_, __) => const SizedBox(width: 10),
@@ -790,7 +756,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               price: d.price,
               imageUrl: d.imageUrl,
               bestSeller: d.bestSeller,
-              dishId: d.id,
               r: r,
             );
           },
@@ -848,7 +813,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   tag: heroTag,
                   transitionOnUserGestures: true,
                   child: EditorialImage(
-                    imageUrl: r.imageUrl,
+                    imageUrl: r.storeImageUrl,
                     width: 80,
                     height: 80,
                     borderRadius: BorderRadius.circular(14),

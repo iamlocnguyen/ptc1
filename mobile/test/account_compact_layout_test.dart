@@ -15,14 +15,12 @@ class _MinimalStubApi extends ApiService {
   final Map<int, UserProfile> profilesByUser;
   int getUserProfileCalls = 0;
 
-  _MinimalStubApi({Map<int, UserProfile>? profilesByUser})
-      : profilesByUser = profilesByUser ?? {};
+  _MinimalStubApi({Map<int, UserProfile>? profilesByUser}) : profilesByUser = profilesByUser ?? {};
 
   @override
   Future<UserProfile> getUserProfile(int userId) async {
     getUserProfileCalls += 1;
-    return profilesByUser[userId] ??
-        UserProfile(id: userId, userId: userId, isOnboarded: false);
+    return profilesByUser[userId] ?? UserProfile(id: userId, userId: userId, isOnboarded: false);
   }
 
   @override
@@ -41,8 +39,7 @@ class _MinimalStubApi extends ApiService {
   }
 }
 
-class _OverflowFavoriteRestaurantsService extends ChangeNotifier
-    implements FavoriteRestaurantsService {
+class _OverflowFavoriteRestaurantsService extends ChangeNotifier implements FavoriteRestaurantsService {
   final int fixedCount;
   _OverflowFavoriteRestaurantsService(this.fixedCount);
 
@@ -108,8 +105,9 @@ void main() {
     FavoriteDishesService().clearCache();
   });
 
-  group('REQ-119 — Minimalist AccountScreen Option C (96dp hero avatar + 3-metric bar + 2x3 menu)', () {
-    testWidgets('Happy path 390x844: dedicated 96dp avatar row, 3-metric summary, 2x3 menu, zero clutter & hit targets >= 44dp',
+  group('REQ-124 — SaaS AccountScreen (Identity Card + 2x2 KPI Grid + Taste Summary + 2x3 Settings)', () {
+    testWidgets(
+        'Happy path 390x844: SaaS header, 56dp left avatar, 2x2 KPI grid, taste summary, 2x3 menu, zero bell & hit targets >= 44dp',
         (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -162,31 +160,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Dedicated 96dp hero avatar row + centered profile header (no notification bell)
+      // 1. Left-aligned 56dp SaaS Identity Card + Hồ sơ hoàn tất pill (no notification bell)
       final avatarSize = tester.getSize(find.byKey(const ValueKey('account_hero_avatar_container')));
-      expect(avatarSize, const Size(96, 96));
+      expect(avatarSize, const Size(56, 56));
       expect(find.byKey(const ValueKey('account_editorial_profile_card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_saas_status_complete')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
       expect(find.byType(AppNotificationBell), findsNothing);
       expect(find.byKey(const ValueKey('account_notification_bell_hit_area')), findsNothing);
       expect(find.text('Trần Minh Khang'), findsOneWidget);
       expect(find.text('khang@ptc1.vn'), findsOneWidget);
 
-      // 2. Clean 3-metric bar (no BMI scale, no meal pills, no tag chips, no strips)
+      // 2. 2x2 equal-height KPI grid + Taste Summary (no BMI scale bar, no recent history strip)
       expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
       expect(find.byKey(const ValueKey('account_daily_kcal_value')), findsOneWidget);
       expect(find.text('Chỉ số BMI'), findsOneWidget);
-      expect(find.text('Mục tiêu'), findsOneWidget);
       expect(find.text('Kcal / ngày'), findsOneWidget);
+      expect(find.text('Đã lưu'), findsOneWidget);
+      expect(find.text('Lịch sử'), findsOneWidget);
+      final kpiHeights = <double>[
+        for (final k in const [
+          'account_kpi_bmi',
+          'account_kpi_kcal',
+          'account_kpi_saved',
+          'account_kpi_history',
+        ])
+          tester.getSize(find.byKey(ValueKey(k))).height,
+      ];
+      expect(kpiHeights.toSet().length, 1);
+      expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsOneWidget);
+      expect(find.text('#món_cuốn'), findsOneWidget);
       expect(find.text('Sáng'), findsNothing);
       expect(find.text('Trưa'), findsNothing);
       expect(find.text('Tối'), findsNothing);
       expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsNothing);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
-      expect(find.text('#món_cuốn'), findsNothing);
 
-      // 3. Two 3-row menu groups + trailing data
-      expect(find.text('Hoạt động & Khẩu vị'), findsOneWidget);
-      expect(find.text('Tài khoản'), findsOneWidget);
+      // 3. Single Taste card + single 4-row menu group (no duplicate Edit Profile / Taste & Budget)
+      expect(find.text('Khẩu vị & Ngân sách'), findsOneWidget);
+      expect(find.text('Chỉnh sửa hồ sơ'), findsNothing);
+      expect(find.text('Sửa'), findsOneWidget);
+      expect(find.text('Tài khoản & Hỗ trợ'), findsOneWidget);
       expect(find.text('≤ 50.000đ'), findsOneWidget);
       expect(find.text('Đã thiết lập'), findsOneWidget);
       expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
@@ -196,12 +210,15 @@ void main() {
       // 4. All interactive targets >= 44dp
       for (final keyName in const [
         'account_avatar_edit_hit_area',
-        'account_editorial_health_bento',
+        'account_edit_profile_link',
+        'account_kpi_bmi',
+        'account_kpi_kcal',
+        'account_kpi_saved',
+        'account_kpi_history',
+        'account_taste_preferences_link',
         'account_favourites_link',
         'account_history_link',
-        'account_taste_preferences_link',
         'account_nutrition_profile_link',
-        'account_edit_profile_link',
         'account_support_link',
       ]) {
         final size = tester.getSize(find.byKey(ValueKey(keyName)));
@@ -217,7 +234,8 @@ void main() {
       expect(find.byType(StudentPreferencesSheet), findsOneWidget);
     });
 
-    testWidgets('S1/S2: Missing BMI, missing gender/birthYear, BMI < 18.5 maintenance protection, and malicious avatar fallback',
+    testWidgets(
+        'S1/S2: Missing BMI, missing gender/birthYear, BMI < 18.5 maintenance protection, and malicious avatar fallback',
         (tester) async {
       // 1. Missing BMI + javascript: avatar -> monogram fallback, '--', 'Chưa nhập', 'Chưa chọn', 'Chưa tính'
       final apiMissingBmi = _MinimalStubApi(
@@ -318,7 +336,8 @@ void main() {
       expect(find.text('${plan.dailyKcal}'), findsOneWidget);
     });
 
-    testWidgets('S2/S9: 360x640 textScale 1.3 shrinks avatar to 80dp, wraps 80-char name/email, caps 999+, and Đăng xuất works',
+    testWidgets(
+        'S2/S9: 360x640 textScale 1.3 shrinks avatar to 80dp, wraps 80-char name/email, caps 999+, and Đăng xuất works',
         (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
@@ -368,7 +387,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final avatarSize = tester.getSize(find.byKey(const ValueKey('account_hero_avatar_container')));
-      expect(avatarSize, const Size(80, 80));
+      expect(avatarSize, const Size(56, 56));
+      final editSize = tester.getSize(find.byKey(const ValueKey('account_edit_profile_link')));
+      expect(editSize.width, greaterThanOrEqualTo(44.0));
+      expect(editSize.height, greaterThanOrEqualTo(44.0));
       expect(find.text('999+'), findsOneWidget);
       expect(find.text('50+'), findsOneWidget);
       expect(tester.takeException(), isNull);

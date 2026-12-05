@@ -3,6 +3,7 @@ from typing import Dict, List, Optional
 import httpx
 from sqlalchemy.orm import Session
 
+from server.app.core.url_validation import public_restaurant_image
 from server.app.models.hub_preset import PrecomputedHubRestaurant
 from server.app.models.restaurant import Restaurant
 from server.app.utils.geo import haversine_distance
@@ -245,7 +246,7 @@ class HubPrecomputeService:
                 "longitude": rest.longitude,
                 "phone": rest.phone,
                 "description": rest.description,
-                "image_url": rest.image_url,
+                "image_url": public_restaurant_image(rest.image_url),
                 "open_time": rest.open_time.strftime("%H:%M") if rest.open_time else None,
                 "close_time": rest.close_time.strftime("%H:%M") if rest.close_time else None,
                 "service_licenses": rest.service_licenses or [],

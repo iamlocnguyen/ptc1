@@ -30,7 +30,6 @@ void main() {
         reviewCount: 40,
         price: 25000,
         rank: 1,
-        isBestSeller: true,
         selectedByServer: true,
       );
 
@@ -162,22 +161,22 @@ void main() {
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.favouriteDish,
-          const BadgeInput(rating: 4.8, reviewCount: 10, isBestSeller: true, calories: 420),
+          const BadgeInput(rating: 4.8, reviewCount: 10, calories: 420),
         )?.label,
         '4.8/5',
       );
-      final best = ContextualBadgeResolver.resolve(
+      final calOnly = ContextualBadgeResolver.resolve(
         BadgeSlot.favouriteDish,
-        const BadgeInput(isBestSeller: true, calories: 420),
+        const BadgeInput(calories: 420),
       );
-      expect(best?.kind, BadgeKind.bestSeller);
-      expect(best?.label, 'Hot');
+      expect(calOnly?.kind, BadgeKind.calories);
+      expect(calOnly?.label, '420 kcal');
       expect(
         ContextualBadgeResolver.resolve(
           BadgeSlot.favouriteDish,
-          const BadgeInput(calories: 420),
-        )?.label,
-        '420 kcal',
+          const BadgeInput(),
+        ),
+        isNull,
       );
 
       // Rank <= 0 or null never prints #0
@@ -197,24 +196,22 @@ void main() {
       );
     });
 
-    test('S7: HomeScreen restaurant cards return null and dish chip is icon-only', () {
+    test('S7: HomeScreen restaurant cards return null and favouriteDish omits unmetric input', () {
       const input = BadgeInput(
         calories: 450,
         rating: 4.9,
         reviewCount: 100,
         serverBadges: ['Hợp thời tiết', '⭐ Đánh giá cao'],
-        isBestSeller: true,
         selectedByServer: true,
       );
       expect(ContextualBadgeResolver.resolve(BadgeSlot.homeRestaurantCard, input), isNull);
-
-      final chip = ContextualBadgeResolver.resolve(
-        BadgeSlot.homeDishChip,
-        input,
-        density: BadgeDensity.compact,
+      expect(
+        ContextualBadgeResolver.resolve(
+          BadgeSlot.favouriteDish,
+          const BadgeInput(rating: 4.2, reviewCount: 2),
+        ),
+        isNull,
       );
-      expect(chip?.kind, BadgeKind.bestSeller);
-      expect(chip?.isIconOnly, isTrue);
     });
 
     test('S9: All badge localization keys resolve cleanly without raw key names', () {

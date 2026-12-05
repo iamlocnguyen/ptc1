@@ -4,8 +4,8 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 
-/// Widget hiển thị ảnh đại diện cửa hàng (`restaurants.image_url`) với chuỗi fallback:
-/// Ảnh cửa hàng thật -> Ảnh món nổi bật -> Placeholder cửa hàng trung tính.
+/// Widget hiển thị ảnh đại diện cửa hàng (`restaurants.image_url`) chuẩn Editorial:
+/// Ảnh cửa hàng thật -> Placeholder cửa hàng trung tính (không lấy ảnh món ăn thay ảnh quán).
 class RestaurantImage extends StatelessWidget {
   final Restaurant restaurant;
   final double? width;
@@ -15,7 +15,6 @@ class RestaurantImage extends StatelessWidget {
   final bool showSourceBadge;
   final String? heroTag;
   final ImageProvider? storeImageProvider;
-  final ImageProvider? dishImageProvider;
 
   const RestaurantImage({
     super.key,
@@ -27,7 +26,6 @@ class RestaurantImage extends StatelessWidget {
     this.showSourceBadge = false,
     this.heroTag,
     this.storeImageProvider,
-    this.dishImageProvider,
   });
 
   int? _toCachePx(double? logicalSize, double dpr) {
@@ -58,33 +56,6 @@ class RestaurantImage extends StatelessWidget {
     );
   }
 
-  Widget _buildDishFallback(BuildContext context, int? cacheW, int? cacheH) {
-    final dishUrl = restaurant.dishFallbackImageUrl;
-    if (dishImageProvider != null) {
-      return Image(
-        key: const ValueKey('restaurant_dish_fallback_image'),
-        image: dishImageProvider!,
-        width: width,
-        height: height,
-        fit: fit,
-        errorBuilder: (_, __, ___) => _buildStorefrontPlaceholder(),
-      );
-    }
-    if (dishUrl != null) {
-      return Image.network(
-        dishUrl,
-        key: const ValueKey('restaurant_dish_fallback_image'),
-        width: width,
-        height: height,
-        cacheWidth: cacheW,
-        cacheHeight: cacheH,
-        fit: fit,
-        errorBuilder: (_, __, ___) => _buildStorefrontPlaceholder(),
-      );
-    }
-    return _buildStorefrontPlaceholder();
-  }
-
   Widget _buildImageContent(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cacheW = _toCachePx(width, dpr);
@@ -98,7 +69,7 @@ class RestaurantImage extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
-        errorBuilder: (_, __, ___) => _buildDishFallback(context, cacheW, cacheH),
+        errorBuilder: (_, __, ___) => _buildStorefrontPlaceholder(),
       );
     }
     if (storeUrl != null) {
@@ -124,10 +95,10 @@ class RestaurantImage extends StatelessWidget {
             ),
           );
         },
-        errorBuilder: (_, __, ___) => _buildDishFallback(context, cacheW, cacheH),
+        errorBuilder: (_, __, ___) => _buildStorefrontPlaceholder(),
       );
     }
-    return _buildDishFallback(context, cacheW, cacheH);
+    return _buildStorefrontPlaceholder();
   }
 
   Widget? _buildSourceBadge() {

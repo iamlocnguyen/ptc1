@@ -11,7 +11,6 @@ enum BadgeSlot {
   favouriteDish,
   favouriteRestaurant,
   searchRestaurant,
-  homeDishChip,
   homeRestaurantCard,
   menuItem,
 }
@@ -23,7 +22,6 @@ enum BadgeKind {
   license,
   calories,
   saving,
-  bestSeller,
 }
 
 /// Mật độ hiển thị của nhãn (compact cho chip nhỏ, regular cho thẻ chuẩn).
@@ -96,7 +94,6 @@ class BadgeInput {
   final int? reviewCount;
   final double? recommendationScore;
   final List<String> serverBadges;
-  final bool isBestSeller;
   final bool selectedByServer;
   final int? rank;
   final num? price;
@@ -109,7 +106,6 @@ class BadgeInput {
     this.reviewCount,
     this.recommendationScore,
     this.serverBadges = const [],
-    this.isBestSeller = false,
     this.selectedByServer = false,
     this.rank,
     this.price,
@@ -130,7 +126,6 @@ class BadgeInput {
       reviewCount: r.reviewsCount,
       recommendationScore: rec?.score,
       serverBadges: rec?.badges ?? const [],
-      isBestSeller: dish?.bestSeller ?? false,
       selectedByServer: selectedByServer,
       rank: rank,
       price: dish?.price,
@@ -151,7 +146,6 @@ class BadgeInput {
       reviewCount: restaurant?.reviewsCount,
       recommendationScore: rec?.score,
       serverBadges: rec?.badges ?? const [],
-      isBestSeller: d.bestSeller,
       selectedByServer: selectedByServer,
       price: d.price,
     );
@@ -161,7 +155,6 @@ class BadgeInput {
     final d = fav.dish;
     return BadgeInput(
       calories: d?.calories,
-      isBestSeller: d?.bestSeller ?? false,
       price: d?.price,
     );
   }
@@ -192,16 +185,12 @@ abstract final class ContextualBadgeResolver {
       case BadgeSlot.homeRestaurantCard:
         // Tuân thủ demo_ui_fixes_test.dart: không gắn nhãn text đè lên thẻ quán HomeScreen.
         return null;
-      case BadgeSlot.homeDishChip:
-        return input.isBestSeller ? _bestSeller(iconOnly: true) : null;
       case BadgeSlot.favouriteRestaurant:
       case BadgeSlot.searchRestaurant:
       case BadgeSlot.menuItem:
         return _generalScore(input);
       case BadgeSlot.favouriteDish:
-        return _generalScore(input) ??
-            (input.isBestSeller ? _bestSeller() : null) ??
-            _calories(input, density);
+        return _generalScore(input) ?? _calories(input, density);
     }
   }
 
@@ -375,16 +364,6 @@ abstract final class ContextualBadgeResolver {
       variants: density == BadgeDensity.compact ? [compact] : [regular, compact],
       semanticsLabel: regular,
       icon: Icons.local_fire_department_rounded,
-    );
-  }
-
-  static ContextualBadge _bestSeller({bool iconOnly = false}) {
-    return ContextualBadge(
-      kind: BadgeKind.bestSeller,
-      variants: [tr('badge_hot')],
-      semanticsLabel: tr('badge_bestseller'),
-      icon: Icons.local_fire_department_rounded,
-      isIconOnly: iconOnly,
     );
   }
 }

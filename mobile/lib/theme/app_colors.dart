@@ -48,6 +48,12 @@ const Color kTextSub = kTextSecondary;
 const Color kStarYellow = Color(0xFFC88A2E); // Warm Amber Gold
 const Color kAmberGold = Color(0xFFC88A2E);
 const Color kAmberSoftBg = Color(0xFFFAF3E6);
+/// Nhãn giá "price tag" trên thẻ món (`REQ-122`, `DEC-015` vàng đồng trầm, tương phản ≥ 4.5:1 trên `kAmberSoftBg`).
+const Color kPriceTagText = Color(0xFF8A6420);
+const Color kPriceTagBorder = Color(0xFFEADBC0);
+/// Viền sáng nổi bật & ánh glow cho thẻ món Best Seller (`REQ-124`, `DEC-047`).
+const Color kBestSellerBorder = Color(0xFFF59E0B);
+const Color kBestSellerGlow = Color(0x40F59E0B);
 const Color kBadgeRed = Color(0xFFB91C1C); // Refined Crimson / Terracotta
 const Color kTerracotta = Color(0xFFB44C3E);
 const Color kBadgeGreen = Color(0xFF15803D);

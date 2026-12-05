@@ -14,6 +14,7 @@ _T = TypeVar("_T")
 from sqlalchemy import and_, select, text
 from sqlalchemy.orm import Session, joinedload
 
+from server.app.core.url_validation import public_restaurant_image
 from server.app.core.weather_encoder import (
     get_weather_label_name,
     normalize_to_db_condition,
@@ -2093,7 +2094,7 @@ class RecommendationService:
             service_licenses=r["service_licenses"],
             distance_km=r["distance_km"],
             distance_display=r["distance_display"],
-            image_url=r.get("image_url"),
+            image_url=public_restaurant_image(r.get("image_url")),
             recommendation=RecommendationDetail(
                 score=item["score"],
                 featured_dish=FeaturedDishInfo(

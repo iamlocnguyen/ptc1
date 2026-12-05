@@ -10,11 +10,11 @@ import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
+import '../widgets/account/account_saas_sections.dart';
 import '../widgets/account_insights_sections.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
 import '../widgets/edit_profile_sheet.dart';
-import '../widgets/editorial/editorial_surface.dart';
 import '../widgets/onboarding_survey_dialog.dart';
 import '../widgets/student_preferences_sheet.dart';
 import 'favourites_screen.dart';
@@ -89,6 +89,9 @@ class _AccountScreenState extends State<AccountScreen> {
   // NHÓM 1: KHỞI TẠO BIẾN TRẠNG THÁI (STATE VARIABLES)
   // ============================================================================
   UserProfile? _profile;
+  bool _profileLoading = false;
+  bool _profileLoadError = false;
+  bool _favoritesLoadError = false;
   int _avatarRevision = 0;
   late final ImagePicker _picker = widget.imagePicker ?? ImagePicker();
   int _profileGeneration = 0;
@@ -173,9 +176,10 @@ class _AccountScreenState extends State<AccountScreen> {
     _profileGeneration++;
     _insightsGeneration++;
     _profile = null;
-    _historySummary = loadingHistory
-        ? const AccountHistorySummary.loading()
-        : const AccountHistorySummary.empty();
+    _profileLoading = false;
+    _profileLoadError = false;
+    _favoritesLoadError = false;
+    _historySummary = loadingHistory ? const AccountHistorySummary.loading() : const AccountHistorySummary.empty();
     _prefsSnapshot = const AccountPreferencesSnapshot.empty();
     _savedRestaurantsCount = 0;
     _savedDishesCount = 0;
@@ -204,11 +208,27 @@ class _AccountScreenState extends State<AccountScreen> {
     final user = widget.currentUser;
     if (user == null) return;
     final gen = ++_profileGeneration;
+    if (mounted && _profile == null) {
+      setState(() {
+        _profileLoading = true;
+        _profileLoadError = false;
+      });
+    }
     try {
       final p = await widget.api.getUserProfile(user.id);
       if (!mounted || gen != _profileGeneration || widget.currentUser?.id != user.id) return;
-      setState(() => _profile = p);
-    } catch (_) {}
+      setState(() {
+        _profile = p;
+        _profileLoading = false;
+        _profileLoadError = false;
+      });
+    } catch (_) {
+      if (!mounted || gen != _profileGeneration || widget.currentUser?.id != user.id) return;
+      setState(() {
+        _profileLoading = false;
+        _profileLoadError = true;
+      });
+    }
   }
 
   Future<void> _loadInsightsData() async {
@@ -236,12 +256,14 @@ class _AccountScreenState extends State<AccountScreen> {
     final remoteApi = (syncRemote && widget.historyLoader != null) ? widget.api : null;
     int restCount = _savedRestaurantsCount;
     int dishCount = _savedDishesCount;
+    var hasFavError = false;
     if (restService != null) {
       try {
         final list = await restService.getFavorites(user.id, api: remoteApi);
         restCount = list.length;
       } catch (_) {
         restCount = 0;
+        hasFavError = true;
       }
     }
     if (dishService != null) {
@@ -250,6 +272,7 @@ class _AccountScreenState extends State<AccountScreen> {
         dishCount = list.length;
       } catch (_) {
         dishCount = 0;
+        hasFavError = true;
       }
     }
     if (!mounted || expectedGen != _insightsGeneration || widget.currentUser?.id != user.id) {
@@ -258,6 +281,7 @@ class _AccountScreenState extends State<AccountScreen> {
     setState(() {
       _savedRestaurantsCount = restCount;
       _savedDishesCount = dishCount;
+      _favoritesLoadError = hasFavError;
     });
   }
 
@@ -314,9 +338,8 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String _userInitials() {
-    final fullName = (_profile?.fullName?.trim().isNotEmpty == true)
-        ? _profile!.fullName!.trim()
-        : widget.currentUser?.fullName;
+    final fullName =
+        (_profile?.fullName?.trim().isNotEmpty == true) ? _profile!.fullName!.trim() : widget.currentUser?.fullName;
     return AccountScreen.computeUserInitials(
       fullName: fullName,
       email: widget.currentUser?.email,
@@ -549,7 +572,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   // ============================================================================
-  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD)
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD — SAAS DASHBOARD)
   // ============================================================================
   @override
   Widget build(BuildContext context) {
@@ -558,163 +581,250 @@ class _AccountScreenState extends State<AccountScreen> {
     if (widget.currentUser != null) {
       final user = widget.currentUser!;
       final bmi = AccountInsightsHelper.resolveValidBmi(_profile);
-      final bmiValueText = bmi != null ? bmi.toStringAsFixed(1) : '--';
+      final bmiValueText = bmi != null ? bmi.toStringAsFixed(1) : AccountInsightsHelper.emptyValue;
       final bmiCategory = _profile?.bmiCategory != null && bmi != null
           ? _formatBmiCategory(_profile!.bmiCategory, bmi)
-          : (bmi != null
-              ? _formatBmiCategory(null, bmi)
-              : (isVi ? 'Chưa nhập' : 'Not set'));
+          : (bmi != null ? _formatBmiCategory(null, bmi) : (isVi ? 'Chưa nhập' : 'Not set'));
+      final isNormalBmi = bmi != null && bmi >= 18.5 && bmi <= 22.9;
       final goalText = _profile?.targetGoal != null && _profile!.targetGoal!.isNotEmpty
           ? _formatGoal(_profile!.targetGoal)
           : (isVi ? 'Chưa chọn' : 'Not set');
       final isOnboarded = _profile?.isOnboarded == true || bmi != null;
       final nutritionPlan = AccountInsightsHelper.calculateNutritionPlan(_profile);
-      final screenHeight = MediaQuery.sizeOf(context).height;
-      final sectionGap = screenHeight >= 800 ? 20.0 : (screenHeight >= 700 ? 16.0 : 12.0);
-      final savedTotalText = AccountInsightsHelper.formatCountBadge(
-        _savedRestaurantsCount + _savedDishesCount,
+      final profileStatus = AccountInsightsHelper.profileStatus(
+        _profile,
+        isLoading: _profileLoading,
+        hasError: _profileLoadError,
       );
-      final String historyTrailingText;
+      final missingFieldsCount = AccountInsightsHelper.missingProfileFieldCount(_profile);
+      final displayName = (_profile?.fullName?.trim().isNotEmpty == true)
+          ? _profile!.fullName!.trim()
+          : (user.fullName?.trim().isNotEmpty == true
+              ? user.fullName!.trim()
+              : (user.email.isNotEmpty
+                  ? user.email.split('@').first
+                  : (isVi ? 'Người dùng' : tr('account_title_member'))));
+
+      final screenHeight = MediaQuery.sizeOf(context).height;
+      final sectionGap = screenHeight >= 800 ? 16.0 : 12.0;
+
+      final savedTotal = _savedRestaurantsCount + _savedDishesCount;
+      final savedTotalText =
+          _favoritesLoadError ? AccountInsightsHelper.emptyValue : AccountInsightsHelper.formatCountBadge(savedTotal);
+      final savedCaption = _favoritesLoadError
+          ? (isVi ? 'Chạm để thử lại' : 'Tap to retry')
+          : (savedTotal == 0
+              ? (isVi ? 'Chưa có mục lưu' : 'No saved items')
+              : (isVi
+                  ? '$_savedRestaurantsCount quán · $_savedDishesCount món'
+                  : '$_savedRestaurantsCount places · $_savedDishesCount dishes'));
+
+      final String historyValueText;
+      final String historyCaption;
       switch (_historySummary.status) {
         case AccountLoadStatus.loading:
-          historyTrailingText = '…';
+          historyValueText = '…';
+          historyCaption = isVi ? 'Đang tải...' : 'Loading...';
           break;
         case AccountLoadStatus.error:
-          historyTrailingText = '—';
+          historyValueText = '—';
+          historyCaption = isVi ? 'Chạm để thử lại' : 'Tap to retry';
           break;
         case AccountLoadStatus.empty:
-          historyTrailingText = '0';
+          historyValueText = '0';
+          historyCaption = isVi ? 'Chưa có lượt xem' : 'No views yet';
           break;
         case AccountLoadStatus.data:
-          historyTrailingText = _historySummary.reachedLimit
+          historyValueText = _historySummary.reachedLimit
               ? '${AccountInsightsHelper.historyWindowLimit}+'
               : AccountInsightsHelper.formatCountBadge(_historySummary.totalCount);
+          historyCaption = isVi
+              ? '${_historySummary.viewedCount} xem · ${_historySummary.routedCount} đường'
+              : '${_historySummary.viewedCount} views · ${_historySummary.routedCount} routes';
           break;
       }
-      final rawBudget = AccountInsightsHelper.formatBudget(_profile, _prefsSnapshot, isVi: isVi);
-      final unsetBudget = isVi ? 'Chưa thiết lập' : 'Not set';
-      final budgetTrailingText = rawBudget == unsetBudget ? null : rawBudget;
+
+      final kcalValueText = nutritionPlan != null ? '${nutritionPlan.dailyKcal}' : (isVi ? 'Chưa tính' : 'Not set');
+      final kcalCaption =
+          nutritionPlan != null ? goalText : (bmi != null ? (isVi ? 'Cập nhật hồ sơ' : 'Update profile') : goalText);
 
       return Scaffold(
         backgroundColor: kScaffoldBg,
         body: SafeArea(
           child: SingleChildScrollView(
             controller: widget.scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              // Hook tương thích ngược cho test cũ (không chiếm diện tích hiển thị)
-              Opacity(
-                opacity: 0.001,
-                child: SizedBox(
-                  width: 1,
-                  height: 1,
-                  child: Stack(
-                    children: [
-                      Text(tr('account_title_member')),
-                      if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
-                      const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
-                      GestureDetector(
-                        onTap: _openFavourites,
-                        child: const Text('Yêu thích'),
+                // Hook tương thích ngược cho test cũ (không chiếm diện tích hiển thị)
+                Opacity(
+                  opacity: 0.001,
+                  child: SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Stack(
+                      children: [
+                        Text(tr('account_title_member')),
+                        if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
+                        const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
+                        GestureDetector(
+                          onTap: _openFavourites,
+                          child: const Text('Yêu thích'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 1. HEADER SAAS: TIÊU ĐỀ TRÁI + PILL TRẠNG THÁI HỒ SƠ
+                StaggeredFadeSlide(
+                  index: 0,
+                  child: AccountSaasPageHeader(
+                    title: isVi ? 'Cá nhân' : 'Profile',
+                    status: profileStatus,
+                    isVi: isVi,
+                  ),
+                ),
+                SizedBox(height: sectionGap),
+
+                // 2. IDENTITY CARD CHUẨN SAAS
+                StaggeredFadeSlide(
+                  index: 1,
+                  child: AccountSaasIdentityCard(
+                    isVi: isVi,
+                    displayName: displayName,
+                    email: user.email,
+                    status: profileStatus,
+                    missingFieldsCount: missingFieldsCount,
+                    avatarWidget: _buildUserAvatarContent(size: 50),
+                    onAvatarTap: _showAvatarEditor,
+                    onEditTap: _openEditProfile,
+                    onRetryProfile: _loadProfile,
+                  ),
+                ),
+                SizedBox(height: sectionGap),
+
+                // 3. LƯỚI KPI 2x2 ĐỒNG CHIỀU CAO CHUẨN SAAS
+                StaggeredFadeSlide(
+                  index: 2,
+                  child: AccountSaasKpiGrid(
+                    key: const ValueKey('account_editorial_health_bento'),
+                    tiles: [
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_bmi'),
+                        icon: Icons.monitor_weight_outlined,
+                        label: isVi ? 'Chỉ số BMI' : 'BMI',
+                        value: bmiValueText,
+                        caption: bmiCategory,
+                        captionColor: bmi == null ? kTextSecondary : (isNormalBmi ? kBadgeGreen : kPriceTagText),
+                        captionBgColor: bmi == null ? null : (isNormalBmi ? kPrimarySoft : kAmberSoftBg),
+                        captionBorderColor: bmi == null ? null : (isNormalBmi ? kTealAccentBorder : kPriceTagBorder),
+                        isLoading: profileStatus == AccountProfileStatus.loading,
+                        onTap: _openNutritionSurvey,
+                      ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_kcal'),
+                        valueKey: nutritionPlan != null ? const ValueKey('account_daily_kcal_value') : null,
+                        icon: Icons.local_fire_department_outlined,
+                        label: isVi ? 'Kcal / ngày' : 'Daily kcal',
+                        value: kcalValueText,
+                        caption: kcalCaption,
+                        captionColor: nutritionPlan != null ? kPrimary : kTextSecondary,
+                        isLoading: profileStatus == AccountProfileStatus.loading,
+                        onTap: _openNutritionSurvey,
+                      ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_saved'),
+                        icon: Icons.bookmark_border_rounded,
+                        label: isVi ? 'Đã lưu' : 'Saved',
+                        value: savedTotalText,
+                        caption: savedCaption,
+                        captionColor: _favoritesLoadError ? kTerracotta : kTextSecondary,
+                        onTap: _favoritesLoadError ? _refreshFavoritesCounts : _openFavourites,
+                      ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_history'),
+                        icon: Icons.history_rounded,
+                        label: isVi ? 'Lịch sử' : 'History',
+                        value: historyValueText,
+                        caption: historyCaption,
+                        captionColor: _historySummary.status == AccountLoadStatus.error ? kTerracotta : kTextSecondary,
+                        isLoading: _historySummary.status == AccountLoadStatus.loading,
+                        onTap: _historySummary.status == AccountLoadStatus.error ? _loadHistoryOnly : _openHistory,
                       ),
                     ],
                   ),
                 ),
-              ),
+                SizedBox(height: sectionGap),
 
-              // 1. HEADER TỐI GIẢN: CHUÔNG GÓC PHẢI + AVATAR TO RIÊNG 1 HÀNG + TÊN/EMAIL CĂN GIỮA
-              StaggeredFadeSlide(
-                index: 0,
-                child: _buildMinimalProfileHeader(user: user, isVi: isVi),
-              ),
-              SizedBox(height: sectionGap),
-
-              // 2. THANH 3 CHỈ SỐ TÓM TẮT (BMI · MỤC TIÊU · KCAL)
-              StaggeredFadeSlide(
-                index: 1,
-                child: _buildSummaryMetricsBar(
-                  isVi: isVi,
-                  bmi: bmi,
-                  bmiValueText: bmiValueText,
-                  bmiCategory: bmiCategory,
-                  goalText: goalText,
-                  nutritionPlan: nutritionPlan,
-                  onTap: _openNutritionSurvey,
+                // 4. THANH TÓM TẮT KHẨU VỊ & NGÂN SÁCH (DUY NHẤT 1 CHỖ)
+                StaggeredFadeSlide(
+                  index: 3,
+                  child: AccountSaasTasteSummary(
+                    tapKey: const ValueKey('account_taste_preferences_link'),
+                    isVi: isVi,
+                    profile: _profile,
+                    prefs: _prefsSnapshot,
+                    onEditTap: _openStudentPreferences,
+                  ),
                 ),
-              ),
-              SizedBox(height: sectionGap),
+                SizedBox(height: sectionGap),
 
-              // 3. NHÓM 1: HOẠT ĐỘNG & KHẨU VỊ (3 DÒNG)
-              StaggeredFadeSlide(
-                index: 2,
-                child: _buildMenuCardGroup(
-                  title: isVi ? 'Hoạt động & Khẩu vị' : 'Activity & Taste',
-                  tiles: [
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_favourites_link'),
-                      icon: Icons.favorite_border_rounded,
-                      title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                      trailingText: savedTotalText,
-                      onTap: _openFavourites,
-                    ),
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_history_link'),
-                      icon: Icons.history_rounded,
-                      title: isVi ? 'Lịch sử đã xem' : 'Viewed History',
-                      trailingText: historyTrailingText,
-                      onTap: _openHistory,
-                    ),
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_taste_preferences_link'),
-                      icon: Icons.tune_rounded,
-                      title: isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
-                      trailingText: budgetTrailingText,
-                      onTap: _openStudentPreferences,
-                    ),
-                  ],
+                // 5. NHÓM CÀI ĐẶT DUY NHẤT: TÀI KHOẢN & HỖ TRỢ (KHÔNG LẶP SỬA HỒ SƠ / KHẨU VỊ)
+                StaggeredFadeSlide(
+                  index: 4,
+                  child: AccountSaasSettingsGroup(
+                    title: isVi ? 'Tài khoản & Hỗ trợ' : 'Account & Support',
+                    rows: [
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_favourites_link'),
+                        icon: Icons.favorite_border_rounded,
+                        title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                        trailingText: isVi ? 'Mở' : 'View',
+                        onTap: _openFavourites,
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_history_link'),
+                        icon: Icons.history_rounded,
+                        title: isVi ? 'Lịch sử đã xem' : 'Viewed History',
+                        trailingText: isVi ? 'Xem tất cả' : 'View all',
+                        onTap: _openHistory,
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_nutrition_profile_link'),
+                        icon: Icons.assignment_outlined,
+                        title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
+                        subtitle:
+                            (nutritionPlan == null && _profile?.targetGoal != null && _profile!.targetGoal!.isNotEmpty)
+                                ? goalText
+                                : null,
+                        trailingText:
+                            isOnboarded ? (isVi ? 'Đã thiết lập' : 'Completed') : (isVi ? 'Chưa thiết lập' : 'Not set'),
+                        trailingBgColor: isOnboarded ? kPrimarySoft : kAmberSoftBg,
+                        trailingTextColor: isOnboarded ? kBadgeGreen : kPriceTagText,
+                        onTap: _openNutritionSurvey,
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_support_link'),
+                        icon: Icons.support_agent_outlined,
+                        title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                        onTap: () => _openSupportSheet(isVi),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(height: sectionGap - 2),
+                SizedBox(height: sectionGap + 4),
 
-              // 4. NHÓM 2: TÀI KHOẢN & HỖ TRỢ (3 DÒNG)
-              StaggeredFadeSlide(
-                index: 3,
-                child: _buildMenuCardGroup(
-                  title: isVi ? 'Tài khoản' : 'Account',
-                  tiles: [
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_nutrition_profile_link'),
-                      icon: Icons.assignment_outlined,
-                      title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
-                      trailingText: isOnboarded
-                          ? (isVi ? 'Đã thiết lập' : 'Completed')
-                          : (isVi ? 'Chưa thiết lập' : 'Not set'),
-                      onTap: _openNutritionSurvey,
-                    ),
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_edit_profile_link'),
-                      icon: Icons.manage_accounts_outlined,
-                      title: tr('edit_profile_btn'),
-                      onTap: _openEditProfile,
-                    ),
-                    _buildEditorialSettingsTile(
-                      key: const ValueKey('account_support_link'),
-                      icon: Icons.support_agent_outlined,
-                      title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
-                      onTap: () => _openSupportSheet(isVi),
-                    ),
-                  ],
+                // 6. CHÂN TRANG ĐĂNG XUẤT & PHIÊN BẢN
+                StaggeredFadeSlide(
+                  index: 5,
+                  child: AccountSaasFooter(
+                    logoutLabel: tr('btn_logout'),
+                    versionLabel: tr('item_app_version'),
+                    onLogoutTap: _confirmLogout,
+                  ),
                 ),
-              ),
-              SizedBox(height: sectionGap + 2),
-
-              // 5. ĐĂNG XUẤT & PHIÊN BẢN
-              StaggeredFadeSlide(
-                index: 4,
-                child: _buildMinimalFooter(isVi),
-              ),
               ],
             ),
           ),
@@ -723,139 +833,143 @@ class _AccountScreenState extends State<AccountScreen> {
     }
 
     // ----------------------------------------------------
-    // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP — EDITORIAL)
+    // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP — SAAS GUEST)
     // ----------------------------------------------------
     return Scaffold(
       backgroundColor: kScaffoldBg,
       body: SafeArea(
         child: ListView(
           controller: widget.scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            Text(
-              isVi ? 'Cá nhân' : 'Profile',
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: kTextDark,
-                letterSpacing: -0.5,
-              ),
-            ),
-            Opacity(
-              opacity: 0.001,
-              child: SizedBox(
-                width: 1,
-                height: 1,
-                child: Stack(
-                  children: [
-                    Text(tr('greeting_guest')),
-                    Text(tr('guest_experience')),
-                    Text(tr('feature_find_places')),
-                    Text(tr('feature_view_map_menu')),
-                    Text(tr('feature_save_dishes')),
-                  ],
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AccountSaasPageHeader(
+                  title: isVi ? 'Cá nhân' : 'Profile',
+                  isVi: isVi,
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            EditorialSurface(
-              borderRadius: 20,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: kTealSoftBg,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: kTealAccentBorder),
-                    ),
-                    child: const Icon(Icons.person_outline_rounded, size: 30, color: kPrimary),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    tr('guest_user'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
+                Opacity(
+                  opacity: 0.001,
+                  child: SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Stack(
+                      children: [
+                        Text(tr('greeting_guest')),
+                        Text(tr('guest_experience')),
+                        Text(tr('feature_find_places')),
+                        Text(tr('feature_view_map_menu')),
+                        Text(tr('feature_save_dishes')),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr('guest_sub'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: kTextSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    width: double.infinity,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      gradient: kAuthCtaGradient,
-                      borderRadius: BorderRadius.circular(23),
-                      boxShadow: kAuthCtaShadow,
-                    ),
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
+                ),
+                const SizedBox(height: 12),
+                AccountSaasIdentityCard(
+                  isVi: isVi,
+                  isGuest: true,
+                  displayName: tr('guest_user'),
+                  status: AccountProfileStatus.incomplete,
+                  avatarWidget: const SizedBox.shrink(),
+                  guestTitle: tr('guest_user'),
+                  guestSubtitle: tr('guest_sub'),
+                  guestCtaLabel: tr('btn_login_register'),
+                  onGuestLoginTap: () => _openAuthSheet(false),
+                ),
+                const SizedBox(height: 12),
+                StaggeredFadeSlide(
+                  index: 1,
+                  child: AccountSaasKpiGrid(
+                    key: const ValueKey('account_editorial_health_bento'),
+                    tiles: [
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_bmi'),
+                        icon: Icons.monitor_weight_outlined,
+                        label: isVi ? 'Chỉ số BMI' : 'BMI',
+                        value: AccountInsightsHelper.emptyValue,
+                        caption: isVi ? 'Thành viên' : 'Member',
+                        captionIcon: Icons.lock_outline_rounded,
+                        onTap: () => _promptLoginForFeature(isVi),
                       ),
-                      onPressed: () => _openAuthSheet(false),
-                      child: Text(
-                        tr('btn_login_register'),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_kcal'),
+                        icon: Icons.local_fire_department_outlined,
+                        label: isVi ? 'Kcal / ngày' : 'Daily kcal',
+                        value: AccountInsightsHelper.emptyValue,
+                        caption: isVi ? 'Thành viên' : 'Member',
+                        captionIcon: Icons.lock_outline_rounded,
+                        onTap: () => _promptLoginForFeature(isVi),
                       ),
-                    ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_saved'),
+                        icon: Icons.bookmark_border_rounded,
+                        label: isVi ? 'Đã lưu' : 'Saved',
+                        value: AccountInsightsHelper.emptyValue,
+                        caption: isVi ? 'Thành viên' : 'Member',
+                        captionIcon: Icons.lock_outline_rounded,
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                      AccountSaasKpiTileData(
+                        tileKey: const ValueKey('account_kpi_history'),
+                        icon: Icons.history_rounded,
+                        label: isVi ? 'Lịch sử' : 'History',
+                        value: AccountInsightsHelper.emptyValue,
+                        caption: isVi ? 'Thành viên' : 'Member',
+                        captionIcon: Icons.lock_outline_rounded,
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            StaggeredFadeSlide(
-              index: 1,
-              child: _buildHealthBentoRow(
-                isVi: isVi,
-                bmi: null,
-                bmiValueText: '--',
-                bmiCategory: null,
-                goalText: '--',
-                goalSub: null,
-                allergyText: '--',
-                allergySub: null,
-                onTap: () => _promptLoginForFeature(isVi),
-              ),
-            ),
-            const SizedBox(height: 22),
-            StaggeredFadeSlide(
-              index: 2,
-              child: _buildSettingsSection(
-                isVi: isVi,
-                isGuest: true,
-                isOnboarded: false,
-                onEditProfile: () => _promptLoginForFeature(isVi),
-                onNutritionSurvey: () => _promptLoginForFeature(isVi),
-                onFavourites: () => _promptLoginForFeature(isVi),
-                onHistory: () => _promptLoginForFeature(isVi),
-              ),
-            ),
-            const SizedBox(height: 14),
-            StaggeredFadeSlide(
-              index: 3,
-              child: AccountGuestBenefitsCard(
-                isVi: isVi,
-                onLoginTap: () => _openAuthSheet(false),
-              ),
+                ),
+                const SizedBox(height: 16),
+                StaggeredFadeSlide(
+                  index: 2,
+                  child: AccountSaasSettingsGroup(
+                    title: isVi ? 'Cài đặt' : 'Settings',
+                    rows: [
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_edit_profile_link'),
+                        icon: Icons.manage_accounts_outlined,
+                        title: tr('edit_profile_btn'),
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_nutrition_profile_link'),
+                        icon: Icons.assignment_outlined,
+                        title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_favourites_link'),
+                        icon: Icons.favorite_border_rounded,
+                        title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                      AccountSaasSettingsRow(
+                        key: const ValueKey('account_history_link'),
+                        icon: Icons.history_rounded,
+                        title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
+                        onTap: () => _promptLoginForFeature(isVi),
+                      ),
+                      AccountSaasSettingsRow(
+                        icon: Icons.info_outline_rounded,
+                        title: tr('item_app_version'),
+                        trailingText: 'v1.0.0',
+                        showChevron: false,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                StaggeredFadeSlide(
+                  index: 3,
+                  child: AccountGuestBenefitsCard(
+                    isVi: isVi,
+                    onLoginTap: () => _openAuthSheet(false),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -870,9 +984,7 @@ class _AccountScreenState extends State<AccountScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          isVi
-              ? 'Đăng nhập để sử dụng tính năng này'
-              : 'Sign in to use this feature',
+          isVi ? 'Đăng nhập để sử dụng tính năng này' : 'Sign in to use this feature',
         ),
         backgroundColor: kPrimary,
         behavior: SnackBarBehavior.floating,
@@ -884,550 +996,6 @@ class _AccountScreenState extends State<AccountScreen> {
           onPressed: () => _openAuthSheet(false),
         ),
       ),
-    );
-  }
-
-  Widget _buildMinimalProfileHeader({
-    required RoleLoginResponse user,
-    required bool isVi,
-  }) {
-    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final avatarSize = (screenHeight < 700 || textScale > 1.2) ? 80.0 : 96.0;
-    final displayName = (_profile?.fullName?.trim().isNotEmpty == true)
-        ? _profile!.fullName!.trim()
-        : (user.fullName?.trim().isNotEmpty == true
-            ? user.fullName!.trim()
-            : (user.email.isNotEmpty
-                ? user.email.split('@').first
-                : (isVi ? 'Người dùng' : tr('account_title_member'))));
-
-    return Column(
-      key: const ValueKey('account_editorial_profile_card'),
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        const SizedBox(height: 12),
-        Center(
-          child: PressableScale(
-            scale: 0.95,
-            child: GestureDetector(
-              key: const ValueKey('account_avatar_edit_hit_area'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _showAvatarEditor,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    key: const ValueKey('account_hero_avatar_container'),
-                    width: avatarSize,
-                    height: avatarSize,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: kSurfaceWhite,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: kBorderColor, width: 1.5),
-                      boxShadow: kCardShadow,
-                    ),
-                    child: _buildUserAvatarContent(size: avatarSize - 9),
-                  ),
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: kPrimary,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: kSurfaceWhite, width: 2.5),
-                        ),
-                        child: const Icon(
-                          Icons.edit_outlined,
-                          color: kBtnPrimaryFg,
-                          size: 15,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            displayName,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: appFont(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: kTextDark,
-              height: 1.25,
-            ),
-          ),
-        ),
-        if (user.email.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              user.email,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: appFont(
-                fontSize: 13,
-                color: kTextSecondary,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSummaryMetricsBar({
-    required bool isVi,
-    required double? bmi,
-    required String bmiValueText,
-    required String bmiCategory,
-    required String goalText,
-    required AccountNutritionPlan? nutritionPlan,
-    required VoidCallback onTap,
-  }) {
-    final bmiLabel = isVi ? 'Chỉ số BMI' : 'BMI';
-    final goalLabel = isVi ? 'Mục tiêu' : 'Goal';
-    final kcalLabel = isVi ? 'Kcal / ngày' : 'Daily kcal';
-    final kcalValueText = nutritionPlan != null
-        ? '${nutritionPlan.dailyKcal}'
-        : (isVi ? 'Chưa tính' : 'Not set');
-    final String? kcalSubText = nutritionPlan != null
-        ? (isVi ? 'kcal/ngày' : 'kcal/day')
-        : (bmi != null ? (isVi ? 'Cập nhật hồ sơ' : 'Update profile') : null);
-
-    return EditorialSurface(
-      key: const ValueKey('account_editorial_health_bento'),
-      borderRadius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
-      onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final stacked = constraints.maxWidth < 310 || textScale > 1.15;
-          if (stacked) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildSummaryMetricRowItem(
-                  label: bmiLabel,
-                  value: bmiValueText,
-                  sub: bmiCategory,
-                  subColor: bmi != null ? kPrimary : kTextSecondary,
-                ),
-                const Divider(height: 14, color: kBorderSubtle),
-                _buildSummaryMetricRowItem(
-                  label: goalLabel,
-                  value: goalText,
-                ),
-                const Divider(height: 14, color: kBorderSubtle),
-                _buildSummaryMetricRowItem(
-                  label: kcalLabel,
-                  value: kcalValueText,
-                  valueKey: nutritionPlan != null
-                      ? const ValueKey('account_daily_kcal_value')
-                      : null,
-                  sub: kcalSubText,
-                ),
-              ],
-            );
-          }
-
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _buildSummaryMetricCell(
-                    label: bmiLabel,
-                    value: bmiValueText,
-                    sub: bmiCategory,
-                    subColor: bmi != null ? kPrimary : kTextSecondary,
-                  ),
-                ),
-                const VerticalDivider(width: 1, thickness: 1, color: kBorderSubtle),
-                Expanded(
-                  child: _buildSummaryMetricCell(
-                    label: goalLabel,
-                    value: goalText,
-                  ),
-                ),
-                const VerticalDivider(width: 1, thickness: 1, color: kBorderSubtle),
-                Expanded(
-                  child: _buildSummaryMetricCell(
-                    label: kcalLabel,
-                    value: kcalValueText,
-                    valueKey: nutritionPlan != null
-                        ? const ValueKey('account_daily_kcal_value')
-                        : null,
-                    sub: kcalSubText,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildSummaryMetricCell({
-    required String label,
-    required String value,
-    Key? valueKey,
-    String? sub,
-    Color subColor = kTextSecondary,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: appFont(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: kTextSecondary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              key: valueKey,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: appFont(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: kTextDark,
-              ),
-            ),
-          ),
-          if (sub != null && sub.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              sub,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: appFont(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: subColor,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryMetricRowItem({
-    required String label,
-    required String value,
-    Key? valueKey,
-    String? sub,
-    Color subColor = kTextSecondary,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: appFont(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: kTextSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  value,
-                  key: valueKey,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: appFont(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: kTextDark,
-                  ),
-                ),
-                if (sub != null && sub.isNotEmpty)
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: appFont(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: subColor,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuCardGroup({
-    required String title,
-    required List<Widget> tiles,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: appFont(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: kTextSecondary,
-            ),
-          ),
-        ),
-        EditorialSurface(
-          borderRadius: 16,
-          child: Column(
-            children: [
-              for (int i = 0; i < tiles.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 48, color: kBorderSubtle),
-                tiles[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMinimalFooter(bool isVi) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PressableScale(
-          scale: 0.98,
-          child: OutlinedButton.icon(
-            onPressed: _confirmLogout,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: kTerracotta,
-              backgroundColor: kSurfaceWhite,
-              side: BorderSide(color: kTerracotta.withValues(alpha: 0.35)),
-              minimumSize: const Size.fromHeight(48),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            icon: const Icon(Icons.logout_rounded, size: 18, color: kTerracotta),
-            label: Text(
-              tr('btn_logout'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: appFont(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: kTerracotta,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: Text(
-                tr('item_app_version'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: kTextSecondary,
-                ),
-              ),
-            ),
-            Text(
-              ' · v1.0.0',
-              style: appFont(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: kTextSecondary,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHealthBentoRow({
-    required bool isVi,
-    required double? bmi,
-    required String bmiValueText,
-    String? bmiCategory,
-    required String goalText,
-    String? goalSub,
-    required String allergyText,
-    String? allergySub,
-    bool compact = false,
-    required VoidCallback onTap,
-  }) {
-    return IntrinsicHeight(
-      key: const ValueKey('account_editorial_health_bento'),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _buildMetricBentoTile(
-              label: isVi ? 'Chỉ số BMI' : 'BMI',
-              value: bmiValueText,
-              animatedNumericValue: bmi,
-              fractionDigits: 1,
-              progressRatio: bmi != null ? ((bmi - 14.0) / 18.0).clamp(0.08, 1.0) : null,
-              sub: bmiCategory,
-              subColor: bmi != null ? kPrimary : kTextSecondary,
-              compact: compact,
-              onTap: onTap,
-            ),
-          ),
-          SizedBox(width: compact ? 8 : 10),
-          Expanded(
-            child: _buildMetricBentoTile(
-              label: isVi ? 'Mục tiêu' : 'Goal',
-              value: goalText,
-              sub: goalSub,
-              compact: compact,
-              onTap: onTap,
-            ),
-          ),
-          SizedBox(width: compact ? 8 : 10),
-          Expanded(
-            child: _buildMetricBentoTile(
-              label: isVi ? 'Dị ứng' : 'Allergies',
-              value: allergyText,
-              sub: allergySub,
-              compact: compact,
-              onTap: onTap,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSettingsSection({
-    required bool isVi,
-    required bool isGuest,
-    required bool isOnboarded,
-    bool includeActivityLinks = true,
-    required VoidCallback onEditProfile,
-    required VoidCallback onNutritionSurvey,
-    required VoidCallback onFavourites,
-    required VoidCallback onHistory,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          isVi ? 'Cài đặt' : 'Settings',
-          style: TextStyle(
-            fontSize: includeActivityLinks ? 15 : 14,
-            fontWeight: FontWeight.w700,
-            color: kTextDark,
-          ),
-        ),
-        SizedBox(height: includeActivityLinks ? 10 : 6),
-        EditorialSurface(
-          borderRadius: includeActivityLinks ? 16 : 14,
-          child: Column(
-            children: [
-              _buildEditorialSettingsTile(
-                key: const ValueKey('account_edit_profile_link'),
-                icon: Icons.manage_accounts_outlined,
-                title: tr('edit_profile_btn'),
-                compact: !includeActivityLinks,
-                onTap: onEditProfile,
-              ),
-              const Divider(height: 1, indent: 48, color: kBorderSubtle),
-              _buildEditorialSettingsTile(
-                key: const ValueKey('account_nutrition_profile_link'),
-                icon: Icons.assignment_outlined,
-                title: isVi
-                    ? 'Hồ sơ dinh dưỡng'
-                    : 'Nutrition & Preferences',
-                trailingText: isGuest
-                    ? null
-                    : (isOnboarded
-                        ? (isVi ? 'Đã thiết lập' : 'Completed')
-                        : (isVi ? 'Chưa thiết lập' : 'Not set')),
-                compact: !includeActivityLinks,
-                onTap: onNutritionSurvey,
-              ),
-              if (includeActivityLinks) ...[
-                const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                _buildEditorialSettingsTile(
-                  key: const ValueKey('account_favourites_link'),
-                  icon: Icons.favorite_border_rounded,
-                  title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                  onTap: onFavourites,
-                ),
-                const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                _buildEditorialSettingsTile(
-                  key: const ValueKey('account_history_link'),
-                  icon: Icons.history_rounded,
-                  title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
-                  onTap: onHistory,
-                ),
-                const Divider(height: 1, indent: 52, color: kBorderSubtle),
-                _buildEditorialSettingsTile(
-                  icon: Icons.info_outline_rounded,
-                  title: tr('item_app_version'),
-                  trailingText: 'v1.0.0',
-                  showChevron: false,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -1527,179 +1095,6 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
   }
-
-  Widget _buildMetricBentoTile({
-    required String label,
-    required String value,
-    double? animatedNumericValue,
-    int fractionDigits = 1,
-    double? progressRatio,
-    String? sub,
-    Color subColor = kTextSecondary,
-    bool compact = false,
-    VoidCallback? onTap,
-  }) {
-    const valueStyle = TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
-      color: kTextDark,
-      letterSpacing: 0,
-    );
-    final inner = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: kTextSecondary,
-          ),
-        ),
-        SizedBox(height: compact ? 3 : 6),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: animatedNumericValue != null
-              ? AnimatedCounter(
-                  value: animatedNumericValue,
-                  fractionDigits: fractionDigits,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: valueStyle,
-                )
-              : Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: valueStyle,
-                ),
-        ),
-        if (progressRatio != null) ...[
-          const SizedBox(height: 4),
-          AnimatedProgressBar(
-            value: progressRatio,
-            height: 3.5,
-            backgroundColor: kBorderColor,
-            fillColor: subColor,
-          ),
-        ],
-        if (sub != null && sub.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(
-            sub,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: subColor,
-            ),
-          ),
-        ],
-      ],
-    );
-
-    if (compact) {
-      return Material(
-        color: kScaffoldBg,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kBorderColor),
-            ),
-            child: inner,
-          ),
-        ),
-      );
-    }
-
-    return EditorialSurface(
-      borderRadius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
-      onTap: onTap,
-      child: inner,
-    );
-  }
-
-  Widget _buildEditorialSettingsTile({
-    Key? key,
-    required IconData icon,
-    required String title,
-    String? trailingText,
-    bool showChevron = true,
-    bool compact = false,
-    VoidCallback? onTap,
-  }) {
-    return PressableScale(
-      scale: 0.985,
-      enabled: onTap != null,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 44 : 54),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: compact ? 10 : 14,
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, size: compact ? 19 : 20, color: kTextDark),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: compact ? 14 : 15,
-                        fontWeight: FontWeight.w500,
-                        color: kTextDark,
-                      ),
-                    ),
-                  ),
-                  if (trailingText != null) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 124),
-                      child: Text(
-                        trailingText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: compact ? 13 : 14,
-                          fontWeight: FontWeight.w500,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (showChevron) ...[
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right_rounded, size: 19, color: kTextSecondary),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _AvatarEditorSheet extends StatefulWidget {
@@ -1722,8 +1117,7 @@ class _AvatarEditorSheet extends StatefulWidget {
 }
 
 class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initialAvatarUrl ?? '');
+  late final TextEditingController _controller = TextEditingController(text: widget.initialAvatarUrl ?? '');
   String? _errorText;
   bool _isSaving = false;
 
@@ -1775,9 +1169,8 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = e.code.toLowerCase().contains('denied')
-              ? tr('avatar_permission_denied')
-              : tr('avatar_pick_error');
+          _errorText =
+              e.code.toLowerCase().contains('denied') ? tr('avatar_permission_denied') : tr('avatar_pick_error');
         });
       }
     } catch (e) {

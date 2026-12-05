@@ -12,6 +12,7 @@ import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/editorial/contextual_badge_pill.dart';
+import '../widgets/editorial/editorial_image.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/map/cuisine_kind.dart';
 import '../widgets/search_history_block.dart';
@@ -400,38 +401,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return result.replaceAll(RegExp(r'[^a-z0-9\s]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
-  String _resolveRestaurantImageUrl(Restaurant r) {
-    if (r.imageUrl != null && r.imageUrl!.isNotEmpty) {
-      return r.imageUrl!;
-    }
-    final text = '${r.name} ${r.description ?? ''}'.toLowerCase();
-    if (text.contains('phở') || text.contains('bún') || text.contains('miến') || text.contains('mì')) {
-      return 'https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('cơm') || text.contains('xôi') || text.contains('tấm') || text.contains('niêu')) {
-      return 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('lẩu') || text.contains('nướng') || text.contains('bbq') || text.contains('bò')) {
-      return 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('trà sữa') || text.contains('cà phê') || text.contains('coffee') || text.contains('tea')) {
-      return 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('bánh mì')) {
-      return 'https://images.unsplash.com/photo-1509722747041-616f39b57569?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('ốc') || text.contains('hải sản')) {
-      return 'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('gà')) {
-      return 'https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?w=800&auto=format&fit=crop&q=80';
-    }
-    if (text.contains('chè') || text.contains('kem')) {
-      return 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800&auto=format&fit=crop&q=80';
-    }
-    return 'https://images.unsplash.com/photo-1562967914-608f82629710?w=800&auto=format&fit=crop&q=80';
-  }
-
   Widget _buildSafeImage({
     required double width,
     required double height,
@@ -440,30 +409,13 @@ class _SearchScreenState extends State<SearchScreen> {
     String? heroTag,
   }) {
     final clipRadius = borderRadius ?? BorderRadius.circular(12);
-    final url = _resolveRestaurantImageUrl(restaurant);
-
-    final image = ClipRRect(
+    final image = EditorialImage(
+      imageUrl: restaurant.storeImageUrl,
+      width: width,
+      height: height,
       borderRadius: clipRadius,
-      child: Image.network(
-        url,
-        width: width,
-        height: height,
-        cacheWidth: width.isFinite ? (width * MediaQuery.devicePixelRatioOf(context)).round() : null,
-        cacheHeight: height.isFinite ? (height * MediaQuery.devicePixelRatioOf(context)).round() : null,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Image.asset(
-          'assets/images/featured_food.jpg',
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            width: width,
-            height: height,
-            color: kAmberSoftBg,
-            child: const Icon(Icons.restaurant_rounded, color: kAmberGold, size: 28),
-          ),
-        ),
-      ),
+      fallbackIcon: Icons.storefront_outlined,
+      semanticLabel: restaurant.displayName,
     );
 
     if (heroTag == null) return image;

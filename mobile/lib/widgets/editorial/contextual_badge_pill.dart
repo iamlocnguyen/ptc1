@@ -11,12 +11,100 @@ class ContextualBadgePill extends StatelessWidget {
   final BadgeSurface surface;
   final double? maxWidth;
 
+  static const double inlineHorizPad = 10.0;
+  static const double inlineVertPad = 4.0;
+  static const double inlineIconSize = 15.0;
+  static const double inlineIconGap = 5.0;
+  static const double inlineFontSize = 13.0;
+  static const double overlayHorizPad = 8.0;
+  static const double overlayVertPad = 3.5;
+  static const double overlayIconSize = 13.0;
+  static const double overlayIconGap = 4.0;
+  static const double overlayFontSize = 12.0;
+  static const double borderWidth = 0.8;
+  static const double textHeight = 1.15;
+
   const ContextualBadgePill({
     super.key,
     required this.badge,
     this.surface = BadgeSurface.imageOverlay,
     this.maxWidth,
   });
+
+  static TextStyle _baseTextStyle(
+    BuildContext context,
+    Color fgColor, {
+    required bool isOverlay,
+  }) {
+    final boldText = MediaQuery.maybeOf(context)?.boldText ?? false;
+    return appFont(
+      fontSize: isOverlay ? overlayFontSize : inlineFontSize,
+      fontWeight: boldText ? FontWeight.w700 : FontWeight.w600,
+      color: fgColor,
+      height: textHeight,
+    ).copyWith(inherit: false);
+  }
+
+  static double _chromeWidth({
+    required double horizPad,
+    required double iconSize,
+    required double iconGap,
+    required bool hasIcon,
+  }) {
+    return (horizPad + borderWidth) * 2 + (hasIcon ? iconSize + iconGap : 0.0) + 1.0;
+  }
+
+  /// Đo trước nhãn và kích thước pill ở chế độ [BadgeSurface.inline] để [EditorialMagazineCard]
+  /// tính toán chiều cao [Wrap] tất định ngay cả trên thẻ hẹp ở `textScale = 1.3`.
+  static ({String? label, Size size}) measureInline(
+    BuildContext context,
+    ContextualBadge badge,
+    double maxWidth,
+  ) {
+    const vertChrome = (inlineVertPad + borderWidth) * 2;
+    if (badge.isIconOnly || badge.variants.isEmpty) {
+      final hasIcon = badge.icon != null;
+      final w = (inlineHorizPad + borderWidth) * 2 + (hasIcon ? inlineIconSize : 0.0) + 1.0;
+      final h = vertChrome + (hasIcon ? inlineIconSize : 0.0);
+      return (
+        label: null,
+        size: Size(maxWidth.isFinite ? math.min(w, maxWidth) : w, h),
+      );
+    }
+
+    final hasIcon = badge.icon != null;
+    final style = _baseTextStyle(context, kTextDark, isOverlay: false);
+    final chrome = _chromeWidth(
+      horizPad: inlineHorizPad,
+      iconSize: inlineIconSize,
+      iconGap: inlineIconGap,
+      hasIcon: hasIcon,
+    );
+    final chosen = _pickFittingVariant(
+      context: context,
+      variants: badge.variants,
+      style: style,
+      limit: maxWidth,
+      chrome: chrome,
+    );
+
+    final room = maxWidth.isFinite ? math.max(0.0, maxWidth - chrome) : double.infinity;
+    final painter = TextPainter(
+      text: TextSpan(text: chosen, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: room);
+    final textW = painter.width.ceilToDouble();
+    final textH = painter.height.ceilToDouble();
+    painter.dispose();
+
+    final rawW = textW + chrome + 1.0;
+    final w = maxWidth.isFinite ? math.min(rawW, maxWidth) : rawW;
+    final h = math.max(textH, hasIcon ? inlineIconSize : 0.0) + vertChrome;
+    return (label: chosen, size: Size(w, h));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +125,6 @@ class ContextualBadgePill extends StatelessWidget {
           break;
         case BadgeKind.license:
         case BadgeKind.calories:
-        case BadgeKind.bestSeller:
         case BadgeKind.saving:
           iconColor = Colors.white;
           break;
@@ -57,7 +144,6 @@ class ContextualBadgePill extends StatelessWidget {
           iconColor = kBadgeGreen;
           break;
         case BadgeKind.calories:
-        case BadgeKind.bestSeller:
           bgColor = kSurfaceMuted;
           borderColor = kBorderStrong;
           fgColor = kTerracotta;
@@ -78,14 +164,11 @@ class ContextualBadgePill extends StatelessWidget {
       }
     }
 
-    final horizPad = isOverlay ? 8.0 : 7.0;
-    final vertPad = isOverlay ? 3.5 : 2.5;
-    final textStyle = appFont(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
-      color: fgColor,
-      height: 1.15,
-    );
+    final horizPad = isOverlay ? overlayHorizPad : inlineHorizPad;
+    final vertPad = isOverlay ? overlayVertPad : inlineVertPad;
+    final iconSz = isOverlay ? overlayIconSize : inlineIconSize;
+    final iconSp = isOverlay ? overlayIconGap : inlineIconGap;
+    final textStyle = _baseTextStyle(context, fgColor, isOverlay: isOverlay);
 
     Widget buildShell(String? chosenText) {
       return Container(
@@ -93,14 +176,14 @@ class ContextualBadgePill extends StatelessWidget {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: borderColor, width: 0.8),
+          border: Border.all(color: borderColor, width: borderWidth),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (badge.icon != null) ...[
-              Icon(badge.icon, size: 13, color: iconColor),
-              if (!badge.isIconOnly && chosenText != null) const SizedBox(width: 4),
+              Icon(badge.icon, size: iconSz, color: iconColor),
+              if (!badge.isIconOnly && chosenText != null) SizedBox(width: iconSp),
             ],
             if (!badge.isIconOnly && chosenText != null)
               Flexible(
@@ -131,9 +214,7 @@ class ContextualBadgePill extends StatelessWidget {
       builder: (context, constraints) {
         final double limit;
         if (maxWidth != null && maxWidth!.isFinite && maxWidth! > 0) {
-          limit = constraints.maxWidth.isFinite
-              ? math.min(maxWidth!, constraints.maxWidth)
-              : maxWidth!;
+          limit = constraints.maxWidth.isFinite ? math.min(maxWidth!, constraints.maxWidth) : maxWidth!;
         } else {
           limit = constraints.maxWidth;
         }
@@ -143,7 +224,12 @@ class ContextualBadgePill extends StatelessWidget {
           variants: badge.variants,
           style: textStyle,
           limit: limit,
-          chrome: (horizPad * 2) + 1.6 + (badge.icon != null ? 17.0 : 0.0) + 1.0,
+          chrome: _chromeWidth(
+            horizPad: horizPad,
+            iconSize: iconSz,
+            iconGap: iconSp,
+            hasIcon: badge.icon != null,
+          ),
         );
 
         Widget shell = buildShell(chosen);
@@ -176,7 +262,7 @@ class ContextualBadgePill extends StatelessWidget {
       return variants.first;
     }
     final room = (limit - chrome).clamp(0.0, double.infinity);
-    final effective = DefaultTextStyle.of(context).style.merge(style);
+    final effective = style.inherit ? DefaultTextStyle.of(context).style.merge(style) : style;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
     final locale = Localizations.maybeLocaleOf(context);

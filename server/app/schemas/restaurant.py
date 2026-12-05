@@ -2,7 +2,11 @@ import re
 from datetime import datetime, time
 from typing import Optional, List, Annotated
 from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator, model_validator
-from server.app.core.url_validation import validate_image_url
+from server.app.core.url_validation import (
+    public_restaurant_image,
+    validate_image_url,
+    validate_restaurant_image_url,
+)
 from server.app.schemas.dish import DishResponse
 
 
@@ -89,7 +93,7 @@ class RestaurantCreate(RestaurantBase):
     @field_validator("image_url", mode="before")
     @classmethod
     def check_image_url(cls, v: Optional[str]) -> Optional[str]:
-        return validate_image_url(v)
+        return validate_restaurant_image_url(v)
 
 
 class RestaurantUpdate(BaseModel):
@@ -117,7 +121,7 @@ class RestaurantUpdate(BaseModel):
     @field_validator("image_url", mode="before")
     @classmethod
     def check_image_url(cls, v: Optional[str]) -> Optional[str]:
-        return validate_image_url(v)
+        return validate_restaurant_image_url(v)
 
     @field_validator("name")
     @classmethod
@@ -173,6 +177,11 @@ class RestaurantResponse(RestaurantBase):
     is_closure_highlighted: bool = Field(False, description="Đánh dấu quán có 10+ lượt báo cáo đóng cửa (Cần kiểm duyệt ngay)")
     dish_count: int = Field(0, description="Số lượng món ăn của quán")
     created_at: datetime
+
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def sanitize_output_image_url(cls, v: Optional[str]) -> Optional[str]:
+        return public_restaurant_image(v)
 
     model_config = ConfigDict(from_attributes=True)
 

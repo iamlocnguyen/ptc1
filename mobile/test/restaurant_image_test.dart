@@ -64,8 +64,16 @@ void main() {
       dishImageUrl: 'https://cdn.example.com/dish.webp',
     );
     expect(dishOnlyRest.hasStoreImage, isFalse);
-    expect(dishOnlyRest.imageSource, RestaurantImageSource.dish);
-    expect(dishOnlyRest.imageUrl, 'https://cdn.example.com/dish.webp');
+    expect(dishOnlyRest.imageSource, RestaurantImageSource.none);
+    expect(dishOnlyRest.imageUrl, isNull);
+
+    final ptc1DishRest = _makeRestaurant(
+      rawImageUrl: 'https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r1/d1.jpg',
+      dishImageUrl: 'https://res.cloudinary.com/xorb9yvs/image/upload/v1/ptc1/dishes/r1/d1.jpg',
+    );
+    expect(ptc1DishRest.hasStoreImage, isFalse);
+    expect(ptc1DishRest.storeImageUrl, isNull);
+    expect(ptc1DishRest.imageUrl, isNull);
 
     final noneRest = _makeRestaurant(rawImageUrl: null, dishImageUrl: null);
     expect(noneRest.hasStoreImage, isFalse);
@@ -73,7 +81,7 @@ void main() {
     expect(noneRest.imageUrl, isNull);
   });
 
-  testWidgets('RestaurantImage hiển thị chip đúng theo nguồn ảnh (store / dish / none)', (tester) async {
+  testWidgets('RestaurantImage hiển thị chip đúng theo nguồn ảnh (store / none, không lấy ảnh món)', (tester) async {
     final storeRest = _makeRestaurant(rawImageUrl: 'https://cdn.example.com/store.webp');
     await tester.pumpWidget(
       MaterialApp(
@@ -101,14 +109,14 @@ void main() {
             height: 200,
             width: 300,
             showSourceBadge: true,
-            dishImageProvider: MemoryImage(_valid1x1Png),
           ),
         ),
       ),
     );
     await tester.pump();
-    expect(find.byKey(const ValueKey('restaurant_image_source_chip')), findsOneWidget);
-    expect(find.text('Ảnh minh họa món'), findsOneWidget);
+    expect(find.byKey(const ValueKey('restaurant_image_fallback')), findsOneWidget);
+    expect(find.byKey(const ValueKey('restaurant_image_source_chip')), findsNothing);
+    expect(find.text('Ảnh minh họa món'), findsNothing);
 
     final noneRest = _makeRestaurant();
     await tester.pumpWidget(
@@ -129,7 +137,7 @@ void main() {
     expect(find.byKey(const ValueKey('restaurant_store_photo_chip')), findsNothing);
   });
 
-  testWidgets('RestaurantImage fallback chain: ảnh quán lỗi -> ảnh món -> placeholder', (tester) async {
+  testWidgets('RestaurantImage khi ảnh quán lỗi hoặc thiếu luôn hiện placeholder mặc định (không lấy ảnh món)', (tester) async {
     final storeFailDishOk = _makeRestaurant(
       rawImageUrl: 'https://cdn.example.com/broken.webp',
       dishImageUrl: 'https://cdn.example.com/dish.webp',
@@ -142,14 +150,14 @@ void main() {
             height: 200,
             width: 300,
             storeImageProvider: MemoryImage(Uint8List.fromList([1, 2, 3])), // invalid image bytes
-            dishImageProvider: MemoryImage(_valid1x1Png),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('restaurant_dish_fallback_image')), findsOneWidget);
-    expect(find.byKey(const ValueKey('restaurant_image_fallback')), findsNothing);
+    expect(find.byKey(const ValueKey('restaurant_dish_fallback_image')), findsNothing);
+    expect(find.byKey(const ValueKey('restaurant_image_fallback')), findsOneWidget);
+    expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
 
     final bothFail = _makeRestaurant(
       rawImageUrl: 'https://cdn.example.com/broken.webp',
@@ -163,7 +171,6 @@ void main() {
             height: 200,
             width: 300,
             storeImageProvider: MemoryImage(Uint8List.fromList([1, 2, 3])),
-            dishImageProvider: MemoryImage(Uint8List.fromList([4, 5, 6])),
           ),
         ),
       ),
