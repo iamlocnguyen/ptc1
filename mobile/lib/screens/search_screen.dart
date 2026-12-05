@@ -11,6 +11,7 @@ import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
+import '../widgets/map/cuisine_kind.dart';
 import '../widgets/search_history_block.dart';
 import 'restaurant_detail_screen.dart';
 
@@ -52,29 +53,36 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<Restaurant> _allRestaurants = [];
   List<Restaurant> _filteredRestaurants = [];
-  List<Restaurant> _topSponsorRestaurants = [];
   bool _isLoading = false;
   bool _hasLoadError = false;
   String _currentQuery = '';
+  CuisineKind? _selectedCuisine;
 
-  /// Lọc và xếp hạng tối đa 5 quán tài trợ (donate) nổi bật nhất.
-  List<Restaurant> _computeTopSponsorRestaurants(List<Restaurant> source) {
-    final sponsors = source.where((r) => r.isSponsor && r.isActive).toList();
-    sponsors.sort((a, b) {
-      final ratingA = a.rating ?? 0.0;
-      final ratingB = b.rating ?? 0.0;
-      final ratingCmp = ratingB.compareTo(ratingA);
-      if (ratingCmp != 0) return ratingCmp;
-
-      final reviewsCmp = b.reviewsCount.compareTo(a.reviewsCount);
-      if (reviewsCmp != 0) return reviewsCmp;
-
-      final nameCmp = a.name.trim().toLowerCase().compareTo(b.name.trim().toLowerCase());
-      if (nameCmp != 0) return nameCmp;
-
-      return a.id.compareTo(b.id);
-    });
-    return sponsors.take(5).toList();
+  IconData _cuisineIcon(CuisineKind kind) {
+    switch (kind) {
+      case CuisineKind.noodle:
+        return Icons.ramen_dining_rounded;
+      case CuisineKind.rice:
+        return Icons.rice_bowl_rounded;
+      case CuisineKind.grill:
+        return Icons.local_fire_department_rounded;
+      case CuisineKind.traditional:
+        return Icons.lunch_dining_rounded;
+      case CuisineKind.bar:
+        return Icons.set_meal_rounded;
+      case CuisineKind.vegetarian:
+        return Icons.eco_rounded;
+      case CuisineKind.dessert:
+        return Icons.icecream_rounded;
+      case CuisineKind.cafe:
+        return Icons.local_cafe_rounded;
+      case CuisineKind.bakery:
+        return Icons.bakery_dining_rounded;
+      case CuisineKind.fastFood:
+        return Icons.fastfood_rounded;
+      case CuisineKind.general:
+        return Icons.restaurant_rounded;
+    }
   }
 
   // ============================================================================
@@ -92,7 +100,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
     if (widget.initialRestaurants != null && widget.initialRestaurants!.isNotEmpty) {
       _allRestaurants = _applySearchDistances(widget.initialRestaurants!);
-      _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
       if (_currentQuery.trim().isNotEmpty) {
         _applyFilter(_currentQuery);
       }
@@ -107,7 +114,6 @@ class _SearchScreenState extends State<SearchScreen> {
     if (widget.userLat != oldWidget.userLat || widget.userLon != oldWidget.userLon) {
       setState(() {
         _allRestaurants = _applySearchDistances(_allRestaurants);
-        _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
         if (_currentQuery.trim().isNotEmpty) {
           _applyFilter(_currentQuery);
         }
@@ -216,7 +222,6 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted) {
         setState(() {
           _allRestaurants = _applySearchDistances(list);
-          _topSponsorRestaurants = _computeTopSponsorRestaurants(_allRestaurants);
           _isLoading = false;
           _hasLoadError = false;
           if (_currentQuery.trim().isNotEmpty) {
@@ -239,6 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounceTimer = Timer(const Duration(milliseconds: 200), () {
       if (!mounted) return;
       setState(() {
+        _selectedCuisine = null;
         _currentQuery = val.trim();
         _applyFilter(_currentQuery);
       });
@@ -476,6 +482,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     _focusNode.unfocus();
     setState(() {
+      _selectedCuisine = null;
       _currentQuery = term;
       _applyFilter(term);
       if (_filteredRestaurants.isNotEmpty) {
@@ -484,10 +491,29 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  void _selectCuisine(CuisineKind kind) {
+    _focusNode.unfocus();
+    _searchController.clear();
+    final matched = _allRestaurants
+        .where((r) => resolveCuisineKind(r.name, r.description) == kind)
+        .toList();
+    matched.sort((a, b) {
+      final ratingCmp = (b.rating ?? 0.0).compareTo(a.rating ?? 0.0);
+      if (ratingCmp != 0) return ratingCmp;
+      return b.reviewsCount.compareTo(a.reviewsCount);
+    });
+    setState(() {
+      _currentQuery = '';
+      _selectedCuisine = kind;
+      _filteredRestaurants = matched.take(50).toList();
+    });
+  }
+
   void _submitSearch(String term) {
     final trimmed = term.trim();
     _focusNode.unfocus();
     setState(() {
+      _selectedCuisine = null;
       _currentQuery = trimmed;
       _applyFilter(trimmed);
       if (trimmed.isNotEmpty && _filteredRestaurants.isNotEmpty) {
@@ -499,6 +525,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _clearSearch() {
     _searchController.clear();
     setState(() {
+      _selectedCuisine = null;
       _currentQuery = '';
       _filteredRestaurants = [];
     });
@@ -525,7 +552,7 @@ class _SearchScreenState extends State<SearchScreen> {
   // ============================================================================
   @override
   Widget build(BuildContext context) {
-    final hasQuery = _currentQuery.isNotEmpty;
+    final hasQuery = _currentQuery.isNotEmpty || _selectedCuisine != null;
 
     return Scaffold(
       backgroundColor: kScaffoldBg,
@@ -585,6 +612,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
+                                filled: false,
+                                fillColor: Colors.transparent,
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                               ),
@@ -592,7 +621,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               onSubmitted: _submitSearch,
                             ),
                           ),
-                          if (_searchController.text.isNotEmpty)
+                          if (_searchController.text.isNotEmpty || _selectedCuisine != null)
                             PressableScale(
                               scale: 0.9,
                               child: GestureDetector(
@@ -703,10 +732,11 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _buildDefaultSuggestions() {
     final historyList = SearchHistoryManager.history;
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Column(
+    return SizedBox.expand(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 1. Lịch sử tìm kiếm gần đây
@@ -815,27 +845,7 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(height: 24),
           ],
 
-          // 3. Top 5 quán tài trợ (donate)
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium_rounded, size: 18, color: kAmberGold),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  tr('search_top_sponsors_title'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: appFont(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: kTextDark,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_hasLoadError && _allRestaurants.isEmpty)
+          if (_hasLoadError && _allRestaurants.isEmpty) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -872,30 +882,54 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ],
               ),
-            )
-          else if (_topSponsorRestaurants.isEmpty)
-            Text(
-              tr('search_no_sponsors'),
-              style: appFont(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: kTextSecondary,
+            ),
+            const SizedBox(height: 18),
+          ],
+
+          // 2. Thể loại ẩm thực (lưới 2 cột gọn gàng)
+          Row(
+            children: [
+              const Icon(Icons.grid_view_rounded, size: 18, color: kPrimary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('step_category'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: kTextDark,
+                  ),
+                ),
               ),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 10,
-              children: _topSponsorRestaurants.map((restaurant) {
-                return PressableScale(
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: kCuisineLegendOrder.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 64,
+            ),
+            itemBuilder: (context, index) {
+              final kind = kCuisineLegendOrder[index];
+              final spec = kCuisineSpecs[kind]!;
+              return PressableScale(
+                child: Material(
+                  color: kSurfaceWhite,
+                  borderRadius: BorderRadius.circular(14),
                   child: InkWell(
-                    onTap: () => _selectSearchTerm(restaurant.name),
-                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _selectCuisine(kind),
+                    borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: kSurfaceWhite,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: kBorderColor),
                         boxShadow: [
                           BoxShadow(
@@ -906,46 +940,44 @@ class _SearchScreenState extends State<SearchScreen> {
                         ],
                       ),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.storefront_rounded, size: 15, color: kAmberGold),
-                          const SizedBox(width: 6),
-                          Flexible(
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: spec.color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              _cuisineIcon(kind),
+                              size: 19,
+                              color: spec.color,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
                             child: Text(
-                              DisplayFormat.restaurantName(
-                                restaurant.name,
-                                normalizeAllCaps: true,
-                              ),
-                              maxLines: 1,
+                              DisplayFormat.categoryLabel(spec.label),
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: appFont(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
                                 color: kTextDark,
+                                height: 1.25,
                               ),
                             ),
                           ),
-                          if (restaurant.rating != null && restaurant.rating! > 0) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.star_rounded, size: 13, color: kAmberGold),
-                            const SizedBox(width: 2),
-                            Text(
-                              restaurant.rating!.toStringAsFixed(1),
-                              style: appFont(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: kTextSecondary,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              );
+            },
+          ),
         ],
+      ),
       ),
     );
   }
@@ -998,7 +1030,47 @@ class _SearchScreenState extends State<SearchScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Text(
+          child: _selectedCuisine != null
+              ? Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: kCuisineSpecs[_selectedCuisine!]!.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${DisplayFormat.categoryLabel(kCuisineSpecs[_selectedCuisine!]!.label)} (${_filteredRestaurants.length})',
+                        style: appFont(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _clearSearch,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: const Color(0xFF64748B),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 15),
+                      label: Text(
+                        tr('clear_all'),
+                        style: appFont(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                )
+              : Text(
             _filteredRestaurants.length == 1
                 ? trArgs('search_found_one', {'n': 1})
                 : trArgs('search_found_other', {'n': _filteredRestaurants.length}),
@@ -1028,22 +1100,29 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildRestaurantResultCard(Restaurant restaurant, {int index = 0}) {
+  Widget _buildRestaurantResultCard(
+    Restaurant restaurant, {
+    int index = 0,
+    int? rank,
+    VoidCallback? onTap,
+  }) {
     final open = isOpenNow(restaurant.openTime, restaurant.closeTime);
     final rating = DisplayFormat.rating(restaurant.rating);
     final distanceText = DisplayFormat.distanceDisplay(
       restaurant.distanceKm,
       distanceMeters: restaurant.distanceMeters,
     );
-    final heroTag = HeroTags.restaurantImage(
-      restaurant.id,
-      scope: HeroScopes.searchResult,
-      index: index,
-    );
+    final heroTag = rank == null
+        ? HeroTags.restaurantImage(
+            restaurant.id,
+            scope: HeroScopes.searchResult,
+            index: index,
+          )
+        : null;
 
     return PressableScale(
       child: InkWell(
-        onTap: () => _openRestaurantDetail(restaurant, heroTag: heroTag),
+        onTap: onTap ?? () => _openRestaurantDetail(restaurant, heroTag: heroTag),
         borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.all(10),
@@ -1074,18 +1153,46 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    DisplayFormat.restaurantName(
-                      restaurant.name,
-                      normalizeAllCaps: true,
-                    ),
-                    style: appFont(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      if (rank != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: rank <= 3
+                                ? const Color(0xFFFEF3C7)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '#$rank',
+                            style: appFont(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: rank <= 3
+                                  ? const Color(0xFF92400E)
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          DisplayFormat.restaurantName(
+                            restaurant.name,
+                            normalizeAllCaps: true,
+                          ),
+                          style: appFont(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: kTextDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   if (restaurant.address != null && restaurant.address!.isNotEmpty)

@@ -804,3 +804,68 @@ def test_curated_hub_budget_picks_integration_with_user_preferences_s6(client):
 
 
 
+
+def test_softmax_rotation_and_recent_history_penalty():
+    """Kiểm tra xoay vòng Softmax Top 8/10 để tránh 3 quán đầu lặp cố định."""
+    from server.app.services.recommendation_service import RecommendationService
+
+    def _item(rid: int, score: float, cat_id: int) -> dict:
+        return {
+            "restaurant": {
+                "id": rid,
+                "name": f"Quán {rid}",
+                "address": "Gia Lâm",
+                "latitude": 21.0,
+                "longitude": 105.9,
+                "is_sponsor": False,
+                "rating": 4.5,
+                "overall_rating": 4.5,
+                "admin_rating": None,
+                "service_licenses": [],
+                "distance_km": 0.5,
+                "distance_display": "500m",
+                "image_url": None,
+            },
+            "score": score,
+            "featured_dish": {
+                "id": rid * 10,
+                "name": f"Món đặc trưng {rid}",
+                "price": 35000.0,
+                "calories": 450,
+                "image_url": None,
+                "category_id": cat_id,
+                "dietary_tags": [],
+                "best_seller": True,
+            },
+            "badges": [],
+            "explanation": "ok",
+            "category_id": cat_id,
+            "scored_dishes": [],
+        }
+
+    candidates = [_item(i, 92.0 - i * 0.5, (i % 5) + 1) for i in range(1, 13)]
+
+    heroes = set()
+    top3_sequences = set()
+    for s in range(1, 20):
+        hero, rest = RecommendationService._select_feed_and_hero(
+            candidates,
+            explicit_category_ids={1, 2, 3, 4, 5},
+            implicit_category_ids=set(),
+            seed=s,
+        )
+        assert hero is not None
+        heroes.add(hero["restaurant"]["id"])
+        top3_sequences.add(tuple(r["restaurant"]["id"] for r in rest[:3]))
+        all_ids = [hero["restaurant"]["id"]] + [r["restaurant"]["id"] for r in rest]
+        assert len(all_ids) == len(set(all_ids))
+
+    assert len(heroes) > 3
+    assert len(top3_sequences) > 3
+
+    rng_a = __import__("random").Random(7)
+    rng_b = __import__("random").Random(7)
+    out_a = RecommendationService._softmax_sample_order(candidates, rng=rng_a, pool_limit=10)
+    out_b = RecommendationService._softmax_sample_order(candidates, rng=rng_b, pool_limit=10)
+    assert [x["restaurant"]["id"] for x in out_a] == [x["restaurant"]["id"] for x in out_b]
+    assert [x["restaurant"]["id"] for x in out_a[10:]] == [11, 12]

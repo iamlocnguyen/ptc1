@@ -96,9 +96,11 @@ void main() {
     expect(find.text('Phở'), findsWidgets);
     expect(find.text('Bún chả'), findsWidgets);
 
-    // Kiểm tra Top 5 quán tài trợ (không còn gợi ý món ăn hardcode)
-    expect(find.text('Top 5 quán tài trợ'), findsOneWidget);
-    expect(find.text('Phở Thìn Lò Đúc'), findsOneWidget);
+    // Kiểm tra Thể loại dạng lưới 2 cột (không còn Top 5 quán tài trợ hay gợi ý món hardcode)
+    expect(find.text('Thể loại'), findsOneWidget);
+    expect(find.byType(GridView), findsOneWidget);
+    expect(find.text('Top 5 quán tài trợ'), findsNothing);
+    expect(find.text('Phở Thìn Lò Đúc'), findsNothing);
     expect(find.text('Cơm tấm sườn'), findsNothing);
     expect(find.text('Trà sữa'), findsNothing);
 
@@ -158,7 +160,7 @@ void main() {
     expect(find.text('Phở Thìn Lò Đúc'), findsNothing);
   });
 
-  testWidgets('SearchScreen chạm vào chip quán tài trợ kích hoạt tìm kiếm và hiển thị kết quả', (tester) async {
+  testWidgets('SearchScreen chạm vào thẻ thể loại kích hoạt lọc và hiển thị kết quả', (tester) async {
     final mockApi = MockSearchApiService();
 
     await tester.pumpWidget(
@@ -174,11 +176,10 @@ void main() {
               latitude: 21.0285,
               longitude: 105.8542,
               rating: 4.8,
-              isSponsor: true,
             ),
             Restaurant(
               id: 2,
-              name: 'Bún Chả Đắc Kim',
+              name: 'Cơm Tấm Cali',
               address: '1 Hàng Mành',
               latitude: 21.0300,
               longitude: 105.8500,
@@ -190,13 +191,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Chạm vào chip quán tài trợ "Phở Thìn Lò Đúc"
-    await tester.tap(find.text('Phở Thìn Lò Đúc'));
+    // Chạm vào thẻ thể loại "Phở, Bún & Món nước"
+    await tester.tap(find.text('Phở, Bún & Món nước'));
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
-    // Hiển thị kết quả Phở Thìn và không có Bún Chả
-    expect(find.text('Phở Thìn Lò Đúc'), findsWidgets);
-    expect(find.text('Bún Chả Đắc Kim'), findsNothing);
+    // Hiển thị kết quả Phở Thìn và không có Cơm Tấm Cali
+    expect(find.text('Phở Thìn Lò Đúc'), findsOneWidget);
+    expect(find.text('Cơm Tấm Cali'), findsNothing);
   });
 
   testWidgets('HomeScreen trigger search bar mở SearchScreen khi chạm vào', (tester) async {
@@ -229,7 +230,8 @@ void main() {
 
     // Sau khi bấm, SearchScreen được mở với TextField autofocus
     expect(find.byType(SearchScreen), findsOneWidget);
-    expect(find.text('Top 5 quán tài trợ'), findsOneWidget);
+    expect(find.text('Thể loại'), findsOneWidget);
+    expect(find.text('Top 5 quán tài trợ'), findsNothing);
   });
 
   testWidgets('SearchScreen và HomeScreen chỉ hiển thị placeholder tìm quán ăn (VI/EN)', (tester) async {
@@ -282,72 +284,6 @@ void main() {
     );
   });
 
-  testWidgets('SearchScreen lọc đúng Top 5 quán tài trợ theo rating, reviewsCount và loại quán thường/ngưng hoạt động', (tester) async {
-    final restaurants = [
-      Restaurant(id: 10, name: 'Quán Thường 5 Sao', latitude: 21.0, longitude: 105.8, rating: 5.0, reviewsCount: 999, isSponsor: false),
-      Restaurant(id: 11, name: 'Quán Donate Ngưng HĐ', latitude: 21.0, longitude: 105.8, rating: 5.0, reviewsCount: 500, isSponsor: true, isActive: false),
-      Restaurant(id: 1, name: 'Donate Hạng 1', latitude: 21.0, longitude: 105.8, rating: 4.9, reviewsCount: 50, isSponsor: true),
-      Restaurant(id: 2, name: 'Donate Hạng 2', latitude: 21.0, longitude: 105.8, rating: 4.8, reviewsCount: 300, isSponsor: true),
-      Restaurant(id: 3, name: 'Donate Hạng 3', latitude: 21.0, longitude: 105.8, rating: 4.8, reviewsCount: 100, isSponsor: true),
-      Restaurant(id: 4, name: 'Donate Hạng 4', latitude: 21.0, longitude: 105.8, rating: 4.7, reviewsCount: 20, isSponsor: true),
-      Restaurant(id: 5, name: 'Donate Hạng 5', latitude: 21.0, longitude: 105.8, rating: 4.6, reviewsCount: 10, isSponsor: true),
-      Restaurant(id: 6, name: 'Donate Bị Loại Hạng 6', latitude: 21.0, longitude: 105.8, rating: 4.2, reviewsCount: 5, isSponsor: true),
-    ];
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: _FixedListApiService(restaurants),
-          onRequireLogin: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Donate Hạng 1'), findsOneWidget);
-    expect(find.text('Donate Hạng 2'), findsOneWidget);
-    expect(find.text('Donate Hạng 3'), findsOneWidget);
-    expect(find.text('Donate Hạng 4'), findsOneWidget);
-    expect(find.text('Donate Hạng 5'), findsOneWidget);
-
-    expect(find.text('Quán Thường 5 Sao'), findsNothing);
-    expect(find.text('Quán Donate Ngưng HĐ'), findsNothing);
-    expect(find.text('Donate Bị Loại Hạng 6'), findsNothing);
-  });
-
-  testWidgets('SearchScreen xử lý 0 quán tài trợ và tên quán dài không bị tràn', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          api: _FixedListApiService([
-            Restaurant(id: 1, name: 'Quán Thường Không Donate', latitude: 21.0, longitude: 105.8, rating: 4.9, isSponsor: false),
-          ]),
-          onRequireLogin: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hiện chưa có quán tài trợ nổi bật'), findsOneWidget);
-    expect(find.text('Quán Thường Không Donate'), findsNothing);
-
-    // Trường hợp tên quán rất dài + rating null
-    const longName = 'Nhà Hàng Đặc Sản Ẩm Thực Truyền Thống Gia Lâm Hà Nội Siêu Dài Để Kiểm Tra Tràn Khung';
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SearchScreen(
-          key: const ValueKey('long_name_search'),
-          api: _FixedListApiService([
-            Restaurant(id: 2, name: longName, latitude: 21.0, longitude: 105.8, rating: null, isSponsor: true),
-          ]),
-          onRequireLogin: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(longName), findsOneWidget);
-  });
-
   testWidgets('SearchScreen hiển thị lỗi và cho phép thử lại khi API tải danh sách quán thất bại', (tester) async {
     final flakyApi = _FlakySearchApiService();
 
@@ -369,8 +305,13 @@ void main() {
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Quán Donate Phục Hồi'), findsOneWidget);
     expect(find.text('Không thể tải danh sách quán gợi ý'), findsNothing);
+    expect(find.text('Thử lại'), findsNothing);
+
+    // Tìm kiếm để xác nhận danh sách quán đã tải thành công
+    await tester.enterText(find.byType(TextField), 'Phục Hồi');
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(find.text('Quán Donate Phục Hồi'), findsOneWidget);
   });
 
   testWidgets('SearchScreen hiển thị khoảng cách thực tế, chuẩn hóa tên ALL-CAPS và chặn tọa độ lỗi S1/S2', (tester) async {

@@ -29,6 +29,7 @@ from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.ingredient import DishIngredient, Ingredient
 from server.app.models.opinion import Opinion
 from server.app.models.user import User
+from server.app.models.user_history import UserHistory
 from server.app.models.weather import Weather
 from server.app.models.weather_label import CategoryWeatherLabel
 from server.app.schemas.recommendation import (
@@ -1084,12 +1085,25 @@ class RecommendationService:
         explicit_category_ids: Set[int] = set()
         implicit_category_ids: Set[int] = set()
         opinion_scores: Dict[int, int] = {}
+        recent_restaurant_ids: Set[int] = set()
 
         if user:
             favourite_dish_ids = set(
                 _run_optional_db_query(
                     db,
                     lambda: db.scalars(select(FavouriteDish.dish_id).where(FavouriteDish.user_id == user.id)).all(),
+                    [],
+                )
+            )
+            recent_restaurant_ids = set(
+                _run_optional_db_query(
+                    db,
+                    lambda: db.scalars(
+                        select(UserHistory.restaurant_id)
+                        .where(UserHistory.user_id == user.id)
+                        .order_by(UserHistory.created_at.desc())
+                        .limit(10)
+                    ).all(),
                     [],
                 )
             )
@@ -1113,6 +1127,7 @@ class RecommendationService:
             "explicit_category_ids": explicit_category_ids,
             "implicit_category_ids": implicit_category_ids,
             "opinion_scores": opinion_scores,
+            "recent_restaurant_ids": recent_restaurant_ids,
             "has_personal_data": has_personal_data,
         }
 
@@ -1386,7 +1401,12 @@ class RecommendationService:
             top_dish_scores = sorted(all_dish_scores, reverse=True)[:3]
             menu_depth_score = sum(top_dish_scores) / len(top_dish_scores)
             trust_boost = RecommendationService._compute_trust_boost(r_info, bonuses_cfg=bonuses_cfg)
-            final_restaurant_score = clamp(0.75 * best_dish_score + 0.25 * menu_depth_score + trust_boost, 0.0, 100.0)
+            recent_penalty = -6.0 if r_info["id"] in user_ctx.get("recent_restaurant_ids", set()) else 0.0
+            final_restaurant_score = clamp(
+                0.75 * best_dish_score + 0.25 * menu_depth_score + trust_boost + recent_penalty,
+                0.0,
+                100.0,
+            )
             _, explanation = RecommendationService._build_dish_badges_and_explanation(
                 best_dish, r_info, period_info, weather_ctx["season_name"]
             )
@@ -1652,21 +1672,46 @@ class RecommendationService:
     # ------------------------------------------------------------------
 
     @staticmethod
+    def _softmax_sample_order(
+        items: List[Dict[str, Any]],
+        rng: random.Random,
+        pool_limit: int = 10,
+        temperature: float = 12.0,
+    ) -> List[Dict[str, Any]]:
+        """Xáo trộn có trọng số Softmax (không hoàn lại) trong nhóm Top đầu để tránh lặp cố định."""
+        if len(items) <= 1 or pool_limit <= 1:
+            return list(items)
+        pool = list(items[:pool_limit])
+        tail = list(items[pool_limit:])
+        ordered: List[Dict[str, Any]] = []
+        while pool:
+            if len(pool) == 1:
+                ordered.append(pool.pop())
+                break
+            scores = [it["score"] for it in pool]
+            max_score = max(scores)
+            weights = [math.exp((s - max_score) / temperature) for s in scores]
+            picked = rng.choices(pool, weights=weights, k=1)[0]
+            ordered.append(picked)
+            pool.remove(picked)
+        return ordered + tail
+
+    @staticmethod
     def _select_feed_and_hero(
         scored_restaurants: List[Dict[str, Any]],
         explicit_category_ids: Set[int],
         implicit_category_ids: Set[int],
         seed: Optional[int],
     ) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
-        """Bước 7: Lọc đa dạng, bốc ngẫu nhiên có trọng số Softmax (T=12) trong Top 3 và chèn quán Khám phá."""
+        """Bước 7: Lọc đa dạng, bốc ngẫu nhiên có trọng số Softmax (T=12) trong Top 8/10 và chèn quán Khám phá."""
         remaining_restaurants = RecommendationService._select_diverse_contextual_items(
             scored_restaurants, target_min=6
         )
 
         hero_item = None
         if remaining_restaurants:
-            top_pool = remaining_restaurants[: min(3, len(remaining_restaurants))]
             rng = random.Random(seed) if seed is not None else random.Random()
+            top_pool = remaining_restaurants[: min(8, len(remaining_restaurants))]
             if len(top_pool) == 1:
                 hero_item = top_pool[0]
             else:
@@ -1675,6 +1720,12 @@ class RecommendationService:
                 exp_weights = [math.exp((s - max_score) / 12.0) for s in scores]
                 hero_item = rng.choices(top_pool, weights=exp_weights, k=1)[0]
             remaining_restaurants.remove(hero_item)
+            remaining_restaurants = RecommendationService._softmax_sample_order(
+                remaining_restaurants,
+                rng=rng,
+                pool_limit=10,
+                temperature=12.0,
+            )
 
         # Chèn 1 quán thuộc danh mục người dùng chưa từng tương tác (có ATTP) vào vị trí thứ 3
         known_category_ids = explicit_category_ids | implicit_category_ids
