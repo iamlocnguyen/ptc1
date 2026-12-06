@@ -170,11 +170,6 @@ class AccountEditorialHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AccountEditorialEyebrow(
-            text: isVi ? 'Hồ sơ ẩm thực' : 'Culinary Profile',
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: spec.isCompact ? 8 : 12),
           AccountPassportAvatar(
             size: spec.avatarSize,
             onEditTap: onAvatarTap,
@@ -327,11 +322,6 @@ class AccountGuestHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          AccountEditorialEyebrow(
-            text: isVi ? 'Hồ sơ ẩm thực' : 'Culinary Profile',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
           AccountPassportAvatar(
             size: spec.avatarSize,
             showEditBadge: false,
