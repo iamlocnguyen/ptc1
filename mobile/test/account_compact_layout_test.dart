@@ -105,9 +105,9 @@ void main() {
     FavoriteDishesService().clearCache();
   });
 
-  group('REQ-124 — SaaS AccountScreen (Identity Card + 2x2 KPI Grid + Taste Summary + 2x3 Settings)', () {
+  group('REQ-128 — Editorial AccountScreen (96dp Centered Hero Avatar + Health & Taste Card + 2-Col Activity + 2-Row Utility)', () {
     testWidgets(
-        'Happy path 390x844: SaaS header, 56dp left avatar, 2x2 KPI grid, taste summary, 2x3 menu, zero bell & hit targets >= 44dp',
+        'Happy path 390x844: 96dp centered avatar hero, warm Health & Taste card, 2-col activity, 2-row utility, zero SaaS/bell & hit targets >= 44dp',
         (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -160,35 +160,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Left-aligned 56dp SaaS Identity Card + Hồ sơ hoàn tất pill (no notification bell)
+      // 1. Centered 96dp Editorial Hero Avatar + Display Name + Email + single Edit Profile pill (no SaaS status pill, no bell)
       final avatarSize = tester.getSize(find.byKey(const ValueKey('account_hero_avatar_container')));
-      expect(avatarSize, const Size(56, 56));
+      expect(avatarSize, const Size(96, 96));
       expect(find.byKey(const ValueKey('account_editorial_profile_card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('account_saas_status_complete')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_saas_status_complete')), findsNothing);
       expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
       expect(find.byType(AppNotificationBell), findsNothing);
       expect(find.byKey(const ValueKey('account_notification_bell_hit_area')), findsNothing);
       expect(find.text('Trần Minh Khang'), findsOneWidget);
       expect(find.text('khang@ptc1.vn'), findsOneWidget);
 
-      // 2. 2x2 equal-height KPI grid + Taste Summary (no BMI scale bar, no recent history strip)
+      // 2. Warm Health & Taste Editorial Card + 2-column Activity Quick Strip (zero SaaS 2x2 KPI grid)
       expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
       expect(find.byKey(const ValueKey('account_daily_kcal_value')), findsOneWidget);
       expect(find.text('Chỉ số BMI'), findsOneWidget);
       expect(find.text('Kcal / ngày'), findsOneWidget);
       expect(find.text('Đã lưu'), findsOneWidget);
       expect(find.text('Lịch sử'), findsOneWidget);
-      final kpiHeights = <double>[
-        for (final k in const [
-          'account_kpi_bmi',
-          'account_kpi_kcal',
-          'account_kpi_saved',
-          'account_kpi_history',
-        ])
-          tester.getSize(find.byKey(ValueKey(k))).height,
-      ];
-      expect(kpiHeights.toSet().length, 1);
-      expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_kpi_bmi')), findsNothing);
+      expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsNothing);
       expect(find.text('#món_cuốn'), findsOneWidget);
       expect(find.text('Sáng'), findsNothing);
       expect(find.text('Trưa'), findsNothing);
@@ -196,25 +187,19 @@ void main() {
       expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsNothing);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
 
-      // 3. Single Taste card + single 4-row menu group (no duplicate Edit Profile / Taste & Budget)
+      // 3. Single Taste row + single Edit pill + single 2-row utility list (zero duplicated actions)
       expect(find.text('Khẩu vị & Ngân sách'), findsOneWidget);
-      expect(find.text('Chỉnh sửa hồ sơ'), findsNothing);
-      expect(find.text('Sửa'), findsOneWidget);
+      expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
       expect(find.text('Tài khoản & Hỗ trợ'), findsOneWidget);
       expect(find.text('≤ 50.000đ'), findsOneWidget);
       expect(find.text('Đã thiết lập'), findsOneWidget);
-      expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
-      expect(find.text(' · v1.0.0'), findsOneWidget);
+      expect(find.text('Phiên bản ứng dụng · v1.0.0'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // 4. All interactive targets >= 44dp
       for (final keyName in const [
         'account_avatar_edit_hit_area',
         'account_edit_profile_link',
-        'account_kpi_bmi',
-        'account_kpi_kcal',
-        'account_kpi_saved',
-        'account_kpi_history',
         'account_taste_preferences_link',
         'account_favourites_link',
         'account_history_link',
@@ -387,7 +372,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final avatarSize = tester.getSize(find.byKey(const ValueKey('account_hero_avatar_container')));
-      expect(avatarSize, const Size(56, 56));
+      expect(avatarSize, const Size(80, 80));
       final editSize = tester.getSize(find.byKey(const ValueKey('account_edit_profile_link')));
       expect(editSize.width, greaterThanOrEqualTo(44.0));
       expect(editSize.height, greaterThanOrEqualTo(44.0));

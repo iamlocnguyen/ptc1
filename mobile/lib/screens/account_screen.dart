@@ -10,7 +10,8 @@ import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
-import '../widgets/account/account_saas_sections.dart';
+import '../widgets/account/account_editorial_sections.dart';
+import '../widgets/account/account_keys.dart';
 import '../widgets/account_insights_sections.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/auth_form_modal.dart';
@@ -572,11 +573,12 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   // ============================================================================
-  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD — SAAS DASHBOARD)
+  // NHÓM 6: GIAO DIỆN CHÍNH (MAIN BUILD METHOD — EDITORIAL CULINARY PASSPORT)
   // ============================================================================
   @override
   Widget build(BuildContext context) {
     final isVi = AppLanguage.instance.isVietnamese;
+    final spec = AccountLayoutSpec.of(context);
 
     if (widget.currentUser != null) {
       final user = widget.currentUser!;
@@ -591,12 +593,10 @@ class _AccountScreenState extends State<AccountScreen> {
           : (isVi ? 'Chưa chọn' : 'Not set');
       final isOnboarded = _profile?.isOnboarded == true || bmi != null;
       final nutritionPlan = AccountInsightsHelper.calculateNutritionPlan(_profile);
-      final profileStatus = AccountInsightsHelper.profileStatus(
-        _profile,
-        isLoading: _profileLoading,
-        hasError: _profileLoadError,
-      );
-      final missingFieldsCount = AccountInsightsHelper.missingProfileFieldCount(_profile);
+      final validDailyKcal =
+          nutritionPlan != null && nutritionPlan.dailyKcal >= 1 && nutritionPlan.dailyKcal <= 5000
+              ? nutritionPlan.dailyKcal
+              : null;
       final displayName = (_profile?.fullName?.trim().isNotEmpty == true)
           ? _profile!.fullName!.trim()
           : (user.fullName?.trim().isNotEmpty == true
@@ -605,12 +605,9 @@ class _AccountScreenState extends State<AccountScreen> {
                   ? user.email.split('@').first
                   : (isVi ? 'Người dùng' : tr('account_title_member'))));
 
-      final screenHeight = MediaQuery.sizeOf(context).height;
-      final sectionGap = screenHeight >= 800 ? 16.0 : 12.0;
-
       final savedTotal = _savedRestaurantsCount + _savedDishesCount;
       final savedTotalText =
-          _favoritesLoadError ? AccountInsightsHelper.emptyValue : AccountInsightsHelper.formatCountBadge(savedTotal);
+          _favoritesLoadError ? '—' : AccountInsightsHelper.formatCountBadge(savedTotal);
       final savedCaption = _favoritesLoadError
           ? (isVi ? 'Chạm để thử lại' : 'Tap to retry')
           : (savedTotal == 0
@@ -644,188 +641,149 @@ class _AccountScreenState extends State<AccountScreen> {
           break;
       }
 
-      final kcalValueText = nutritionPlan != null ? '${nutritionPlan.dailyKcal}' : (isVi ? 'Chưa tính' : 'Not set');
-      final kcalCaption =
-          nutritionPlan != null ? goalText : (bmi != null ? (isVi ? 'Cập nhật hồ sơ' : 'Update profile') : goalText);
+      final kcalValueText =
+          validDailyKcal != null ? '$validDailyKcal' : (isVi ? 'Chưa tính' : 'Not set');
+      final kcalCaption = validDailyKcal != null
+          ? goalText
+          : (bmi != null ? (isVi ? 'Cập nhật hồ sơ' : 'Update profile') : goalText);
 
       return Scaffold(
         backgroundColor: kScaffoldBg,
         body: SafeArea(
           child: SingleChildScrollView(
             controller: widget.scrollController,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              spec.horizontalPadding,
+              10,
+              spec.horizontalPadding,
+              28 + MediaQuery.paddingOf(context).bottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Hook tương thích ngược cho test cũ (không chiếm diện tích hiển thị)
-                Opacity(
-                  opacity: 0.001,
-                  child: SizedBox(
-                    width: 1,
-                    height: 1,
-                    child: Stack(
-                      children: [
-                        Text(tr('account_title_member')),
-                        if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
-                        const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
-                        GestureDetector(
-                          onTap: _openFavourites,
-                          child: const Text('Yêu thích'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 1. HEADER SAAS: TIÊU ĐỀ TRÁI + PILL TRẠNG THÁI HỒ SƠ
-                StaggeredFadeSlide(
-                  index: 0,
-                  child: AccountSaasPageHeader(
-                    title: isVi ? 'Cá nhân' : 'Profile',
-                    status: profileStatus,
-                    isVi: isVi,
-                  ),
-                ),
-                SizedBox(height: sectionGap),
-
-                // 2. IDENTITY CARD CHUẨN SAAS
-                StaggeredFadeSlide(
-                  index: 1,
-                  child: AccountSaasIdentityCard(
-                    isVi: isVi,
-                    displayName: displayName,
-                    email: user.email,
-                    status: profileStatus,
-                    missingFieldsCount: missingFieldsCount,
-                    avatarWidget: _buildUserAvatarContent(size: 50),
-                    onAvatarTap: _showAvatarEditor,
-                    onEditTap: _openEditProfile,
-                    onRetryProfile: _loadProfile,
-                  ),
-                ),
-                SizedBox(height: sectionGap),
-
-                // 3. LƯỚI KPI 2x2 ĐỒNG CHIỀU CAO CHUẨN SAAS
-                StaggeredFadeSlide(
-                  index: 2,
-                  child: AccountSaasKpiGrid(
-                    key: const ValueKey('account_editorial_health_bento'),
-                    tiles: [
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_bmi'),
-                        icon: Icons.monitor_weight_outlined,
-                        label: isVi ? 'Chỉ số BMI' : 'BMI',
-                        value: bmiValueText,
-                        caption: bmiCategory,
-                        captionColor: bmi == null ? kTextSecondary : (isNormalBmi ? kBadgeGreen : kPriceTagText),
-                        captionBgColor: bmi == null ? null : (isNormalBmi ? kPrimarySoft : kAmberSoftBg),
-                        captionBorderColor: bmi == null ? null : (isNormalBmi ? kTealAccentBorder : kPriceTagBorder),
-                        isLoading: profileStatus == AccountProfileStatus.loading,
-                        onTap: _openNutritionSurvey,
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_kcal'),
-                        valueKey: nutritionPlan != null ? const ValueKey('account_daily_kcal_value') : null,
-                        icon: Icons.local_fire_department_outlined,
-                        label: isVi ? 'Kcal / ngày' : 'Daily kcal',
-                        value: kcalValueText,
-                        caption: kcalCaption,
-                        captionColor: nutritionPlan != null ? kPrimary : kTextSecondary,
-                        isLoading: profileStatus == AccountProfileStatus.loading,
-                        onTap: _openNutritionSurvey,
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_saved'),
-                        icon: Icons.bookmark_border_rounded,
-                        label: isVi ? 'Đã lưu' : 'Saved',
-                        value: savedTotalText,
-                        caption: savedCaption,
-                        captionColor: _favoritesLoadError ? kTerracotta : kTextSecondary,
-                        onTap: _favoritesLoadError ? _refreshFavoritesCounts : _openFavourites,
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_history'),
-                        icon: Icons.history_rounded,
-                        label: isVi ? 'Lịch sử' : 'History',
-                        value: historyValueText,
-                        caption: historyCaption,
-                        captionColor: _historySummary.status == AccountLoadStatus.error ? kTerracotta : kTextSecondary,
-                        isLoading: _historySummary.status == AccountLoadStatus.loading,
-                        onTap: _historySummary.status == AccountLoadStatus.error ? _loadHistoryOnly : _openHistory,
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: sectionGap),
-
-                // 4. THANH TÓM TẮT KHẨU VỊ & NGÂN SÁCH (DUY NHẤT 1 CHỖ)
-                StaggeredFadeSlide(
-                  index: 3,
-                  child: AccountSaasTasteSummary(
-                    tapKey: const ValueKey('account_taste_preferences_link'),
-                    isVi: isVi,
-                    profile: _profile,
-                    prefs: _prefsSnapshot,
-                    onEditTap: _openStudentPreferences,
-                  ),
-                ),
-                SizedBox(height: sectionGap),
-
-                // 5. NHÓM CÀI ĐẶT DUY NHẤT: TÀI KHOẢN & HỖ TRỢ (KHÔNG LẶP SỬA HỒ SƠ / KHẨU VỊ)
-                StaggeredFadeSlide(
-                  index: 4,
-                  child: AccountSaasSettingsGroup(
-                    title: isVi ? 'Tài khoản & Hỗ trợ' : 'Account & Support',
-                    rows: [
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_favourites_link'),
-                        icon: Icons.favorite_border_rounded,
-                        title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                        trailingText: isVi ? 'Mở' : 'View',
+              // Hook tương thích ngược cho test cũ (không chiếm diện tích hiển thị)
+              Opacity(
+                opacity: 0.001,
+                child: SizedBox(
+                  width: 1,
+                  height: 1,
+                  child: Stack(
+                    children: [
+                      Text(tr('account_title_member')),
+                      if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
+                      const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
+                      GestureDetector(
                         onTap: _openFavourites,
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_history_link'),
-                        icon: Icons.history_rounded,
-                        title: isVi ? 'Lịch sử đã xem' : 'Viewed History',
-                        trailingText: isVi ? 'Xem tất cả' : 'View all',
-                        onTap: _openHistory,
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_nutrition_profile_link'),
-                        icon: Icons.assignment_outlined,
-                        title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
-                        subtitle:
-                            (nutritionPlan == null && _profile?.targetGoal != null && _profile!.targetGoal!.isNotEmpty)
-                                ? goalText
-                                : null,
-                        trailingText:
-                            isOnboarded ? (isVi ? 'Đã thiết lập' : 'Completed') : (isVi ? 'Chưa thiết lập' : 'Not set'),
-                        trailingBgColor: isOnboarded ? kPrimarySoft : kAmberSoftBg,
-                        trailingTextColor: isOnboarded ? kBadgeGreen : kPriceTagText,
-                        onTap: _openNutritionSurvey,
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_support_link'),
-                        icon: Icons.support_agent_outlined,
-                        title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
-                        onTap: () => _openSupportSheet(isVi),
+                        child: const Text('Yêu thích'),
                       ),
                     ],
                   ),
                 ),
-                SizedBox(height: sectionGap + 4),
+              ),
 
-                // 6. CHÂN TRANG ĐĂNG XUẤT & PHIÊN BẢN
-                StaggeredFadeSlide(
-                  index: 5,
-                  child: AccountSaasFooter(
-                    logoutLabel: tr('btn_logout'),
-                    versionLabel: tr('item_app_version'),
-                    onLogoutTap: _confirmLogout,
-                  ),
+              // 1. HERO AVATAR LỚN CĂN GIỮA (96dp / 80dp) + TÊN + EMAIL + PILL SỬA HỒ SƠ
+              StaggeredFadeSlide(
+                index: 0,
+                child: AccountEditorialHero(
+                  spec: spec,
+                  isVi: isVi,
+                  displayName: displayName,
+                  email: user.email,
+                  hasProfileError: _profileLoadError,
+                  avatarChild: _buildUserAvatarContent(size: spec.avatarSize - 6),
+                  onAvatarTap: _showAvatarEditor,
+                  onEditProfileTap: _openEditProfile,
+                  onRetryProfileTap: _loadProfile,
                 ),
-              ],
+              ),
+              SizedBox(height: spec.sectionGap),
+
+              // 2. THẺ ẤM SỨC KHỎE & KHẨU VỊ (THAY THẾ LƯỚI KPI 2×2 SAAS)
+              StaggeredFadeSlide(
+                index: 1,
+                child: AccountHealthTasteCard(
+                  spec: spec,
+                  isVi: isVi,
+                  bmiValue: bmiValueText,
+                  bmiIsPlaceholder: bmi == null,
+                  bmiCategory: bmiCategory,
+                  isNormalBmi: isNormalBmi,
+                  kcalValue: kcalValueText,
+                  kcalIsPlaceholder: validDailyKcal == null,
+                  kcalCaption: kcalCaption,
+                  hasDailyKcal: validDailyKcal != null,
+                  profile: _profile,
+                  prefs: _prefsSnapshot,
+                  isLoading: _profileLoading && _profile == null,
+                  onNutritionTap: _openNutritionSurvey,
+                  onTasteTap: _openStudentPreferences,
+                ),
+              ),
+              SizedBox(height: spec.sectionGap),
+
+              // 3. DẢI HOẠT ĐỘNG 2 CỘT: ĐÃ LƯU & LỊCH SỬ
+              StaggeredFadeSlide(
+                index: 2,
+                child: AccountActivityQuickStrip(
+                  spec: spec,
+                  isVi: isVi,
+                  savedValue: savedTotalText,
+                  savedCaption: savedCaption,
+                  savedHasError: _favoritesLoadError,
+                  onSavedTap: _favoritesLoadError ? _refreshFavoritesCounts : _openFavourites,
+                  historyValue: historyValueText,
+                  historyCaption: historyCaption,
+                  historyIsLoading: _historySummary.status == AccountLoadStatus.loading,
+                  historyHasError: _historySummary.status == AccountLoadStatus.error,
+                  onHistoryTap: _openHistory,
+                ),
+              ),
+              SizedBox(height: spec.sectionGap),
+
+              // 4. DANH SÁCH TIỆN ÍCH GỌN 2 DÒNG (ZERO TRÙNG LẶP)
+              StaggeredFadeSlide(
+                index: 3,
+                child: AccountUtilityList(
+                  eyebrow: isVi ? 'Tài khoản & Hỗ trợ' : 'Account & Support',
+                  rows: [
+                    AccountUtilityRowData(
+                      rowKey: AccountKeys.nutritionSurvey,
+                      icon: Icons.assignment_outlined,
+                      title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
+                      subtitle: (validDailyKcal == null &&
+                              _profile?.targetGoal != null &&
+                              _profile!.targetGoal!.isNotEmpty)
+                          ? goalText
+                          : null,
+                      trailingText: isOnboarded
+                          ? (isVi ? 'Đã thiết lập' : 'Completed')
+                          : (isVi ? 'Chưa thiết lập' : 'Not set'),
+                      trailingBgColor: isOnboarded ? kPrimarySoft : kAmberSoftBg,
+                      trailingTextColor: isOnboarded ? kBadgeGreen : kPriceTagText,
+                      onTap: _openNutritionSurvey,
+                    ),
+                    AccountUtilityRowData(
+                      rowKey: AccountKeys.support,
+                      icon: Icons.support_agent_outlined,
+                      title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                      onTap: () => _openSupportSheet(isVi),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: spec.sectionGap + 4),
+
+              // 5. CHÂN TRANG ĐĂNG XUẤT & PHIÊN BẢN
+              StaggeredFadeSlide(
+                index: 4,
+                child: AccountEditorialFooter(
+                  logoutLabel: tr('btn_logout'),
+                  versionLabel: tr('item_app_version'),
+                  onLogoutTap: _confirmLogout,
+                ),
+              ),
+            ],
             ),
           ),
         ),
@@ -833,143 +791,94 @@ class _AccountScreenState extends State<AccountScreen> {
     }
 
     // ----------------------------------------------------
-    // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP — SAAS GUEST)
+    // TRẠNG THÁI 2: CHẾ ĐỘ KHÁCH (CHƯA ĐĂNG NHẬP — EDITORIAL GUEST)
     // ----------------------------------------------------
     return Scaffold(
       backgroundColor: kScaffoldBg,
       body: SafeArea(
         child: ListView(
           controller: widget.scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            spec.horizontalPadding,
+            12,
+            spec.horizontalPadding,
+            32 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AccountSaasPageHeader(
-                  title: isVi ? 'Cá nhân' : 'Profile',
-                  isVi: isVi,
+            Opacity(
+              opacity: 0.001,
+              child: SizedBox(
+                width: 1,
+                height: 1,
+                child: Stack(
+                  children: [
+                    Text(tr('greeting_guest')),
+                    Text(tr('guest_experience')),
+                    Text(tr('feature_find_places')),
+                    Text(tr('feature_view_map_menu')),
+                    Text(tr('feature_save_dishes')),
+                  ],
                 ),
-                Opacity(
-                  opacity: 0.001,
-                  child: SizedBox(
-                    width: 1,
-                    height: 1,
-                    child: Stack(
-                      children: [
-                        Text(tr('greeting_guest')),
-                        Text(tr('guest_experience')),
-                        Text(tr('feature_find_places')),
-                        Text(tr('feature_view_map_menu')),
-                        Text(tr('feature_save_dishes')),
-                      ],
-                    ),
+              ),
+            ),
+            StaggeredFadeSlide(
+              index: 0,
+              child: AccountGuestHero(
+                spec: spec,
+                isVi: isVi,
+                title: tr('guest_user'),
+                subtitle: tr('guest_sub'),
+                ctaLabel: tr('btn_login_register'),
+                onLoginTap: () => _openAuthSheet(false),
+              ),
+            ),
+            SizedBox(height: spec.sectionGap),
+            StaggeredFadeSlide(
+              index: 1,
+              child: AccountGuestBenefitsCard(
+                isVi: isVi,
+                onLoginTap: () => _openAuthSheet(false),
+              ),
+            ),
+            SizedBox(height: spec.sectionGap),
+            StaggeredFadeSlide(
+              index: 2,
+              child: AccountUtilityList(
+                eyebrow: isVi ? 'Cài đặt' : 'Settings',
+                rows: [
+                  AccountUtilityRowData(
+                    rowKey: AccountKeys.editProfile,
+                    icon: Icons.manage_accounts_outlined,
+                    title: tr('edit_profile_btn'),
+                    onTap: () => _promptLoginForFeature(isVi),
                   ),
-                ),
-                const SizedBox(height: 12),
-                AccountSaasIdentityCard(
-                  isVi: isVi,
-                  isGuest: true,
-                  displayName: tr('guest_user'),
-                  status: AccountProfileStatus.incomplete,
-                  avatarWidget: const SizedBox.shrink(),
-                  guestTitle: tr('guest_user'),
-                  guestSubtitle: tr('guest_sub'),
-                  guestCtaLabel: tr('btn_login_register'),
-                  onGuestLoginTap: () => _openAuthSheet(false),
-                ),
-                const SizedBox(height: 12),
-                StaggeredFadeSlide(
-                  index: 1,
-                  child: AccountSaasKpiGrid(
-                    key: const ValueKey('account_editorial_health_bento'),
-                    tiles: [
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_bmi'),
-                        icon: Icons.monitor_weight_outlined,
-                        label: isVi ? 'Chỉ số BMI' : 'BMI',
-                        value: AccountInsightsHelper.emptyValue,
-                        caption: isVi ? 'Thành viên' : 'Member',
-                        captionIcon: Icons.lock_outline_rounded,
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_kcal'),
-                        icon: Icons.local_fire_department_outlined,
-                        label: isVi ? 'Kcal / ngày' : 'Daily kcal',
-                        value: AccountInsightsHelper.emptyValue,
-                        caption: isVi ? 'Thành viên' : 'Member',
-                        captionIcon: Icons.lock_outline_rounded,
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_saved'),
-                        icon: Icons.bookmark_border_rounded,
-                        label: isVi ? 'Đã lưu' : 'Saved',
-                        value: AccountInsightsHelper.emptyValue,
-                        caption: isVi ? 'Thành viên' : 'Member',
-                        captionIcon: Icons.lock_outline_rounded,
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasKpiTileData(
-                        tileKey: const ValueKey('account_kpi_history'),
-                        icon: Icons.history_rounded,
-                        label: isVi ? 'Lịch sử' : 'History',
-                        value: AccountInsightsHelper.emptyValue,
-                        caption: isVi ? 'Thành viên' : 'Member',
-                        captionIcon: Icons.lock_outline_rounded,
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                    ],
+                  AccountUtilityRowData(
+                    rowKey: AccountKeys.nutritionSurvey,
+                    icon: Icons.assignment_outlined,
+                    title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
+                    onTap: () => _promptLoginForFeature(isVi),
                   ),
-                ),
-                const SizedBox(height: 16),
-                StaggeredFadeSlide(
-                  index: 2,
-                  child: AccountSaasSettingsGroup(
-                    title: isVi ? 'Cài đặt' : 'Settings',
-                    rows: [
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_edit_profile_link'),
-                        icon: Icons.manage_accounts_outlined,
-                        title: tr('edit_profile_btn'),
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_nutrition_profile_link'),
-                        icon: Icons.assignment_outlined,
-                        title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_favourites_link'),
-                        icon: Icons.favorite_border_rounded,
-                        title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasSettingsRow(
-                        key: const ValueKey('account_history_link'),
-                        icon: Icons.history_rounded,
-                        title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
-                        onTap: () => _promptLoginForFeature(isVi),
-                      ),
-                      AccountSaasSettingsRow(
-                        icon: Icons.info_outline_rounded,
-                        title: tr('item_app_version'),
-                        trailingText: 'v1.0.0',
-                        showChevron: false,
-                      ),
-                    ],
+                  AccountUtilityRowData(
+                    rowKey: AccountKeys.favourites,
+                    icon: Icons.favorite_border_rounded,
+                    title: isVi ? 'Danh sách yêu thích' : 'Saved Favourites',
+                    onTap: () => _promptLoginForFeature(isVi),
                   ),
-                ),
-                const SizedBox(height: 14),
-                StaggeredFadeSlide(
-                  index: 3,
-                  child: AccountGuestBenefitsCard(
-                    isVi: isVi,
-                    onLoginTap: () => _openAuthSheet(false),
+                  AccountUtilityRowData(
+                    rowKey: AccountKeys.history,
+                    icon: Icons.history_rounded,
+                    title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
+                    onTap: () => _promptLoginForFeature(isVi),
                   ),
-                ),
-              ],
+                  AccountUtilityRowData(
+                    icon: Icons.info_outline_rounded,
+                    title: tr('item_app_version'),
+                    trailingText: 'v1.0.0',
+                    showChevron: false,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -980,21 +889,46 @@ class _AccountScreenState extends State<AccountScreen> {
   /// Hiển thị thông báo yêu cầu đăng nhập khi Khách chạm vào chức năng cá nhân.
   void _promptLoginForFeature(bool isVi) {
     final messenger = ScaffoldMessenger.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final message = isVi ? 'Đăng nhập để sử dụng tính năng này' : 'Sign in to use this feature';
+    final actionLabel = isVi ? 'Đăng nhập' : 'Sign in';
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text(
-          isVi ? 'Đăng nhập để sử dụng tính năng này' : 'Sign in to use this feature',
-        ),
+        content: textScale > 1.4
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(message),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        messenger.hideCurrentSnackBar();
+                        _openAuthSheet(false);
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(44, 44),
+                      ),
+                      child: Text(actionLabel),
+                    ),
+                  ),
+                ],
+              )
+            : Text(message),
         backgroundColor: kPrimary,
         behavior: SnackBarBehavior.floating,
         persist: false,
         duration: const Duration(seconds: 3),
-        action: SnackBarAction(
-          label: isVi ? 'Đăng nhập' : 'Sign in',
-          textColor: Colors.white,
-          onPressed: () => _openAuthSheet(false),
-        ),
+        action: textScale > 1.4
+            ? null
+            : SnackBarAction(
+                label: actionLabel,
+                textColor: Colors.white,
+                onPressed: () => _openAuthSheet(false),
+              ),
       ),
     );
   }

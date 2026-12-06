@@ -594,7 +594,7 @@ void main() {
       expect(find.text('Khẩu vị & Ngân sách'), findsOneWidget);
       expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
-      expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account_taste_preferences_link')), findsOneWidget);
       expect(controller.position.maxScrollExtent, lessThanOrEqualTo(420.0));
       expect(tester.takeException(), isNull);
 

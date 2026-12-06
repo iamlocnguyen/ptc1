@@ -64,11 +64,9 @@ void main() {
 
     expect(find.text('Khách'), findsOneWidget);
     expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
-    expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
-    expect(find.text('Chỉ số BMI'), findsOneWidget);
-    expect(find.text('Kcal / ngày'), findsOneWidget);
-    expect(find.text('Đã lưu'), findsOneWidget);
-    expect(find.text('Lịch sử'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_editorial_profile_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsNothing);
+    expect(find.byKey(const ValueKey('account_guest_benefits_card')), findsOneWidget);
     expect(find.text('Cài đặt'), findsOneWidget);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
@@ -148,7 +146,7 @@ void main() {
     expect(find.byKey(const ValueKey('account_history_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_taste_preferences_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_edit_profile_link')), findsOneWidget);
-    expect(find.text('Chỉnh sửa hồ sơ'), findsNothing);
+    expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
     expect(find.byKey(const ValueKey('account_nutrition_profile_link')), findsOneWidget);
     expect(find.byKey(const ValueKey('account_support_link')), findsOneWidget);
     expect(find.text('4'), findsOneWidget); // 3 quán + 1 món
