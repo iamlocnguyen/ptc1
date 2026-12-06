@@ -465,10 +465,11 @@ class AccountHealthTasteCard extends StatelessWidget {
       if (spicyText != notSet) spicyText,
       if (radiusText != notSet) radiusText,
     ];
-    final hasAnyTasteMeta = metricPills.isNotEmpty || tags.isNotEmpty;
+    final cleanTags = tags.where((t) => !t.trim().startsWith('#')).toList();
+    final hasAnyTasteMeta = metricPills.isNotEmpty || cleanTags.isNotEmpty;
 
-    final visibleTags = tags.take(spec.largeText ? 2 : 3).toList();
-    final extraTags = tags.length - visibleTags.length;
+    final visibleTags = cleanTags.take(spec.largeText ? 2 : 3).toList();
+    final extraTags = cleanTags.length - visibleTags.length;
 
     return Container(
       key: AccountKeys.healthCard,
