@@ -121,18 +121,18 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _budgetRange;
 
   static const List<String> availableFoodTags = [
-    '#cơm_bình_dân',
-    '#phở_bún',
-    '#bánh_mì',
-    '#đồ_ăn_vặt',
-    '#trà_sữa',
-    '#lẩu_nướng',
-    '#thanh_đạm',
-    '#cay_nồng',
-    '#ít_calo',
-    '#đồ_uống',
-    '#sinh_viên_tiết_kiệm',
-    '#món_cuốn',
+    'cơm bình dân',
+    'phở bún',
+    'bánh mì',
+    'đồ ăn vặt',
+    'trà sữa',
+    'lẩu nướng',
+    'thanh đạm',
+    'cay nồng',
+    'ít calo',
+    'đồ uống',
+    'sinh viên tiết kiệm',
+    'món cuốn',
   ];
 
   List<String> _foodTags = List.from(availableFoodTags);
@@ -385,7 +385,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
           final merged = <String>[];
           for (final item in [...list, ..._selectedDiets]) {
             final clean = item.trim();
-            if (clean.isEmpty) continue;
+            if (clean.isEmpty || clean.startsWith('#')) continue;
             if (seen.add(clean.toLowerCase())) {
               merged.add(clean);
             }

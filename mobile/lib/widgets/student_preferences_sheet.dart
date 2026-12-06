@@ -30,18 +30,18 @@ class StudentPreferencesSheet extends StatefulWidget {
   static const String keyFavoriteTags = 'student_favorite_tags';
 
   static const List<String> availableTags = [
-    '#cơm_bình_dân',
-    '#phở_bún',
-    '#bánh_mì',
-    '#đồ_ăn_vặt',
-    '#trà_sữa',
-    '#lẩu_nướng',
-    '#thanh_đạm',
-    '#cay_nồng',
-    '#ít_calo',
-    '#đồ_uống',
-    '#sinh_viên_tiết_kiệm',
-    '#món_cuốn',
+    'cơm bình dân',
+    'phở bún',
+    'bánh mì',
+    'đồ ăn vặt',
+    'trà sữa',
+    'lẩu nướng',
+    'thanh đạm',
+    'cay nồng',
+    'ít calo',
+    'đồ uống',
+    'sinh viên tiết kiệm',
+    'món cuốn',
   ];
 
   static Future<double> getSavedRadius() async {
@@ -109,7 +109,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
   double? _maxBudget = 50000;
   double _searchRadiusKm = 2.0;
   List<String> _availableTags = List.from(StudentPreferencesSheet.availableTags);
-  final Set<String> _selectedTags = {'#cơm_bình_dân', '#bún_phở'};
+  final Set<String> _selectedTags = {};
   bool _saving = false;
   bool _promptingDiscard = false;
   late String _initialSnapshot;
@@ -150,7 +150,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
           final merged = <String>[];
           for (final item in [...tags, ..._selectedTags]) {
             final clean = item.trim();
-            if (clean.isEmpty) continue;
+            if (clean.isEmpty || clean.startsWith('#')) continue;
             if (seen.add(clean.toLowerCase())) {
               merged.add(clean);
             }
@@ -174,12 +174,14 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
           if (savedBudget != null) _maxBudget = savedBudget;
           if (savedTags != null && savedTags.isNotEmpty) {
             _selectedTags.clear();
-            _selectedTags.addAll(savedTags);
+            _selectedTags.addAll(
+              savedTags.map((t) => t.trim()).where((t) => t.isNotEmpty && !t.startsWith('#')),
+            );
           } else if (widget.initialProfile != null) {
             final diets = widget.initialProfile!.dietaryPreferences;
             for (final d in diets) {
-              final tag = d.startsWith('#') ? d : '#$d';
-              if (StudentPreferencesSheet.availableTags.contains(tag)) {
+              final tag = d.trim();
+              if (tag.isNotEmpty && !tag.startsWith('#') && _availableTags.contains(tag)) {
                 _selectedTags.add(tag);
               }
             }
