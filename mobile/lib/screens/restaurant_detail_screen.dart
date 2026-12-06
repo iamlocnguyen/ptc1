@@ -1334,43 +1334,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                 semanticLabel: dish.displayName,
               ),
               const SizedBox(width: 14),
-              // Tên món & Calo
+              // Tên món (calo chỉ hiển thị khi bấm xem chi tiết món)
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      dish.displayName,
-                      style: appFont(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF0F2423),
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFEF4444)),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            '${dish.calories ?? 320} kcal',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: appFont(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                child: Text(
+                  dish.displayName,
+                  style: appFont(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F2423),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 10),
               // Giá tiền
               Text(
                 _formatCurrency(dish.price),

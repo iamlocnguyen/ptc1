@@ -437,7 +437,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            if (dish.calories != null && dish.calories! > 0)
+                            if (DisplayFormat.caloriesDisplay(dish.calories) case final calLabel?)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(
@@ -451,7 +451,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                     const Icon(Icons.local_fire_department_rounded, size: 16, color: Color(0xFFEA580C)),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '${dish.calories} kcal',
+                                      calLabel,
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -1457,7 +1457,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     ],
                                                     const SizedBox(height: 5),
 
-                                                    // Hàng badge (Điểm cao, Calo, Cay, Chay, Nguyên liệu)
+                                                    // Hàng badge (Điểm cao, Cay, Chay, Nguyên liệu — calo chỉ hiện khi xem chi tiết món)
                                                     Wrap(
                                                       spacing: 5,
                                                       runSpacing: 4,
@@ -1469,29 +1469,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                           ContextualBadgePill(
                                                             badge: menuBadge,
                                                             surface: BadgeSurface.inline,
-                                                          ),
-                                                        if (d.calories != null && d.calories! > 0)
-                                                          Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                            decoration: BoxDecoration(
-                                                              color: kAmberSoftBg,
-                                                              borderRadius: BorderRadius.circular(6),
-                                                            ),
-                                                            child: Row(
-                                                              mainAxisSize: MainAxisSize.min,
-                                                              children: [
-                                                                const Icon(Icons.local_fire_department_rounded, size: 12, color: kTerracotta),
-                                                                const SizedBox(width: 2),
-                                                                Flexible(
-                                                                  child: Text(
-                                                                    '${d.calories} kcal',
-                                                                    maxLines: 1,
-                                                                    overflow: TextOverflow.ellipsis,
-                                                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kTerracotta),
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
                                                           ),
                                                         if (d.spicyLevel > 0)
                                                           Container(

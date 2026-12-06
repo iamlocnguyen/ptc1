@@ -151,7 +151,10 @@ void main() {
       expect(DisplayFormat.caloriesDisplay(null), isNull);
       expect(DisplayFormat.caloriesDisplay(0), isNull);
       expect(DisplayFormat.caloriesDisplay(-100), isNull);
+      expect(DisplayFormat.caloriesDisplay(1), '1 kcal');
       expect(DisplayFormat.caloriesDisplay(480), '480 kcal');
+      expect(DisplayFormat.caloriesDisplay(5000), '5000 kcal');
+      expect(DisplayFormat.caloriesDisplay(5001), isNull);
 
       expect(DisplayFormat.weatherSubline(feelsLike: null, humidity: null), isNull);
       expect(DisplayFormat.weatherSubline(feelsLike: 30.2, humidity: 65), 'Cảm giác 30° • Độ ẩm 65%');

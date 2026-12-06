@@ -165,9 +165,9 @@ class DisplayFormat {
     return AppLanguage.instance.isVietnamese ? '($c đánh giá)' : '($c reviews)';
   }
 
-  /// Format calories thật của món ăn; trả về null nếu chưa có dữ liệu (không bịa 520 kcal)
+  /// Format calories thật của món ăn; trả về null nếu chưa có dữ liệu hoặc ngoài miền 1..5000 (không bịa 520 kcal)
   static String? caloriesDisplay(int? calories) {
-    if (calories == null || calories <= 0) return null;
+    if (calories == null || calories <= 0 || calories > 5000) return null;
     return '$calories kcal';
   }
 

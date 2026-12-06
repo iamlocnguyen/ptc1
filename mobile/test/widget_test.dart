@@ -786,10 +786,10 @@ void main() {
     expect(find.text('Tất cả (1)'), findsOneWidget);
     expect(find.text('Phở Gia Truyền (1)'), findsOneWidget);
 
-    // 2. Kiểm tra Bento Card món ăn hiển thị Calo và độ cay
+    // 2. Kiểm tra Bento Card món ăn ẩn Calo ở ngoài thực đơn (chỉ hiện khi xem chi tiết)
     expect(find.text('Phở Tái Lăn'), findsOneWidget);
     expect(find.text('65.000 ₫'), findsOneWidget);
-    expect(find.text('520 kcal'), findsOneWidget);
+    expect(find.text('520 kcal'), findsNothing);
 
     // 3. Kiểm tra tính năng tìm kiếm món ăn
     await tester.enterText(find.byType(TextField).last, 'Không có món này');
@@ -808,9 +808,10 @@ void main() {
     await tester.tap(dishCard);
     await tester.pumpAndSettle();
 
-    // Kiểm tra modal chi tiết món đã mở ra
+    // Kiểm tra modal chi tiết món đã mở ra và hiển thị Calo
     expect(find.text('Lưu vào món ăn yêu thích'), findsOneWidget);
     expect(find.text('Phở Tái Lăn'), findsNWidgets(2));
+    expect(find.text('520 kcal'), findsOneWidget);
 
     // Cuộn xuống để xem chi tiết mô tả, dị ứng và nguyên liệu
     await tester.drag(find.byType(ListView).last, const Offset(0, -600));
