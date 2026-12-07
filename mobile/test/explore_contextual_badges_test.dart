@@ -254,7 +254,9 @@ void main() {
     await tester.scrollUntilVisible(find.text('Bữa Ăn Tiết Kiệm'), 250);
     await tester.pumpAndSettle();
 
-    expect(find.text('4.8/5'), findsOneWidget);
+    expect(find.text('4.8'), findsOneWidget);
+    expect(find.textContaining('/5'), findsNothing);
+    expect(find.text('Điểm chuyên gia cao & chuẩn ATTP'), findsNothing);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('editorial_magazine_image_area')),
@@ -265,7 +267,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('editorial_magazine_footer')),
-        matching: find.text('4.8/5'),
+        matching: find.text('4.8'),
       ),
       findsOneWidget,
     );

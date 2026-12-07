@@ -22,45 +22,25 @@ from server.app.schemas.weather import (
 )
 from server.app.schemas.category import CategoryResponse
 from server.app.models.category import Category
+from server.app.services.weather import (
+    OpenWeatherMapProvider,
+    VN_TZ,
+    WeatherCacheProtocol,
+    WeatherProvider,
+    find_weather_data_file,
+    map_condition_to_code as _map_condition_to_code,
+    parse_openweather_payload,
+    resolve_fallback_icon as _resolve_fallback_icon,
+    resolve_season_for_weather,
+    to_vn_datetime,
+)
 
 logger = logging.getLogger(__name__)
-VN_TZ = timezone(timedelta(hours=7))
 
 
 def _find_weather_data_file(*filenames: str) -> Optional[Path]:
-    """Dò tìm tệp dữ liệu thời tiết qua các thư mục tổ tiên từ gốc repo.
-
-    Hỗ trợ chạy độc lập với thư mục làm việc hiện tại (`CWD`) và ưu tiên cấu trúc mới
-    `scripts/data/weather/` trước khi fallback về `scripts/` hoặc thư mục gốc.
-
-    Args:
-        *filenames: Danh sách tên tệp ứng viên theo thứ tự ưu tiên giảm dần.
-
-    Returns:
-        Path đầu tiên tồn tại trên đĩa, hoặc `None` nếu không tìm thấy.
-    """
-    # Duyệt từng cấp `parents` thay vì cố định `parents[N]` để tránh gãy khi đóng gói hoặc đổi CWD.
-    for filename in filenames:
-        for base in Path(__file__).resolve().parents:
-            for candidate in (
-                base / "scripts" / "data" / "weather" / filename,
-                base / "scripts" / filename,
-                base / filename,
-            ):
-                if candidate.is_file():
-                    return candidate
-    return None
-
-
-def _resolve_fallback_icon(now: Optional[datetime] = None) -> str:
-    """Trả mã icon fallback ngày/đêm theo giờ Việt Nam (UTC+7)."""
-    if now is None:
-        local = datetime.now(VN_TZ)
-    elif now.tzinfo is None:
-        local = now.replace(tzinfo=VN_TZ)
-    else:
-        local = now.astimezone(VN_TZ)
-    return "02n" if (local.hour >= 18 or local.hour < 6) else "02d"
+    """Dò tìm tệp dữ liệu thời tiết qua các thư mục tổ tiên từ gốc repo."""
+    return find_weather_data_file(*filenames, anchor=Path(__file__))
 
 
 class WeatherService:
@@ -574,34 +554,13 @@ class WeatherService:
         description: Optional[str] = None,
         weather_id: Optional[int] = None,
     ) -> str:
-        """
-        Quy tắc chuẩn hóa và ánh xạ thời tiết thực tế về 4 mã hệ thống:
-        - 'rainy': Có mưa (Rain, Drizzle, Thunderstorm, mã OpenWeather 2xx/3xx/5xx hoặc mô tả có từ 'mưa')
-        - 'cold': Trời lạnh rét (nhiệt độ <= 18°C hoặc tuyết)
-        - 'hot': Nắng nóng oi bức (nhiệt độ >= 30°C)
-        - 'mild': Mát mẻ dễ chịu (18°C < temp < 30°C và không mưa)
-        """
-        cond_lower = (condition_main or "").lower()
-        desc_lower = (description or "").lower()
-
-        # Kiểm tra mưa trước tiên (mưa ảnh hưởng mạnh nhất đến quyết định ăn uống)
-        if (
-            (weather_id is not None and 200 <= weather_id < 600)
-            or cond_lower in ["rain", "drizzle", "thunderstorm"]
-            or "mưa" in desc_lower
-        ):
-            return "rainy"
-
-        # Kiểm tra trời lạnh
-        if temp <= 18.0 or (weather_id is not None and 600 <= weather_id < 700):
-            return "cold"
-
-        # Kiểm tra trời nắng nóng
-        if temp >= 30.0:
-            return "hot"
-
-        # Mặc định mát mẻ
-        return "mild"
+        """Ánh xạ điều kiện thời tiết thực tế về 4 mã hệ thống: rainy, cold, hot, mild."""
+        return _map_condition_to_code(
+            temp=temp,
+            condition_main=condition_main,
+            description=description,
+            weather_id=weather_id,
+        )
 
     @staticmethod
     async def fetch_current_weather(
@@ -611,103 +570,69 @@ class WeatherService:
         client: Optional[httpx.AsyncClient] = None,
         use_cache: Optional[bool] = None,
         now: Optional[datetime] = None,
+        provider: Optional[WeatherProvider] = None,
+        cache: Optional[WeatherCacheProtocol] = None,
     ) -> CurrentWeatherResponse:
         """
         Lấy thông tin thời tiết thời gian thực từ OpenWeatherMap API theo tọa độ.
         - Mặc định tọa độ là Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội).
+        - Hỗ trợ Dependency Injection cho `provider` (WeatherProvider) và `cache` (WeatherCacheProtocol).
         - Nếu API Key chưa được thiết lập hoặc API gặp sự cố, tự động fallback an toàn mà không làm sập request.
         """
         actual_lat = lat if lat is not None else settings.DEFAULT_WEATHER_LAT
         actual_lon = lon if lon is not None else settings.DEFAULT_WEATHER_LON
 
-        api_key = settings.OPENWEATHERMAP_API_KEY.strip()
+        active_cache: WeatherCacheProtocol = cache if cache is not None else WeatherService._weather_cache
+        active_provider: Optional[WeatherProvider] = provider
+        if active_provider is None:
+            api_key = settings.OPENWEATHERMAP_API_KEY.strip()
+            if api_key:
+                active_provider = OpenWeatherMapProvider(
+                    api_key=api_key,
+                    base_url=settings.OPENWEATHERMAP_BASE_URL,
+                    client_factory=(lambda: client) if client is not None else WeatherService.get_shared_client,
+                )
+
         data = None
         is_live = False
 
-        if api_key:
-            should_use_cache = (client is None) if use_cache is None else use_cache
+        if active_provider is not None:
+            should_use_cache = (client is None and provider is None) if use_cache is None else use_cache
             cache_key = (round(actual_lat, 2), round(actual_lon, 2))
-            cached_data = WeatherService._weather_cache.get(cache_key) if should_use_cache else None
+            cached_data = active_cache.get(cache_key) if should_use_cache else None
             if cached_data is not None:
                 data = cached_data
                 is_live = True
             else:
-                url = f"{settings.OPENWEATHERMAP_BASE_URL.rstrip('/')}/weather"
-                params = {
-                    "lat": actual_lat,
-                    "lon": actual_lon,
-                    "appid": api_key,
-                    "units": "metric",
-                    "lang": "vi",
-                }
-                try:
-                    http_client = client or WeatherService.get_shared_client()
-                    response = await http_client.get(url, params=params, timeout=5.0)
+                fetched = await active_provider.fetch_raw(actual_lat, actual_lon)
+                if fetched is not None:
+                    data = fetched
+                    if should_use_cache:
+                        active_cache.set(cache_key, data)
+                    is_live = True
 
-                    if response.status_code == 200:
-                        data = response.json()
-                        if should_use_cache:
-                            WeatherService._weather_cache.set(cache_key, data)
-                        is_live = True
-                    else:
-                        logger.warning("OpenWeatherMap trả về mã lỗi %s, dùng fallback mặc định.", response.status_code)
-                except Exception as e:
-                    logger.warning("Không thể kết nối tới OpenWeatherMap (%s), kích hoạt fallback dự phòng.", e)
-
-        if data and "main" in data:
-            temp = float(data["main"]["temp"])
-            feels_like = float(data["main"].get("feels_like", temp))
-            humidity = int(data["main"].get("humidity", 65))
-            rain_obj = data.get("rain") or {}
-            precipitation = float(rain_obj.get("1h", rain_obj.get("3h", 0.0)) or 0.0)
-            w0 = data.get("weather", [{}])[0]
-            w_id = w0.get("id", 800)
-            condition = w0.get("main", "Clear")
-            desc = w0.get("description", "Trời quang mát mẻ")
-            icon_code = w0.get("icon", "01d")
-            raw_name = (data.get("name") or "").strip()
-            if raw_name.lower() in ["xom pho", "xóm phố"]:
-                location_name = "Gia Lâm, Hà Nội"
-            else:
-                location_name = raw_name or settings.DEFAULT_WEATHER_LOCATION_NAME
-        else:
-            # Dữ liệu dự phòng mặc định tại HVNN
-            temp = 26.0
-            feels_like = 26.5
-            humidity = 65
-            precipitation = 0.0
-            w_id = 800
-            condition = "Clear"
-            desc = "Thời tiết mát mẻ"
-            icon_code = _resolve_fallback_icon(now)
-            location_name = settings.DEFAULT_WEATHER_LOCATION_NAME
-
-        icon_url = f"https://openweathermap.org/img/wn/{icon_code}@2x.png" if icon_code else None
+        reading = parse_openweather_payload(
+            data,
+            now=now,
+            default_location_name=settings.DEFAULT_WEATHER_LOCATION_NAME,
+            is_live=is_live,
+        )
+        temp = reading.temperature
+        feels_like = reading.feels_like
+        humidity = reading.humidity
+        precipitation = reading.precipitation
+        w_id = reading.weather_id
+        condition = reading.condition
+        desc = reading.description
+        icon_code = reading.icon_code
+        location_name = reading.location_name
+        icon_url = reading.icon_url
+        is_live = reading.is_live
 
         # Xác định nhóm mùa và tìm mẫu thời tiết trong 96000 mẫu phù hợp nhất (kết hợp nhiệt độ, độ ẩm, lượng mưa, giờ VN)
-        if now is None:
-            now_dt = datetime.now(VN_TZ)
-        elif now.tzinfo is None:
-            now_dt = now.replace(tzinfo=VN_TZ)
-        else:
-            now_dt = now.astimezone(VN_TZ)
-        current_month = now_dt.month
+        now_dt = to_vn_datetime(now)
         current_hour = now_dt.hour
-        if current_month in [2, 3, 4]:
-            current_season = "spring"
-        elif current_month in [5, 6, 7]:
-            current_season = "summer"
-        elif current_month in [8, 9, 10]:
-            current_season = "autumn"
-        else:
-            current_season = "winter"
-
-        if temp >= 30.0:
-            target_season = "summer"
-        elif temp <= 18.0:
-            target_season = "winter"
-        else:
-            target_season = current_season
+        target_season, target_season_id = resolve_season_for_weather(now_dt.month, temp)
 
         # Chuẩn hóa trạng thái API về cụm từ chuẩn DB (SUNNY, CLOUDY, SLIGHT_RAIN...) rồi suy ra mã nhãn số `label` (0..14)
         from server.app.core.weather_encoder import (
@@ -738,8 +663,6 @@ class WeatherService:
             + func.abs(func.coalesce(Weather.precipitation, 0.0) - precipitation) * 1.5
             + func.abs(func.coalesce(Weather.hour, current_hour) - current_hour) * 0.25
         )
-
-        target_season_id = {"spring": 1, "summer": 2, "autumn": 3, "winter": 4}.get(target_season, 1)
 
         # Ưu tiên khớp bản ghi Weather trong đúng cụm `Weather.label == predicted_label` & mùa mục tiêu
         stmt_cluster_season = (

@@ -1419,123 +1419,24 @@ THEME_DISH_CATALOG: Dict[str, List[Tuple[str, float, int, int, str, List[str], L
 }
 
 
+from server.app.services.menu_alignment import (
+    ThemeClassifier as _ThemeClassifier,
+    build_dish_description as _build_dish_description_impl,
+)
+
+_DEFAULT_THEME_CLASSIFIER = _ThemeClassifier()
+
+
 class RestaurantMenuAlignService:
     @staticmethod
     def classify_restaurant_theme(name: str) -> str:
-        """Phân loại quán ăn theo tên thành chủ đề ẩm thực chính xác."""
-        n = name.lower()
-
-        # 1. Các món đặc sản / đặc thù theo tên riêng
-        if any(k in n for k in ["chả cá", "vua cá lăng", "phùng gia"]):
-            return "cha_ca_la_vong"
-        if any(k in n for k in ["bát tràng", "cỗ cổ truyền", "làng cổ"]):
-            return "co_bat_trang_truyen_thong"
-        if any(k in n for k in ["thắng cố", "tây bắc"]):
-            return "tay_bac"
-        if any(k in n for k in ["thịt chó", "tiểu hổ"]):
-            return "thit_cho"
-        if any(k in n for k in ["chay", "belotus", "hali"]):
-            return "chay"
-        if any(k in n for k in ["sushi", "nhật bản", "meshinoya", "koi", "minori", "shio", "ryu sushi"]):
-            return "sushi_nhat"
-        if any(k in n for k in ["korea", "hàn quốc", "kimbap", "mỳ cay", "mì cay", "chukkumi"]):
-            return "han_quoc_my_cay"
-        if any(k in n for k in ["dimsum", "taiwan", "taipei", "vằn thắn", "trung hoa", "mu wu", "hong kong"]):
-            return "dimsum_trung_hoa"
-        if any(k in n for k in ["thai", "thái", "koh yam", "pai kin khao", "khrua baan"]):
-            return "thai"
-
-        # 2. Fast food, đồ uống, tráng miệng
-        if any(k in n for k in ["pizza", "burger", "jollibee", "wallace", "lotteria", "fivestar", "gà rán"]):
-            return "fast_food_pizza"
-        if any(k in n for k in ["kem", "chè", "tào phớ", "ngọc thạch quán", "soymel"]):
-            return "che_trang_mieng"
-        if any(k in n for k in ["trà sữa", "milktea", "yi he tang", "mixue", "bingxue", "oolo", "oolong", "tocotoco"]):
-            return "tra_sua"
-        if any(k in n for k in ["cafe", "cà phê", "coffee", "kafa", "highlands", "tane"]):
-            return "cafe"
-        if any(k in n for k in ["trà", "tea", "chickgarden"]):
-            return "tra_sua"
-        if any(k in n for k in ["bánh tráng", "ăn vặt", "tên lửa", "út mart", "mẹ sữa"]):
-            return "banh_trang_an_vat"
-
-        # 3. Quán ốc & hải sản
-        if any(k in n for k in ["ốc", "hải sản", "cảng"]):
-            return "oc_hai_san"
-
-        # 4. Các loại đạm chính: Dê, Ngan/Vịt, Gà, Bò, Ếch, Cá kèo
-        if any(k in n for k in ["dê", "sơn dương"]):
-            return "de"
-        if any(k in n for k in ["ngan", "vịt"]):
-            return "vit_ngan"
-        if any(k in n for k in ["mạnh hoạch", "chicken", "gà tươi", "gà"]):
-            return "ga_chick"
-        if any(k in n for k in ["cháo ếch", "lẩu ếch"]):
-            return "chao"
-        if any(k in n for k in ["cá kèo"]):
-            return "oc_hai_san"
-        if any(k in n for k in ["bò tơ", "bò nhúng dấm"]):
-            return "lau_nuong"
-
-        # 5. Phở & Các loại bún cụ thể
-        if "phở bò" in n or "phở gà" in n or "phở cồ" in n or "phở" in n:
-            return "pho"
-        if "bún chả" in n:
-            return "bun_cha"
-        if "bún đậu" in n:
-            return "bun_dau"
-        if "bún bò" in n:
-            return "bun_bo"
-        if "bún cá" in n:
-            return "bun_ca"
-        if "bún riêu" in n or "bánh đa cua" in n:
-            return "bun_rieu"
-        if "trộn" in n:
-            return "bun_tron_pho_tron"
-
-        # 6. Cơm, Xôi, Cháo
-        if any(k in n for k in ["cơm tấm", "sườn bì chả", "sài gòn nhỏ"]):
-            return "com_tam"
-        if "cơm gà" in n:
-            return "com_ga"
-        if any(k in n for k in ["cơm niêu", "cơm thố", "kombo", "meat24"]):
-            return "com_nieu"
-        if any(k in n for k in ["cơm bình dân", "cơm mẹ nấu", "cơm ngon", "quán cơm", "cơm"]):
-            return "com_binh_dan"
-        if "xôi" in n:
-            return "xoi"
-        if "cháo" in n:
-            return "chao"
-
-        # 7. Bánh mì, Bánh cuốn, Bánh xèo, Nem nướng
-        if "bánh mì" in n:
-            return "banh_mi"
-        if "bánh cuốn" in n:
-            return "banh_cuon"
-        if any(k in n for k in ["bánh xèo", "bánh khọt"]):
-            return "banh_xeo"
-        if "nem nướng" in n:
-            return "nem_nuong"
-
-        # 8. Lẩu & nướng, Quán bia
-        if any(k in n for k in ["bia", "vườn bia"]):
-            return "bia_nhau"
-        if any(k in n for k in ["lẩu", "nướng", "bbq", "hotpot", "gogi", "manwah", "nhắng nướng"]):
-            return "lau_nuong"
-
-        # Mặc định là nhà hàng ẩm thực Việt
-        return "nha_hang_viet"
+        """Phân loại quán ăn theo tên thành chủ đề ẩm thực chính xác (ủy quyền ThemeClassifier - OCP)."""
+        return _DEFAULT_THEME_CLASSIFIER.classify(name)
 
     @staticmethod
     def _build_dish_description(name: str, restaurant_name: str, ing_names: List[str]) -> str:
         """Sinh mô tả món ăn khớp đúng tên món, tên quán và nguyên liệu."""
-        clean_ings = [str(i).strip() for i in (ing_names or []) if str(i).strip()]
-        if clean_ings:
-            ing_preview = ", ".join(clean_ings[:4])
-            desc = f"{name} tại {restaurant_name}, chế biến từ {ing_preview} tươi ngon chuẩn vị."
-        else:
-            desc = f"{name} đặc sản chuẩn vị tại {restaurant_name}, chế biến tươi ngon mỗi ngày."
-        return desc[:1000]
+        return _build_dish_description_impl(name, restaurant_name, ing_names)
 
     @staticmethod
     def align_menus_for_all_restaurants(db: Session) -> Dict[str, Any]:

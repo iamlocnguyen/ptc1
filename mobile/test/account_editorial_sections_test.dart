@@ -387,7 +387,7 @@ void main() {
           reason: 'Avatar size at $size scale $scale',
         );
 
-        // S11: every unique action key appears strictly once
+        // S11: every unique action/utility key appears strictly once
         for (final key in const [
           AccountKeys.editProfile,
           AccountKeys.tastePrefs,
@@ -395,14 +395,253 @@ void main() {
           AccountKeys.history,
           AccountKeys.nutritionSurvey,
           AccountKeys.support,
+          AccountKeys.appVersion,
         ]) {
           expect(find.byKey(key), findsOneWidget, reason: '$key appears once at $size scale $scale');
         }
+        expect(find.text('item_app_version'), findsNothing);
+        expect(find.textContaining(AccountKeys.appVersionNumber), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'Zero overflow at $size scale $scale ($locale)');
       }
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
+
+    testWidgets(
+      'App version row matches Support utility row style, is non-interactive, never duplicated, and works in 320x640 ts 2.0 (VI & EN)',
+      (tester) async {
+        final api = _EditorialStubApi(
+          profiles: {
+            5: UserProfile(
+              id: 5,
+              userId: 5,
+              fullName: 'Trần Minh Quân',
+              heightCm: 172,
+              weightKg: 66,
+              bmi: 22.3,
+              isOnboarded: true,
+            ),
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AccountScreen(
+              api: api,
+              currentUser: _member(5, name: 'Trần Minh Quân', email: 'quan@ptc1.vn'),
+              preferencesLoader: () async => const AccountPreferencesSnapshot.empty(),
+              historyLoader: (_, {int limit = 50}) async => const [],
+              onLoginSuccess: (_) {},
+              onLogout: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Version row sits inside AccountUtilityList alongside Support & Feedback (non-interactive, never duplicated)
+        final utilityList = find.byType(AccountUtilityList);
+        final footer = find.byType(AccountEditorialFooter);
+        final versionRow = find.byKey(AccountKeys.appVersion);
+        expect(utilityList, findsOneWidget);
+        expect(footer, findsOneWidget);
+        expect(find.descendant(of: utilityList, matching: versionRow), findsOneWidget);
+        expect(find.descendant(of: utilityList, matching: find.byKey(AccountKeys.editProfile)), findsOneWidget);
+        expect(find.descendant(of: versionRow, matching: find.text('Phiên bản ứng dụng')), findsOneWidget);
+        expect(find.descendant(of: versionRow, matching: find.text(AccountKeys.appVersionNumber)), findsOneWidget);
+        expect(find.descendant(of: versionRow, matching: find.byIcon(Icons.info_outline_rounded)), findsOneWidget);
+        expect(find.descendant(of: versionRow, matching: find.byIcon(Icons.chevron_right_rounded)), findsNothing);
+        expect(find.descendant(of: versionRow, matching: find.byType(InkWell)), findsNothing);
+        expect(find.descendant(of: footer, matching: find.byKey(AccountKeys.logoutButton)), findsOneWidget);
+        expect(find.descendant(of: footer, matching: find.textContaining('v1.0.0')), findsNothing);
+        expect(find.text('Phiên bản ứng dụng · v1.0.0'), findsNothing);
+
+        // S4/S10: tapping read-only version row produces no navigation, sheet, snackbar, or exception
+        await tester.ensureVisible(versionRow);
+        await tester.pumpAndSettle();
+        await tester.tap(versionRow, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text('hotro@ptc1.vn'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        // S2/S11: AccountUtilityList + AccountEditorialFooter at 320x640 x textScale 2.0 (VI & EN)
+        addTearDown(() {
+          AppLanguage.instance.setLocale(const Locale('vi'));
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        for (final locale in const [Locale('vi'), Locale('en')]) {
+          AppLanguage.instance.setLocale(locale);
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1.0;
+          final isVi = locale.languageCode == 'vi';
+          final expectedTitle = isVi ? 'Phiên bản ứng dụng' : 'App Version';
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(size: Size(320, 640), textScaler: TextScaler.linear(2.0)),
+              child: MaterialApp(
+                home: Scaffold(
+                  body: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      AccountUtilityList(
+                        eyebrow: isVi ? 'Tài khoản & Hỗ trợ' : 'Account & Support',
+                        rows: [
+                          AccountUtilityRowData(
+                            rowKey: AccountKeys.nutritionSurvey,
+                            icon: Icons.assignment_outlined,
+                            title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
+                            trailingText: isVi ? 'Đã thiết lập' : 'Completed',
+                            onTap: () {},
+                          ),
+                          AccountUtilityRowData(
+                            rowKey: AccountKeys.support,
+                            icon: Icons.support_agent_outlined,
+                            title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
+                            onTap: () {},
+                          ),
+                          AccountUtilityRowData(
+                            rowKey: AccountKeys.appVersion,
+                            icon: Icons.info_outline_rounded,
+                            title: expectedTitle,
+                            trailingText: AccountKeys.appVersionNumber,
+                            showChevron: false,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      AccountEditorialFooter(
+                        logoutLabel: isVi ? 'Đăng xuất' : 'Log out',
+                        onLogoutTap: () {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.descendant(of: versionRow, matching: find.text(expectedTitle)), findsOneWidget);
+          expect(find.descendant(of: versionRow, matching: find.text(AccountKeys.appVersionNumber)), findsOneWidget);
+          expect(find.text('item_app_version'), findsNothing);
+          expect(find.text('Phiên bản ứng dụng · v1.0.0'), findsNothing);
+
+          await tester.scrollUntilVisible(
+            find.byKey(AccountKeys.logoutButton),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          expect(tester.getSize(find.byKey(AccountKeys.logoutButton)).height, greaterThanOrEqualTo(44.0));
+          expect(tester.takeException(), isNull, reason: 'Zero overflow at 320x640 ts 2.0 ($locale)');
+        }
+      },
+    );
+
+    testWidgets(
+      'BMI & kcal/ngày in AccountHealthTasteCard are strictly read-only while Hồ sơ dinh dưỡng is the single nutrition entry point (320x640 ts 2.0 zero overflow)',
+      (tester) async {
+        addTearDown(() {
+          AppLanguage.instance.setLocale(const Locale('vi'));
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        var surveyRequests = 0;
+        final api = _EditorialStubApi(
+          profiles: {
+            6: UserProfile(
+              id: 6,
+              userId: 6,
+              fullName: 'Lê Minh Anh',
+              heightCm: 168,
+              weightKg: 62,
+              bmi: 22.0,
+              birthYear: 2000,
+              gender: 'female',
+              activityLevel: 'moderate',
+              targetGoal: 'maintain',
+              isOnboarded: true,
+            ),
+          },
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AccountScreen(
+              api: api,
+              currentUser: _member(6, name: 'Lê Minh Anh', email: 'anh@ptc1.vn'),
+              preferencesLoader: () async => const AccountPreferencesSnapshot(maxBudget: 50000),
+              historyLoader: (_, {int limit = 50}) async => const [],
+              onRequestSurvey: (_) => surveyRequests++,
+              onLoginSuccess: (_) {},
+              onLogout: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // S8/S10: AccountHealthSummaryPill has strictly 0 InkWells (read-only), while Taste & Budget lives in AccountUtilityList
+        final healthCard = find.byKey(AccountKeys.healthCard);
+        expect(healthCard, findsOneWidget);
+        expect(find.descendant(of: healthCard, matching: find.byType(InkWell)), findsNothing);
+        expect(
+          find.descendant(of: find.byType(AccountUtilityList), matching: find.byKey(AccountKeys.tastePrefs)),
+          findsOneWidget,
+        );
+
+        // S4: Tapping BMI and daily kcal must NOT trigger nutrition survey
+        await tester.tap(find.text('BMI'), warnIfMissed: false);
+        await tester.tap(find.text('22.0'), warnIfMissed: false);
+        await tester.tap(find.byKey(AccountKeys.dailyKcal), warnIfMissed: false);
+        await tester.tap(find.text('kcal/ngày'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(surveyRequests, 0);
+        expect(tester.takeException(), isNull);
+
+        // Happy path: Tapping Hồ sơ dinh dưỡng triggers nutrition survey once
+        final nutritionRow = find.byKey(AccountKeys.nutritionSurvey);
+        await tester.ensureVisible(nutritionRow);
+        await tester.pumpAndSettle();
+        await tester.tap(nutritionRow);
+        await tester.pumpAndSettle();
+        expect(surveyRequests, 1);
+
+        // S2/S11: Full AccountScreen at 320x640 x textScale 2.0 (VI & EN) renders BMI/kcal with 0 overflow
+        for (final locale in const [Locale('vi'), Locale('en')]) {
+          AppLanguage.instance.setLocale(locale);
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(size: Size(320, 640), textScaler: TextScaler.linear(2.0)),
+              child: MaterialApp(
+                home: AccountScreen(
+                  api: api,
+                  currentUser: _member(6, name: 'Lê Minh Anh', email: 'anh@ptc1.vn'),
+                  preferencesLoader: () async => const AccountPreferencesSnapshot(maxBudget: 50000),
+                  historyLoader: (_, {int limit = 50}) async => const [],
+                  onRequestSurvey: (_) => surveyRequests++,
+                  onLoginSuccess: (_) {},
+                  onLogout: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(AccountKeys.dailyKcal), findsOneWidget);
+          expect(
+            find.text(AppLanguage.instance.isVietnamese ? 'kcal/ngày' : 'kcal/day'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull, reason: 'Zero overflow at 320x640 ts 2.0 ($locale)');
+        }
+      },
+    );
   });
 }

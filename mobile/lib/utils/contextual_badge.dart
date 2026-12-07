@@ -201,6 +201,17 @@ abstract final class ContextualBadgeResolver {
     return formatted == '0.0' ? null : formatted;
   }
 
+  /// Định dạng điểm rút gọn cho Explore (`5.0` -> `5`, `4.8` -> `4.8`, `4.96` -> `5`).
+  /// Chạy sau [formatScore] nên mọi biên không hợp lệ đều đã được loại bỏ.
+  static String? formatScoreCompact(double? raw) {
+    final s = formatScore(raw);
+    if (s == null) return null;
+    return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+  }
+
+  static String? _scoreText(double? raw, {required bool compact}) =>
+      compact ? formatScoreCompact(raw) : formatScore(raw);
+
   /// Định dạng giá rút gọn làm tròn lên cho nhãn `"Chỉ 25k"` (không hạ giá thật, giữ nguyên `DisplayFormat.priceShort`).
   static String? compactPrice(num? price) {
     if (price == null || !price.isFinite || price < 1 || price > maxPlausiblePrice) {
@@ -267,22 +278,29 @@ abstract final class ContextualBadgeResolver {
     return licenses.any((e) => e.trim().toUpperCase() == 'ATTP');
   }
 
-  static ContextualBadge _scoreBadge(String scoreStr, {bool isAdmin = false}) {
+  static ContextualBadge _scoreBadge(
+    String scoreStr, {
+    bool isAdmin = false,
+    bool compact = false,
+  }) {
     final semantics = isAdmin
         ? trArgs('badge_admin_score_value', {'score': scoreStr})
         : trArgs('badge_score_value', {'score': scoreStr});
     return ContextualBadge(
       kind: BadgeKind.highScore,
-      variants: ['$scoreStr/5', scoreStr],
+      variants: compact ? [scoreStr] : ['$scoreStr/5', scoreStr],
       semanticsLabel: semantics,
       icon: Icons.star_rounded,
     );
   }
 
-  static ContextualBadge? _generalScore(BadgeInput input) {
+  static ContextualBadge? _generalScore(
+    BadgeInput input, {
+    bool compact = false,
+  }) {
     if (!isHighScore(input)) return null;
-    final s = formatScore(input.rating);
-    if (s != null) return _scoreBadge(s);
+    final s = _scoreText(input.rating, compact: compact);
+    if (s != null) return _scoreBadge(s, compact: compact);
     final label = tr('badge_high_score_label');
     return ContextualBadge(
       kind: BadgeKind.highScore,
@@ -293,16 +311,17 @@ abstract final class ContextualBadgeResolver {
   }
 
   static ContextualBadge? _critic(BadgeInput input) {
-    if (!input.selectedByServer) return _generalScore(input);
+    const compact = true;
+    if (!input.selectedByServer) return _generalScore(input, compact: compact);
 
-    final adminStr = formatScore(input.adminRating);
+    final adminStr = _scoreText(input.adminRating, compact: compact);
     if (adminStr != null) {
-      return _scoreBadge(adminStr, isAdmin: true);
+      return _scoreBadge(adminStr, isAdmin: true, compact: compact);
     }
 
-    final userStr = formatScore(input.rating);
+    final userStr = _scoreText(input.rating, compact: compact);
     if (userStr != null) {
-      return _scoreBadge(userStr);
+      return _scoreBadge(userStr, compact: compact);
     }
 
     if (_hasAttp(input.serviceLicenses)) {

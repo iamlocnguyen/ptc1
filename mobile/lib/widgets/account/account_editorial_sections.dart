@@ -35,8 +35,9 @@ class AccountEditorialEyebrow extends StatelessWidget {
   }
 }
 
-/// Large circular passport avatar (`96dp` / `80dp`) with double ring and
-/// full `44×44`dp camera hit target safely inside the `Stack` bounds.
+/// Large circular passport avatar (`96dp` / `80dp`) with double ring and a
+/// SINGLE unified tap target covering both the avatar and the decorative camera
+/// badge safely inside `Stack` bounds (`REQ-132`, `DEC-043`).
 class AccountPassportAvatar extends StatelessWidget {
   final double size;
   final Widget child;
@@ -53,8 +54,8 @@ class AccountPassportAvatar extends StatelessWidget {
     this.showEditBadge = true,
   });
 
-  static const double _hitSize = 44.0;
-  static const double _reserve = 20.0;
+  static const double _badgeSize = 28.0;
+  static const double _reserve = 12.0;
 
   @override
   Widget build(BuildContext context) {
@@ -63,74 +64,74 @@ class AccountPassportAvatar extends StatelessWidget {
     final offset45 = radius * 0.7071;
     final center = box / 2;
 
-    return SizedBox(
-      width: box,
-      height: box,
-      child: Stack(
-        children: [
-          Center(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onEditTap,
+    final stack = Stack(
+      children: [
+        Center(
+          child: Container(
+            key: AccountKeys.heroAvatar,
+            width: size,
+            height: size,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: kSurfaceWhite,
+              border: Border.all(color: kBorderStrong, width: 1.5),
+            ),
+            child: ClipOval(child: child),
+          ),
+        ),
+        if (showEditBadge && onEditTap != null)
+          Positioned(
+            left: center + offset45 - _badgeSize / 2,
+            top: center + offset45 - _badgeSize / 2,
+            child: IgnorePointer(
               child: Container(
-                key: AccountKeys.heroAvatar,
-                width: size,
-                height: size,
-                padding: const EdgeInsets.all(3),
+                width: _badgeSize,
+                height: _badgeSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: kSurfaceWhite,
-                  border: Border.all(color: kBorderStrong, width: 1.5),
+                  color: kPrimary,
+                  border: Border.all(color: kScaffoldBg, width: 2),
                 ),
-                child: ClipOval(child: child),
+                child: const Icon(
+                  Icons.photo_camera_outlined,
+                  size: 14,
+                  color: kBtnPrimaryFg,
+                ),
               ),
             ),
           ),
-          if (showEditBadge && onEditTap != null)
-            Positioned(
-              left: center + offset45 - _hitSize / 2,
-              top: center + offset45 - _hitSize / 2,
-              child: Semantics(
-                button: true,
-                label: editTooltip ?? 'Đổi ảnh đại diện',
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkResponse(
-                    key: AccountKeys.avatarEditHit,
-                    onTap: onEditTap,
-                    radius: 22,
-                    containedInkWell: false,
-                    child: SizedBox(
-                      width: _hitSize,
-                      height: _hitSize,
-                      child: Center(
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: kPrimary,
-                            border: Border.all(color: kScaffoldBg, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.photo_camera_outlined,
-                            size: 15,
-                            color: kBtnPrimaryFg,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+      ],
+    );
+
+    if (onEditTap == null) {
+      return SizedBox(width: box, height: box, child: stack);
+    }
+
+    return Semantics(
+      button: true,
+      label: editTooltip ?? 'Đổi ảnh đại diện',
+      child: SizedBox(
+        width: box,
+        height: box,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkResponse(
+            key: AccountKeys.avatarEditHit,
+            onTap: onEditTap,
+            customBorder: const CircleBorder(),
+            radius: box / 2,
+            child: stack,
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Centered Editorial Hero row for logged-in members (`REQ-128`).
+/// Compact centered Editorial Hero for logged-in members (`REQ-132`).
+/// - Avatar + decorative camera badge = 1 single tap target (`_showAvatarEditor`).
+/// - Name + email are strictly read-only (Edit Profile lives as 1 dedicated row in `AccountUtilityList`).
 class AccountEditorialHero extends StatelessWidget {
   final AccountLayoutSpec spec;
   final bool isVi;
@@ -139,7 +140,6 @@ class AccountEditorialHero extends StatelessWidget {
   final bool hasProfileError;
   final Widget avatarChild;
   final VoidCallback onAvatarTap;
-  final VoidCallback onEditProfileTap;
   final VoidCallback onRetryProfileTap;
 
   const AccountEditorialHero({
@@ -151,7 +151,6 @@ class AccountEditorialHero extends StatelessWidget {
     required this.hasProfileError,
     required this.avatarChild,
     required this.onAvatarTap,
-    required this.onEditProfileTap,
     required this.onRetryProfileTap,
   });
 
@@ -162,10 +161,10 @@ class AccountEditorialHero extends StatelessWidget {
     return Container(
       key: AccountKeys.profileCard,
       padding: EdgeInsets.fromLTRB(
-        12,
-        spec.isCompact ? 8 : 14,
-        12,
-        spec.isCompact ? 6 : 10,
+        8,
+        spec.isCompact ? 2 : 6,
+        8,
+        0,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -176,28 +175,31 @@ class AccountEditorialHero extends StatelessWidget {
             editTooltip: isVi ? 'Đổi ảnh đại diện' : 'Change avatar',
             child: avatarChild,
           ),
-          SizedBox(height: spec.isCompact ? 8 : 12),
-          Text(
-            displayName,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: appFont(
-              fontSize: spec.isCompact ? 20 : 22,
-              fontWeight: FontWeight.w700,
-              color: kTextDark,
-              height: 1.25,
+          SizedBox(height: spec.isCompact ? 6 : 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              displayName,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: appFont(
+                fontSize: spec.isCompact ? 18 : 20,
+                fontWeight: FontWeight.w700,
+                color: kTextDark,
+                height: 1.25,
+              ),
             ),
           ),
           if (hasProfileError) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             TextButton(
               key: AccountKeys.profileRetry,
               onPressed: onRetryProfileTap,
               style: TextButton.styleFrom(
                 foregroundColor: kTerracotta,
                 minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -205,7 +207,7 @@ class AccountEditorialHero extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.refresh_rounded, size: 16),
+                  const Icon(Icons.refresh_rounded, size: 15),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -214,7 +216,7 @@ class AccountEditorialHero extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: appFont(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: kTerracotta,
                       ),
@@ -224,62 +226,174 @@ class AccountEditorialHero extends StatelessWidget {
               ),
             ),
           ] else if (trimmedEmail.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Semantics(
-                label: trimmedEmail,
-                child: Text(
-                  trimmedEmail,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: appFont(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: kTextSecondary,
-                    height: 1.35,
-                  ),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                trimmedEmail,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: kTextSecondary,
+                  height: 1.3,
                 ),
               ),
             ),
           ],
-          SizedBox(height: spec.isCompact ? 10 : 14),
-          PressableScale(
-            scale: 0.97,
-            child: OutlinedButton(
-              key: AccountKeys.editProfile,
-              onPressed: onEditProfileTap,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kTextDark,
-                backgroundColor: kSurfaceWhite,
-                side: const BorderSide(color: kBorderStrong),
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                shape: const StadiumBorder(),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.edit_outlined, size: 16, color: kTextDark),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      isVi ? 'Chỉnh sửa hồ sơ' : 'Edit profile',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        ],
+      ),
+    );
+  }
+}
+
+/// Framed, strictly read-only warm amber card splitting BMI & daily kcal into
+/// two structured cells (`REQ-132`). Zero `InkWell`, zero `onTap`.
+class AccountHealthSummaryPill extends StatelessWidget {
+  final bool isVi;
+  final String bmiValue;
+  final bool bmiIsPlaceholder;
+  final String bmiCategory;
+  final bool isNormalBmi;
+  final String kcalValue;
+  final bool kcalIsPlaceholder;
+  final bool hasDailyKcal;
+
+  const AccountHealthSummaryPill({
+    super.key,
+    required this.isVi,
+    required this.bmiValue,
+    required this.bmiIsPlaceholder,
+    required this.bmiCategory,
+    required this.isNormalBmi,
+    required this.kcalValue,
+    required this.kcalIsPlaceholder,
+    required this.hasDailyKcal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final kcalLabel = isVi ? 'kcal/ngày' : 'kcal/day';
+
+    return Container(
+      key: AccountKeys.healthCard,
+      decoration: BoxDecoration(
+        color: kAmberSoftBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kPriceTagBorder),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackVertical = constraints.maxWidth < 300 || textScale >= 1.5;
+
+          final bmiCell = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: stackVertical ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                Text(
+                  'BMI',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: kTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Wrap(
+                  alignment: stackVertical ? WrapAlignment.start : WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 2,
+                  children: [
+                    Text(
+                      bmiValue,
                       style: appFont(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: kTextDark,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: bmiIsPlaceholder ? kTextMuted : kTextDark,
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    if (bmiCategory.trim().isNotEmpty)
+                      Text(
+                        bmiCategory,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: appFont(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: bmiIsPlaceholder
+                              ? kTextSecondary
+                              : (isNormalBmi ? kBadgeGreen : kPriceTagText),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+
+          final kcalCell = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: stackVertical ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                Text(
+                  kcalLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: hasDailyKcal ? kPrimary : kTextSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  kcalValue,
+                  key: hasDailyKcal ? AccountKeys.dailyKcal : null,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: appFont(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: kcalIsPlaceholder ? kTextMuted : kTextDark,
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          if (stackVertical) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                bmiCell,
+                const Divider(height: 1, thickness: 1, color: kPriceTagBorder),
+                kcalCell,
+              ],
+            );
+          }
+
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: bmiCell),
+                const VerticalDivider(width: 1, thickness: 1, color: kPriceTagBorder),
+                Expanded(child: kcalCell),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -420,7 +534,6 @@ class AccountHealthTasteCard extends StatelessWidget {
   final UserProfile? profile;
   final AccountPreferencesSnapshot prefs;
   final bool isLoading;
-  final VoidCallback onNutritionTap;
   final VoidCallback onTasteTap;
 
   const AccountHealthTasteCard({
@@ -438,7 +551,6 @@ class AccountHealthTasteCard extends StatelessWidget {
     required this.profile,
     required this.prefs,
     this.isLoading = false,
-    required this.onNutritionTap,
     required this.onTasteTap,
   });
 
@@ -480,84 +592,96 @@ class AccountHealthTasteCard extends StatelessWidget {
                   text: isVi ? 'Sức khỏe & Khẩu vị' : 'Health & Taste',
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: onNutritionTap,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Row(
-                          children: [
-                            Text(
-                              'BMI ',
-                              style: appFont(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: kTextSecondary,
-                              ),
-                            ),
-                            Text(
-                              bmiValue,
-                              style: appFont(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: bmiIsPlaceholder ? kTextMuted : kTextDark,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                bmiCategory,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: appFont(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: bmiIsPlaceholder
-                                      ? kTextSecondary
-                                      : (isNormalBmi ? kBadgeGreen : kPriceTagText),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: SizedBox(
-                        height: 16,
-                        child: VerticalDivider(width: 1, thickness: 1, color: kPriceTagBorder),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: onNutritionTap,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            kcalValue,
-                            key: hasDailyKcal ? AccountKeys.dailyKcal : null,
-                            style: appFont(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: kcalIsPlaceholder ? kTextMuted : kTextDark,
-                            ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final bmiSummary = Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          'BMI',
+                          style: appFont(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: kTextSecondary,
                           ),
-                          const SizedBox(width: 4),
+                        ),
+                        Text(
+                          bmiValue,
+                          style: appFont(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: bmiIsPlaceholder ? kTextMuted : kTextDark,
+                          ),
+                        ),
+                        if (bmiCategory.trim().isNotEmpty)
                           Text(
-                            isVi ? 'kcal/ngày' : 'kcal/day',
+                            bmiCategory,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: appFont(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: hasDailyKcal ? kPrimary : kTextSecondary,
+                              color: bmiIsPlaceholder
+                                  ? kTextSecondary
+                                  : (isNormalBmi ? kBadgeGreen : kPriceTagText),
                             ),
                           ),
+                      ],
+                    );
+
+                    final kcalSummary = Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          kcalValue,
+                          key: hasDailyKcal ? AccountKeys.dailyKcal : null,
+                          style: appFont(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: kcalIsPlaceholder ? kTextMuted : kTextDark,
+                          ),
+                        ),
+                        Text(
+                          isVi ? 'kcal/ngày' : 'kcal/day',
+                          style: appFont(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: hasDailyKcal ? kPrimary : kTextSecondary,
+                          ),
+                        ),
+                      ],
+                    );
+
+                    final stackMetrics = constraints.maxWidth < 300 || spec.textScale > 1.2;
+                    if (stackMetrics) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          bmiSummary,
+                          const SizedBox(height: 6),
+                          kcalSummary,
                         ],
-                      ),
-                    ),
-                  ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: bmiSummary),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          child: SizedBox(
+                            height: 16,
+                            child: VerticalDivider(width: 1, thickness: 1, color: kPriceTagBorder),
+                          ),
+                        ),
+                        Flexible(child: kcalSummary),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -687,6 +811,7 @@ class AccountActivityQuickStrip extends StatelessWidget {
   final bool historyIsLoading;
   final bool historyHasError;
   final VoidCallback onHistoryTap;
+  final bool showEyebrow;
 
   const AccountActivityQuickStrip({
     super.key,
@@ -701,6 +826,7 @@ class AccountActivityQuickStrip extends StatelessWidget {
     required this.historyIsLoading,
     required this.historyHasError,
     required this.onHistoryTap,
+    this.showEyebrow = false,
   });
 
   @override
@@ -708,15 +834,16 @@ class AccountActivityQuickStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 10),
-          child: AccountEditorialEyebrow(
-            text: isVi ? 'Hoạt động của bạn' : 'Your Activity',
+        if (showEyebrow)
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 8),
+            child: AccountEditorialEyebrow(
+              text: isVi ? 'Hoạt động của bạn' : 'Your Activity',
+            ),
           ),
-        ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final stacked = spec.largeText || constraints.maxWidth < 300;
+            final stacked = spec.largeText || constraints.maxWidth < 340;
             final savedTile = _ActivityTile(
               tileKey: AccountKeys.favourites,
               icon: Icons.favorite_border_rounded,
@@ -743,7 +870,7 @@ class AccountActivityQuickStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   savedTile,
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   historyTile,
                 ],
               );
@@ -753,7 +880,7 @@ class AccountActivityQuickStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: savedTile),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(child: historyTile),
                 ],
               ),
@@ -792,24 +919,24 @@ class _ActivityTile extends StatelessWidget {
     return Material(
       color: kSurfaceWhite,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: kBorderColor),
       ),
       child: InkWell(
         key: tileKey,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    Icon(icon, size: 18, color: kTextDark),
+                    Icon(icon, size: 17, color: kTextDark),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -823,10 +950,24 @@ class _ActivityTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (!isLoading && value.trim().isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: appFont(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: hasError ? kTerracotta : kTextDark,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 2),
                     const Icon(Icons.chevron_right_rounded, size: 18, color: kTextMuted),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 if (isLoading)
                   _StaticOrShimmerBar(width: 64, height: 14, disableAnim: disableAnim)
                 else
@@ -860,6 +1001,7 @@ class AccountUtilityRowData {
   final String? trailingText;
   final Color? trailingBgColor;
   final Color? trailingTextColor;
+  final bool needsSetup;
   final bool showChevron;
   final VoidCallback? onTap;
 
@@ -871,6 +1013,7 @@ class AccountUtilityRowData {
     this.trailingText,
     this.trailingBgColor,
     this.trailingTextColor,
+    this.needsSetup = false,
     this.showChevron = true,
     this.onTap,
   });
@@ -978,13 +1121,13 @@ class _UtilityRow extends StatelessWidget {
     }
 
     final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
+      constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
-            Icon(data.icon, size: 20, color: kTextDark),
-            const SizedBox(width: 14),
+            Icon(data.icon, size: 19, color: kTextDark),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -995,8 +1138,8 @@ class _UtilityRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: kTextDark,
                       height: 1.3,
                     ),
@@ -1009,8 +1152,8 @@ class _UtilityRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: appFont(
                         fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        color: kTextSecondary,
+                        fontWeight: data.needsSetup ? FontWeight.w600 : FontWeight.w400,
+                        color: data.needsSetup ? kPriceTagText : kTextSecondary,
                       ),
                     ),
                   ],
@@ -1021,6 +1164,16 @@ class _UtilityRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (data.needsSetup && !hasTrailing)
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: const BoxDecoration(
+                  color: kPriceTagText,
+                  shape: BoxShape.circle,
+                ),
+              ),
             if (hasTrailing && !stackTrailing) ...[
               const SizedBox(width: 8),
               ConstrainedBox(
@@ -1030,7 +1183,7 @@ class _UtilityRow extends StatelessWidget {
             ],
             if (data.showChevron) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded, size: 20, color: kTextMuted),
+              const Icon(Icons.chevron_right_rounded, size: 19, color: kTextMuted),
             ],
           ],
         ),
@@ -1038,7 +1191,9 @@ class _UtilityRow extends StatelessWidget {
     );
 
     if (data.onTap == null) {
-      return KeyedSubtree(key: data.rowKey, child: content);
+      return MergeSemantics(
+        child: KeyedSubtree(key: data.rowKey, child: content),
+      );
     }
     return InkWell(
       key: data.rowKey,
@@ -1048,25 +1203,23 @@ class _UtilityRow extends StatelessWidget {
   }
 }
 
-/// Full-width terracotta Sign out button + version caption (`REQ-128`).
+/// Full-width terracotta Sign out button + subtle read-only version caption (`REQ-132`).
 class AccountEditorialFooter extends StatelessWidget {
   final String logoutLabel;
-  final String versionLabel;
-  final String versionNumber;
+  final String? versionText;
   final VoidCallback onLogoutTap;
 
   const AccountEditorialFooter({
     super.key,
     required this.logoutLabel,
-    required this.versionLabel,
-    this.versionNumber = 'v1.0.0',
+    this.versionText,
     required this.onLogoutTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
         PressableScale(
           scale: 0.98,
@@ -1077,8 +1230,8 @@ class AccountEditorialFooter extends StatelessWidget {
               foregroundColor: kTerracotta,
               backgroundColor: kSurfaceWhite,
               side: BorderSide(color: kTerracotta.withValues(alpha: 0.35)),
-              minimumSize: const Size(double.infinity, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              minimumSize: const Size(double.infinity, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -1086,7 +1239,7 @@ class AccountEditorialFooter extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.logout_rounded, size: 18, color: kTerracotta),
+                const Icon(Icons.logout_rounded, size: 17, color: kTerracotta),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1104,18 +1257,25 @@ class AccountEditorialFooter extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        Text(
-          '$versionLabel · $versionNumber',
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: appFont(
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
-            color: kTextMuted,
+        if (versionText != null && versionText!.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          MergeSemantics(
+            child: KeyedSubtree(
+              key: AccountKeys.appVersion,
+              child: Text(
+                versionText!,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: kTextMuted,
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

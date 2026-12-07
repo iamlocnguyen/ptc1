@@ -44,9 +44,9 @@ void main() {
       expect(nutrition?.kind, BadgeKind.calories);
       expect(nutrition?.variants, ['520 kcal', '520kcal']);
 
-      // Critic prioritizes adminRating when valid
+      // Critic prioritizes adminRating when valid (compact format without '/5' per REQ-131)
       expect(critic?.kind, BadgeKind.highScore);
-      expect(critic?.variants, ['4.9/5', '4.9']);
+      expect(critic?.variants, ['4.9']);
       expect(critic?.semanticsLabel, 'Điểm thẩm định 4.9/5');
 
       expect(budget, isNull);
@@ -107,7 +107,7 @@ void main() {
           BadgeSlot.exploreCritic,
           const BadgeInput(adminRating: double.nan, rating: 4.4, selectedByServer: true),
         )?.variants,
-        ['4.4/5', '4.4'],
+        ['4.4'],
       );
       expect(
         ContextualBadgeResolver.resolve(
@@ -154,6 +154,78 @@ void main() {
           BadgeInput(price: p, calories: 480, rating: 4.9, reviewCount: 50),
         );
         expect(budgetBadge, isNull);
+      }
+    });
+
+    test('REQ-131 (S1-S3): formatScoreCompact & exploreCritic omit /5 and trailing .0 while preserving slot isolation', () {
+      // Whole numbers strip '.0'; decimals keep 1 digit; rounding consistent with formatScore
+      expect(ContextualBadgeResolver.formatScoreCompact(5.0), '5');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.0), '4');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.96), '5');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.95), '5');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.94), '4.9');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.8), '4.8');
+      expect(ContextualBadgeResolver.formatScoreCompact(4.85), '4.8');
+      expect(ContextualBadgeResolver.formatScoreCompact(0.05), '0.1');
+
+      // S1/S2: Invalid/out-of-range values never produce '0' or '5'
+      for (final invalid in [
+        null,
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        0.0,
+        -0.0,
+        -1.0,
+        0.04,
+        5.0001,
+        5.04,
+        10.0,
+      ]) {
+        expect(
+          ContextualBadgeResolver.formatScoreCompact(invalid),
+          isNull,
+          reason: 'invalid=$invalid must return null',
+        );
+      }
+
+      // exploreCritic with 5.0 -> ['5'] + semantics preserves '/5' scale
+      final perfectAdmin = ContextualBadgeResolver.resolve(
+        BadgeSlot.exploreCritic,
+        const BadgeInput(adminRating: 5.0, selectedByServer: true),
+      );
+      expect(perfectAdmin?.variants, ['5']);
+      expect(perfectAdmin?.semanticsLabel, 'Điểm thẩm định 5/5');
+
+      // exploreCritic with selectedByServer == false also uses compact format
+      final nonServerCritic = ContextualBadgeResolver.resolve(
+        BadgeSlot.exploreCritic,
+        const BadgeInput(rating: 5.0, reviewCount: 10, selectedByServer: false),
+      );
+      expect(nonServerCritic?.variants, ['5']);
+      expect(nonServerCritic?.semanticsLabel, 'Điểm 5/5');
+
+      // Invalid adminRating falls back to valid user rating (without admin semantics)
+      final fallbackUser = ContextualBadgeResolver.resolve(
+        BadgeSlot.exploreCritic,
+        const BadgeInput(adminRating: 5.5, rating: 5.0, selectedByServer: true),
+      );
+      expect(fallbackUser?.variants, ['5']);
+      expect(fallbackUser?.semanticsLabel, 'Điểm 5/5');
+
+      // Slot isolation: Search, Favourites, and Menu keep '/5'
+      const fiveInput = BadgeInput(rating: 5.0, reviewCount: 15);
+      for (final slot in [
+        BadgeSlot.searchRestaurant,
+        BadgeSlot.favouriteRestaurant,
+        BadgeSlot.favouriteDish,
+        BadgeSlot.menuItem,
+      ]) {
+        expect(
+          ContextualBadgeResolver.resolve(slot, fiveInput)?.variants,
+          ['5.0/5', '5.0'],
+          reason: '$slot must preserve /5 format',
+        );
       }
     });
 

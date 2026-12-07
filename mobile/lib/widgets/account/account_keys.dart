@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Centralized compatibility & test keys for the Editorial Personal tab (`REQ-128`).
+/// Centralized compatibility & test keys for the Editorial Personal tab (`REQ-132`).
 abstract final class AccountKeys {
   static const profileCard = ValueKey('account_editorial_profile_card');
   static const heroAvatar = ValueKey('account_hero_avatar_container');
@@ -14,12 +14,16 @@ abstract final class AccountKeys {
   static const history = ValueKey('account_history_link');
   static const nutritionSurvey = ValueKey('account_nutrition_profile_link');
   static const support = ValueKey('account_support_link');
+  static const appVersion = ValueKey('account_app_version_row');
   static const profileRetry = ValueKey('account_profile_retry_btn');
   static const logoutButton = ValueKey('account_logout_btn');
   static const guestLoginCta = ValueKey('account_guest_login_cta');
+
+  /// Shared display string for app version across Logged-in and Guest modes.
+  static const appVersionNumber = 'v1.0.0';
 }
 
-/// Responsive layout metrics for `AccountScreen` (`REQ-128`).
+/// Responsive layout metrics for `AccountScreen` (`REQ-132`).
 @immutable
 class AccountLayoutSpec {
   final double avatarSize;
@@ -48,7 +52,7 @@ class AccountLayoutSpec {
     return AccountLayoutSpec(
       avatarSize: compact ? 80.0 : 96.0,
       horizontalPadding: narrow ? 16.0 : 20.0,
-      sectionGap: compact ? 16.0 : 20.0,
+      sectionGap: compact ? 10.0 : 12.0,
       textScale: scale,
       isCompact: compact,
       isNarrow: narrow,

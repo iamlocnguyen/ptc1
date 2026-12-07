@@ -450,13 +450,46 @@ void main() {
         expect(priceRect.left, greaterThan(pillRect.right));
       }
       expect(find.text('ATTP'), findsOneWidget);
-      expect(find.text('4.8/5'), findsOneWidget);
+      expect(find.text('4.8'), findsOneWidget);
+      expect(find.textContaining('/5'), findsNothing);
       expect(find.text('510 kcal'), findsOneWidget);
       // Inline badge & price tag được phóng to rõ hơn (13px / icon 15px / price 14px)
       expect(tester.widget<Text>(find.text('ATTP')).style!.fontSize, 13);
       expect(tester.widget<Icon>(find.byIcon(Icons.verified_outlined)).size, 15);
       expect(tester.widget<Text>(find.text('45.000đ')).style!.fontSize, 14);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('REQ-131 (S10): compact 5 rating badge + long dish title at 320dp & scales 1.0/1.3/2.0 has zero overflow',
+        (tester) async {
+      final perfectBadge = ContextualBadgeResolver.resolve(
+        BadgeSlot.exploreCritic,
+        const BadgeInput(selectedByServer: true, adminRating: 5.0),
+      )!;
+      final cardData = MagazineCardData(
+        title: 'Phở bò tái nạm gầu gân đặc biệt nước dùng hầm xương 12 giờ',
+        priceText: '55.000đ',
+        contextualBadge: perfectBadge,
+      );
+
+      for (final scale in [1.0, 1.3, 2.0]) {
+        await pumpViewport(
+          tester,
+          SizedBox(
+            width: 320,
+            child: Center(
+              child: EditorialMagazineCard(
+                variant: MagazineCardVariant.explore,
+                data: cardData,
+              ),
+            ),
+          ),
+          scale: scale,
+        );
+        expect(find.text('5'), findsOneWidget);
+        expect(find.textContaining('/5'), findsNothing);
+        expect(tester.takeException(), isNull, reason: 'overflow at scale=$scale');
+      }
     });
 
     testWidgets(

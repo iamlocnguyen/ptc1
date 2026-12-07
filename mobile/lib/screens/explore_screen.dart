@@ -51,7 +51,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // ============================================================================
   CuratedHubResponse? _curatedHub;
   CurrentWeather? _currentWeather;
-  UserProfile? _userProfile;
   bool _loading = false;
   double? _userLat;
   double? _userLon;
@@ -69,9 +68,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void didUpdateWidget(ExploreScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentUser != oldWidget.currentUser) {
-      if (widget.currentUser == null) {
-        _userProfile = null;
-      }
       _loadAllData();
     }
   }
@@ -98,27 +94,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final lon = anchor.lon;
 
     try {
-      final weatherFuture =
-          widget.api.getCurrentWeather(lat: lat, lon: lon).then<CurrentWeather?>((v) => v).catchError((_) => null);
-      final profileFuture = widget.currentUser != null
-          ? widget.api.getUserProfile(widget.currentUser!.id).then<UserProfile?>((v) => v).catchError((_) => null)
-          : Future<UserProfile?>.value(null);
+      final w = await widget.api
+          .getCurrentWeather(lat: lat, lon: lon)
+          .then<CurrentWeather?>((v) => v)
+          .catchError((_) => null);
 
-      final results = await Future.wait([weatherFuture, profileFuture]);
-      final w = results[0] as CurrentWeather?;
-      final p = results[1] as UserProfile?;
-
-      if (mounted) {
+      if (mounted && w != null) {
         setState(() {
-          if (w != null) _currentWeather = w;
-          _userProfile = widget.currentUser == null ? null : p;
+          _currentWeather = w;
         });
       }
-    } catch (_) {
-      if (mounted && widget.currentUser == null) {
-        setState(() => _userProfile = null);
-      }
-    }
+    } catch (_) {}
 
     CuratedHubResponse? hub;
     try {
@@ -392,7 +378,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       children: [
                         EditorialSectionHeader(
                           title: tr('critic_section_title'),
-                          subtitle: tr('critic_section_sub'),
                         ),
                         const SizedBox(height: 12),
                         hub.criticPicks.length == 1
@@ -425,9 +410,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       children: [
                         EditorialSectionHeader(
                           title: tr('budget_section_title'),
-                          subtitle: widget.currentUser == null
-                              ? null
-                              : _resolveBudgetSectionSubtitle(_userProfile?.budgetRange),
                         ),
                         const SizedBox(height: 12),
                         if (widget.currentUser == null)
@@ -786,20 +768,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       scope: scope,
       index: index,
     );
-  }
-
-  String _resolveBudgetSectionSubtitle(String? budgetRange) {
-    final normalized = (budgetRange ?? '').trim().toLowerCase();
-    switch (normalized) {
-      case 'budget':
-        return tr('budget_section_sub_budget');
-      case 'moderate':
-        return tr('budget_section_sub_moderate');
-      case 'premium':
-        return tr('budget_section_sub_premium');
-      default:
-        return tr('budget_section_sub');
-    }
   }
 
   Widget _buildGuestLockedBanner({

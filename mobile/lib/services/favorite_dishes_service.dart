@@ -3,11 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
+import 'contracts/service_contracts.dart';
 
 /// Dịch vụ quản lý danh sách món ăn yêu thích của người dùng
 /// Hỗ trợ lưu trữ offline bền vững (SharedPreferences) + hợp nhất (merge) đồng bộ 2 chiều với Backend API
 /// Kế thừa ChangeNotifier để cập nhật tức thì trên tất cả màn hình
-class FavoriteDishesService extends ChangeNotifier {
+class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort {
   static final FavoriteDishesService _instance = FavoriteDishesService._internal();
   factory FavoriteDishesService() => _instance;
   FavoriteDishesService._internal();
@@ -73,6 +74,7 @@ class FavoriteDishesService extends ChangeNotifier {
 
   /// Lấy danh sách món ăn yêu thích của người dùng
   /// Hợp nhất dữ liệu giữa thiết bị cục bộ và Backend API
+  @override
   Future<List<FavouriteDish>> getFavorites(int userId, {ApiService? api}) {
     if (api != null && !_syncedUsersInSession.contains(userId)) {
       final existing = _inFlightSync[userId];
@@ -127,6 +129,7 @@ class FavoriteDishesService extends ChangeNotifier {
   }
 
   /// Kiểm tra xem món ăn đã được lưu vào yêu thích chưa
+  @override
   Future<bool> isFavorite(int userId, int dishId) async {
     final list = await getFavorites(userId);
     return list.any((f) => f.dishId == dishId);

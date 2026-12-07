@@ -59,248 +59,49 @@ from server.app.services.recommendation_constants import (
     WEATHER_CONDITION_KEYWORD_GROUPS,
 )
 from server.app.services.season_service import SeasonService
+from server.app.services.recommendation.scorers import (
+    compute_budget_multiplier as _rec_compute_budget_multiplier,
+    compute_distance_score as _rec_compute_distance_score,
+    compute_nutrition_score as _rec_compute_nutrition_score,
+    compute_opinion_bonus as _rec_compute_opinion_bonus,
+    compute_personal_score as _rec_compute_personal_score,
+    compute_seasonal_bonus as _rec_compute_seasonal_bonus,
+    compute_time_score as _rec_compute_time_score,
+    compute_trust_boost as _rec_compute_trust_boost,
+    compute_weather_score as _rec_compute_weather_score,
+    get_season_affinity_categories as _rec_get_season_affinity_categories,
+    is_valid_positive_price as _rec_is_valid_positive_price,
+    match_dish_context_tags as _rec_match_dish_context_tags,
+    price_in_budget_band as _rec_price_in_budget_band,
+    resolve_budget_band as _rec_resolve_budget_band,
+    resolve_budget_ceiling as _rec_resolve_budget_ceiling,
+)
+from server.app.services.recommendation.selectors import (
+    SoftmaxRotationSelector,
+    softmax_sample_order as _rec_softmax_sample_order,
+)
+from server.app.services.recommendation.text_and_allergy import (
+    calculate_tdee,
+    clamp,
+    clean_range_float as _clean_range_float,
+    clean_weather_label as _clean_weather_label,
+    compile_allergen_name_matchers as _compile_allergen_name_matchers,
+    compute_overall_rating,
+    current_vn_datetime as _current_vn_datetime,
+    expand_allergies,
+    expand_allergies_with_rules,
+    format_distance,
+    get_current_period_info,
+    is_valid_profile,
+    matches_weather_condition as _matches_weather_condition,
+    normalize_dish_key as _rec_normalize_dish_key,
+    normalize_text,
+)
 
 
 # ==============================================================================
-# PHẦN 1: HÀM TIỆN ÍCH NỀN TẢNG (CHUẨN HÓA, DỊ ỨNG, GIỜ ĂN, TDEE, NGỮ CẢNH)
+# PHẦN 1: HÀM TIỆN ÍCH NỀN TẢNG (TÁI XUẤT TỪ `services/recommendation/` - SRP)
 # ==============================================================================
-
-
-def normalize_text(text_val: Optional[str]) -> str:
-    """Chuẩn hóa chuỗi về Unicode NFC và bỏ khoảng trắng thừa hai đầu."""
-    if not text_val:
-        return ""
-    return unicodedata.normalize("NFC", str(text_val)).strip()
-
-
-def expand_allergies_with_rules(
-    user_allergies: Optional[Sequence[str]],
-    allergen_rules: Optional[Sequence[Any]] = None,
-) -> Tuple[List[str], List[str], List[str]]:
-    """Chuẩn hóa dị ứng và mở rộng 2 pha từ danh sách `allergen_rules` động.
-
-    Trả về `(expanded_allergies, canonical_allergies, unverified_allergies)`:
-    - `canonical_allergies`: nhãn người dùng khai báo + nhãn chuẩn sau alias (không gồm nhóm cha pha 2).
-    - `expanded_allergies`: bao gồm cả nhóm con (pha 1) và nhãn cha trực tiếp (pha 2).
-    """
-    if user_allergies is None:
-        return [], [], []
-    if isinstance(user_allergies, (str, bytes)) or not isinstance(user_allergies, (list, tuple, set)):
-        raise TypeError("user_allergies must be a list, tuple, set of strings, or None")
-
-    declared: Set[str] = set()
-    for raw in user_allergies:
-        if raw is None:
-            continue
-        if not isinstance(raw, str):
-            raise TypeError(f"Allergy entry must be str, got {type(raw).__name__}")
-        cleaned = normalize_text(raw)
-        if cleaned:
-            declared.add(cleaned)
-
-    rules_src = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
-    valid_set: Set[str] = set()
-    alias_map: Dict[str, str] = {}
-    groups_map: Dict[str, List[str]] = {}
-    for r in rules_src:
-        r_name = normalize_text(r.name if hasattr(r, "name") else r.get("name", ""))
-        if not r_name:
-            continue
-        valid_set.add(r_name)
-        r_aliases = r.aliases if hasattr(r, "aliases") else (r.get("aliases") or [])
-        r_children = r.children if hasattr(r, "children") else (r.get("children") or [])
-        for al in r_aliases:
-            al_c = normalize_text(al)
-            if al_c:
-                valid_set.add(al_c)
-                alias_map[al_c] = r_name
-        cleaned_children = [normalize_text(ch) for ch in r_children if normalize_text(ch)]
-        if cleaned_children:
-            groups_map[r_name] = cleaned_children
-            valid_set.update(cleaned_children)
-
-    canonical_roots: Set[str] = set(declared)
-    for item in declared:
-        if item in alias_map:
-            canonical_roots.add(alias_map[item])
-
-    out: Set[str] = set(canonical_roots)
-    # Pha 1: Nhãn cha -> bung toàn bộ nhãn con
-    for group, members in groups_map.items():
-        if group in canonical_roots:
-            out.update(members)
-    # Pha 2: Nhãn con riêng lẻ -> kéo nhãn cha trực tiếp
-    for group, members in groups_map.items():
-        if out & set(members):
-            out.add(group)
-
-    unverified = sorted(
-        a for a in declared
-        if a not in valid_set and alias_map.get(a, a) not in valid_set
-    )
-    return sorted(out), sorted(canonical_roots), unverified
-
-
-def expand_allergies(user_allergies: Optional[Sequence[str]]) -> Tuple[List[str], List[str]]:
-    """Wrapper tương thích ngược dùng hạt giống mặc định khi gọi độc lập không có DB."""
-    expanded, _, unverified = expand_allergies_with_rules(user_allergies, DEFAULT_ALLERGEN_RULES)
-    return expanded, unverified
-
-
-def _compile_allergen_name_matchers(
-    expanded_allergies: Sequence[str],
-    allergen_rules: Optional[Sequence[Any]] = None,
-    dynamic_name_terms: Optional[Sequence[str]] = None,
-) -> List[Tuple[re.Pattern, Optional[re.Pattern]]]:
-    """Biên dịch an toàn các cặp `(pos_regex, exclude_regex)` từ từ điển động và bảng `ingredients`."""
-    matchers: List[Tuple[re.Pattern, Optional[re.Pattern]]] = []
-    expanded_set = {normalize_text(a).casefold() for a in expanded_allergies if normalize_text(a)}
-
-    rules = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
-    for r in rules:
-        r_name = normalize_text(r.name if hasattr(r, "name") else r.get("name", ""))
-        if not r_name or r_name.casefold() not in expanded_set:
-            continue
-        kws = r.name_keywords if hasattr(r, "name_keywords") else (r.get("name_keywords") or [])
-        excs = r.exclude_keywords if hasattr(r, "exclude_keywords") else (r.get("exclude_keywords") or [])
-        clean_kws = sorted({re.escape(normalize_text(k)) for k in kws if normalize_text(k)}, key=len, reverse=True)
-        if not clean_kws:
-            continue
-        pos_re = re.compile(r"\b(" + "|".join(clean_kws) + r")\b", re.IGNORECASE)
-        clean_excs = sorted({re.escape(normalize_text(e)) for e in excs if normalize_text(e)}, key=len, reverse=True)
-        exc_re = re.compile("|".join(clean_excs), re.IGNORECASE) if clean_excs else None
-        matchers.append((pos_re, exc_re))
-
-    if dynamic_name_terms:
-        escaped_terms = sorted(
-            {re.escape(normalize_text(t)) for t in dynamic_name_terms if normalize_text(t)},
-            key=len,
-            reverse=True,
-        )
-        if escaped_terms:
-            matchers.append((re.compile(r"\b(" + "|".join(escaped_terms) + r")\b", re.IGNORECASE), None))
-
-    return matchers
-
-
-def _current_vn_datetime() -> datetime:
-    """Lấy giờ Việt Nam; cho phép neo mốc giờ qua biến môi trường PTC1_DEMO_ISO_NOW khi demo/test."""
-    fixed_iso = os.environ.get("PTC1_DEMO_ISO_NOW", "").strip()
-    if fixed_iso:
-        try:
-            dt = datetime.fromisoformat(fixed_iso)
-            vn_tz = ZoneInfo("Asia/Ho_Chi_Minh")
-            return dt.astimezone(vn_tz) if dt.tzinfo is not None else dt.replace(tzinfo=vn_tz)
-        except ValueError:
-            pass
-    return datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
-
-
-def get_current_period_info(now_time: time) -> dict:
-    """Xác định 1 trong 6 khung bữa ăn trong ngày (kèm tỷ lệ TDEE và mức calo fallback)."""
-    t = now_time.hour * 60 + now_time.minute
-    for key, match_code, name, time_range, s_min, e_min, ratio, fb_cal in MEAL_PERIOD_CONFIG:
-        # Bữa đêm vắt qua nửa đêm (23:00 -> 06:00) nên kiểm tra bằng OR thay vì khoảng liên tục
-        is_match = (t >= 23 * 60 or t < 6 * 60) if key == "late_night" else (s_min <= t < e_min)
-        if is_match:
-            return {
-                "key": key,
-                "match_code": match_code,
-                "name": name,
-                "time_range": time_range,
-                "ratio": ratio,
-                "fallback_cal": fb_cal,
-            }
-    return {
-        "key": "snack",
-        "match_code": "snack",
-        "name": "Bữa xế",
-        "time_range": "14:00 - 17:00",
-        "ratio": 0.10,
-        "fallback_cal": 250,
-    }
-
-
-def is_valid_profile(user: Optional[User]) -> bool:
-    """Kiểm tra hồ sơ có đủ 4 chỉ số cơ bản hợp lệ (chiều cao, cân nặng, tuổi, giới tính) để tính TDEE."""
-    if not user or not (user.height_cm and user.weight_kg and user.birth_year and user.gender):
-        return False
-    age = _current_vn_datetime().year - user.birth_year
-    if not (100.0 <= user.height_cm <= 230.0):
-        return False
-    if not (25.0 <= user.weight_kg <= 250.0):
-        return False
-    if not (10 <= age <= 100):
-        return False
-    return normalize_text(user.gender).casefold() in ("male", "female", "nam", "nữ", "nu")
-
-
-def calculate_tdee(user: User) -> float:
-    """Tính tổng năng lượng tiêu thụ mỗi ngày (TDEE) theo công thức Mifflin-St Jeor."""
-    age = _current_vn_datetime().year - user.birth_year
-    gender_norm = normalize_text(user.gender).casefold()
-    gender_offset = 5 if gender_norm in ("male", "nam") else -161
-    bmr = 10 * user.weight_kg + 6.25 * user.height_cm - 5 * age + gender_offset
-    pal = PAL_MULTIPLIER_MAP.get(normalize_text(user.activity_level).casefold(), 1.375)
-    return bmr * pal
-
-
-def clamp(val: float, low: float = 0.0, high: float = 100.0) -> float:
-    """Giới hạn giá trị nằm trong đoạn [low, high]."""
-    return max(low, min(high, val))
-
-
-def format_distance(dist_km: float) -> str:
-    """Định dạng khoảng cách thân thiện (< 1 km hiển thị mét, >= 1 km hiển thị km)."""
-    if dist_km < 1.0:
-        return f"{int(round(dist_km * 1000))}m"
-    return f"{dist_km:.1f} km"
-
-
-def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float]) -> Optional[float]:
-    """Tính điểm tổng hợp: 60% Thẩm định Admin + 40% Đánh giá cộng đồng (lấy nguồn có sẵn nếu thiếu 1 bên)."""
-    if admin_rating is not None and rating is not None:
-        return round(0.6 * float(admin_rating) + 0.4 * float(rating), 1)
-    if admin_rating is not None:
-        return round(float(admin_rating), 1)
-    if rating is not None:
-        return round(float(rating), 1)
-    return None
-
-
-def _matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
-    """So khớp điều kiện thời tiết trong luật context_rules với thời tiết hiện tại theo nhóm từ khóa."""
-    rw = normalize_text(rule_weather).lower()
-    cw = normalize_text(current_cond).lower()
-    if not rw or not cw:
-        return False
-    if cw in rw or "bất kỳ" in rw:
-        return True
-    return any(any(k in cw for k in grp) and any(k in rw for k in grp) for grp in WEATHER_CONDITION_KEYWORD_GROUPS)
-
-
-def _clean_range_float(val: Any, low: float, high: float) -> Optional[float]:
-    """Chuẩn hóa số thực hữu hạn trong đoạn [low, high]; loại bool, NaN/Inf và giá trị ngoài miền."""
-    if val is None or isinstance(val, bool):
-        return None
-    try:
-        num = float(val)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(num) or not (low <= num <= high):
-        return None
-    return num
-
-
-def _clean_weather_label(val: Any) -> Optional[int]:
-    """Chuẩn hóa nhãn thời tiết hợp lệ (0..14), loại bool hoặc giá trị ngoài miền."""
-    if val is None or isinstance(val, bool):
-        return None
-    try:
-        lbl = int(val)
-    except (TypeError, ValueError):
-        return None
-    return lbl if 0 <= lbl <= 14 else None
 
 
 def _run_optional_db_query(db: Session, fn: Callable[[], _T], default: _T) -> _T:
@@ -1434,17 +1235,12 @@ class RecommendationService:
         scored_restaurants.sort(key=lambda x: x["score"], reverse=True)
         return scored_restaurants
 
-    # --- Các hàm tính điểm thành phần (tách nhỏ để dễ kiểm tra độc lập) ---
+    # --- Các hàm tính điểm thành phần (ủy quyền sang `services/recommendation/scorers.py` - SRP/OCP) ---
 
     @staticmethod
     def _compute_time_score(meal_types: Sequence[str], match_code: str) -> float:
         """Điểm khớp bữa ăn: đúng bữa = 100, cả ngày = 70, lệch bữa = 20."""
-        d_meal_types = [m.lower() for m in meal_types]
-        if match_code in d_meal_types:
-            return 100.0
-        if "all_day" in d_meal_types:
-            return 70.0
-        return 20.0
+        return _rec_compute_time_score(meal_types, match_code)
 
     @staticmethod
     def _compute_nutrition_score(
@@ -1453,23 +1249,12 @@ class RecommendationService:
         effective_goal: str,
     ) -> float:
         """Điểm Calo bất đối xứng: giảm cân phạt nặng khi dư, tăng cơ phạt nặng khi thiếu."""
-        if calories is None or target_meal_cal <= 0:
-            return 55.0 if effective_goal in ("lose_weight", "gain_muscle") else 70.0
-        delta = (float(calories) - target_meal_cal) / target_meal_cal
-        if effective_goal == "lose_weight":
-            penalty = 80.0 * abs(delta) if delta <= 0 else 180.0 * delta
-        elif effective_goal == "gain_muscle":
-            penalty = 160.0 * abs(delta) if delta < 0 else 60.0 * delta
-        else:
-            penalty = 120.0 * abs(delta)
-        return clamp(100.0 - penalty)
+        return _rec_compute_nutrition_score(calories, target_meal_cal, effective_goal)
 
     @staticmethod
     def _compute_distance_score(distance_km: float) -> float:
         """Điểm khoảng cách phi tuyến (mũ 1.8): tụt nhanh khi xa, từ 15 km trở lên bằng 0."""
-        if distance_km >= 15.0:
-            return 0.0
-        return 100.0 * ((1.0 - (distance_km / 15.0)) ** 1.8)
+        return _rec_compute_distance_score(distance_km)
 
     @staticmethod
     def _compute_personal_score(
@@ -1480,25 +1265,9 @@ class RecommendationService:
         user_dietary: List[str],
     ) -> Tuple[float, bool, bool, bool]:
         """Điểm sở thích cá nhân: thả tim (+40), danh mục chọn (+30) hoặc học ngầm (+20), thẻ ăn (+15)."""
-        raw = 0.0
-        is_fav_dish = dish["id"] in favourite_dish_ids
-        is_explicit_cat = dish["category_id"] in explicit_category_ids
-        if is_fav_dish:
-            raw += 40.0
-        if is_explicit_cat:
-            raw += 30.0
-        elif dish["category_id"] in implicit_category_ids:
-            raw += 20.0
-
-        dish_tags_clean = [normalize_text(t).casefold() for t in dish["dietary_tags"]]
-        matched_dietary_pref = False
-        ignored_dietary = ("vegan", "thuần chay", "vegetarian", "ăn chay", "chay")
-        for u_pref in user_dietary:
-            if u_pref not in ignored_dietary and u_pref in dish_tags_clean:
-                raw += 15.0
-                matched_dietary_pref = True
-                break
-        return min(100.0, raw), is_fav_dish, is_explicit_cat, matched_dietary_pref
+        return _rec_compute_personal_score(
+            dish, favourite_dish_ids, explicit_category_ids, implicit_category_ids, user_dietary
+        )
 
     @staticmethod
     def _compute_weather_score(
@@ -1510,23 +1279,14 @@ class RecommendationService:
         tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
     ) -> float:
         """Điểm thời tiết: trộn `category_blend_pct` khớp danh mục + `(1 - pct)` khớp từ khóa `context_rules`."""
-        cat_is_match = dish["category_id"] in weather_category_ids
-        base_cat_score = 100.0 if cat_is_match else 40.0
-        if not active_context_tags:
-            return base_cat_score
-
-        matched_tags = RecommendationService.match_dish_context_tags(
-            dish, active_context_tags, tag_keyword_rules=tag_keyword_rules
+        return _rec_compute_weather_score(
+            dish,
+            weather_category_ids,
+            active_context_tags,
+            norm_context_tags,
+            category_blend_pct=category_blend_pct,
+            tag_keyword_rules=tag_keyword_rules,
         )
-        if not matched_tags or not norm_context_tags:
-            return base_cat_score
-
-        overlap_ratio = min(1.0, len(matched_tags) / min(3, len(norm_context_tags)))
-        if (cat_is_match and len(matched_tags) >= 1) or len(matched_tags) >= 2:
-            dish["context_badge"] = "Hợp thời tiết"
-        cat_w = clamp(category_blend_pct, 0.0, 1.0)
-        tag_w = 1.0 - cat_w
-        return clamp(base_cat_score * cat_w + (overlap_ratio * 100.0) * tag_w, 10.0, 100.0)
 
     @staticmethod
     def match_dish_context_tags(
@@ -1535,47 +1295,7 @@ class RecommendationService:
         tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
     ) -> Set[str]:
         """Đối chiếu từ khóa ngữ cảnh với thẻ `tags`, `dietary_tags`, tên món và từ điển động `tag_keyword_rules`."""
-        if not isinstance(dish, dict):
-            raise TypeError("dish must be a dict")
-        if not active_context_tags:
-            return set()
-
-        norm_context = {
-            normalize_text(t).lower()
-            for t in active_context_tags
-            if isinstance(t, str) and normalize_text(t)
-        }
-        if not norm_context:
-            return set()
-
-        explicit_tags = {
-            normalize_text(t).lower()
-            for src in (dish.get("tags") or [], dish.get("dietary_tags") or [])
-            for t in src
-            if isinstance(t, str) and normalize_text(t)
-        }
-        matched = explicit_tags.intersection(norm_context)
-
-        dish_name_lower = normalize_text(dish.get("name") or "").lower()
-        price_val = dish.get("price")
-        numeric_price = float(price_val) if isinstance(price_val, (int, float)) and not isinstance(price_val, bool) else None
-        rules_map = tag_keyword_rules if tag_keyword_rules is not None else DEFAULT_TAG_KEYWORD_RULES
-        spicy_val = dish.get("spicy_level")
-
-        for ctx_tag in norm_context:
-            if ctx_tag in matched:
-                continue
-            if dish_name_lower and ctx_tag in dish_name_lower:
-                matched.add(ctx_tag)
-            elif ctx_tag == "bình dân" and numeric_price is not None and 0 < numeric_price <= 55000.0:
-                matched.add(ctx_tag)
-            elif ctx_tag == "cay" and isinstance(spicy_val, int) and not isinstance(spicy_val, bool) and spicy_val >= 2:
-                matched.add(ctx_tag)
-            elif dish_name_lower:
-                kws = rules_map.get(ctx_tag) or []
-                if any(str(kw).lower() in dish_name_lower for kw in kws):
-                    matched.add(ctx_tag)
-        return matched
+        return _rec_match_dish_context_tags(dish, active_context_tags, tag_keyword_rules=tag_keyword_rules)
 
     @staticmethod
     def _compute_budget_multiplier(
@@ -1584,11 +1304,7 @@ class RecommendationService:
         user_budget_type: str,
     ) -> float:
         """Hệ số ngân sách: thưởng nhẹ 1.05 nếu nằm trong gói tiết kiệm/vừa, vượt trần giảm tối đa xuống 0.40."""
-        if budget_ceiling is None:
-            return 1.0
-        if price <= budget_ceiling:
-            return 1.05 if user_budget_type in ("budget", "moderate") else 1.0
-        return max(0.40, 1.0 - 0.60 * ((price - budget_ceiling) / budget_ceiling))
+        return _rec_compute_budget_multiplier(price, budget_ceiling, user_budget_type)
 
     @staticmethod
     def get_main_ingredient_seasons_batch(db: Session, dish_ids: List[int]) -> Dict[int, Set[int]]:
@@ -1626,23 +1342,14 @@ class RecommendationService:
         bonuses_cfg: Optional[Dict[str, float]] = None,
     ) -> Tuple[float, bool]:
         """Thưởng mùa nguyên liệu chính: đúng mùa (+4.5), quanh năm (+1.5), fallback danh mục (+2.0)."""
-        b_exact = bonuses_cfg.get("season_exact", 4.5) if bonuses_cfg else 4.5
-        b_all_year = bonuses_cfg.get("season_all_year", 1.5) if bonuses_cfg else 1.5
-        b_fallback = bonuses_cfg.get("season_category_fallback", 2.0) if bonuses_cfg else 2.0
-        if current_season_id is not None and current_season_id in main_seasons:
-            return b_exact, True
-        if 5 in main_seasons:
-            return b_all_year, False
-        if not main_seasons and category_id is not None and category_id in season_category_ids:
-            return b_fallback, False
-        return 0.0, False
+        return _rec_compute_seasonal_bonus(
+            main_seasons, current_season_id, category_id, season_category_ids, bonuses_cfg=bonuses_cfg
+        )
 
     @staticmethod
     def compute_opinion_bonus(score: int) -> float:
         """Thưởng theo điểm tích lũy `opinion.score`: < 100 -> 0.0; >= 100 -> 3.0 tiệm cận 6.0."""
-        if score < 100:
-            return 0.0
-        return 3.0 + 3.0 * (1.0 - math.exp(-(score - 100) / 20.0))
+        return _rec_compute_opinion_bonus(score)
 
     @staticmethod
     def _compute_trust_boost(
@@ -1650,23 +1357,7 @@ class RecommendationService:
         bonuses_cfg: Optional[Dict[str, float]] = None,
     ) -> float:
         """Cộng/trừ điểm uy tín cấp quán: ATTP, tài trợ, rating >= 4.5 hoặc < 3.0."""
-        b_attp = bonuses_cfg["attp"] if bonuses_cfg else 5.0
-        b_sponsor = bonuses_cfg["sponsor"] if bonuses_cfg else 3.0
-        b_high = bonuses_cfg["high_rating"] if bonuses_cfg else 4.0
-        b_low_pen = bonuses_cfg["low_rating_penalty"] if bonuses_cfg else 5.0
-
-        boost = 0.0
-        if "ATTP" in r_info["service_licenses"]:
-            boost += b_attp
-        if r_info["is_sponsor"]:
-            boost += b_sponsor
-        overall_score = r_info.get("overall_rating")
-        if overall_score is not None:
-            if overall_score >= 4.5:
-                boost += b_high
-            elif overall_score < 3.0:
-                boost -= b_low_pen
-        return boost
+        return _rec_compute_trust_boost(r_info, bonuses_cfg=bonuses_cfg)
 
     # ------------------------------------------------------------------
     # E. TẦNG 3: ĐA DẠNG HÓA, SOFTMAX HERO, KHÁM PHÁ & CURATED HUB (BƯỚC 7)
@@ -1680,22 +1371,7 @@ class RecommendationService:
         temperature: float = 12.0,
     ) -> List[Dict[str, Any]]:
         """Xáo trộn có trọng số Softmax (không hoàn lại) trong nhóm Top đầu để tránh lặp cố định."""
-        if len(items) <= 1 or pool_limit <= 1:
-            return list(items)
-        pool = list(items[:pool_limit])
-        tail = list(items[pool_limit:])
-        ordered: List[Dict[str, Any]] = []
-        while pool:
-            if len(pool) == 1:
-                ordered.append(pool.pop())
-                break
-            scores = [it["score"] for it in pool]
-            max_score = max(scores)
-            weights = [math.exp((s - max_score) / temperature) for s in scores]
-            picked = rng.choices(pool, weights=weights, k=1)[0]
-            ordered.append(picked)
-            pool.remove(picked)
-        return ordered + tail
+        return _rec_softmax_sample_order(items, rng=rng, pool_limit=pool_limit, temperature=temperature)
 
     @staticmethod
     def _select_feed_and_hero(
@@ -1705,57 +1381,20 @@ class RecommendationService:
         seed: Optional[int],
     ) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
         """Bước 7: Lọc đa dạng, bốc ngẫu nhiên có trọng số Softmax (T=12) trong Top 8/10 và chèn quán Khám phá."""
-        remaining_restaurants = RecommendationService._select_diverse_contextual_items(
-            scored_restaurants, target_min=6
+        selector = SoftmaxRotationSelector(
+            diverse_filter=RecommendationService._select_diverse_contextual_items,
+            hero_pool_limit=8,
+            feed_pool_limit=10,
+            temperature=12.0,
+            target_min=6,
         )
-
-        hero_item = None
-        if remaining_restaurants:
-            rng = random.Random(seed) if seed is not None else random.Random()
-            top_pool = remaining_restaurants[: min(8, len(remaining_restaurants))]
-            if len(top_pool) == 1:
-                hero_item = top_pool[0]
-            else:
-                scores = [it["score"] for it in top_pool]
-                max_score = max(scores)
-                exp_weights = [math.exp((s - max_score) / 12.0) for s in scores]
-                hero_item = rng.choices(top_pool, weights=exp_weights, k=1)[0]
-            remaining_restaurants.remove(hero_item)
-            remaining_restaurants = RecommendationService._softmax_sample_order(
-                remaining_restaurants,
-                rng=rng,
-                pool_limit=10,
-                temperature=12.0,
-            )
-
-        # Chèn 1 quán thuộc danh mục người dùng chưa từng tương tác (có ATTP) vào vị trí thứ 3
-        known_category_ids = explicit_category_ids | implicit_category_ids
-        shown_ids = ({hero_item["restaurant"]["id"]} if hero_item else set()) | {
-            r["restaurant"]["id"] for r in remaining_restaurants
-        }
-        existing_dish_keys = {
-            k for k in (
-                RecommendationService._normalize_dish_key((it.get("featured_dish") or {}).get("name"))
-                for it in ([hero_item] if hero_item else []) + remaining_restaurants
-            ) if k
-        }
-
-        for item in scored_restaurants:
-            if item["restaurant"]["id"] in shown_ids:
-                continue
-            exp_dish_key = RecommendationService._normalize_dish_key((item.get("featured_dish") or {}).get("name"))
-            if exp_dish_key and exp_dish_key in existing_dish_keys:
-                continue
-            cat = item["category_id"]
-            if cat and cat not in known_category_ids and "ATTP" in item["restaurant"]["service_licenses"]:
-                item["badges"].append("✨ Khám phá hương vị mới")
-                if len(remaining_restaurants) >= 3:
-                    remaining_restaurants.insert(2, item)
-                else:
-                    remaining_restaurants.append(item)
-                break
-
-        return hero_item, remaining_restaurants
+        rng = random.Random(seed) if seed is not None else random.Random()
+        return selector.select(
+            scored_restaurants,
+            explicit_category_ids=explicit_category_ids,
+            implicit_category_ids=implicit_category_ids,
+            rng=rng,
+        )
 
     @staticmethod
     def _select_diverse_contextual_items(
@@ -1980,60 +1619,35 @@ class RecommendationService:
         ceilings_map: Optional[Dict[str, float]] = None,
     ) -> Optional[float]:
         """Ánh xạ mã ngân sách (`budget`/`moderate`/`premium`) sang giá trần VNĐ."""
-        if budget_range is None:
-            return None
-        if not isinstance(budget_range, str):
-            raise TypeError(f"budget_range must be str or None, got {type(budget_range).__name__}")
-        key = normalize_text(budget_range).casefold()
-        source = ceilings_map or RecommendationService.BUDGET_CEILING_MAP
-        return source.get(key) if key else None
+        return _rec_resolve_budget_ceiling(
+            budget_range,
+            ceilings_map=ceilings_map or RecommendationService.BUDGET_CEILING_MAP,
+        )
 
     @staticmethod
     def resolve_budget_band(budget_range: Optional[str]) -> Tuple[str, Tuple[float, float]]:
         """Chuẩn hóa mã ngân sách sang `(band_key, (min_price, max_price))` cho cụm Tiết kiệm."""
-        if budget_range is None:
-            return ("default", RecommendationService.DEFAULT_BUDGET_BAND)
-        if not isinstance(budget_range, str):
-            raise TypeError(f"budget_range must be str or None, got {type(budget_range).__name__}")
-        key = normalize_text(budget_range).casefold()
-        if not key or key not in RecommendationService.BUDGET_BAND_MAP:
-            return ("default", RecommendationService.DEFAULT_BUDGET_BAND)
-        return (key, RecommendationService.BUDGET_BAND_MAP[key])
+        return _rec_resolve_budget_band(budget_range)
 
     @staticmethod
     def _is_valid_positive_price(price: Any) -> bool:
         """Kiểm tra giá món ăn hợp lệ dương hữu hạn (loại None, bool, NaN/Inf, <= 0)."""
-        return (
-            isinstance(price, (int, float))
-            and not isinstance(price, bool)
-            and math.isfinite(float(price))
-            and float(price) > 0.0
-        )
+        return _rec_is_valid_positive_price(price)
 
     @staticmethod
     def _price_in_budget_band(price: float, band_key: str) -> bool:
         """Kiểm tra mức giá có nằm trong dải ngân sách chuẩn của `band_key`."""
-        if band_key == "budget":
-            return 0.0 < price <= 40000.0
-        if band_key == "moderate":
-            return 40000.0 <= price <= 80000.0
-        if band_key == "premium":
-            return 80000.0 < price <= 300000.0
-        return 0.0 < price <= 50000.0
+        return _rec_price_in_budget_band(price, band_key)
 
     @staticmethod
     def get_season_affinity_categories(season_code: Optional[str]) -> Set[int]:
         """Trả về tập `category_id` ưu tiên theo mã mùa."""
-        if not season_code:
-            return set()
-        return set(RecommendationService.SEASON_AFFINITY_MAP.get(str(season_code).strip().lower(), set()))
+        return _rec_get_season_affinity_categories(season_code)
 
     @staticmethod
     def _normalize_dish_key(name: Optional[str]) -> str:
         """Chuẩn hóa tên món ăn để phát hiện trùng lặp qua Unicode NFC & khoảng trắng."""
-        if not name:
-            return ""
-        return " ".join(unicodedata.normalize("NFC", str(name)).split()).casefold()
+        return _rec_normalize_dish_key(name)
 
     @staticmethod
     def _build_dish_badges_and_explanation(

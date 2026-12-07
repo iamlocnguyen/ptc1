@@ -7,13 +7,12 @@ import 'package:mobile/services/api_service.dart';
 
 class _MockBudgetExploreApi extends ApiService {
   final String? budgetRange;
-  final bool throwOnProfile;
-  final Completer<UserProfile?>? profileCompleter;
+  final Completer<CuratedHubResponse?>? hubCompleter;
+  int profileCalls = 0;
 
   _MockBudgetExploreApi({
     this.budgetRange,
-    this.throwOnProfile = false,
-    this.profileCompleter,
+    this.hubCompleter,
   });
 
   Restaurant _mkRest(int id, String name, String dishName, double price, {bool isSponsor = true}) {
@@ -55,14 +54,7 @@ class _MockBudgetExploreApi extends ApiService {
 
   @override
   Future<UserProfile> getUserProfile(int userId) async {
-    if (profileCompleter != null) {
-      final res = await profileCompleter!.future;
-      if (res == null) throw Exception('Profile null');
-      return res;
-    }
-    if (throwOnProfile) {
-      throw Exception('Network error');
-    }
+    profileCalls++;
     return UserProfile(
       id: 1,
       userId: userId,
@@ -83,6 +75,9 @@ class _MockBudgetExploreApi extends ApiService {
     String? condition,
     int? seed,
   }) async {
+    if (hubCompleter != null) {
+      return hubCompleter!.future;
+    }
     return CuratedHubResponse(
       context: RecommendationContext(
         mealPeriod: 'Bữa trưa',
@@ -148,17 +143,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Happy & S2: User đăng nhập thấy phụ đề tương ứng budget_range (budget, moderate, PREMIUM)', (tester) async {
-    for (final entry in <String, String>{
-      'budget': 'Món ngon hợp gu dưới 40.000đ',
-      'moderate': 'Món ngon hợp gu từ 40.000đ - 80.000đ',
-      '  PREMIUM  ': 'Món ngon hợp gu trên 80.000đ',
-    }.entries) {
-      final api = _MockBudgetExploreApi(budgetRange: entry.key);
+  testWidgets('REQ-131: User đăng nhập thấy Bữa Ăn Tiết Kiệm & Thẩm Định Viên không còn phụ đề hợp gu / điểm chuyên gia cao', (tester) async {
+    for (final budgetRange in ['budget', 'moderate', '  PREMIUM  ', 'vip', null]) {
+      final api = _MockBudgetExploreApi(budgetRange: budgetRange);
       await tester.pumpWidget(
         MaterialApp(
           home: ExploreScreen(
-            key: ValueKey(entry.key),
+            key: ValueKey('budget_$budgetRange'),
             api: api,
             currentUser: loggedInUser,
             onRequireLogin: () {},
@@ -168,57 +159,26 @@ void main() {
       await tester.pumpAndSettle();
 
       final mainScroll = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(find.text(entry.value), 250, scrollable: mainScroll);
-      expect(find.text(entry.value), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Bữa Ăn Tiết Kiệm'), 250, scrollable: mainScroll);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thẩm Định Viên Khuyên Thử'), findsOneWidget);
+      expect(find.text('Bữa Ăn Tiết Kiệm'), findsOneWidget);
+      expect(find.text('Điểm chuyên gia cao & chuẩn ATTP'), findsNothing);
+      expect(find.text('Món ngon hợp gu dưới 40.000đ'), findsNothing);
+      expect(find.text('Món ngon hợp gu từ 40.000đ - 80.000đ'), findsNothing);
+      expect(find.text('Món ngon hợp gu trên 80.000đ'), findsNothing);
+      expect(find.text('Món ngon giá bình dân dưới 50.000đ'), findsNothing);
       expect(find.text('Bún riêu hợp gu'), findsWidgets);
       expect(find.text('Quán Tiết Kiệm 4'), findsNothing);
+      expect(api.profileCalls, 0);
+      expect(tester.takeException(), isNull);
     }
   });
 
-  testWidgets('S1/S2/S8/S9: budgetRange null/lạ hoặc getUserProfile lỗi vẫn fallback phụ đề mặc định và an toàn khi dispose', (tester) async {
-    // 1. Mã lạ 'vip' -> phụ đề mặc định
-    final apiInvalid = _MockBudgetExploreApi(budgetRange: 'vip');
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ExploreScreen(
-          key: const ValueKey('vip'),
-          api: apiInvalid,
-          currentUser: loggedInUser,
-          onRequireLogin: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Món ngon giá bình dân dưới 50.000đ'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Món ngon giá bình dân dưới 50.000đ'), findsOneWidget);
-
-    // 2. getUserProfile throw Exception -> vẫn fallback phụ đề mặc định, không crash
-    final apiErr = _MockBudgetExploreApi(throwOnProfile: true);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ExploreScreen(
-          key: const ValueKey('err'),
-          api: apiErr,
-          currentUser: loggedInUser,
-          onRequireLogin: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Món ngon giá bình dân dưới 50.000đ'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Món ngon giá bình dân dưới 50.000đ'), findsOneWidget);
-
-    // 3. S9 Mounted guard: dispose trước khi getUserProfile hoàn tất không gây lỗi
-    final completer = Completer<UserProfile?>();
-    final apiSlow = _MockBudgetExploreApi(profileCompleter: completer);
+  testWidgets('S8/S9: ExploreScreen an toàn khi dispose trước lúc getCuratedHub hoàn tất', (tester) async {
+    final completer = Completer<CuratedHubResponse?>();
+    final apiSlow = _MockBudgetExploreApi(hubCompleter: completer);
     await tester.pumpWidget(
       MaterialApp(
         home: ExploreScreen(
@@ -231,9 +191,9 @@ void main() {
     );
     await tester.pump();
     await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
-    completer.complete(
-      UserProfile(id: 1, userId: 7, fullName: 'A', budgetRange: 'budget'),
-    );
+    if (!completer.isCompleted) {
+      completer.complete(null);
+    }
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

@@ -1142,35 +1142,44 @@ def apply_3nf_migration(conn) -> None:
         """))
 
 
-def init_database() -> None:
-    """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định."""
-    with engine.begin() as conn:
-        apply_schema_patches(conn)
-        apply_3nf_migration(conn)
+def build_default_init_steps() -> list:
+    """Build the ordered, idempotent DbInitStep pipeline (OCP/SRP)."""
+    from server.app.db.init_steps import CallableInitStep, InitContext
 
-    Base.metadata.create_all(bind=engine)
+    def _run_schema_and_3nf(ctx: InitContext) -> None:
+        with ctx.engine.begin() as conn:
+            apply_schema_patches(conn)
+            apply_3nf_migration(conn)
 
-    # Tự động seed tài khoản Admin, MealTypes và Weathers mặc định
-    with SessionLocal() as db:
-        AdminService.seed_default_admin(db)
-        UserService.seed_default_user(db)
-        MealTypeService.seed_default_meal_types(db)
-        WeatherService.seed_weather_labels(db)
-        CategoryService.seed_default_categories(db)
-        WeatherService.seed_weather_patterns(db)
-        seed_default_context_rules(db)
-        if getattr(settings, "AUTO_SEED_INITIAL_DATA", True):
+    def _run_ddl(ctx: InitContext) -> None:
+        Base.metadata.create_all(bind=ctx.engine)
+
+    def _run_core_seeds(ctx: InitContext) -> None:
+        with ctx.session_factory() as db:
+            AdminService.seed_default_admin(db)
+            UserService.seed_default_user(db)
+            MealTypeService.seed_default_meal_types(db)
+            WeatherService.seed_weather_labels(db)
+            CategoryService.seed_default_categories(db)
+            WeatherService.seed_weather_patterns(db)
+            seed_default_context_rules(db)
+
+    def _run_initial_data_seeds(ctx: InitContext) -> None:
+        if not getattr(settings, "AUTO_SEED_INITIAL_DATA", True):
+            return
+        with ctx.session_factory() as db:
             from server.app.services.initial_seed_service import InitialSeedService
-            InitialSeedService.seed_initial_data_if_needed(db)
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
             from server.app.services.hub_precompute_service import HubPrecomputeService
             from server.app.services.image_deduplication_service import run_image_deduplication
+            from server.app.models.seed_meta import SeedMeta
+
+            InitialSeedService.seed_initial_data_if_needed(db)
             InitialSeedService.sync_restaurant_ratings(db)
             InitialSeedService.sync_restaurant_metadata(db)
             InitialSeedService.sync_restaurant_images(db)
             IngredientSeedService.seed_master_ingredients(db)
-            from server.app.models.seed_meta import SeedMeta
             if not db.query(SeedMeta).filter(SeedMeta.key == "initial_menu_aligned_v1").first():
                 RestaurantMenuAlignService.align_menus_for_all_restaurants(db)
                 db.add(SeedMeta(key="initial_menu_aligned_v1", version=1))
@@ -1180,6 +1189,21 @@ def init_database() -> None:
             # không tự ghi đè ảnh món ăn vào restaurants.image_url (REQ-126).
             run_image_deduplication(db)
             HubPrecomputeService.sync_hub_presets(db)
+
+    return [
+        CallableInitStep("schema_patches_and_3nf", _run_schema_and_3nf),
+        CallableInitStep("ddl_create_all", _run_ddl),
+        CallableInitStep("core_reference_seeds", _run_core_seeds),
+        CallableInitStep("initial_data_and_dedup_seeds", _run_initial_data_seeds),
+    ]
+
+
+def init_database(steps=None) -> None:
+    """Tự động cập nhật schema PostgreSQL, tạo bảng và seed dữ liệu mặc định qua DbInitPipeline (OCP)."""
+    from server.app.db.init_steps import DbInitPipeline, InitContext
+
+    pipeline = DbInitPipeline(steps if steps is not None else build_default_init_steps())
+    pipeline.run(InitContext(engine=engine, session_factory=SessionLocal))
 
 
 DEFAULT_CONTEXT_RULES = (

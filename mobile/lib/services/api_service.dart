@@ -2,12 +2,17 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import '../config/env.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
+import 'api/domain_apis.dart';
+import 'api/http_transport.dart';
+import 'contracts/service_contracts.dart';
 
-class ApiService {
+class ApiService implements RestaurantApiPort, WeatherApiPort {
   final http.Client _client;
+  final HttpTransport _transport;
+  late final RestaurantApi _restaurantApi = RestaurantApi(_transport);
+  late final WeatherApi _weatherApi = WeatherApi(_transport);
 
   /// Callback toàn cục khi JWT hết hạn (HTTP 401 ngoài endpoint auth).
   static VoidCallback? onUnauthorized;
@@ -34,90 +39,52 @@ class ApiService {
   static DateTime? _dishTagsCacheTime;
   static const Duration _masterCacheTtl = Duration(minutes: 5);
 
-  ApiService({http.Client? client}) : _client = client ?? http.Client();
+  ApiService({http.Client? client, HttpTransport? transport})
+      : _client = client ?? http.Client(),
+        _transport = transport ??
+            DefaultHttpTransport(
+              client: client,
+              onUnauthorizedProvider: () => onUnauthorized,
+            );
 
-  Map<String, String> _headers([String? token]) => {
-        'Content-Type': 'application/json',
-        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-      };
+  /// Narrow domain API clients (ISP) sharing this service's [HttpTransport].
+  RestaurantApiPort get restaurantApi => _restaurantApi;
+  WeatherApiPort get weatherApi => _weatherApi;
+
+  Map<String, String> _headers([String? token]) => _transport.buildHeaders(token);
 
   // ============================================================================
   // NHÓM 1: CƠ CHẾ HTTP CLIENT & FALLBACK PORT (CORE HTTP & FALLBACK)
   // ============================================================================
   Future<http.Response> _requestWithFallback(
     Future<http.Response> Function(String baseUrl) makeRequest,
-  ) async {
-    http.Response res;
-    try {
-      res = await makeRequest(Env.baseUrl);
-    } catch (e) {
-      final errStr = e.toString().toLowerCase();
-      final isConnError = errStr.contains('failed to fetch') ||
-          errStr.contains('connection refused') ||
-          errStr.contains('socketexception') ||
-          errStr.contains('clientexception');
-      if (isConnError) {
-        final originalPort = Env.activePort;
-        Env.switchPort();
-        try {
-          res = await makeRequest(Env.baseUrl);
-          if (res.statusCode >= 400) {
-            Env.activePort = originalPort;
-          }
-        } catch (_) {
-          Env.activePort = originalPort;
-          rethrow;
-        }
-      } else {
-        rethrow;
-      }
-    }
-    if (res.statusCode == 401) {
-      final path = res.request?.url.path ?? '';
-      if (!path.contains('/auth/')) {
-        onUnauthorized?.call();
-      }
-    }
-    return res;
-  }
+  ) =>
+      _transport.sendWithFallback((baseUrl, _) => makeRequest(baseUrl));
 
   // ============================================================================
   // NHÓM 2: APIS QUÁN ĂN & ĐIỀU HƯỚNG BẢN ĐỒ (RESTAURANTS & MAP ROUTING)
   // ============================================================================
   // Lay danh sach tat ca quan an dang hoat dong trong he thong
   /// Goi API GET /restaurants de lay danh sach quan an theo phan trang [skip] va [limit].
-  Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants?skip=$skip&limit=$limit');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
-    });
-
-    if (res.statusCode == 200) {
-      final List data = jsonDecode(utf8.decode(res.bodyBytes));
-      return data.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
-    }
-    throw Exception(trArgs('err_load_restaurants', {'code': res.statusCode}));
-  }
+  @override
+  Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) =>
+      _restaurantApi.getRestaurants(skip: skip, limit: limit);
 
   // Tim kiem cac quan an xung quanh theo ban kinh khong gian PostGIS
   /// Goi API GET /restaurants/nearby voi toa do [lat], [lon] va ban kinh [radiusKm] (mac dinh 2.0 km).
+  @override
   Future<List<Restaurant>> getNearbyRestaurants({
     required double lat,
     required double lon,
     double radiusKm = 2.0,
     bool autoExpand = true,
-  }) async {
-    final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/restaurants/nearby?lat=$lat&lon=$lon&radius=$radiusKm&auto_expand=$autoExpand');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
-    });
-
-    if (res.statusCode == 200) {
-      final List data = jsonDecode(utf8.decode(res.bodyBytes));
-      return data.map((e) => Restaurant.fromJson(e as Map<String, dynamic>)).toList();
-    }
-    throw Exception(trArgs('err_search_nearby', {'code': res.statusCode}));
-  }
+  }) =>
+      _restaurantApi.getNearbyRestaurants(
+        lat: lat,
+        lon: lon,
+        radiusKm: radiusKm,
+        autoExpand: autoExpand,
+      );
 
   /// Lấy danh sách quán ăn tiền tính toán theo cự ly đi bộ <= 2km quanh 2 trung tâm (HVNN, Ocean Park 1)
   Future<List<Restaurant>> getPresetHubRestaurants({
@@ -387,6 +354,7 @@ class ApiService {
   }
 
   // --- WEATHER ---
+  @override
   Future<CurrentWeather> getCurrentWeather({double? lat, double? lon}) async {
     final query = <String>[];
     if (lat != null) query.add('lat=$lat');

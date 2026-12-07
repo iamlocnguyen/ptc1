@@ -1,114 +1,44 @@
 import type {
   Restaurant,
   GeocodePlace,
-  RoleLoginResponse,
-  SystemStats,
-  BehaviorStatistics,
-  AdminUser,
   AdminReviewsResponse,
   UserProfile,
   RestaurantReportsAdminResponse,
   RestaurantReportsStats,
 } from "../types";
 
-const API_BASE = "http://localhost:8001/api/v1";
+import { defaultHttpClient, createHttpClient, extractApiErrorDetail } from "./api/http";
+import type { HttpClient, HttpClientConfig } from "./api/http";
+import {
+  createAuthApi,
+  createAdminStatsApi,
+  createAdminUsersApi,
+} from "./api/domains";
+import type { AuthApiPort, AdminStatsApiPort, AdminUsersApiPort } from "./api/domains";
 
-// Ham tien ich thuc hien goi API HTTP dung chung cho toan bo ung dung Web
-
-/**
- * Gui HTTP Request toi backend FastAPI kem xu ly header JSON va bat loi tu dong.
- * @param path Duong dan tuong doi cua endpoint API (vi du: '/restaurants')
- * @param options Cau hinh RequestInit cua Fetch API
- * @returns Du lieu phan hoi da parse JSON kieu T
- */
+export { createHttpClient, defaultHttpClient, extractApiErrorDetail };
+export { createAuthApi, createAdminStatsApi, createAdminUsersApi };
+export type { HttpClient, HttpClientConfig, AuthApiPort, AdminStatsApiPort, AdminUsersApiPort };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE}${path}`;
-
-  const headers = new Headers(options.headers || {});
-
-  if (
-    !headers.has("Content-Type") &&
-    options.body &&
-    typeof options.body === "string"
-  ) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-
-  if (!response.ok) {
-    let errorDetail = `Lỗi mạng: ${response.status} ${response.statusText}`;
-
-    try {
-      const errJson = await response.json();
-
-      const msg = errJson.detail ?? errJson.message;
-
-      if (msg) {
-        if (typeof msg === "string") {
-          errorDetail = msg;
-        } else if (Array.isArray(msg)) {
-          const joined = msg
-            .map((e: any) => (typeof e === "string" ? e : e?.msg || e?.message))
-            .filter(Boolean)
-            .join("; ");
-          errorDetail = joined || JSON.stringify(msg);
-        } else if (typeof msg === "object" && "message" in msg && typeof msg.message === "string") {
-          errorDetail = msg.message;
-        } else {
-          errorDetail = JSON.stringify(msg);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    throw new Error(errorDetail);
-  }
-
-  if (response.status === 204) {
-    return {} as T;
-  }
-
-  return response.json();
+  return defaultHttpClient.request<T>(path, options);
 }
+
+const authApi = createAuthApi(defaultHttpClient);
+const adminStatsApi = createAdminStatsApi(defaultHttpClient);
+const adminUsersApi = createAdminUsersApi(defaultHttpClient);
 
 export const api = {
   // --- AUTH ---
 
-  loginAdmin: async (data: { email: string; password: string }) => {
-    const res = await request<any>("/auth/admin/login", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-
-    const sid = res.session_id || res.access_token || "";
-
-    return {
-      role: res.role || "admin",
-      ...(res.data || {}),
-      session_id: sid,
-      access_token: sid,
-    } as RoleLoginResponse;
-  },
+  loginAdmin: authApi.loginAdmin,
   // --- ADMIN OPERATIONS ---
 
-  getAdminStats: () => request<SystemStats>("/admin/statistics/overview"),
-  getBehaviorStats: () => request<BehaviorStatistics>("/admin/statistics/behavior"),
-  getAdminUsers: () => request<AdminUser[]>("/admin/users"),
-  updateUserStatus: (userId: number, status: 'active' | 'banned') =>
-    request<AdminUser>(`/admin/users/${userId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    }),
-  deleteUserAsAdmin: (userId: number) =>
-    request<{ message: string; user_id: number }>(`/admin/users/${userId}`, {
-      method: "DELETE",
-    }),
+  getAdminStats: adminStatsApi.getAdminStats,
+  getBehaviorStats: adminStatsApi.getBehaviorStats,
+  getAdminUsers: adminUsersApi.getAdminUsers,
+  updateUserStatus: adminUsersApi.updateUserStatus,
+  deleteUserAsAdmin: adminUsersApi.deleteUserAsAdmin,
   getAdminReviews: (params?: { skip?: number; limit?: number; search?: string; rating?: number }) => {
     const q = new URLSearchParams();
     if (params?.skip != null) q.append("skip", String(params.skip));

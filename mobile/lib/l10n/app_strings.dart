@@ -530,10 +530,6 @@ class AppStrings {
       'en': 'Updating nutrition-friendly menus near you.',
     },
     'critic_section_title': {'vi': 'Thẩm Định Viên Khuyên Thử', 'en': 'Critic Picks'},
-    'critic_section_sub': {
-      'vi': 'Điểm chuyên gia cao & chuẩn ATTP',
-      'en': 'High expert score & food safety certified',
-    },
     'badge_high_score': {'vi': '⭐ Điểm cao', 'en': '⭐ Top Rated'},
     'badge_high_score_label': {'vi': 'Điểm cao', 'en': 'Top Rated'},
     'badge_score_value': {'vi': 'Điểm {score}/5', 'en': 'Score {score}/5'},
@@ -547,22 +543,6 @@ class AppStrings {
     'account_health_taste_title': {'vi': 'Sức khỏe & Khẩu vị', 'en': 'Health & Taste'},
     'account_update_action': {'vi': 'Cập nhật', 'en': 'Update'},
     'budget_section_title': {'vi': 'Bữa Ăn Tiết Kiệm', 'en': 'Budget Meals (< 50k)'},
-    'budget_section_sub': {
-      'vi': 'Món ngon giá bình dân dưới 50.000đ',
-      'en': 'Tasty affordable dishes under 50,000 VND',
-    },
-    'budget_section_sub_budget': {
-      'vi': 'Món ngon hợp gu dưới 40.000đ',
-      'en': 'Tasty picks matching your taste under 40,000 VND',
-    },
-    'budget_section_sub_moderate': {
-      'vi': 'Món ngon hợp gu từ 40.000đ - 80.000đ',
-      'en': 'Tasty picks matching your taste from 40,000 - 80,000 VND',
-    },
-    'budget_section_sub_premium': {
-      'vi': 'Món ngon hợp gu trên 80.000đ',
-      'en': 'Premium picks matching your taste over 80,000 VND',
-    },
     'budget_locked_title': {'vi': 'Gợi ý theo mức chi', 'en': 'Personalized Budget Picks'},
     'budget_locked_desc': {
       'vi': 'Đăng nhập để chọn món hợp gu & đúng ngân sách',

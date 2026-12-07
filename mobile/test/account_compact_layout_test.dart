@@ -171,30 +171,38 @@ void main() {
       expect(find.text('Trần Minh Khang'), findsOneWidget);
       expect(find.text('khang@ptc1.vn'), findsOneWidget);
 
-      // 2. Warm Health & Taste Editorial Card + 2-column Activity Quick Strip (zero SaaS 2x2 KPI grid)
+      // 2. Compact Read-Only Warm Health Summary Pill + 2-column Activity Quick Strip (no redundant eyebrows)
       expect(find.byKey(const ValueKey('account_editorial_health_bento')), findsOneWidget);
       expect(find.byKey(const ValueKey('account_daily_kcal_value')), findsOneWidget);
-      expect(find.text('Chỉ số BMI'), findsOneWidget);
-      expect(find.text('Kcal / ngày'), findsOneWidget);
+      expect(find.text('BMI'), findsOneWidget);
+      expect(find.text('kcal/ngày'), findsOneWidget);
       expect(find.text('Đã lưu'), findsOneWidget);
       expect(find.text('Lịch sử'), findsOneWidget);
       expect(find.byKey(const ValueKey('account_kpi_bmi')), findsNothing);
       expect(find.byKey(const ValueKey('account_saas_taste_summary')), findsNothing);
-      expect(find.text('#món_cuốn'), findsOneWidget);
       expect(find.text('Sáng'), findsNothing);
       expect(find.text('Trưa'), findsNothing);
       expect(find.text('Tối'), findsNothing);
       expect(find.byKey(const ValueKey('account_editorial_activity_strip')), findsNothing);
       expect(find.byKey(const ValueKey('account_recent_history_strip')), findsNothing);
 
-      // 3. Single Taste row + single Edit pill + single 2-row utility list (zero duplicated actions)
+      // 3. Single 5-row utility list (Edit Profile, Taste & Budget, Nutrition Profile, Support, App Version) — zero eyebrows, zero duplicates
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.text('Sửa thông tin'), findsOneWidget);
       expect(find.text('Khẩu vị & Ngân sách'), findsOneWidget);
-      expect(find.text('Chỉnh sửa hồ sơ'), findsOneWidget);
-      expect(find.text('Tài khoản & Hỗ trợ'), findsOneWidget);
-      expect(find.text('≤ 50.000đ'), findsOneWidget);
+      expect(find.textContaining('≤ 50.000đ'), findsOneWidget);
       expect(find.text('Đã thiết lập'), findsOneWidget);
-      expect(find.text('Phiên bản ứng dụng · v1.0.0'), findsOneWidget);
+      expect(find.text('Tài khoản & Hỗ trợ'), findsNothing);
+      expect(find.text('HOẠT ĐỘNG CỦA BẠN'), findsNothing);
+      expect(find.byKey(const ValueKey('account_app_version_row')), findsOneWidget);
+      expect(find.text('Phiên bản ứng dụng'), findsOneWidget);
+      expect(find.text('v1.0.0'), findsOneWidget);
+      expect(find.text('Phiên bản ứng dụng · v1.0.0'), findsNothing);
       expect(tester.takeException(), isNull);
+
+      // 3b. Compact height on 390x844
+      final scrollState = tester.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(scrollState.position.maxScrollExtent, lessThanOrEqualTo(120.0));
 
       // 4. All interactive targets >= 44dp
       for (final keyName in const [
@@ -252,11 +260,10 @@ void main() {
       expect(find.byType(Image), findsNothing);
       expect(find.text('--'), findsOneWidget);
       expect(find.text('Chưa nhập'), findsOneWidget);
-      expect(find.text('Chưa chọn'), findsOneWidget);
       expect(find.text('Chưa tính'), findsOneWidget);
       expect(find.textContaining('26.4'), findsNothing);
 
-      // 2. Has BMI, missing gender/birthYear -> real BMI shown, Kcal 'Chưa tính' + 'Cập nhật hồ sơ'
+      // 2. Has BMI, missing gender/birthYear -> real BMI shown, Kcal 'Chưa tính'
       final apiNoDemographics = _MinimalStubApi(
         profilesByUser: {
           2: UserProfile(
@@ -287,7 +294,6 @@ void main() {
 
       expect(find.text('21.5'), findsOneWidget);
       expect(find.text('Chưa tính'), findsOneWidget);
-      expect(find.text('Cập nhật hồ sơ'), findsOneWidget);
 
       // 3. BMI < 18.5 + lose_weight keeps maintenance kcal (no deficit applied)
       final underweightProfile = UserProfile(
