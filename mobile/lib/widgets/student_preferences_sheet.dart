@@ -267,84 +267,89 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         if (!didPop) _attemptClose();
       },
       child: SafeArea(
-      child: EditorialSheetEntrance(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
+        child: EditorialSheetEntrance(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle bar
-            Center(
-              child: Container(
-                width: 40,
-                height: 4.5,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: kBorderStrong,
-                  borderRadius: BorderRadius.circular(2.5),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Handle bar
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4.5,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: kBorderStrong,
+                          borderRadius: BorderRadius.circular(2.5),
+                        ),
+                      ),
+                    ),
+
+                    // Header
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: kPrimarySoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: kBorderColor),
+                          ),
+                          child: const Icon(
+                            Icons.tune_rounded,
+                            color: kPrimary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isVi ? 'Cài đặt sở thích' : 'Preferences Settings',
+                                style: appFont(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: kTextDark,
+                                ),
+                              ),
+                              Text(
+                                isVi
+                                    ? 'Ngân sách, bán kính & món yêu thích'
+                                    : 'Budget, radius & favorite tags',
+                                style: appFont(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: kTextSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24, color: kBorderColor),
+                  ],
                 ),
               ),
-            ),
 
-            // Header
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: kPrimarySoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: kBorderColor),
-                  ),
-                  child: const Icon(
-                    Icons.tune_rounded,
-                    color: kPrimary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        isVi ? 'Cài đặt sở thích' : 'Preferences Settings',
-                        style: appFont(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: kTextDark,
-                        ),
-                      ),
-                      Text(
-                        isVi
-                            ? 'Tùy chỉnh ngân sách, bán kính & món yêu thích'
-                            : 'Customize budget, radius & favorite tags',
-                        style: appFont(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: _saving ? null : _attemptClose,
-                  icon: const Icon(Icons.close_rounded, color: kTextSecondary),
-                ),
-              ],
-            ),
-            const Divider(height: 24, color: kBorderColor),
 
             // 1. MỨC NGÂN SÁCH TỐI ĐA
             Text(
-              isVi ? '1. Mức ngân sách tối đa mỗi bữa' : '1. Maximum Budget per Meal',
+              isVi ? '1. Ngân sách mỗi bữa' : '1. Budget per Meal',
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -356,75 +361,40 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildBudgetChip(30000, '30.000đ (Tiết kiệm)'),
-                _buildBudgetChip(50000, '50.000đ (Tiêu chuẩn)'),
-                _buildBudgetChip(70000, '70.000đ (Thoải mái)'),
-                _buildBudgetChip(100000, '100.000đ (Liên hoan)'),
+                _buildBudgetChip(30000, '30.000đ'),
+                _buildBudgetChip(50000, '50.000đ'),
+                _buildBudgetChip(70000, '70.000đ'),
+                _buildBudgetChip(100000, '100.000đ'),
                 _buildBudgetChip(null, isVi ? 'Không giới hạn' : 'Unlimited'),
               ],
             ),
             const SizedBox(height: 20),
 
             // 2. BÁN KÍNH TÌM KIẾM
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    isVi ? '2. Bán kính tìm kiếm quanh trường' : '2. Search Radius',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: appFont(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: kPrimarySoft,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: kBorderColor),
-                  ),
-                  child: Text(
-                    '${_searchRadiusKm.toStringAsFixed(1)} km',
-                    style: appFont(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: kPrimary,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              isVi ? '2. Bán kính tìm kiếm' : '2. Search Radius',
+              style: appFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kTextDark,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildRadiusChip(1.0, isVi ? '1.0 km (Gần trường)' : '1.0 km'),
-                _buildRadiusChip(2.0, isVi ? '2.0 km (Chuẩn HVNN)' : '2.0 km'),
-                _buildRadiusChip(3.0, isVi ? '3.0 km (Đặng Xá/Ocean)' : '3.0 km'),
-                _buildRadiusChip(5.0, isVi ? '5.0 km (Gia Lâm)' : '5.0 km'),
+                _buildRadiusChip(1.0, '1.0 km'),
+                _buildRadiusChip(2.0, '2.0 km'),
+                _buildRadiusChip(3.0, '3.0 km'),
+                _buildRadiusChip(5.0, '5.0 km'),
               ],
             ),
-            Slider(
-              value: _searchRadiusKm.clamp(1.0, 10.0),
-              min: 1.0,
-              max: 10.0,
-              divisions: 18,
-              activeColor: kPrimary,
-              inactiveColor: kBorderStrong,
-              onChanged: (val) => setState(() => _searchRadiusKm = val),
-            ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
 
             // 3. CÁC TAG MÓN ĂN YÊU THÍCH
             Text(
-              isVi ? '3. Tag món ăn sinh viên yêu thích' : '3. Favorite Food Tags',
+              isVi ? '3. Món ăn yêu thích' : '3. Favorite Food Tags',
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -434,8 +404,8 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
             const SizedBox(height: 4),
             Text(
               isVi
-                  ? 'Chọn các tag bạn quan tâm để gợi ý món ăn chuẩn xác hơn'
-                  : 'Select tags to personalize your food recommendations',
+                  ? 'Chọn tag để gợi ý món chuẩn xác hơn'
+                  : 'Select tags to personalize recommendations',
               style: appFont(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -479,48 +449,61 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                     checkmarkColor: kBtnPrimaryFg,
                   ),
                 );
-              }).toList(),
+                  }).toList(),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
+          ),
+        ),
 
-            // Nút Lưu
-            PressableScale(
-              enabled: !_saving,
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton.icon(
-                  key: const ValueKey('btn_save_preferences'),
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: kBtnPrimaryBg,
-                    foregroundColor: kBtnPrimaryFg,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+        // Sticky footer: Nút Lưu
+        Container(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: kBorderColor)),
+          ),
+          child: PressableScale(
+            enabled: !_saving,
+            child: SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: FilledButton.icon(
+                key: const ValueKey('btn_save_preferences'),
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: kBtnPrimaryBg,
+                  foregroundColor: kBtnPrimaryFg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.check_rounded, size: 20),
-                  label: Text(
-                    _saving
-                        ? (isVi ? 'Đang lưu...' : 'Saving...')
-                        : (isVi ? 'Lưu cài đặt sở thích' : 'Save Preferences'),
-                    style: appFont(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                ),
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.check_rounded, size: 20),
+                label: Text(
+                  _saving
+                      ? (isVi ? 'Đang lưu...' : 'Saving...')
+                      : (isVi ? 'Lưu sở thích' : 'Save Preferences'),
+                  style: appFont(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
+    ),
     ),
     ),
     );

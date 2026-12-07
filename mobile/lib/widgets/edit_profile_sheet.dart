@@ -229,78 +229,6 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     );
   }
 
-  Widget _buildBmiPreview() {
-    return ListenableBuilder(
-      listenable: Listenable.merge([_heightCtrl, _weightCtrl]),
-      builder: (context, _) {
-        final h = _parseNormalizedDouble(_heightCtrl.text);
-        final w = _parseNormalizedDouble(_weightCtrl.text);
-        final isValid = h != null && w != null && h >= 50 && h <= 260 && w >= 10 && w <= 500;
-        if (!isValid) {
-          return Container(
-            key: const ValueKey('edit_profile_bmi_preview'),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: kSurfaceMuted,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kBorderColor),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.monitor_weight_outlined, size: 16, color: kTextMuted),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr('bmi_preview_empty'),
-                    style: appFont(fontSize: 12, fontWeight: FontWeight.w600, color: kTextMuted),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        final hm = h / 100.0;
-        final bmi = w / (hm * hm);
-        final String label;
-        final Color color;
-        if (bmi < 18.5) {
-          label = tr('bmi_skinny');
-          color = kAmberGold;
-        } else if (bmi < 23.0) {
-          label = tr('bmi_normal_status');
-          color = kBmiNormal;
-        } else if (bmi < 25.0) {
-          label = tr('bmi_overweight');
-          color = kAmberGold;
-        } else {
-          label = tr('bmi_obese');
-          color = kBadgeRed;
-        }
-        return Container(
-          key: const ValueKey('edit_profile_bmi_preview'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: kSurfaceMuted,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: kBorderStrong),
-          ),
-          child: Row(
-            children: [
-              Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'BMI ${bmi.toStringAsFixed(1)} · $label',
-                  style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: color),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isVi = AppLanguage.instance.isVietnamese;
@@ -406,19 +334,6 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    PressableScale(
-                      scale: 0.92,
-                      enabled: !_saving,
-                      child: IconButton(
-                        key: const ValueKey('edit_profile_close_btn'),
-                        onPressed: _saving ? null : () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.close_rounded, size: 22, color: kTextMuted),
-                        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                        padding: EdgeInsets.zero,
-                        tooltip: tr('close'),
                       ),
                     ),
                   ],
@@ -568,8 +483,6 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
-                                _buildBmiPreview(),
                               ],
                             ),
 

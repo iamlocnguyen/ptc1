@@ -472,66 +472,92 @@ class AccountHealthTasteCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AccountEditorialEyebrow(
                   text: isVi ? 'Sức khỏe & Khẩu vị' : 'Health & Taste',
                 ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked = spec.largeText || constraints.maxWidth < 260;
-                    final bmiTile = _EditorialMetricBlock(
-                      label: isVi ? 'Chỉ số BMI' : 'BMI',
-                      value: bmiValue,
-                      isPlaceholder: bmiIsPlaceholder,
-                      caption: bmiCategory,
-                      captionColor: bmiIsPlaceholder
-                          ? kTextSecondary
-                          : (isNormalBmi ? kBadgeGreen : kPriceTagText),
-                      isLoading: isLoading,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: onNutritionTap,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Row(
+                          children: [
+                            Text(
+                              'BMI ',
+                              style: appFont(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: kTextSecondary,
+                              ),
+                            ),
+                            Text(
+                              bmiValue,
+                              style: appFont(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: bmiIsPlaceholder ? kTextMuted : kTextDark,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                bmiCategory,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: appFont(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: bmiIsPlaceholder
+                                      ? kTextSecondary
+                                      : (isNormalBmi ? kBadgeGreen : kPriceTagText),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: SizedBox(
+                        height: 16,
+                        child: VerticalDivider(width: 1, thickness: 1, color: kPriceTagBorder),
+                      ),
+                    ),
+                    InkWell(
                       onTap: onNutritionTap,
-                    );
-                    final kcalTile = _EditorialMetricBlock(
-                      valueKey: hasDailyKcal ? AccountKeys.dailyKcal : null,
-                      label: isVi ? 'Kcal / ngày' : 'Daily kcal',
-                      value: kcalValue,
-                      isPlaceholder: kcalIsPlaceholder,
-                      caption: kcalCaption,
-                      captionColor: hasDailyKcal ? kPrimary : kTextSecondary,
-                      isLoading: isLoading,
-                      onTap: onNutritionTap,
-                    );
-
-                    if (stacked) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          bmiTile,
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 10),
-                            child: Divider(height: 1, thickness: 1, color: kPriceTagBorder),
-                          ),
-                          kcalTile,
-                        ],
-                      );
-                    }
-                    return IntrinsicHeight(
+                      borderRadius: BorderRadius.circular(8),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(child: bmiTile),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 14),
-                            child: VerticalDivider(width: 1, thickness: 1, color: kPriceTagBorder),
+                          Text(
+                            kcalValue,
+                            key: hasDailyKcal ? AccountKeys.dailyKcal : null,
+                            style: appFont(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: kcalIsPlaceholder ? kTextMuted : kTextDark,
+                            ),
                           ),
-                          Expanded(child: kcalTile),
+                          const SizedBox(width: 4),
+                          Text(
+                            isVi ? 'kcal/ngày' : 'kcal/day',
+                            style: appFont(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: hasDailyKcal ? kPrimary : kTextSecondary,
+                            ),
+                          ),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -614,103 +640,6 @@ class AccountHealthTasteCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _EditorialMetricBlock extends StatelessWidget {
-  final Key? valueKey;
-  final String label;
-  final String value;
-  final bool isPlaceholder;
-  final String caption;
-  final Color captionColor;
-  final bool isLoading;
-  final VoidCallback onTap;
-
-  const _EditorialMetricBlock({
-    this.valueKey,
-    required this.label,
-    required this.value,
-    required this.isPlaceholder,
-    required this.caption,
-    required this.captionColor,
-    required this.isLoading,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final disableAnim = MediaQuery.disableAnimationsOf(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: kTextSecondary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (isLoading)
-                _StaticOrShimmerBar(width: 64, height: 24, disableAnim: disableAnim)
-              else if (isPlaceholder)
-                Text(
-                  value,
-                  key: valueKey,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: appFont(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: kTextMuted,
-                    height: 1.25,
-                  ),
-                )
-              else
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    key: valueKey,
-                    maxLines: 1,
-                    style: appFont(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: kTextDark,
-                      height: 1.15,
-                    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
-                ),
-              const SizedBox(height: 3),
-              Text(
-                caption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: captionColor,
-                  height: 1.3,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -871,9 +800,9 @@ class _ActivityTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 76),
+          constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -888,42 +817,30 @@ class _ActivityTile extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: appFont(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: kTextSecondary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
                         ),
                       ),
                     ),
                     const Icon(Icons.chevron_right_rounded, size: 18, color: kTextMuted),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 if (isLoading)
-                  _StaticOrShimmerBar(width: 44, height: 24, disableAnim: disableAnim)
+                  _StaticOrShimmerBar(width: 64, height: 14, disableAnim: disableAnim)
                 else
                   Text(
-                    value,
-                    maxLines: 1,
+                    caption,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: hasError ? kTerracotta : kTextDark,
-                      height: 1.15,
-                    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: hasError ? kTerracotta : kTextSecondary,
+                      height: 1.3,
+                    ),
                   ),
-                const SizedBox(height: 3),
-                Text(
-                  caption,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: appFont(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: hasError ? kTerracotta : kTextMuted,
-                    height: 1.3,
-                  ),
-                ),
               ],
             ),
           ),
