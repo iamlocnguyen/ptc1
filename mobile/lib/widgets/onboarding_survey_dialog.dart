@@ -531,6 +531,93 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   // ============================================================================
   // NHÓM 6: WIDGETS THÀNH PHẦN CON (STEP TABS, PILLS & BUDGET CARDS)
   // ============================================================================
+  Widget _buildChoiceGrid(List<Widget> choices) {
+    return Column(
+      children: [
+        for (var i = 0; i < choices.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: choices[i]),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < choices.length ? choices[i + 1] : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSelectionChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? kPrimary : kScaffoldBg,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: selected ? kPrimary : kBorderStrong,
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: selected ? kBtnPrimaryFg : Colors.transparent,
+                shape: BoxShape.circle,
+                border: selected ? null : Border.all(color: kBorderStrong),
+              ),
+              child: selected ? const Icon(Icons.check, size: 11, color: kPrimary) : null,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: appFont(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? kBtnPrimaryFg : kTextDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip(Category cat) => _buildSelectionChip(
+        label: DisplayFormat.categoryLabel(cat.name),
+        selected: _selectedCategoryIds.contains(cat.id),
+        onTap: () => setState(() {
+          if (_selectedCategoryIds.contains(cat.id)) {
+            _selectedCategoryIds.remove(cat.id);
+          } else {
+            _selectedCategoryIds.add(cat.id);
+          }
+        }),
+      );
+
   Widget _buildSectionCard({required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -721,48 +808,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   }
 
   Widget _buildGoalPill(String title, String val) {
-    final selected = _targetGoal == val;
-    return AnimatedChipScale(
-      selected: selected,
-      child: PressableScale(
-        scale: 0.96,
-        child: InkWell(
-          onTap: () => setState(() => _targetGoal = val),
-          borderRadius: BorderRadius.circular(24),
-          child: AnimatedContainer(
-            duration: context.motion(const Duration(milliseconds: 180)),
-            curve: AppAnimationConfig.entranceCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? kPrimary : kSurfaceWhite,
-              borderRadius: BorderRadius.circular(24),
-              border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected) ...[
-                  const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: appFont(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? kBtnPrimaryFg : kTextDark,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _buildSelectionChip(
+      label: title,
+      selected: _targetGoal == val,
+      onTap: () => setState(() => _targetGoal = val),
     );
   }
 
@@ -782,112 +831,47 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
   Widget _buildBodyStatusPill(String title, String val) {
     final selected = _effectiveBodyStatus == val;
-    return AnimatedChipScale(
+    return _buildSelectionChip(
+      label: title,
       selected: selected,
-      child: PressableScale(
-        scale: 0.96,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              _bodyStatus = val;
-              final currentH = double.tryParse(_heightCtrl.text.trim()) ?? 165.0;
-              if (_heightCtrl.text.trim().isEmpty) {
-                _heightCtrl.text = '165';
-              }
-              final hM = currentH / 100.0;
-              double targetWeight;
-              switch (val) {
-                case 'underweight':
-                  targetWeight = 17.5 * hM * hM;
-                  break;
-                case 'normal':
-                  targetWeight = 21.0 * hM * hM;
-                  break;
-                case 'overweight':
-                  targetWeight = 24.0 * hM * hM;
-                  break;
-                case 'obese':
-                default:
-                  targetWeight = 26.5 * hM * hM;
-                  break;
-              }
-              _weightCtrl.text = targetWeight.toStringAsFixed(1);
-              if (_heightError != null) _heightError = null;
-              if (_weightError != null) _weightError = null;
-            });
-          },
-          borderRadius: BorderRadius.circular(24),
-          child: AnimatedContainer(
-            duration: context.motion(const Duration(milliseconds: 180)),
-            curve: AppAnimationConfig.entranceCurve,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: selected ? kPrimary : kSurfaceWhite,
-              borderRadius: BorderRadius.circular(24),
-              border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected) ...[
-                  const Icon(Icons.check, size: 15, color: kBtnPrimaryFg),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: appFont(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? kBtnPrimaryFg : kTextDark,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      onTap: () {
+        setState(() {
+          _bodyStatus = val;
+          final currentH = double.tryParse(_heightCtrl.text.trim()) ?? 165.0;
+          if (_heightCtrl.text.trim().isEmpty) {
+            _heightCtrl.text = '165';
+          }
+          final hM = currentH / 100.0;
+          double targetWeight;
+          switch (val) {
+            case 'underweight':
+              targetWeight = 17.5 * hM * hM;
+              break;
+            case 'normal':
+              targetWeight = 21.0 * hM * hM;
+              break;
+            case 'overweight':
+              targetWeight = 24.0 * hM * hM;
+              break;
+            case 'obese':
+            default:
+              targetWeight = 26.5 * hM * hM;
+              break;
+          }
+          _weightCtrl.text = targetWeight.toStringAsFixed(1);
+          if (_heightError != null) _heightError = null;
+          if (_weightError != null) _weightError = null;
+        });
+      },
     );
   }
 
   Widget _buildSpicyPill(String title, String val) {
     final selected = _spicyTolerance == val;
-    return Expanded(
-      child: AnimatedChipScale(
-        selected: selected,
-        child: PressableScale(
-          scale: 0.96,
-          child: InkWell(
-            onTap: () => setState(() => _spicyTolerance = val),
-            borderRadius: BorderRadius.circular(24),
-            child: AnimatedContainer(
-              duration: context.motion(const Duration(milliseconds: 180)),
-              curve: AppAnimationConfig.entranceCurve,
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: selected ? kPrimary : kSurfaceWhite,
-                borderRadius: BorderRadius.circular(24),
-                border: selected ? null : Border.all(color: kBorderStrong, width: 1.2),
-              ),
-              child: Center(
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: appFont(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected ? kBtnPrimaryFg : kTextDark,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _buildSelectionChip(
+      label: title,
+      selected: selected,
+      onTap: () => setState(() => _spicyTolerance = val),
     );
   }
 
@@ -1206,63 +1190,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             if (_loadingCategories && _categories.isEmpty)
                               const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
                             else
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 9,
-                                children: _categories.map((cat) {
-                                  final selected = _selectedCategoryIds.contains(cat.id);
-                                  return InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        if (selected) {
-                                          _selectedCategoryIds.remove(cat.id);
-                                        } else {
-                                          _selectedCategoryIds.add(cat.id);
-                                        }
-                                      });
-                                    },
-                                    borderRadius: BorderRadius.circular(24),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 150),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
-                                      decoration: BoxDecoration(
-                                        color: selected ? kPrimary : kScaffoldBg,
-                                        borderRadius: BorderRadius.circular(24),
-                                        border: Border.all(
-                                          color: selected ? kPrimary : kBorderStrong,
-                                          width: 1.2,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (selected) ...[
-                                            Container(
-                                              width: 16,
-                                              height: 16,
-                                              decoration: const BoxDecoration(
-                                                color: kBtnPrimaryFg,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: const Icon(Icons.check, size: 11, color: kPrimary),
-                                            ),
-                                            const SizedBox(width: 6),
-                                          ],
-                                          Flexible(
-                                            child: Text(
-                                              DisplayFormat.categoryLabel(cat.name),
-                                              style: appFont(
-                                                fontSize: 13,
-                                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                                                color: selected ? kBtnPrimaryFg : kTextDark,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
+                              _buildChoiceGrid(
+                                _categories.map(_buildCategoryChip).toList(),
                               ),
                           ],
                         ),
@@ -1324,16 +1253,25 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        if (selected) ...[
-                                          const Icon(Icons.check, size: 13, color: kBtnPrimaryFg),
-                                          const SizedBox(width: 4),
-                                        ],
+                                        Container(
+                                          width: 14,
+                                          height: 14,
+                                          decoration: BoxDecoration(
+                                            color: selected ? kBtnPrimaryFg : Colors.transparent,
+                                            shape: BoxShape.circle,
+                                            border: selected ? null : Border.all(color: kBorderStrong),
+                                          ),
+                                          child: selected
+                                              ? const Icon(Icons.check, size: 10, color: kPrimary)
+                                              : null,
+                                        ),
+                                        const SizedBox(width: 5),
                                         Flexible(
                                           child: Text(
                                             tag,
                                             style: appFont(
                                               fontSize: 13,
-                                              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                                              fontWeight: FontWeight.w600,
                                               color: selected ? kBtnPrimaryFg : kTextDark,
                                             ),
                                           ),
@@ -1610,16 +1548,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 9,
-                              children: [
+                            _buildChoiceGrid([
                                 _buildGoalPill(tr('goal_maintain'), 'maintain'),
                                 _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
                                 _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
                                 _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
-                              ],
-                            ),
+                              ]),
                             const SizedBox(height: 12),
                             Text(
                               tr('label_body_status'),
@@ -1631,16 +1565,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 9,
-                              children: [
+                            _buildChoiceGrid([
                                 _buildBodyStatusPill(tr('bmi_skinny'), 'underweight'),
                                 _buildBodyStatusPill(tr('bmi_normal_status'), 'normal'),
                                 _buildBodyStatusPill(tr('bmi_overweight'), 'overweight'),
                                 _buildBodyStatusPill(tr('bmi_obese'), 'obese'),
-                              ],
-                            ),
+                              ]),
                           ],
                         ),
                       ),
@@ -1685,17 +1615,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Row(
-                              children: [
+                            _buildChoiceGrid([
                                 _buildSpicyPill(tr('spicy.none'), 'none'),
-                                const SizedBox(width: 6),
                                 _buildSpicyPill(tr('spicy.mild'), 'mild'),
-                                const SizedBox(width: 6),
                                 _buildSpicyPill(tr('spicy.medium'), 'medium'),
-                                const SizedBox(width: 6),
                                 _buildSpicyPill(tr('spicy.hot'), 'hot'),
-                              ],
-                            ),
+                              ]),
                           ],
                         ),
                       ),
@@ -1725,12 +1650,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             if (_loadingAllergens && _allergyOptions.isEmpty)
                               const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
                             else ...[
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 9,
-                                children: _displayedAllergies.map((alg) {
+                              _buildChoiceGrid(_displayedAllergies.map((alg) {
                                   final selected = _selectedAllergies.contains(alg);
-                                  return InkWell(
+                                  return _buildSelectionChip(
+                                    label: DisplayFormat.allergyItemLabel(alg),
+                                    selected: selected,
                                     onTap: () {
                                       setState(() {
                                         if (selected) {
@@ -1740,41 +1664,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                         }
                                       });
                                     },
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 150),
-                                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        color: selected ? kPrimary : kScaffoldBg,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: selected ? kPrimary : kBorderStrong,
-                                          width: 1.2,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (selected) ...[
-                                            const Icon(Icons.check, size: 13, color: kAmberGold),
-                                            const SizedBox(width: 5),
-                                          ],
-                                          Flexible(
-                                            child: Text(
-                                              DisplayFormat.allergyItemLabel(alg),
-                                              style: appFont(
-                                                fontSize: 13,
-                                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                                                color: selected ? kBtnPrimaryFg : kTextDark,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
                                   );
-                                }).toList(),
-                              ),
+                                }).toList()),
                               if (_allergyOptions.length > _kDefaultVisibleAllergies) ...[
                                 const SizedBox(height: 8),
                                 Align(
@@ -1819,7 +1710,9 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               ),
                             ),
                             const SizedBox(height: 10),
-                            Row(
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 _buildBudgetCard(
                                   keyVal: 'budget',
@@ -1839,6 +1732,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   subtitle: tr('sub_over_80k'),
                                 ),
                               ],
+                            ),
                             ),
                           ],
                         ),
