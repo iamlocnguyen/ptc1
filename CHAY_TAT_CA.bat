@@ -53,10 +53,10 @@ echo     - Tab 4: Flutter Mobile (Port 3000)
 
 :: Mo cua so Windows Terminal rieng (-w ptc1-dev) gom 4 Tab: DB log + Backend + Web + Mobile (khong long ngoac kep hay dau ';' trong tung lenh)
 start "" "%PTC1_WT_EXE%" -w ptc1-dev ^
-    nt --title "PostgreSQL DB (54314)" -d "%~dp0" powershell -NoExit -Command "Get-Content -Path '%~dp0evn\logs\postgres.log' -Tail 30 -Wait" ; ^
-    nt --title "Backend API (8001)" -d "%~dp0" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0 & title [PTC1] Backend API (Port 8001) & echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... & python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
-    nt --title "Web Client (5174)" -d "%~dp0web" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0web & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & npm run dev" ; ^
-    nt --title "Mobile App (3000)" -d "%~dp0mobile" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0mobile & title [PTC1] Mobile Client (Port 3000) & echo [*] Dang chay Flutter tai http://localhost:3000 ... & flutter run -d chrome --web-port=3000"
+    nt --title "PostgreSQL DB (54314)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & title [PTC1] PostgreSQL DB (Port 54314) & echo [*] PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata] & powershell -NoProfile -Command Get-Content %PTC1_ROOT%\evn\logs\postgres.log -Tail 30 -Wait" ; ^
+    nt --title "Backend API (8001)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT% & title [PTC1] Backend API (Port 8001) & echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... & python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
+    nt --title "Web Client (5174)" -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT%\web & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & npm run dev" ; ^
+    nt --title "Mobile App (3000)" -d "%PTC1_ROOT%\mobile" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT%\mobile & title [PTC1] Mobile Client (Port 3000) & echo [*] Dang chay Flutter tai http://localhost:3000 ... & flutter run -d chrome --web-port=3000"
 
 :: Tu dong mo trinh duyet sau khi mo du 4 Tab
 start "" "http://localhost:8001/"
