@@ -932,7 +932,9 @@ class _ActivityTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: (isLoading || caption.trim().isNotEmpty)
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.center,
               children: [
                 Row(
                   children: [
@@ -967,10 +969,11 @@ class _ActivityTile extends StatelessWidget {
                     const Icon(Icons.chevron_right_rounded, size: 18, color: kTextMuted),
                   ],
                 ),
-                const SizedBox(height: 4),
-                if (isLoading)
-                  _StaticOrShimmerBar(width: 64, height: 14, disableAnim: disableAnim)
-                else
+                if (isLoading) ...[
+                  const SizedBox(height: 4),
+                  _StaticOrShimmerBar(width: 64, height: 14, disableAnim: disableAnim),
+                ] else if (caption.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
                   Text(
                     caption,
                     maxLines: 2,
@@ -982,6 +985,7 @@ class _ActivityTile extends StatelessWidget {
                       height: 1.3,
                     ),
                   ),
+                ],
               ],
             ),
           ),
