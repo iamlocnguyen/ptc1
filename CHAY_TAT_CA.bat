@@ -9,6 +9,13 @@ echo ===========================================================================
 echo.
 cd /d "%~dp0"
 
+:: 0. Tim Windows Terminal (wt.exe) truoc khi env.cmd co lap PATH
+set "PTC1_WT_EXE="
+for /f "delims=" %%W in ('where wt.exe 2^>nul') do if not defined PTC1_WT_EXE set "PTC1_WT_EXE=%%W"
+if not defined PTC1_WT_EXE if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe" (
+    set "PTC1_WT_EXE=%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"
+)
+
 :: 1. Nap moi truong tu evn\ (Python, Node, Flutter, PostgreSQL + PostGIS)
 call "%~dp0scripts\env\env.cmd"
 if errorlevel 1 (
@@ -33,25 +40,28 @@ if not exist "%~dp0web\node_modules" (
     popd
 )
 
-:: 4. Kiem tra Windows Terminal de tao 3 Tab trong cung 1 cua so
-where wt >nul 2>&1
-if %ERRORLEVEL% equ 0 goto :USE_WT
+:: 4. Kiem tra Windows Terminal de mo cua so rieng cho PTC1 (gom 4 Tab: DB + Backend + Web + Mobile)
+if defined PTC1_WT_EXE goto :USE_WT
 goto :USE_LEGACY
 
 :USE_WT
-echo [*] Phat hien Windows Terminal: Dang mo 3 Tab trong cung 1 cua so duy nhat...
-echo     - DB   : PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata]
-echo     - Tab 1: Backend FastAPI (Port 8001) - Chay ngay tai Tab nay
-echo     - Tab 2: Web Client Vue 3 (Port 5174)
-echo     - Tab 3: Flutter Mobile (Port 3000)
+echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo 4 Tab trong cua so PTC1...
+echo     - Tab 1: PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata]
+echo     - Tab 2: Backend FastAPI (Port 8001)
+echo     - Tab 3: Web Client Vue 3 (Port 5174)
+echo     - Tab 4: Flutter Mobile (Port 3000)
 
-:: Mo Tab 2: Web Client
-start "" wt -w 0 nt --title "Web Client (5174)" -d "%~dp0web" cmd /k "chcp 65001 >nul & call "%~dp0scripts\env\env.cmd" & cd /d "%~dp0web" & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & npm run dev"
+:: Mo cua so Windows Terminal rieng (-w ptc1-dev) gom 4 Tab: DB log + Backend + Web + Mobile (khong long ngoac kep hay dau ';' trong tung lenh)
+start "" "%PTC1_WT_EXE%" -w ptc1-dev ^
+    nt --title "PostgreSQL DB (54314)" -d "%~dp0" powershell -NoExit -Command "Get-Content -Path '%~dp0evn\logs\postgres.log' -Tail 30 -Wait" ; ^
+    nt --title "Backend API (8001)" -d "%~dp0" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0 & title [PTC1] Backend API (Port 8001) & echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... & python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
+    nt --title "Web Client (5174)" -d "%~dp0web" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0web & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & npm run dev" ; ^
+    nt --title "Mobile App (3000)" -d "%~dp0mobile" cmd /k "chcp 65001 >nul & call %~dp0scripts\env\env.cmd & cd /d %~dp0mobile & title [PTC1] Mobile Client (Port 3000) & echo [*] Dang chay Flutter tai http://localhost:3000 ... & flutter run -d chrome --web-port=3000"
 
-:: Mo Tab 3: Mobile App
-start "" wt -w 0 nt --title "Mobile App (3000)" -d "%~dp0mobile" cmd /k "chcp 65001 >nul & call "%~dp0scripts\env\env.cmd" & cd /d "%~dp0mobile" & title [PTC1] Mobile Client (Port 3000) & echo [*] Dang chay Flutter tai http://localhost:3000 ... & flutter run -d chrome --web-port=3000"
-
-goto :START_BACKEND
+:: Tu dong mo trinh duyet sau khi mo du 4 Tab
+start "" "http://localhost:8001/"
+start "" "http://localhost:5174"
+exit /b 0
 
 :USE_LEGACY
 echo [*] Khong tim thay Windows Terminal, khoi dong 3 cua so rieng biet...
