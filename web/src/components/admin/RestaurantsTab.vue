@@ -22,6 +22,7 @@ import {
   RotateCcw,
   RefreshCw,
   Store,
+  Settings,
 } from 'lucide-vue-next';
 
 const props = defineProps<{
@@ -46,6 +47,7 @@ const PAGE_SIZE = 20;
 const searchQuery = ref('');
 const statusFilter = ref<'all' | 'on' | 'off'>('all');
 const selectedRestaurantId = ref<number | null>(null);
+const serviceLicensePickerRef = ref<InstanceType<typeof ServiceLicensePicker> | null>(null);
 const page = ref(1);
 const pendingRevealId = ref<number | null>(null);
 
@@ -712,6 +714,14 @@ async function handleDeleteSubmit() {
         <button
           type="button"
           class="btn btn-primary"
+          @click="serviceLicensePickerRef?.openManageModal()"
+        >
+          <Settings class="btn-icon" />
+          <span>Nhãn chứng nhận</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
           @click="requestSwitchToCreateMode"
         >
           <Plus class="btn-icon" />
@@ -982,11 +992,12 @@ async function handleDeleteSubmit() {
                   />
                 </div>
 
-                <div class="form-group flex-2">
+                <div class="form-group flex-2 license-group">
                   <label class="form-label">
                     <span>Nhãn chứng nhận & Giấy phép (ATTP, PCCC...)</span>
                   </label>
                   <ServiceLicensePicker
+                    ref="serviceLicensePickerRef"
                     v-model="formLicenses"
                     v-model:pending-proof-files="pendingLicenseProofFiles"
                     :dirty="Boolean(dirtyFieldMap.licenses)"
@@ -1651,6 +1662,10 @@ async function handleDeleteSubmit() {
 .flex-2 {
   flex: 2 1 200px;
   min-width: 0;
+}
+
+.license-group {
+  flex-basis: 100%;
 }
 
 .form-group {

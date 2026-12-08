@@ -4,7 +4,7 @@ import type { Restaurant, ServiceLicenseType } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import BaseModal from '../common/BaseModal.vue';
-import { Plus, Settings, Upload, Trash2, Check, X, RefreshCw, Image as ImageIcon, Eye, EyeOff, ExternalLink, Loader2 } from 'lucide-vue-next';
+import { Upload, Trash2, Check, X, RefreshCw, Image as ImageIcon, Eye, EyeOff, ExternalLink, Loader2, ChevronRight } from 'lucide-vue-next';
 
 const MAX_SELECTABLE = 8;
 
@@ -60,6 +60,10 @@ const activeCatalog = computed(() => catalog.value.filter((item) => item.is_acti
 
 const selectedSet = computed(() => new Set(props.modelValue || []));
 const savedSet = computed(() => new Set(props.savedLicenses || []));
+const showProofsModal = ref(false);
+const proofCount = computed(() => selectedItems.value.filter((item) =>
+  Boolean(props.pendingProofFiles?.[item.code] || props.proofImages?.[item.code]),
+).length);
 
 // Danh sách các chứng chỉ đang được chọn cho quán (giữ đúng thứ tự danh mục, kèm fallback nhãn nếu chưa kịp tải)
 const selectedItems = computed(() => {
@@ -106,6 +110,10 @@ watch(
 /** Trả về URL hiển thị ảnh minh chứng (ưu tiên tệp mới chọn chờ lưu, sau đó tới URL đã lưu trên server). */
 function getProofPreviewUrl(code: string): string | null {
   return pendingPreviewUrls.value[code] || props.proofImages?.[code] || null;
+}
+
+function hasProof(code: string): boolean {
+  return Boolean(props.pendingProofFiles?.[code] || props.proofImages?.[code]);
 }
 
 /** Xử lý chọn ảnh minh chứng giấy phép từ thiết bị cho 1 chứng chỉ cụ thể của quán (tự upload ngay nếu đã lưu hoặc giữ chờ khi bấm Lưu). */
@@ -413,7 +421,7 @@ onUnmounted(() => {
   }
 });
 
-defineExpose({ fetchCatalog });
+defineExpose({ fetchCatalog, openManageModal: () => { showManageModal.value = true; } });
 </script>
 
 <template>
@@ -422,25 +430,6 @@ defineExpose({ fetchCatalog });
       <span class="license-picker-hint">
         Chọn nhãn chứng nhận ({{ (modelValue || []).length }}/{{ MAX_SELECTABLE }})
       </span>
-      <div class="license-picker-actions">
-        <button
-          type="button"
-          class="lic-action-btn"
-          @click="showQuickAdd = !showQuickAdd"
-        >
-          <Plus :size="13" />
-          <span>{{ showQuickAdd ? 'Đóng' : 'Thêm nhãn' }}</span>
-        </button>
-        <button
-          type="button"
-          class="lic-action-btn"
-          title="Quản lý & tải ảnh nhãn chứng nhận"
-          @click="showManageModal = true"
-        >
-          <Settings :size="13" />
-          <span>Quản lý</span>
-        </button>
-      </div>
     </div>
 
     <!-- Trạng thái lỗi tải danh mục -->
@@ -462,7 +451,7 @@ defineExpose({ fetchCatalog });
         type="button"
         class="lic-chip"
         :class="{ 'lic-chip--selected': selectedSet.has(item.code) }"
-        :title="`Mã: ${item.code}`"
+        :title="`Mã: ${item.code}${selectedSet.has(item.code) ? (hasProof(item.code) ? ' · Đã có minh chứng' : ' · Chưa có minh chứng') : ''}`"
         @click="toggleCode(item.code)"
       >
         <img
@@ -471,8 +460,13 @@ defineExpose({ fetchCatalog });
           :alt="item.label"
           class="lic-chip-img"
         />
-        <Check v-else-if="selectedSet.has(item.code)" :size="13" />
+        <Check v-if="selectedSet.has(item.code)" :size="13" />
         <span>{{ item.label }}</span>
+        <span
+          v-if="selectedSet.has(item.code) && hasProof(item.code)"
+          class="lic-proof-indicator"
+          aria-label="Đã có ảnh minh chứng"
+        />
       </button>
       <span v-if="!loading && activeCatalog.length === 0" class="lic-muted">
         Chưa có nhãn nào. Bấm "Thêm nhãn" để tạo mới.
@@ -481,134 +475,101 @@ defineExpose({ fetchCatalog });
 
     <!-- Khu vực tải ảnh minh chứng riêng của quán cho từng chứng chỉ đã chọn (ATTP, PCCC, chứng chỉ mới...) -->
     <div v-if="selectedItems.length > 0" class="lic-proofs-box">
-      <div class="lic-proofs-header">
-        <span class="lic-proofs-title">Ảnh minh chứng giấy phép của quán</span>
-        <span class="lic-proofs-hint">PNG, JPG, WEBP (tối đa 10MB)</span>
-      </div>
-      <div class="lic-proofs-list">
-        <div v-for="item in selectedItems" :key="item.code" class="lic-proof-row">
-          <div class="lic-proof-thumb-wrap">
-            <a
-              v-if="proofImages?.[item.code] && !pendingPreviewUrls[item.code]"
-              :href="proofImages[item.code]"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="lic-proof-thumb-link"
-              :title="`Xem ảnh ${item.label} kích thước gốc`"
-            >
-              <img :src="proofImages[item.code]" :alt="`Ảnh ${item.label}`" class="lic-proof-thumb" />
-            </a>
-            <img
-              v-else-if="getProofPreviewUrl(item.code)"
-              :src="getProofPreviewUrl(item.code)!"
-              :alt="`Xem trước ${item.label}`"
-              class="lic-proof-thumb"
-            />
-            <div v-else class="lic-proof-thumb-empty">
-              <ImageIcon :size="15" />
-            </div>
-          </div>
+      <button
+        type="button"
+        class="lic-proofs-toggle"
+        @click="showProofsModal = true"
+      >
+        <span class="lic-proofs-title">Ảnh minh chứng · {{ proofCount }}/{{ selectedItems.length }}</span>
+        <ChevronRight :size="15" />
+      </button>
+    </div>
 
-          <div class="lic-proof-info">
-            <div class="lic-proof-label">{{ item.label }}</div>
-            <div class="lic-proof-status">
-              <span v-if="proofUploadingCode === item.code" class="lic-proof-badge lic-proof-badge--busy">
-                Đang tải ảnh lên...
-              </span>
-              <span v-else-if="pendingPreviewUrls[item.code]" class="lic-proof-badge lic-proof-badge--pending">
-                Đã chọn ảnh · Chờ bấm Lưu
-              </span>
-              <span v-else-if="proofImages?.[item.code]" class="lic-proof-badge lic-proof-badge--saved">
-                Đã có ảnh minh chứng
-              </span>
-              <span v-else class="lic-proof-muted">Chưa tải ảnh minh chứng</span>
-            </div>
-          </div>
-
-          <div class="lic-proof-actions">
-            <a
-              v-if="proofImages?.[item.code] && !pendingPreviewUrls[item.code]"
-              :href="proofImages[item.code]"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="lic-icon-btn"
-              title="Mở ảnh trong tab mới"
-            >
-              <ExternalLink :size="13" />
-            </a>
-            <label
-              class="lic-action-btn"
-              :class="{ 'is-disabled': proofUploadingCode === item.code }"
-              :title="`Tải ảnh minh chứng ${item.label} từ thiết bị`"
-            >
-              <Loader2 v-if="proofUploadingCode === item.code" :size="12" class="lic-spin" />
-              <Upload v-else :size="12" />
-              <span>{{ getProofPreviewUrl(item.code) ? 'Đổi ảnh' : 'Tải ảnh' }}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                class="sr-only"
-                :disabled="proofUploadingCode === item.code"
-                @change="(e) => handleProofFileChange(item.code, item.label, e)"
+    <BaseModal v-model="showProofsModal" title="Ảnh minh chứng của quán" size="md">
+      <div class="lic-proofs-modal">
+        <span class="lic-proofs-hint">PNG, JPG, WEBP (tối đa 10MB cho mỗi ảnh)</span>
+        <div class="lic-proofs-list">
+          <div v-for="item in selectedItems" :key="item.code" class="lic-proof-row">
+            <div class="lic-proof-thumb-wrap">
+              <a
+                v-if="proofImages?.[item.code] && !pendingPreviewUrls[item.code]"
+                :href="proofImages[item.code]"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="lic-proof-thumb-link"
+                :title="`Xem ảnh ${item.label} kích thước gốc`"
+              >
+                <img :src="proofImages[item.code]" :alt="`Ảnh ${item.label}`" class="lic-proof-thumb" />
+              </a>
+              <img
+                v-else-if="getProofPreviewUrl(item.code)"
+                :src="getProofPreviewUrl(item.code)!"
+                :alt="`Xem trước ${item.label}`"
+                class="lic-proof-thumb"
               />
-            </label>
-            <button
-              v-if="getProofPreviewUrl(item.code)"
-              type="button"
-              class="lic-icon-btn lic-icon-btn--danger"
-              :title="`Gỡ ảnh ${item.label}`"
-              :disabled="proofUploadingCode === item.code"
-              @click="handleRemoveProof(item.code, item.label)"
-            >
-              <Trash2 :size="13" />
-            </button>
+              <div v-else class="lic-proof-thumb-empty">
+                <ImageIcon :size="15" />
+              </div>
+            </div>
+
+            <div class="lic-proof-info">
+              <div class="lic-proof-label">{{ item.label }}</div>
+              <div class="lic-proof-status">
+                <span v-if="proofUploadingCode === item.code" class="lic-proof-badge lic-proof-badge--busy">
+                  Đang tải ảnh lên...
+                </span>
+                <span v-else-if="pendingPreviewUrls[item.code]" class="lic-proof-badge lic-proof-badge--pending">
+                  Đã chọn ảnh · Chờ bấm Lưu
+                </span>
+                <span v-else-if="proofImages?.[item.code]" class="lic-proof-badge lic-proof-badge--saved">
+                  Đã có ảnh minh chứng
+                </span>
+                <span v-else class="lic-proof-muted">Chưa tải ảnh minh chứng</span>
+              </div>
+            </div>
+
+            <div class="lic-proof-actions">
+              <a
+                v-if="proofImages?.[item.code] && !pendingPreviewUrls[item.code]"
+                :href="proofImages[item.code]"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="lic-icon-btn"
+                title="Mở ảnh trong tab mới"
+              >
+                <ExternalLink :size="13" />
+              </a>
+              <label
+                class="lic-action-btn"
+                :class="{ 'is-disabled': proofUploadingCode === item.code }"
+                :title="`Tải ảnh minh chứng ${item.label} từ thiết bị`"
+              >
+                <Loader2 v-if="proofUploadingCode === item.code" :size="12" class="lic-spin" />
+                <Upload v-else :size="12" />
+                <span>{{ getProofPreviewUrl(item.code) ? 'Đổi ảnh' : 'Tải ảnh' }}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="sr-only"
+                  :disabled="proofUploadingCode === item.code"
+                  @change="(e) => handleProofFileChange(item.code, item.label, e)"
+                />
+              </label>
+              <button
+                v-if="getProofPreviewUrl(item.code)"
+                type="button"
+                class="lic-icon-btn lic-icon-btn--danger"
+                :title="`Gỡ ảnh ${item.label}`"
+                :disabled="proofUploadingCode === item.code"
+                @click="handleRemoveProof(item.code, item.label)"
+              >
+                <Trash2 :size="13" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- Form thêm nhanh nhãn mới kèm tải ảnh từ thiết bị -->
-    <div v-if="showQuickAdd" class="lic-quick-add">
-      <div class="lic-quick-add-row">
-        <label class="lic-avatar-upload" title="Tải ảnh biểu tượng từ thiết bị (tuỳ chọn)">
-          <img
-            v-if="newImagePreview"
-            :src="newImagePreview"
-            alt="Xem trước"
-            class="lic-avatar-preview"
-          />
-          <Upload v-else :size="15" />
-          <input
-            ref="quickFileInput"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            class="sr-only"
-            @change="handleQuickFileChange"
-          />
-        </label>
-        <input
-          v-model="newLabel"
-          type="text"
-          maxlength="24"
-          class="form-input lic-quick-input"
-          placeholder="VD: ATTP, PCCC, Quán sạch..."
-          @keydown.enter.prevent="submitQuickCreate"
-        />
-        <button
-          type="button"
-          class="lic-save-btn"
-          :disabled="creating"
-          @click="submitQuickCreate"
-        >
-          {{ creating ? 'Đang lưu...' : 'Tạo' }}
-        </button>
-      </div>
-      <div v-if="newImagePreview" class="lic-quick-sub">
-        <span>Đã chọn ảnh từ thiết bị</span>
-        <button type="button" class="lic-link-btn" @click="clearNewImagePreview">Bỏ ảnh</button>
-      </div>
-      <p v-if="createError" class="lic-field-error" role="alert">{{ createError }}</p>
-    </div>
+    </BaseModal>
 
     <!-- Modal quản lý danh mục nhãn (đổi tên, tải ảnh từ thiết bị, tạm ẩn, xoá vĩnh viễn) -->
     <BaseModal
@@ -618,9 +579,28 @@ defineExpose({ fetchCatalog });
     >
       <div class="lic-modal-body">
         <p class="lic-modal-desc">
-          Các nhãn đang bật sẽ hiển thị cho Admin chọn và tự động hiển thị trên mục
+          Đây là danh mục dùng chung cho mọi nhà hàng. Các nhãn đang bật sẽ hiển thị cho Admin chọn và tự động hiển thị trên mục
           <strong>Thẩm Định Viên Khuyên Thử</strong> ở ứng dụng Mobile. Bấm vào ô ảnh để tải ảnh từ thiết bị.
         </p>
+
+        <div class="lic-quick-add">
+          <div class="lic-quick-add-row">
+            <label class="lic-avatar-upload" title="Tải ảnh biểu tượng từ thiết bị (tuỳ chọn)">
+              <img v-if="newImagePreview" :src="newImagePreview" alt="Xem trước" class="lic-avatar-preview" />
+              <Upload v-else :size="15" />
+              <input ref="quickFileInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="handleQuickFileChange" />
+            </label>
+            <input v-model="newLabel" type="text" maxlength="24" class="form-input lic-quick-input" placeholder="VD: ATTP, PCCC, Quán sạch..." @keydown.enter.prevent="submitQuickCreate" />
+            <button type="button" class="lic-save-btn" :disabled="creating" @click="submitQuickCreate">
+              {{ creating ? 'Đang lưu...' : 'Thêm nhãn' }}
+            </button>
+          </div>
+          <div v-if="newImagePreview" class="lic-quick-sub">
+            <span>Đã chọn ảnh từ thiết bị</span>
+            <button type="button" class="lic-link-btn" @click="clearNewImagePreview">Bỏ ảnh</button>
+          </div>
+          <p v-if="createError" class="lic-field-error" role="alert">{{ createError }}</p>
+        </div>
 
         <p v-if="manageError" class="lic-field-error" role="alert">{{ manageError }}</p>
 
@@ -793,12 +773,25 @@ defineExpose({ fetchCatalog });
   flex-direction: column;
   gap: 6px;
 }
-.lic-proofs-header {
+.lic-proofs-toggle {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, #1f2937);
+  cursor: pointer;
+  text-align: left;
+}
+.lic-proofs-modal { display: flex; flex-direction: column; gap: 8px; }
+.lic-proof-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
 }
 .lic-proofs-title {
   font-size: 12px;
@@ -912,10 +905,6 @@ defineExpose({ fetchCatalog });
   font-size: 12px;
   color: var(--text-secondary, #6b6860);
 }
-.license-picker-actions {
-  display: flex;
-  gap: 6px;
-}
 .lic-action-btn {
   display: inline-flex;
   align-items: center;
@@ -934,7 +923,9 @@ defineExpose({ fetchCatalog });
 }
 .license-chips-wrap {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 .lic-chip {
