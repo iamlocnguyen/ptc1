@@ -34,7 +34,9 @@ if (-not $gitDir) {
 foreach ($var in @(
     "PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV", "PGDATA", "PGHOST", "PGPORT",
     "PGSERVICE", "PGSERVICEFILE", "PGUSER", "PGDATABASE", "PGPASSFILE",
-    "FLUTTER_ROOT", "DART_SDK", "NODE_PATH", "npm_config_prefix", "PUB_CACHE"
+    "FLUTTER_ROOT", "DART_SDK", "NODE_PATH", "npm_config_prefix", "PUB_CACHE",
+    "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT", "ANDROID_AVD_HOME",
+    "ANDROID_USER_HOME", "GRADLE_USER_HOME"
 )) {
     Remove-Item "Env:$var" -ErrorAction SilentlyContinue
 }
@@ -43,7 +45,18 @@ $env:PTC1_ROOT = $ProjectRoot
 $env:PTC1_EVN = $EvnRoot
 $env:PTC1_PG_PORT = $PgPort
 
-$env:Path = (@(
+$pathEntries = [System.Collections.Generic.List[string]]::new()
+foreach ($optionalBin in @(
+    (Join-Path $EvnRoot "java\bin"),
+    (Join-Path $EvnRoot "android-sdk\cmdline-tools\latest\bin"),
+    (Join-Path $EvnRoot "android-sdk\platform-tools"),
+    (Join-Path $EvnRoot "android-sdk\emulator")
+)) {
+    if (Test-Path $optionalBin) {
+        $pathEntries.Add($optionalBin)
+    }
+}
+foreach ($coreBin in @(
     (Join-Path $EvnRoot "venv\Scripts"),
     (Join-Path $EvnRoot "node"),
     (Join-Path $EvnRoot "flutter\bin"),
@@ -53,7 +66,10 @@ $env:Path = (@(
     "$env:SystemRoot\System32\Wbem",
     "$env:SystemRoot\System32\WindowsPowerShell\v1.0",
     $gitDir
-) -join ";")
+)) {
+    $pathEntries.Add($coreBin)
+}
+$env:Path = ($pathEntries -join ";")
 
 $env:VIRTUAL_ENV = Join-Path $EvnRoot "venv"
 $env:PYTHONNOUSERSITE = "1"
@@ -70,6 +86,12 @@ $env:FLUTTER_ROOT = Join-Path $EvnRoot "flutter"
 $env:PUB_CACHE = Join-Path $EvnRoot "cache\pub"
 $env:FLUTTER_SUPPRESS_ANALYTICS = "true"
 $env:CI_DISABLE_ANALYTICS = "1"
+$env:JAVA_HOME = Join-Path $EvnRoot "java"
+$env:ANDROID_HOME = Join-Path $EvnRoot "android-sdk"
+$env:ANDROID_SDK_ROOT = Join-Path $EvnRoot "android-sdk"
+$env:ANDROID_AVD_HOME = Join-Path $EvnRoot "avd"
+$env:ANDROID_USER_HOME = Join-Path $EvnRoot "cache\android"
+$env:GRADLE_USER_HOME = Join-Path $EvnRoot "cache\gradle"
 
 $env:GIT_CONFIG_COUNT = "2"
 $env:GIT_CONFIG_KEY_0 = "safe.directory"

@@ -26,6 +26,13 @@ echo [*] Dang don dep cac tien trinh dart...
 taskkill /F /IM dart.exe >nul 2>&1
 taskkill /F /IM dartvm.exe >nul 2>&1
 
+if exist "%~dp0evn\android-sdk\platform-tools\adb.exe" (
+    echo [*] Dang dung may ao Android Emulator trong evn\...
+    "%~dp0evn\android-sdk\platform-tools\adb.exe" emu kill >nul 2>&1
+    "%~dp0evn\android-sdk\platform-tools\adb.exe" kill-server >nul 2>&1
+)
+taskkill /F /IM qemu-system-x86_64.exe >nul 2>&1
+
 if exist "%~dp0scripts\env\pg_ctl.cmd" (
     echo [*] Dang dung PostgreSQL trong evn\pgdata...
     call "%~dp0scripts\env\pg_ctl.cmd" stop >nul 2>&1

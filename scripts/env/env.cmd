@@ -43,9 +43,13 @@ if not defined PTC1_GIT_DIR (
 )
 
 rem Strip inherited global runtime variables so only evn\ is used
-for %%V in (PYTHONHOME PYTHONPATH VIRTUAL_ENV PGDATA PGHOST PGPORT PGSERVICE PGSERVICEFILE PGUSER PGDATABASE PGPASSFILE FLUTTER_ROOT DART_SDK NODE_PATH npm_config_prefix PUB_CACHE) do set "%%V="
+for %%V in (PYTHONHOME PYTHONPATH VIRTUAL_ENV PGDATA PGHOST PGPORT PGSERVICE PGSERVICEFILE PGUSER PGDATABASE PGPASSFILE FLUTTER_ROOT DART_SDK NODE_PATH npm_config_prefix PUB_CACHE JAVA_HOME ANDROID_HOME ANDROID_SDK_ROOT ANDROID_AVD_HOME ANDROID_USER_HOME GRADLE_USER_HOME) do set "%%V="
 
 set "PATH=%PTC1_EVN%\venv\Scripts;%PTC1_EVN%\node;%PTC1_EVN%\flutter\bin;%PTC1_EVN%\postgresql\bin;%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem;%SystemRoot%\System32\WindowsPowerShell\v1.0;%PTC1_GIT_DIR%"
+if exist "%PTC1_EVN%\java\bin" set "PATH=%PTC1_EVN%\java\bin;%PATH%"
+if exist "%PTC1_EVN%\android-sdk\cmdline-tools\latest\bin" set "PATH=%PTC1_EVN%\android-sdk\cmdline-tools\latest\bin;%PATH%"
+if exist "%PTC1_EVN%\android-sdk\platform-tools" set "PATH=%PTC1_EVN%\android-sdk\platform-tools;%PATH%"
+if exist "%PTC1_EVN%\android-sdk\emulator" set "PATH=%PTC1_EVN%\android-sdk\emulator;%PATH%"
 
 rem Python + venv
 set "VIRTUAL_ENV=%PTC1_EVN%\venv"
@@ -60,11 +64,17 @@ set "npm_config_cache=%PTC1_EVN%\cache\npm"
 set "npm_config_userconfig=%PTC1_EVN%\node\.npmrc"
 set "npm_config_update_notifier=false"
 
-rem Flutter + Dart
+rem Flutter + Dart + Portable Android SDK / OpenJDK 17 (REQ-138)
 set "FLUTTER_ROOT=%PTC1_EVN%\flutter"
 set "PUB_CACHE=%PTC1_EVN%\cache\pub"
 set "FLUTTER_SUPPRESS_ANALYTICS=true"
 set "CI_DISABLE_ANALYTICS=1"
+set "JAVA_HOME=%PTC1_EVN%\java"
+set "ANDROID_HOME=%PTC1_EVN%\android-sdk"
+set "ANDROID_SDK_ROOT=%PTC1_EVN%\android-sdk"
+set "ANDROID_AVD_HOME=%PTC1_EVN%\avd"
+set "ANDROID_USER_HOME=%PTC1_EVN%\cache\android"
+set "GRADLE_USER_HOME=%PTC1_EVN%\cache\gradle"
 
 rem Scoped Git safe.directory and longpaths for evn\flutter (avoids modifying ~/.gitconfig)
 set "GIT_CONFIG_COUNT=2"
