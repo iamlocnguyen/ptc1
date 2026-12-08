@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app.dart';
 import 'services/preference_tracker.dart';
 import 'widgets/search_history_block.dart';
@@ -27,8 +28,15 @@ export 'widgets/auth_form_modal.dart';
 export 'widgets/onboarding_survey_dialog.dart';
 export 'widgets/restaurant_menu_widget.dart';
 
+/// Điểm vào ứng dụng PTC1 Mobile.
+///
+/// Khởi tạo binding Flutter, bật chế độ toàn màn hình `immersiveSticky` (ẩn thanh giờ/pin
+/// mặc định trên Android, chỉ hiện tạm khi vuốt từ mép màn hình xuống rồi tự ẩn lại),
+/// giới hạn bộ nhớ cache ảnh và nạp dữ liệu tuỳ chọn/lịch sử tìm kiếm cục bộ trước khi chạy app.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Ẩn thanh trạng thái (giờ/pin) mặc định trên Android; vuốt từ mép trên xuống sẽ hiện tạm rồi tự ẩn lại
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   PaintingBinding.instance.imageCache.maximumSize = 200;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 150 << 20;
   await PreferenceTracker.instance.init();
