@@ -24,6 +24,10 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   static final ValueNotifier<Map<int, ({double? rating, int reviewsCount})>>
       ratingOverrides = ValueNotifier({});
 
+  /// Đồng bộ trạng thái đăng nhập hiện tại cho các màn hình con đã push lên Navigator.
+  static final ValueNotifier<RoleLoginResponse?> currentUserNotifier =
+      ValueNotifier(null);
+
   static void updateRatingOverride(int restaurantId, double? rating, int reviewsCount) {
     final next = Map<int, ({double? rating, int reviewsCount})>.from(ratingOverrides.value);
     next[restaurantId] = (rating: rating, reviewsCount: reviewsCount);

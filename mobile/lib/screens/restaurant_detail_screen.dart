@@ -48,6 +48,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // ============================================================================
   late TabController _tabController;
   late Restaurant _res;
+  RoleLoginResponse? _currentUser;
   List<Dish> _dishes = [];
   Set<int> _favDishIds = {};
   bool _loading = false;
@@ -59,6 +60,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   @override
   void initState() {
     super.initState();
+    _currentUser = widget.currentUser ?? ApiService.currentUserNotifier.value;
+    ApiService.currentUserNotifier.addListener(_onGlobalUserChanged);
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -73,15 +76,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           isSponsor: true,
           rating: 4.7,
         );
-    if (widget.currentUser != null) {
+    if (_currentUser != null) {
       FavoriteRestaurantsService()
-          .isFavorite(widget.currentUser!.id, _res.id, api: widget.api)
+          .isFavorite(_currentUser!.id, _res.id, api: widget.api)
           .then((val) {
         if (mounted) setState(() => _isSaved = val);
       });
       _loadFavDishes();
       widget.api.recordUserHistory(
-        userId: widget.currentUser!.id,
+        userId: _currentUser!.id,
         restaurantId: _res.id,
         actionType: 'view',
       );
@@ -89,23 +92,34 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     _loadDishes();
   }
 
+  void _syncUserState(RoleLoginResponse? nextUser) {
+    if (_currentUser?.id == nextUser?.id) return;
+    setState(() => _currentUser = nextUser);
+    if (nextUser != null) {
+      FavoriteRestaurantsService()
+          .isFavorite(nextUser.id, _res.id, api: widget.api)
+          .then((val) {
+        if (mounted) setState(() => _isSaved = val);
+      });
+      _loadFavDishes();
+    } else {
+      setState(() {
+        _isSaved = false;
+        _favDishIds.clear();
+      });
+    }
+  }
+
+  void _onGlobalUserChanged() {
+    if (!mounted) return;
+    _syncUserState(ApiService.currentUserNotifier.value);
+  }
+
   @override
   void didUpdateWidget(covariant RestaurantDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentUser?.id != oldWidget.currentUser?.id) {
-      if (widget.currentUser != null) {
-        FavoriteRestaurantsService()
-            .isFavorite(widget.currentUser!.id, _res.id, api: widget.api)
-            .then((val) {
-          if (mounted) setState(() => _isSaved = val);
-        });
-        _loadFavDishes();
-      } else {
-        setState(() {
-          _isSaved = false;
-          _favDishIds.clear();
-        });
-      }
+      _syncUserState(widget.currentUser);
     }
   }
 
@@ -113,10 +127,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // NHÓM 3: TẢI DỮ LIỆU & LẮNG NGHE SỰ KIỆN (DATA FETCHING & LISTENERS)
   // ============================================================================
   void _onFavDishesChanged() {
-    if (widget.currentUser != null && mounted) {
+    if (_currentUser != null && mounted) {
       _loadFavDishes();
       widget.api.recordUserHistory(
-        userId: widget.currentUser!.id,
+        userId: _currentUser!.id,
         restaurantId: _res.id,
         actionType: 'view',
       );
@@ -124,9 +138,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Future<void> _loadFavDishes() async {
-    if (widget.currentUser == null) return;
+    if (_currentUser == null) return;
     final favs = await FavoriteDishesService().getFavorites(
-      widget.currentUser!.id,
+      _currentUser!.id,
       api: widget.api,
     );
     if (mounted) {
@@ -138,6 +152,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
 
   @override
   void dispose() {
+    ApiService.currentUserNotifier.removeListener(_onGlobalUserChanged);
     FavoriteDishesService().removeListener(_onFavDishesChanged);
     _tabController.dispose();
     super.dispose();
@@ -147,7 +162,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   // NHÓM 4: THAO TÁC YÊU THÍCH (ACTIONS & MUTATIONS)
   // ============================================================================
   void _toggleSave() async {
-    if (widget.currentUser == null) {
+    if (_currentUser == null) {
       showEditorialDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -188,7 +203,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       return;
     }
     final isAdded = await FavoriteRestaurantsService().toggleFavorite(
-      widget.currentUser!.id,
+      _currentUser!.id,
       _res,
       api: widget.api,
     );
@@ -216,12 +231,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Future<bool?> _toggleDishFavourite(Dish dish) async {
-    if (widget.currentUser == null) {
+    if (_currentUser == null) {
       widget.onRequireLogin?.call();
       return null;
     }
     final isAdded = await FavoriteDishesService().toggleFavorite(
-      widget.currentUser!.id,
+      _currentUser!.id,
       dish,
       api: widget.api,
     );
@@ -356,7 +371,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               context: context,
                               restaurant: res,
                               api: widget.api,
-                              currentUser: widget.currentUser,
+                              currentUser: _currentUser,
                             ),
                             child: Container(
                               width: 38,
@@ -539,7 +554,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             child: RestaurantReviewsSection(
                               api: widget.api,
                               restaurant: _res,
-                              currentUser: widget.currentUser,
+                              currentUser: _currentUser,
                               onRequireLogin: widget.onRequireLogin,
                               onRatingUpdated: (newRating, newCount) {
                                 ApiService.updateRatingOverride(_res.id, newRating, newCount);
@@ -656,9 +671,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                           borderRadius: BorderRadius.circular(24),
                           child: InkWell(
                             onTap: () {
-                              if (widget.currentUser != null) {
+                              if (_currentUser != null) {
                                 widget.api.recordUserHistory(
-                                  userId: widget.currentUser!.id,
+                                  userId: _currentUser!.id,
                                   restaurantId: _res.id,
                                   actionType: 'click_route',
                                 );
@@ -1017,7 +1032,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     PreferenceTracker.instance.recordDishClick(
       dish,
       api: widget.api,
-      userId: widget.currentUser?.id,
+      userId: _currentUser?.id,
     );
     showEditorialSheet<void>(
       context: context,
@@ -1133,7 +1148,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             ],
                           ),
                         ),
-                        if (widget.currentUser != null)
+                        if (_currentUser != null)
                           IconButton(
                             key: ValueKey('sheet_fav_dish_${dish.id}'),
                             visualDensity: VisualDensity.compact,

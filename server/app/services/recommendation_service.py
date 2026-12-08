@@ -400,8 +400,12 @@ class RecommendationService:
             if it["restaurant"]["id"] not in feed_ids
         ]
 
-        # Cụm 1: Top 3 chốt đơn cấp tốc
-        top3_picks = RecommendationService._pick_diverse_curated(all_candidates, 3)
+        # Cụm 1: Top 3 gợi ý cấp tốc (ưu tiên gần nhất + điểm CARS cao)
+        quick_candidates = sorted(
+            all_candidates,
+            key=lambda r: (r.distance_km, -r.recommendation.score, r.id),
+        )
+        top3_picks = RecommendationService._pick_diverse_curated(quick_candidates, 3)
         used_r: Set[int] = {r.id for r in top3_picks}
         used_d: Set[str] = {
             k for k in (

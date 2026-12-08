@@ -141,6 +141,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
             _currentUser = refreshedUser;
           });
         }
+        ApiService.currentUserNotifier.value = refreshedUser;
         PreferenceTracker.instance.switchUser(refreshedUser.id).ignore();
         NotificationService().switchUser(refreshedUser.id).ignore();
         SearchHistoryManager.switchUser(refreshedUser.id).ignore();
@@ -219,6 +220,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     setState(() {
       _currentUser = userWithExpiry;
     });
+    ApiService.currentUserNotifier.value = userWithExpiry;
     PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
     NotificationService().switchUser(userWithExpiry.id).ignore();
     SearchHistoryManager.switchUser(userWithExpiry.id).ignore();
@@ -273,6 +275,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     setState(() {
       _currentUser = updatedUser;
     });
+    ApiService.currentUserNotifier.value = updatedUser;
     try {
       await _secureStorage.write(
         key: _secureStorageKey,
@@ -290,6 +293,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     setState(() {
       _currentUser = null;
     });
+    ApiService.currentUserNotifier.value = null;
     PreferenceTracker.instance.switchUser(null).ignore();
     NotificationService().switchUser(null).ignore();
     SearchHistoryManager.switchUser(null).ignore();

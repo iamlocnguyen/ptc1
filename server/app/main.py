@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
@@ -11,7 +12,9 @@ from fastapi.responses import JSONResponse
 
 from server.app.core.config import settings
 from server.app.db.init_db import init_database
+from server.app.db.session import SessionLocal
 from server.app.services.map_service import map_service
+from server.app.services.user_history_service import UserHistoryService
 from server.app.api.v1.router import api_router
 
 logger = logging.getLogger(__name__)
@@ -106,6 +109,19 @@ def format_validation_error_message(err: dict) -> str:
         return f"Trường '{field_label}': {raw_msg}."
     return raw_msg
 
+async def _history_cleanup_loop(interval_seconds: int = 86400, retention_days: int = 30) -> None:
+    """Dọn định kỳ lịch sử tương tác quá hạn mỗi 24 giờ."""
+    while True:
+        try:
+            with SessionLocal() as db:
+                deleted = UserHistoryService.purge_expired_history(db, retention_days=retention_days)
+                if deleted > 0:
+                    logger.info("Đã dọn %d bản ghi user_history cũ hơn %d ngày.", deleted, retention_days)
+        except Exception as exc:
+            logger.warning("Lỗi dọn định kỳ user_history: %s", exc)
+        await asyncio.sleep(interval_seconds)
+
+
 # Quản lý vòng đời khởi động và dọn dẹp tài nguyên của ứng dụng FastAPI
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -120,10 +136,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.info("Khởi tạo PostgreSQL tables và seed dữ liệu ban đầu thành công.")
     except Exception as exc:
         logger.warning("Không thể tự động tạo bảng DB khi khởi động: %s", exc)
+    cleanup_task = asyncio.create_task(_history_cleanup_loop())
     try:
         # 4. Nhường quyền điều khiển cho server FastAPI hoạt động phục vụ request
         yield
     finally:
+        cleanup_task.cancel()
+        try:
+            await cleanup_task
+        except asyncio.CancelledError:
+            pass
         # 5. Dọn dẹp tài nguyên: Đóng HTTP client khi server dừng
         await shared_client.aclose()
         map_service.set_route_client(None)

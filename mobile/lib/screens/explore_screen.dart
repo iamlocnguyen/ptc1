@@ -299,7 +299,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                     child: EditorialSectionHeader(
-                      title: isVi ? 'Gợi ý hàng đầu' : 'Top Picks',
+                      title: isVi ? 'Gợi ý cấp tốc' : 'Quick Picks',
                     ),
                   ),
                 ),

@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from server.app.core.url_validation import public_restaurant_image
@@ -112,6 +112,14 @@ class UserHistoryService:
         db.refresh(record)
         record.restaurant = restaurant
         return UserHistoryService._to_item(record)
+
+    @staticmethod
+    def purge_expired_history(db: Session, retention_days: int = 30) -> int:
+        """Xóa các bản ghi lịch sử tương tác cũ hơn `retention_days` ngày."""
+        cutoff = _current_utc_datetime() - timedelta(days=retention_days)
+        res = db.execute(delete(UserHistory).where(UserHistory.created_at < cutoff))
+        db.commit()
+        return int(getattr(res, "rowcount", 0) or 0)
 
     @staticmethod
     def list_user_history(

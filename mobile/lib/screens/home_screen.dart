@@ -874,15 +874,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 color: kTextDark,
                               ),
                             ),
-                            if (r.reviewsCount > 0)
-                              Text(
-                                ' (${r.reviewsCount})',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: kTextSecondary,
-                                ),
-                              ),
                             const SizedBox(width: 8),
                           ],
                           if (metaParts.isNotEmpty)

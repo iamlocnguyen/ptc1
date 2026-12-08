@@ -32,6 +32,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
   RestaurantReviewsData? _data;
   bool _loading = true;
   bool _submitting = false;
+  bool _isEditing = false;
   int _selectedRating = 5;
   final TextEditingController _commentController = TextEditingController();
   RestaurantReview? _myReview;
@@ -58,14 +59,17 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
   }
 
   Future<void> _loadReviews() async {
+    final restaurantId = widget.restaurant.id;
+    final userId = widget.currentUser?.id;
     setState(() => _loading = true);
     try {
-      final data = await widget.api.getRestaurantReviews(widget.restaurant.id);
+      final data = await widget.api.getRestaurantReviews(restaurantId);
       if (!mounted) return;
+      if (restaurantId != widget.restaurant.id || userId != widget.currentUser?.id) return;
       RestaurantReview? mine;
-      if (widget.currentUser != null) {
+      if (userId != null) {
         for (final r in data.reviews) {
-          if (r.userId == widget.currentUser!.id) {
+          if (r.userId == userId) {
             mine = r;
             break;
           }
@@ -77,6 +81,10 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
         if (mine != null) {
           _selectedRating = mine.rating;
           _commentController.text = mine.comment ?? '';
+        } else {
+          _selectedRating = 5;
+          _commentController.clear();
+          _isEditing = false;
         }
         _loading = false;
       });
@@ -101,6 +109,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
       final newRating = (res['average_rating'] as num?)?.toDouble();
       final newCount = (res['reviews_count'] as num?)?.toInt() ?? 0;
       widget.onRatingUpdated?.call(newRating, newCount);
+      _isEditing = false;
       await _loadReviews();
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -139,6 +148,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
       widget.onRatingUpdated?.call(newRating, newCount);
       _commentController.clear();
       _selectedRating = 5;
+      _isEditing = false;
       await _loadReviews();
     } catch (e) {
       if (mounted) {
@@ -163,7 +173,6 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
   @override
   Widget build(BuildContext context) {
     final avgRating = _data?.averageRating ?? widget.restaurant.rating;
-    final totalCount = _data?.reviewsCount ?? widget.restaurant.reviewsCount;
     final reviews = _data?.reviews ?? [];
     final isVi = AppLanguage.instance.isVietnamese;
 
@@ -208,9 +217,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     ),
                   ),
                   Text(
-                    totalCount > 0
-                        ? (isVi ? '$totalCount đánh giá từ thực khách' : '$totalCount diner reviews')
-                        : tr('diner_reviews'),
+                    tr('diner_reviews'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(fontSize: 13, color: const Color(0xFF64748B)),
@@ -272,41 +279,42 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
         ],
         const SizedBox(height: 16),
 
-        // 2. Form đánh giá (User đã đăng nhập) hoặc nút đăng nhập (Guest)
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: widget.currentUser == null
-              ? Row(
-                  children: [
-                    const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        tr('review_prompt'),
-                        style: appFont(fontSize: 13, color: const Color(0xFF475569)),
+        // 2. Form đánh giá (khi chưa đánh giá / đang sửa) hoặc nút đăng nhập (Guest)
+        if (widget.currentUser == null || _myReview == null || _isEditing) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: widget.currentUser == null
+                ? Row(
+                    children: [
+                      const Icon(Icons.rate_review_outlined, color: kPrimaryTeal, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          tr('review_prompt'),
+                          style: appFont(fontSize: 13, color: const Color(0xFF475569)),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: kPrimaryTeal,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: kPrimaryTeal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: widget.onRequireLogin,
+                        child: Text(
+                          tr('btn_login'),
+                          style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
                       ),
-                      onPressed: widget.onRequireLogin,
-                      child: Text(
-                        tr('btn_login'),
-                        style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
+                    ],
+                  )
+                : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -394,28 +402,45 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: kPrimaryTeal,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (_myReview != null) ...[
+                          TextButton(
+                            onPressed: _submitting ? null : () => setState(() => _isEditing = false),
+                            child: Text(
+                              isVi ? 'Hủy' : 'Cancel',
+                              style: appFont(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: kPrimaryTeal,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: _submitting ? null : _submitReview,
+                          child: Text(
+                            _submitting
+                                ? (isVi ? 'Đang gửi...' : 'Submitting...')
+                                : (_myReview != null
+                                    ? (isVi ? 'Cập nhật đánh giá' : 'Update review')
+                                    : (isVi ? 'Gửi đánh giá' : 'Submit review')),
+                            style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
                         ),
-                        onPressed: _submitting ? null : _submitReview,
-                        child: Text(
-                          _submitting
-                              ? (isVi ? 'Đang gửi...' : 'Submitting...')
-                              : (_myReview != null
-                                  ? (isVi ? 'Cập nhật đánh giá' : 'Update review')
-                                  : (isVi ? 'Gửi đánh giá' : 'Submit review')),
-                          style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 16),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // 3. Danh sách đánh giá cộng đồng
         if (_loading)
@@ -453,6 +478,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
         else
           ...List.generate(reviews.length, (i) {
             final rev = reviews[i];
+            final isMine = widget.currentUser != null && rev.userId == widget.currentUser!.id;
             final card = Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
@@ -499,14 +525,45 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                   ),
                   const SizedBox(height: 6),
                   Row(
-                    children: List.generate(
-                      5,
-                      (idx) => Icon(
-                        Icons.star_rounded,
-                        size: 14,
-                        color: idx < rev.rating ? kStarYellow : Colors.grey.shade300,
+                    children: [
+                      ...List.generate(
+                        5,
+                        (idx) => Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: idx < rev.rating ? kStarYellow : Colors.grey.shade300,
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      if (isMine && !_isEditing) ...[
+                        TextButton(
+                          onPressed: _submitting ? null : () => setState(() => _isEditing = true),
+                          style: TextButton.styleFrom(
+                            foregroundColor: kPrimaryTeal,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            isVi ? 'Sửa' : 'Edit',
+                            style: appFont(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _submitting ? null : _deleteMyReview,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red.shade600,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            isVi ? 'Xóa' : 'Delete',
+                            style: appFont(fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   if (rev.comment != null && rev.comment!.isNotEmpty) ...[
                     const SizedBox(height: 6),
