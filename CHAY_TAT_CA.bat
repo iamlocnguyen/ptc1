@@ -16,6 +16,42 @@ if not defined PTC1_WT_EXE if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe
     set "PTC1_WT_EXE=%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"
 )
 
+:: 0.5. Tu dong cai dat moi truong evn\ neu may moi chua co (REQ-139)
+set "PTC1_NEED_SETUP=0"
+if not exist "%~dp0evn\.ready" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\python\python.exe" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\venv\Scripts\python.exe" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\node\node.exe" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\flutter\bin\flutter.bat" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\postgresql\bin\pg_ctl.exe" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\pgdata\PG_VERSION" set "PTC1_NEED_SETUP=1"
+if not exist "%~dp0evn\avd\ptc1_lite.ini" set "PTC1_NEED_SETUP=1"
+
+if "%PTC1_NEED_SETUP%"=="1" (
+    echo [*] Phat hien moi truong evn\ chua day du. Dang tu dong tai va cai dat lan dau...
+    echo     ^(Chi tai mot lan duy nhat vao thu muc evn\, cac lan sau se chay thang^)
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\env\setup_evn.ps1"
+    if errorlevel 1 (
+        echo [X] Tu dong cai dat moi truong evn\ that bai. Vui long kiem tra loi phia tren.
+        pause
+        exit /b 1
+    )
+)
+
+:: Dong bo duong dan neu thu muc du an vua duoc copy sang vi tri khac
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\env\relocate_evn.ps1"
+if errorlevel 1 (
+    echo [X] Khong the dong bo duong dan trong evn\. Vui long kiem tra lai duong dan thu muc.
+    pause
+    exit /b 1
+)
+
+:: Tu dong tao .env tu .env.example neu chua co
+if not exist "%~dp0.env" if exist "%~dp0.env.example" (
+    copy /Y "%~dp0.env.example" "%~dp0.env" >nul
+    echo [*] Da tao tep .env tu .env.example.
+)
+
 :: 1. Nap moi truong tu evn\ (Python, Node, Flutter, PostgreSQL + PostGIS)
 call "%~dp0scripts\env\env.cmd"
 if errorlevel 1 (

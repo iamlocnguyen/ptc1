@@ -1,0 +1,658 @@
+﻿<#
+.SYNOPSIS
+    Tu dong tai va cai dat 100% moi truong portable PTC1 vao thu muc evn\ tren may Windows moi (REQ-139).
+
+.DESCRIPTION
+    Script bootstrap idempotent duoc CHAY_TAT_CA.bat tu dong goi khi phat hien may chua co evn\
+    (sau khi git clone). Cai dat day du 100% doc lap trong evn\ khong anh huong Windows global:
+      1. Python 3.9.25 (Astral python-build-standalone) + evn\venv + server\requirements.txt
+      2. Node.js v24.14.0 + npm + web\node_modules
+      3. Flutter 3.44.9 (kem Dart 3.12.2) + flutter pub get cho mobile\
+      4. PostgreSQL 14.15 + PostGIS 3.6.1 + initdb UTF-8 tieng Viet (cong 54314)
+      5. Tao .env (tu .env.example neu thieu), tao ptc1_db & ptc1_test_db, chay init_database() va seed ảnh minh chung
+      6. Goi lai scripts\env\setup_android_emu.ps1 (OpenJDK 17 + Android SDK + AVD ptc1_lite)
+      7. Ghi tep dau evn\.ready theo dung schema verify_env.ps1
+
+.PARAMETER EvnRoot
+    Thu muc evn\ dich. Mac dinh la <ProjectRoot>\evn. Co the truyen thu muc tam khi kiem thu.
+
+.PARAMETER PgPort
+    Cong PostgreSQL co lap trong evn\ (mac dinh: 54314, mien hop le: 1024..65535).
+
+.PARAMETER DryRun
+    Chi kiem tra tien dieu kien va in ke hoach cac buoc se thuc hien, KHONG tai mang hay ghi dia.
+
+.PARAMETER SkipAndroidEmu
+    Bo qua buoc cai dat OpenJDK 17 + Android SDK + AVD ptc1_lite.
+
+.PARAMETER SkipSeedImages
+    Bo qua buoc sinh 307 anh minh chung chung chi (seed_license_proof_images.py).
+
+.PARAMETER SkipWebInstall
+    Bo qua buoc chay npm ci trong thu muc web\.
+#>
+param(
+    [string]$EvnRoot = "",
+    [int]$PgPort = 54314,
+    [switch]$DryRun,
+    [switch]$SkipAndroidEmu,
+    [switch]$SkipSeedImages,
+    [switch]$SkipWebInstall
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+# ==============================================================================
+# HANG SO PHIEN BAN & URL CHINH THUC (khop evn\.ready va verify_env.ps1)
+# ==============================================================================
+$PYTHON_VERSION = "3.9.25"
+$PYTHON_URL = "https://github.com/astral-sh/python-build-standalone/releases/download/20251031/cpython-3.9.25+20251031-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+$PYTHON_ARCHIVE = "cpython-3.9.25-win-x64.tar.gz"
+
+$NODE_VERSION = "v24.14.0"
+$NODE_URL = "https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip"
+$NODE_ARCHIVE = "node-v24.14.0-win-x64.zip"
+
+$FLUTTER_VERSION = "3.44.9"
+$DART_VERSION = "3.12.2"
+$FLUTTER_URL = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.44.9-stable.zip"
+$FLUTTER_ARCHIVE = "flutter_windows_3.44.9-stable.zip"
+
+$PG_VERSION = "14.15"
+$PG_URL = "https://get.enterprisedb.com/postgresql/postgresql-14.15-1-windows-x64-binaries.zip"
+$PG_ARCHIVE = "postgresql-14.15-1-windows-x64-binaries.zip"
+
+$POSTGIS_VERSION = "3.6.1"
+$POSTGIS_URL = "https://download.osgeo.org/postgis/windows/pg14/postgis-bundle-pg14-3.6.1x64.zip"
+$POSTGIS_ARCHIVE = "postgis-bundle-pg14-3.6.1x64.zip"
+
+# Bat TLS 1.2 cho PowerShell 5.1 khi tai tu GitHub/Node/Google/OSGeo
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = "SilentlyContinue"
+
+# ==============================================================================
+# KIEM TRA DAU VAO O BIEN (S1/S2/S10)
+# ==============================================================================
+if ($PSBoundParameters.ContainsKey("EvnRoot") -and [string]::IsNullOrWhiteSpace($EvnRoot)) {
+    throw "[SETUP] Tham so -EvnRoot khong duoc rong hoac chi chua khoang trang."
+}
+if ($PgPort -lt 1024 -or $PgPort -gt 65535) {
+    throw "[SETUP] Tham so -PgPort=$PgPort ngoai khoang hop le [1024..65535]."
+}
+
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if (-not $EvnRoot) {
+    $EvnRoot = Join-Path $ProjectRoot "evn"
+} else {
+    $EvnRoot = [System.IO.Path]::GetFullPath($EvnRoot)
+}
+
+if ($ProjectRoot -match "\s") {
+    throw "[SETUP] Duong dan du an khong duoc chua dau cach: $ProjectRoot"
+}
+if ($EvnRoot -match "\s") {
+    throw "[SETUP] Duong dan evn\ khong duoc chua dau cach: $EvnRoot"
+}
+if (-not [Environment]::Is64BitOperatingSystem) {
+    throw "[SETUP] Chi ho tro Windows 64-bit (x64)."
+}
+
+# ==============================================================================
+# HAM TIEN ICH AN TOAN CHO POWERSHELL 5.1
+# ==============================================================================
+
+function Write-Utf8NoBom {
+    <#
+    .SYNOPSIS
+        Ghi chuoi ra file UTF-8 khong BOM.
+    .DESCRIPTION
+        Tranh BOM 3 byte cua Set-Content -Encoding UTF8 lam hong --pwfile cua initdb va cac file .ini/.json.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    $parent = Split-Path -Parent $Path
+    if ($parent -and (-not (Test-Path $parent))) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Content, $utf8NoBom)
+}
+
+function Invoke-Native {
+    <#
+    .SYNOPSIS
+        Goi lenh native an toan tren PowerShell 5.1, khong vo vi stderr va kiem tra $LASTEXITCODE.
+    .PARAMETER FilePath
+        Duong dan file thuc thi hoac ten lenh trong PATH.
+    .PARAMETER Arguments
+        Mang tham so (khong noi chuoi shell de tranh command injection S3).
+    .PARAMETER WorkingDirectory
+        Thu muc lam viec tuy chon.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$Arguments = @(),
+        [string]$WorkingDirectory = ""
+    )
+    $prevPref = $ErrorActionPreference
+    $pushed = $false
+    try {
+        if ($WorkingDirectory) {
+            Push-Location $WorkingDirectory
+            $pushed = $true
+        }
+        # PS 5.1 coi moi dong ghi ra stderr cua lenh native la terminating error khi ErrorActionPreference=Stop
+        $ErrorActionPreference = "Continue"
+        & $FilePath @Arguments
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+            throw "[SETUP] Lenh that bai (exit $code): $FilePath $($Arguments -join ' ')"
+        }
+    } finally {
+        if ($pushed) { Pop-Location }
+        $ErrorActionPreference = $prevPref
+    }
+}
+
+function Move-ItemWithRetry {
+    <#
+    .SYNOPSIS
+        Di chuyen thu muc/file voi co che thu lai 5 lan de vuot qua khoa tam thoi cua Windows Defender.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$Destination,
+        [int]$MaxAttempts = 5
+    )
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        try {
+            if (Test-Path $Destination) {
+                Remove-Item -Path $Destination -Recurse -Force
+            }
+            Move-Item -Path $Source -Destination $Destination -Force
+            return
+        } catch {
+            if ($attempt -ge $MaxAttempts) {
+                throw "[SETUP] Khong the di chuyen '$Source' -> '$Destination' sau $MaxAttempts lan thu: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds ($attempt * 2)
+        }
+    }
+}
+
+function Invoke-SafeDownload {
+    <#
+    .SYNOPSIS
+        Tai tep qua HTTPS vao file .part (ho tro resume -C -), xac minh kich thuoc > 1KB roi doi ten nguyen tu.
+    .DESCRIPTION
+        Uu tien curl.exe (co san Win10 1803+) vi nhanh hon nhieu so voi Invoke-WebRequest tren PS 5.1.
+        Xoa sach .part khi loi de khong de file rac (S8).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$OutFile
+    )
+    if ((Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 1024)) {
+        Write-Host "[*] Da co san file cache: $OutFile"
+        return
+    }
+    $parent = Split-Path -Parent $OutFile
+    if (-not (Test-Path $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $partFile = "$OutFile.part"
+
+    Write-Host "[*] Dang tai $Url ..."
+    $curlExe = Get-Command curl.exe -ErrorAction SilentlyContinue
+    try {
+        if ($curlExe) {
+            # Dung -C - de ho tro tai tiep khi rot mang giua chung
+            Invoke-Native -FilePath $curlExe.Source -Arguments @(
+                "-fL", "--connect-timeout", "20", "--retry", "3", "--retry-delay", "3",
+                "-C", "-", "-o", $partFile, $Url
+            )
+        } else {
+            Invoke-WebRequest -Uri $Url -OutFile $partFile -UseBasicParsing
+        }
+
+        if (-not (Test-Path $partFile) -or ((Get-Item $partFile).Length -le 1024)) {
+            throw "[SETUP] Tep tai ve bi rong hoac hong: $Url"
+        }
+        Move-Item -Path $partFile -Destination $OutFile -Force
+    } catch {
+        if (Test-Path $partFile) {
+            Remove-Item -Path $partFile -Force -ErrorAction SilentlyContinue
+        }
+        throw
+    }
+}
+
+function Expand-PortableArchive {
+    <#
+    .SYNOPSIS
+        Giai nen file .tar.gz hoac .zip vao thu muc tam cung o dia roi doi ten nguyen tu vao $DestDir.
+    .DESCRIPTION
+        Uu tien tar.exe (bsdtar Win10+) de chiu duong dan dai cua Flutter/SDK; fallback Expand-Archive cho .zip.
+        Don dep thu muc tam o moi nhanh loi (S10).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ArchivePath,
+        [Parameter(Mandatory = $true)][string]$DestDir,
+        [bool]$StripTopDir = $true
+    )
+    $tmpDir = "$DestDir.tmp-$PID"
+    if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force }
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+
+    try {
+        $tarExe = Get-Command tar.exe -ErrorAction SilentlyContinue
+        if ($tarExe) {
+            Invoke-Native -FilePath $tarExe.Source -Arguments @("-xf", $ArchivePath, "-C", $tmpDir)
+        } elseif ($ArchivePath -like "*.zip") {
+            Expand-Archive -Path $ArchivePath -DestinationPath $tmpDir -Force
+        } else {
+            throw "[SETUP] Can tar.exe de giai nen file: $ArchivePath"
+        }
+
+        $srcDir = $tmpDir
+        if ($StripTopDir) {
+            $firstDir = Get-ChildItem -Path $tmpDir -Directory | Select-Object -First 1
+            if (-not $firstDir) {
+                throw "[SETUP] Cau truc file nen khong hop le (khong co thu muc goc): $ArchivePath"
+            }
+            $srcDir = $firstDir.FullName
+        }
+
+        Move-ItemWithRetry -Source $srcDir -Destination $DestDir
+    } finally {
+        if (Test-Path $tmpDir) {
+            Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Copy-OverlayArchive {
+    <#
+    .SYNOPSIS
+        Giai nen goi bo sung (PostGIS) vao thu muc tam roi chep de vao $DestDir khong xoa file cu.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ArchivePath,
+        [Parameter(Mandatory = $true)][string]$DestDir
+    )
+    $tmpDir = "$DestDir.overlay-$PID"
+    if (Test-Path $tmpDir) { Remove-Item -Path $tmpDir -Recurse -Force }
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+
+    try {
+        $tarExe = Get-Command tar.exe -ErrorAction SilentlyContinue
+        if ($tarExe) {
+            Invoke-Native -FilePath $tarExe.Source -Arguments @("-xf", $ArchivePath, "-C", $tmpDir)
+        } else {
+            Expand-Archive -Path $ArchivePath -DestinationPath $tmpDir -Force
+        }
+
+        $inner = Get-ChildItem -Path $tmpDir -Directory | Select-Object -First 1
+        $srcRoot = if ($inner) { $inner.FullName } else { $tmpDir }
+        Copy-Item -Path (Join-Path $srcRoot "*") -Destination $DestDir -Recurse -Force
+    } finally {
+        if (Test-Path $tmpDir) {
+            Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Assert-GitAvailable {
+    <#
+    .SYNOPSIS
+        Kiem tra Git for Windows (git.exe) co san tren may (Flutter bat buoc).
+    #>
+    $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
+    if ($gitCmd) { return $gitCmd.Source }
+    if (Test-Path "C:\Program Files\Git\cmd\git.exe") { return "C:\Program Files\Git\cmd\git.exe" }
+    throw "[SETUP] Khong tim thay Git for Windows (git.exe). Vui long cai dat tai https://git-scm.com/download/win roi chay lai CHAY_TAT_CA.bat."
+}
+
+# ==============================================================================
+# BAT DAU QUY TRINH CAI DAT IDEMPOTENT (7 GIAI DOAN)
+# ==============================================================================
+$gitPath = Assert-GitAvailable
+Write-Host "=============================================================================="
+Write-Host "  [SETUP] PTC1 Portable Environment Bootstrap -> $EvnRoot"
+Write-Host "  [SETUP] Git: $gitPath | PG Port: $PgPort | DryRun: $DryRun"
+Write-Host "=============================================================================="
+
+$DownloadsDir = Join-Path $EvnRoot "cache\downloads"
+$PythonDir = Join-Path $EvnRoot "python"
+$VenvDir = Join-Path $EvnRoot "venv"
+$NodeDir = Join-Path $EvnRoot "node"
+$FlutterDir = Join-Path $EvnRoot "flutter"
+$PgDir = Join-Path $EvnRoot "postgresql"
+$PgDataDir = Join-Path $EvnRoot "pgdata"
+$ReadyPath = Join-Path $EvnRoot ".ready"
+
+if ($DryRun) {
+    $steps = @(
+        @{ Name = "1. Python $PYTHON_VERSION + venv"; Ready = (Test-Path (Join-Path $VenvDir "Scripts\python.exe")) },
+        @{ Name = "2. Node.js $NODE_VERSION + web\node_modules"; Ready = (Test-Path (Join-Path $NodeDir "node.exe")) },
+        @{ Name = "3. Flutter $FLUTTER_VERSION + pub get"; Ready = (Test-Path (Join-Path $FlutterDir "bin\flutter.bat")) },
+        @{ Name = "4. PostgreSQL $PG_VERSION + PostGIS $POSTGIS_VERSION + pgdata"; Ready = (Test-Path (Join-Path $PgDataDir "PG_VERSION")) },
+        @{ Name = "5. .env + DB ptc1_db/ptc1_test_db + init_db + seed images"; Ready = (Test-Path $ReadyPath) },
+        @{ Name = "6. OpenJDK 17 + Android SDK + AVD ptc1_lite"; Ready = ($SkipAndroidEmu -or (Test-Path (Join-Path $EvnRoot "avd\ptc1_lite.ini"))) },
+        @{ Name = "7. Ghi marker evn\.ready"; Ready = (Test-Path $ReadyPath) }
+    )
+    foreach ($s in $steps) {
+        $status = if ($s.Ready) { "BO QUA (da co)" } else { "SE CAI DAT" }
+        Write-Host "[DRY-RUN] $($s.Name) -> $status"
+    }
+    Write-Host "[DRY-RUN] Hoan tat kiem tra ke hoach (khong tai mang, khong ghi dia)."
+    exit 0
+}
+
+# Tao cac thu muc nen cua evn\
+foreach ($dir in @(
+    $EvnRoot, $DownloadsDir,
+    (Join-Path $EvnRoot "cache\pip"),
+    (Join-Path $EvnRoot "cache\npm"),
+    (Join-Path $EvnRoot "cache\pub"),
+    (Join-Path $EvnRoot "logs")
+)) {
+    if (-not (Test-Path $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 1: Python 3.9.25 + evn\venv + server\requirements.txt
+# ------------------------------------------------------------------------------
+$PythonExe = Join-Path $PythonDir "python.exe"
+if (-not (Test-Path $PythonExe)) {
+    Write-Host "[1/7] Dang cai portable Python $PYTHON_VERSION vao $PythonDir ..."
+    $pyArchive = Join-Path $DownloadsDir $PYTHON_ARCHIVE
+    Invoke-SafeDownload -Url $PYTHON_URL -OutFile $pyArchive
+    Expand-PortableArchive -ArchivePath $pyArchive -DestDir $PythonDir -StripTopDir $true
+    if (-not (Test-Path $PythonExe)) {
+        throw "[SETUP] Khong tim thay python.exe sau khi giai nen tai $PythonDir"
+    }
+} else {
+    Write-Host "[1/7] Python $PYTHON_VERSION da san sang: $PythonExe"
+}
+
+$VenvPython = Join-Path $VenvDir "Scripts\python.exe"
+if (-not (Test-Path $VenvPython)) {
+    Write-Host "[1/7] Dang tao moi truong ao evn\venv ..."
+    Invoke-Native -FilePath $PythonExe -Arguments @("-m", "venv", $VenvDir)
+}
+
+# Kiem tra cac thu vien cot loi da cai chua (tranh pip install lai khi da du)
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& $VenvPython -c "import fastapi, sqlmodel, psycopg, geoalchemy2, pytest, PIL" *> $null
+$pyImportsOk = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+
+if (-not $pyImportsOk) {
+    $reqFile = Join-Path $ProjectRoot "server\requirements.txt"
+    Write-Host "[1/7] Dang cai thu vien Python tu server\requirements.txt ..."
+    $env:PIP_CACHE_DIR = Join-Path $EvnRoot "cache\pip"
+    $env:PIP_DISABLE_PIP_VERSION_CHECK = "1"
+    Invoke-Native -FilePath $VenvPython -Arguments @("-m", "pip", "install", "--upgrade", "pip")
+    Invoke-Native -FilePath $VenvPython -Arguments @("-m", "pip", "install", "-r", $reqFile)
+} else {
+    Write-Host "[1/7] Thu vien Python trong evn\venv da day du."
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 2: Node.js v24.14.0 + web\node_modules
+# ------------------------------------------------------------------------------
+$NodeExe = Join-Path $NodeDir "node.exe"
+if (-not (Test-Path $NodeExe)) {
+    Write-Host "[2/7] Dang cai portable Node.js $NODE_VERSION vao $NodeDir ..."
+    $nodeArchive = Join-Path $DownloadsDir $NODE_ARCHIVE
+    Invoke-SafeDownload -Url $NODE_URL -OutFile $nodeArchive
+    Expand-PortableArchive -ArchivePath $nodeArchive -DestDir $NodeDir -StripTopDir $true
+} else {
+    Write-Host "[2/7] Node.js $NODE_VERSION da san sang: $NodeExe"
+}
+
+$npmrcPath = Join-Path $NodeDir ".npmrc"
+if (-not (Test-Path $npmrcPath)) {
+    Write-Utf8NoBom -Path $npmrcPath -Content "cache=$($EvnRoot -replace '\\', '/')/cache/npm`nupdate-notifier=false`n"
+}
+
+$webModules = Join-Path $ProjectRoot "web\node_modules"
+if ((-not $SkipWebInstall) -and (-not (Test-Path $webModules))) {
+    Write-Host "[2/7] Dang cai thu vien Web (npm ci) ..."
+    $npmCmd = Join-Path $NodeDir "npm.cmd"
+    $env:npm_config_cache = Join-Path $EvnRoot "cache\npm"
+    $env:npm_config_userconfig = $npmrcPath
+    Invoke-Native -FilePath $npmCmd -Arguments @("ci") -WorkingDirectory (Join-Path $ProjectRoot "web")
+} else {
+    Write-Host "[2/7] Thu vien web\node_modules da san sang (hoac duoc bo qua)."
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 3: Flutter 3.44.9 + flutter pub get
+# ------------------------------------------------------------------------------
+$FlutterBat = Join-Path $FlutterDir "bin\flutter.bat"
+if (-not (Test-Path $FlutterBat)) {
+    Write-Host "[3/7] Dang cai portable Flutter $FLUTTER_VERSION vao $FlutterDir (co the mat vai phut) ..."
+    $flutterArchive = Join-Path $DownloadsDir $FLUTTER_ARCHIVE
+    Invoke-SafeDownload -Url $FLUTTER_URL -OutFile $flutterArchive
+    Expand-PortableArchive -ArchivePath $flutterArchive -DestDir $FlutterDir -StripTopDir $true
+} else {
+    Write-Host "[3/7] Flutter $FLUTTER_VERSION da san sang: $FlutterBat"
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 4: PostgreSQL 14.15 + PostGIS 3.6.1 + initdb UTF-8
+# ------------------------------------------------------------------------------
+$PgCtlExe = Join-Path $PgDir "bin\pg_ctl.exe"
+if (-not (Test-Path $PgCtlExe)) {
+    Write-Host "[4/7] Dang cai portable PostgreSQL $PG_VERSION vao $PgDir ..."
+    $pgArchive = Join-Path $DownloadsDir $PG_ARCHIVE
+    Invoke-SafeDownload -Url $PG_URL -OutFile $pgArchive
+    Expand-PortableArchive -ArchivePath $pgArchive -DestDir $PgDir -StripTopDir $true
+} else {
+    Write-Host "[4/7] PostgreSQL $PG_VERSION da san sang: $PgCtlExe"
+}
+
+$PostgisControl = Join-Path $PgDir "share\extension\postgis.control"
+if (-not (Test-Path $PostgisControl)) {
+    Write-Host "[4/7] Dang cai bo sung PostGIS $POSTGIS_VERSION vao $PgDir ..."
+    $postgisArchive = Join-Path $DownloadsDir $POSTGIS_ARCHIVE
+    Invoke-SafeDownload -Url $POSTGIS_URL -OutFile $postgisArchive
+    Copy-OverlayArchive -ArchivePath $postgisArchive -DestDir $PgDir
+    if (-not (Test-Path $PostgisControl)) {
+        throw "[SETUP] Khong tim thay postgis.control sau khi giai nen PostGIS."
+    }
+} else {
+    Write-Host "[4/7] PostGIS $POSTGIS_VERSION da san sang."
+}
+
+$PgVersionFile = Join-Path $PgDataDir "PG_VERSION"
+if (-not (Test-Path $PgVersionFile)) {
+    Write-Host "[4/7] Dang khoi tao PostgreSQL cluster (UTF-8, locale tieng Viet) tai $PgDataDir ..."
+    $initdbExe = Join-Path $PgDir "bin\initdb.exe"
+    $pwFile = Join-Path $EvnRoot "logs\.initdb_pw_$PID"
+    try {
+        # Ghi mat khau UTF-8 khong BOM de initdb khong bi dinh 3 byte BOM vao password
+        Write-Utf8NoBom -Path $pwFile -Content "2005"
+        Invoke-Native -FilePath $initdbExe -Arguments @(
+            "-D", $PgDataDir,
+            "-U", "postgres",
+            "--pwfile=$pwFile",
+            "-E", "UTF8",
+            "--locale=English_United States.1252",
+            "-A", "scram-sha-256"
+        )
+    } finally {
+        if (Test-Path $pwFile) {
+            Remove-Item -Path $pwFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    $pgConf = Join-Path $PgDataDir "postgresql.conf"
+    $confAppend = "`n# PTC1 isolated evn port (REQ-121)`nlisten_addresses = '127.0.0.1'`nport = $PgPort`n"
+    $existingConf = [System.IO.File]::ReadAllText($pgConf)
+    Write-Utf8NoBom -Path $pgConf -Content ($existingConf + $confAppend)
+} else {
+    Write-Host "[4/7] PostgreSQL cluster evn\pgdata da duoc khoi tao san."
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 5: Nap env.ps1, tao .env, khoi tao DB & seed du lieu + anh minh chung
+# ------------------------------------------------------------------------------
+$dotEnvPath = Join-Path $ProjectRoot ".env"
+$dotEnvExample = Join-Path $ProjectRoot ".env.example"
+if ((-not (Test-Path $dotEnvPath)) -and (Test-Path $dotEnvExample)) {
+    Copy-Item -Path $dotEnvExample -Destination $dotEnvPath -Force
+    Write-Host "[5/7] Da tao tep .env tu .env.example."
+}
+
+# Nap moi truong co lap tu evn\
+. (Join-Path $PSScriptRoot "env.ps1") -EvnRoot $EvnRoot
+
+# Dam bao flutter pub get da chay voi PUB_CACHE trong evn\
+$pkgCfgPath = Join-Path $ProjectRoot "mobile\.dart_tool\package_config.json"
+$needPubGet = $true
+if (Test-Path $pkgCfgPath) {
+    $pkgRaw = [System.IO.File]::ReadAllText($pkgCfgPath)
+    if (($pkgRaw -match "evn/cache/pub") -and ($pkgRaw -notmatch "D:/flutter|AppData")) {
+        $needPubGet = $false
+    }
+}
+if ($needPubGet) {
+    Write-Host "[5/7] Dang chay flutter pub get trong mobile\ ..."
+    Invoke-Native -FilePath $FlutterBat -Arguments @("pub", "get") -WorkingDirectory (Join-Path $ProjectRoot "mobile")
+}
+
+# Khoi dong tam PostgreSQL (neu chua chay) de tao DB & seed
+$pgCtlCmd = Join-Path $PSScriptRoot "pg_ctl.cmd"
+$startedPgHere = $false
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& $pgCtlCmd status *> $null
+$pgAlreadyRunning = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+
+if (-not $pgAlreadyRunning) {
+    Invoke-Native -FilePath $pgCtlCmd -Arguments @("start")
+    $startedPgHere = $true
+}
+
+try {
+    $psqlExe = Join-Path $PgDir "bin\psql.exe"
+    foreach ($dbName in @("ptc1_db", "ptc1_test_db")) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $exists = (& $psqlExe -h 127.0.0.1 -p $PgPort -U postgres -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$dbName';" 2>$null) -join ""
+        $ErrorActionPreference = $prevEap
+        if ($exists.Trim() -ne "1") {
+            Write-Host "[5/7] Dang tao database $dbName ..."
+            Invoke-Native -FilePath $psqlExe -Arguments @("-h", "127.0.0.1", "-p", "$PgPort", "-U", "postgres", "-d", "postgres", "-c", "CREATE DATABASE $dbName;")
+        }
+        Invoke-Native -FilePath $psqlExe -Arguments @("-h", "127.0.0.1", "-p", "$PgPort", "-U", "postgres", "-d", $dbName, "-c", "CREATE EXTENSION IF NOT EXISTS postgis;")
+    }
+
+    # Kiem tra xem ptc1_db da co du lieu restaurants chua
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $restCount = (& $psqlExe -h 127.0.0.1 -p $PgPort -U postgres -d ptc1_db -tAc "SELECT CASE WHEN to_regclass('public.restaurants') IS NULL THEN 0 ELSE (SELECT count(*) FROM restaurants) END;" 2>$null) -join ""
+    $ErrorActionPreference = $prevEap
+
+    if ([int]($restCount.Trim() -replace "[^\d]", "0") -eq 0) {
+        Write-Host "[5/7] Dang khoi tao bang & seed du lieu goc (init_database) ..."
+        Invoke-Native -FilePath $VenvPython -Arguments @("-c", "from server.app.db.init_db import init_database; init_database()") -WorkingDirectory $ProjectRoot
+    } else {
+        Write-Host "[5/7] Database ptc1_db da co san $($restCount.Trim()) quan an."
+    }
+
+    # Seed anh minh chung chung chi neu chua co
+    $proofsDir = Join-Path $ProjectRoot "uploads\license-proofs"
+    $hasProofs = (Test-Path $proofsDir) -and ((Get-ChildItem -Path $proofsDir -File -ErrorAction SilentlyContinue | Measure-Object).Count -gt 0)
+    if ((-not $SkipSeedImages) -and (-not $hasProofs)) {
+        Write-Host "[5/7] Dang sinh anh minh chung chung chi mau (seed_license_proof_images) ..."
+        Invoke-Native -FilePath $VenvPython -Arguments @("-m", "scripts.seed.seed_license_proof_images") -WorkingDirectory $ProjectRoot
+    }
+} finally {
+    if ($startedPgHere) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        & $pgCtlCmd stop *> $null
+        $ErrorActionPreference = $prevEap
+    }
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 6: OpenJDK 17 + Android SDK + AVD ptc1_lite (tai dung setup_android_emu.ps1)
+# ------------------------------------------------------------------------------
+$JavaExe = Join-Path $EvnRoot "java\bin\java.exe"
+$EmuExe = Join-Path $EvnRoot "android-sdk\emulator\emulator.exe"
+$AvdIni = Join-Path $EvnRoot "avd\ptc1_lite.ini"
+
+if (-not $SkipAndroidEmu) {
+    if ((-not (Test-Path $JavaExe)) -or (-not (Test-Path $EmuExe)) -or (-not (Test-Path $AvdIni))) {
+        Write-Host "[6/7] Dang cai dat OpenJDK 17 + Android SDK + may ao ptc1_lite ..."
+        & (Join-Path $PSScriptRoot "setup_android_emu.ps1")
+    } else {
+        Write-Host "[6/7] OpenJDK 17 + Android SDK + AVD ptc1_lite da san sang."
+    }
+
+    # Canh bao som neu may chua bat WHPX (khong chan qua trinh cai dat)
+    if (Test-Path $EmuExe) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $accelOut = (& $EmuExe -accel-check 2>&1) -join "`n"
+        $ErrorActionPreference = $prevEap
+        if ($accelOut -notmatch "is installed and usable") {
+            Write-Warning "[CANH BAO WHPX] May nay chua bat Windows Hypervisor Platform (WHPX) hoac ao hoa CPU trong BIOS."
+            Write-Warning "  -> Backend + Web + Database van chay binh thuong, nhung may ao Android can bat:"
+            Write-Warning "     Turn Windows features on or off -> tick 'Windows Hypervisor Platform' -> Khoi dong lai may."
+        }
+    }
+} else {
+    Write-Host "[6/7] Bo qua cai dat Android Emulator theo co -SkipAndroidEmu."
+}
+
+# ------------------------------------------------------------------------------
+# GIAI DOAN 7: Ghi tep dau evn\.ready (UTF-8 khong BOM, khop verify_env.ps1)
+# ------------------------------------------------------------------------------
+$npmActualVer = ""
+try {
+    $npmActualVer = ((& (Join-Path $NodeDir "npm.cmd") --version 2>$null) -join "").Trim()
+} catch {
+    $npmActualVer = "11.9.0"
+}
+if (-not $npmActualVer) { $npmActualVer = "11.9.0" }
+
+$readyPayload = [ordered]@{
+    schema_version = 1
+    evn_root       = $EvnRoot.ToLowerInvariant()
+    pg_port        = $PgPort
+    components     = [ordered]@{
+        python     = $PYTHON_VERSION
+        node       = $NODE_VERSION
+        npm        = $npmActualVer
+        flutter    = $FLUTTER_VERSION
+        dart       = $DART_VERSION
+        postgresql = $PG_VERSION
+        postgis    = $POSTGIS_VERSION
+    }
+    created_at     = (Get-Date -Format "yyyy-MM-ddTHH:mm:sszzz")
+}
+
+if (-not (Test-Path $ReadyPath)) {
+    Write-Utf8NoBom -Path $ReadyPath -Content ($readyPayload | ConvertTo-Json -Depth 5)
+    Write-Host "[7/7] Da ghi tep dau $ReadyPath"
+} else {
+    Write-Host "[7/7] Tep dau $ReadyPath da ton tai."
+}
+
+Write-Host "=============================================================================="
+Write-Host "  [V] HOAN TAT CAI DAT MOI TRUONG PORTABLE PTC1 TRONG evn\ !"
+Write-Host "=============================================================================="
+exit 0

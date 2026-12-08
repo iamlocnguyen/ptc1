@@ -10,7 +10,7 @@ Thư mục `scripts/` được tổ chức theo nhóm chuyên môn và dùng [`_
 
 | Nhóm | Vai trò | Tệp tin tiêu biểu |
 |---|---|---|
-| [`env/`](env/) | Kích hoạt, điều khiển DB & kiểm chứng môi trường hợp nhất `evn\` | `env.cmd`, `env.ps1`, `pg_ctl.cmd`, `verify_env.ps1` |
+| [`env/`](env/) | Kích hoạt, tự động cài đặt, đồng bộ đường dẫn, điều khiển DB & kiểm chứng môi trường hợp nhất `evn\` | `env.cmd`, `env.ps1`, `pg_ctl.cmd`, `setup_evn.ps1`, `relocate_evn.ps1`, `setup_android_emu.ps1`, `run_android_emu.cmd`, `verify_env.ps1` |
 | [`data/weather/`](data/weather/) | Bộ dữ liệu mẫu thời tiết cho `WeatherService` | `weather_4000_mau_so_2000_2025.json`, `weather_4000_mau_so_flat_hourly.json` |
 | [`data/sql/`](data/sql/) | Bản sao lưu và script SQL nạp dữ liệu | `database_dump.sql`, `context_rules_and_dish_tags.sql` |
 | [`seed/`](seed/) | Nạp, làm giàu dữ liệu ẩm thực & đồng bộ ảnh | `enrich_food_data.py`, `generate_context_rules_and_50_menus.py`, `generate_dish_cloud_images.py`, `sync_restaurant_photos.py` |
