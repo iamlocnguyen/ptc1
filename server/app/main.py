@@ -181,8 +181,11 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     # Phục vụ thư mục static lưu ảnh cục bộ dự phòng
+    # Đăng ký rõ MIME .webp vì Python 3.9 trên Windows mặc định thiếu map này (dễ trả text/plain)
+    import mimetypes
     import os
     from fastapi.staticfiles import StaticFiles
+    mimetypes.add_type("image/webp", ".webp")
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 

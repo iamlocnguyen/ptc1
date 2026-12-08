@@ -334,6 +334,28 @@ class AppStrings {
     'menu_tab': {'vi': 'Thực đơn', 'en': 'Menu'},
     'reviews_tab': {'vi': 'Đánh giá', 'en': 'Reviews'},
     'info_tab': {'vi': 'Thông tin', 'en': 'Info'},
+    'license_proofs_section_title': {
+      'vi': 'Giấy phép & Chứng nhận',
+      'en': 'Licenses & Certificates',
+    },
+    'license_proof_tap_to_zoom': {
+      'vi': 'Chạm để phóng to',
+      'en': 'Tap to zoom',
+    },
+    'license_proof_load_failed': {
+      'vi': 'Không tải được ảnh',
+      'en': 'Could not load image',
+    },
+    'license_proof_retry': {'vi': 'Thử lại', 'en': 'Retry'},
+    'license_proof_close': {'vi': 'Đóng', 'en': 'Close'},
+    'license_proof_semantics_card': {
+      'vi': 'Ảnh chứng chỉ {label}, chạm để phóng to',
+      'en': '{label} certificate photo, tap to zoom',
+    },
+    'license_proof_page_counter': {
+      'vi': '{current} / {total}',
+      'en': '{current} / {total}',
+    },
     'menu_search_hint': {'vi': 'Tìm món ăn trong thực đơn...', 'en': 'Search dishes in menu...'},
     'login_required': {'vi': 'Yêu cầu đăng nhập', 'en': 'Login Required'},
     'login_required_desc': {

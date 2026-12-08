@@ -16,6 +16,7 @@ import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/report_restaurant_dialog.dart';
 import '../widgets/restaurant_image.dart';
+import '../widgets/restaurant_license_proofs_section.dart';
 import '../widgets/restaurant_reviews_section.dart';
 
 /// Screen 6 trong thiết kế: Màn hình Chi Tiết Quán Ăn (Restaurant Details)
@@ -53,6 +54,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   Set<int> _favDishIds = {};
   bool _loading = false;
   bool _isSaved = false;
+  int _licenseRefreshGen = 0;
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -90,6 +92,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       );
     }
     _loadDishes();
+    _refreshRestaurantLicenses();
   }
 
   void _syncUserState(RoleLoginResponse? nextUser) {
@@ -135,6 +138,24 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         actionType: 'view',
       );
     }
+  }
+
+  /// Làm mới âm thầm danh sách nhãn & ảnh minh chứng giấy phép từ `GET /restaurants/{id}`
+  /// (stale-while-revalidate, `REQ-136`).
+  ///
+  /// Chỉ hợp nhất `serviceLicenses`, `licenseBadges` và `serviceLicenseImages` để giữ nguyên
+  /// khoảng cách và món nổi bật được truyền từ danh sách gợi ý; chống race bằng [_licenseRefreshGen].
+  Future<void> _refreshRestaurantLicenses() async {
+    final gen = ++_licenseRefreshGen;
+    final fresh = await widget.api.getRestaurantById(_res.id);
+    if (!mounted || gen != _licenseRefreshGen || fresh == null) return;
+    setState(() {
+      _res = _res.copyWith(
+        serviceLicenses: fresh.serviceLicenses,
+        licenseBadges: fresh.licenseBadges,
+        serviceLicenseImages: fresh.serviceLicenseImages,
+      );
+    });
   }
 
   Future<void> _loadFavDishes() async {
@@ -311,7 +332,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   @override
   Widget build(BuildContext context) {
     final res = _res;
-    final rating = (res.rating ?? 4.7).toStringAsFixed(1);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -441,22 +461,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             color: kTextDark,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        // Rating & Distance
-                        Row(
-                          children: [
-                            const Icon(Icons.star_rounded, color: kStarYellow, size: 18),
-                            const SizedBox(width: 4),
-                            Text(
-                              res.rating != null ? rating : tr('badge_new'),
-                              style: appFont(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: kTextBody,
-                              ),
-                            ),
-                          ],
-                        ),
                         const SizedBox(height: 10),
 
                         // Badges từ dữ liệu thật chuẩn hóa & gọn gàng
@@ -522,32 +526,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   child: AnimatedDirectionalSwitcher(
                     index: _tabController.index,
                     child: _tabController.index == 0
-                        ? (_loading
-                            ? _buildMenuLoadingSkeleton()
-                            : _dishes.isEmpty
-                                ? Padding(
-                                    key: const ValueKey('detail_menu_empty'),
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    child: EditorialEmptyState(
-                                      icon: Icons.restaurant_menu_rounded,
-                                      title: tr('no_menu_updated'),
-                                      subtitle: '',
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    key: const ValueKey('detail_menu_list'),
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    padding: EdgeInsets.zero,
-                                    itemCount: _dishes.length,
-                                    itemBuilder: (context, index) {
-                                      final dish = _dishes[index];
-                                      final card = _buildMenuItem(dish);
-                                      return index < 8
-                                          ? StaggeredFadeSlide(index: index, child: card)
-                                          : card;
-                                    },
-                                  ))
+                        ? _buildMenuTabContent()
                         : Padding(
                             key: const ValueKey('detail_reviews_tab'),
                             padding: const EdgeInsets.all(20),
@@ -775,6 +754,53 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     return false;
   }
 
+  /// Dựng nội dung Tab 0 (`Thực đơn`): danh sách món ăn (hoặc skeleton/trạng thái trống)
+  /// kèm mục ảnh minh chứng giấy phép/chứng chỉ ngay phía dưới (`DEC-052`, `REQ-136`).
+  ///
+  /// Giữ `ValueKey('detail_menu_tab')` ổn định theo tab để `AnimatedDirectionalSwitcher`
+  /// không bị kích hoạt hiệu ứng trượt ngang khi danh sách món tải xong; ẩn mục chứng chỉ
+  /// khi đang hiện skeleton để tránh nhảy bố cục.
+  Widget _buildMenuTabContent() {
+    return Column(
+      key: const ValueKey('detail_menu_tab'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_loading)
+          _buildMenuLoadingSkeleton()
+        else if (_dishes.isEmpty)
+          Padding(
+            key: const ValueKey('detail_menu_empty'),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: EditorialEmptyState(
+              icon: Icons.restaurant_menu_rounded,
+              title: tr('no_menu_updated'),
+              subtitle: '',
+            ),
+          )
+        else
+          ListView.builder(
+            key: const ValueKey('detail_menu_list'),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: _dishes.length,
+            itemBuilder: (context, index) {
+              final dish = _dishes[index];
+              final card = _buildMenuItem(dish);
+              return index < 8 ? StaggeredFadeSlide(index: index, child: card) : card;
+            },
+          ),
+        if (!_loading)
+          RestaurantLicenseProofsSection(
+            key: ValueKey('license_proofs_section_${_res.id}'),
+            restaurantId: _res.id,
+            proofs: _res.licenseProofs,
+          ),
+      ],
+    );
+  }
+
   Widget _buildMenuLoadingSkeleton() {
     return Padding(
       key: const ValueKey('detail_menu_loading'),
@@ -939,8 +965,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
 
   Widget _buildInfoRow(IconData icon, String text, {VoidCallback? onTap}) {
     final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: onTap != null ? kPrimary : kTextSecondary),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 16, color: onTap != null ? kPrimary : kTextSecondary),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -949,15 +979,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: onTap != null ? kTextDark : kTextBody,
+              height: 1.35,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
           ),
         ),
-        if (onTap != null) ...[
-          const SizedBox(width: 6),
-          Icon(Icons.copy_rounded, size: 13, color: kPrimary.withValues(alpha: 0.6)),
-        ],
       ],
     );
 
@@ -1091,13 +1117,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             children: [
                               Text(
                                 dish.displayName,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: true,
                                 style: appFont(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: const Color(0xFF0F172A),
-                                  height: 1.2,
+                                  height: 1.25,
                                 ),
                               ),
                               const SizedBox(height: 5),
@@ -1353,13 +1378,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               Expanded(
                 child: Text(
                   dish.displayName,
+                  softWrap: true,
                   style: appFont(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F2423),
+                    height: 1.3,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 10),

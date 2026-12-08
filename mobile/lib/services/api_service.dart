@@ -75,6 +75,28 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) =>
       _restaurantApi.getRestaurants(skip: skip, limit: limit);
 
+  /// Gọi API `GET /restaurants/{restaurantId}` để lấy chi tiết quán mới nhất (bao gồm
+  /// `license_badges` và `service_license_images`). Trả `null` nếu lỗi mạng hoặc không tìm thấy.
+  Future<Restaurant?> getRestaurantById(int restaurantId) async {
+    if (restaurantId <= 0) return null;
+    try {
+      final response = await _requestWithFallback(
+        (base) => _client
+            .get(Uri.parse('$base/restaurants/$restaurantId'))
+            .timeout(const Duration(seconds: 10)),
+      );
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map<String, dynamic>) {
+          return Restaurant.fromJson(decoded);
+        }
+      }
+    } catch (_) {
+      // Im lặng để caller giữ nguyên dữ liệu đã có (stale-while-revalidate)
+    }
+    return null;
+  }
+
   // Tim kiem cac quan an xung quanh theo ban kinh khong gian PostGIS
   /// Goi API GET /restaurants/nearby voi toa do [lat], [lon] va ban kinh [radiusKm] (mac dinh 2.0 km).
   @override

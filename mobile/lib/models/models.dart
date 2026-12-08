@@ -1,3 +1,4 @@
+import '../config/env.dart';
 import '../l10n/app_language.dart';
 import '../utils/display_format.dart';
 
@@ -8,21 +9,30 @@ class LicenseBadgeInfo {
   final String code;
   final String label;
   final String? imageUrl;
+  final String? proofImageUrl;
 
   const LicenseBadgeInfo({
     required this.code,
     required this.label,
     this.imageUrl,
+    this.proofImageUrl,
   });
 
+  /// Trả `true` khi nhãn có URL ảnh minh chứng giấy phép hợp lệ đã chuẩn hoá.
+  bool get hasProofImage => proofImageUrl != null && proofImageUrl!.trim().isNotEmpty;
+
+  /// Parse JSON `LicenseBadge` từ Backend, tự động chuẩn hoá URL tương đối `/uploads/...`
+  /// thành URL tuyệt đối an toàn qua [Env.resolveMediaUrl].
   factory LicenseBadgeInfo.fromJson(Map<String, dynamic> json) {
     final code = (json['code'] ?? '').toString().trim();
     final label = (json['label'] ?? code).toString().trim();
-    final rawImg = json['image_url']?.toString().trim();
+    final resolvedIcon = Env.resolveMediaUrl(json['image_url']?.toString());
+    final resolvedProof = Env.resolveMediaUrl(json['proof_image_url']?.toString());
     return LicenseBadgeInfo(
       code: code,
       label: label.isNotEmpty ? label : code,
-      imageUrl: rawImg != null && rawImg.isNotEmpty ? rawImg : null,
+      imageUrl: resolvedIcon,
+      proofImageUrl: resolvedProof,
     );
   }
 
@@ -30,6 +40,7 @@ class LicenseBadgeInfo {
         'code': code,
         'label': label,
         if (imageUrl != null) 'image_url': imageUrl,
+        if (proofImageUrl != null) 'proof_image_url': proofImageUrl,
       };
 }
 
@@ -53,6 +64,7 @@ class Restaurant {
   final bool isFallback;
   final List<String> serviceLicenses;
   final List<LicenseBadgeInfo> licenseBadges;
+  final Map<String, String> serviceLicenseImages;
   final String? mapsUrl;
   final String? coordsSource;
   final int reviewsCount;
@@ -92,6 +104,23 @@ class Restaurant {
         .map((e) => LicenseBadgeInfo(code: e, label: e))
         .toList(growable: false);
   }
+  /// Danh sách chứng chỉ đang kích hoạt CÓ ảnh minh chứng hợp lệ của quán ăn (REQ-136).
+  ///
+  /// Chỉ suy ra từ [licenseBadges] (không đọc trực tiếp [serviceLicenseImages]) để
+  /// đảm bảo không bao giờ lộ ảnh của loại chứng chỉ đã bị Admin ẩn/bỏ chọn;
+  /// tự loại trùng theo `code` và giữ nguyên thứ tự `sort_order` từ Backend.
+  List<LicenseBadgeInfo> get licenseProofs {
+    if (licenseBadges.isEmpty) return const [];
+    final seenCodes = <String>{};
+    final result = <LicenseBadgeInfo>[];
+    for (final badge in licenseBadges) {
+      if (!badge.hasProofImage) continue;
+      final normalizedCode = badge.code.trim().toUpperCase();
+      if (normalizedCode.isEmpty || !seenCodes.add(normalizedCode)) continue;
+      result.add(badge);
+    }
+    return List.unmodifiable(result);
+  }
   String get displayName => DisplayFormat.restaurantName(name);
   String? get displayDescription => description;
 
@@ -122,6 +151,7 @@ class Restaurant {
     this.isFallback = false,
     this.serviceLicenses = const [],
     this.licenseBadges = const [],
+    this.serviceLicenseImages = const {},
     this.mapsUrl,
     this.coordsSource,
     this.reviewsCount = 0,
@@ -152,6 +182,7 @@ class Restaurant {
     double? distanceKm,
     List<String>? serviceLicenses,
     List<LicenseBadgeInfo>? licenseBadges,
+    Map<String, String>? serviceLicenseImages,
     String? mapsUrl,
     String? coordsSource,
     int? reviewsCount,
@@ -181,6 +212,7 @@ class Restaurant {
       distanceKm: distanceKm ?? this.distanceKm,
       serviceLicenses: serviceLicenses ?? this.serviceLicenses,
       licenseBadges: licenseBadges ?? this.licenseBadges,
+      serviceLicenseImages: serviceLicenseImages ?? this.serviceLicenseImages,
       mapsUrl: mapsUrl ?? this.mapsUrl,
       coordsSource: coordsSource ?? this.coordsSource,
       reviewsCount: reviewsCount ?? this.reviewsCount,
@@ -226,6 +258,17 @@ class Restaurant {
       }
     }
 
+    final licenseImagesMap = <String, String>{};
+    if (json['service_license_images'] is Map) {
+      for (final entry in (json['service_license_images'] as Map).entries) {
+        final code = entry.key.toString().trim();
+        final resolvedUrl = Env.resolveMediaUrl(entry.value?.toString());
+        if (code.isNotEmpty && resolvedUrl != null) {
+          licenseImagesMap[code] = resolvedUrl;
+        }
+      }
+    }
+
     return Restaurant(
       id: json['id'] as int,
       name: json['name'] as String,
@@ -246,6 +289,7 @@ class Restaurant {
       isFallback: json['is_fallback'] as bool? ?? false,
       serviceLicenses: licensesList,
       licenseBadges: badgesList,
+      serviceLicenseImages: licenseImagesMap,
       mapsUrl: json['maps_url'] as String?,
       coordsSource: json['coords_source'] as String?,
       reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
@@ -283,6 +327,7 @@ class Restaurant {
     'is_fallback': isFallback,
     'service_licenses': serviceLicenses,
     if (licenseBadges.isNotEmpty) 'license_badges': licenseBadges.map((b) => b.toJson()).toList(),
+    if (serviceLicenseImages.isNotEmpty) 'service_license_images': serviceLicenseImages,
     'maps_url': mapsUrl,
     'coords_source': coordsSource,
     'reviews_count': reviewsCount,

@@ -273,7 +273,7 @@ def _build_nearby_dishes_sql(enforce_open_hours: bool) -> Any:
     return text(f"""
         WITH nearby_restaurants AS (
             SELECT r.id, r.name, r.address, r.phone, r.latitude, r.longitude,
-                   r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.rating, r.admin_rating, r.image_url,
+                   r.open_time, r.close_time, r.is_sponsor, r.service_licenses, r.service_license_images, r.rating, r.admin_rating, r.image_url,
                    ST_Distance(r.location, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
             FROM restaurants r
             WHERE r.is_active = TRUE
@@ -288,7 +288,7 @@ def _build_nearby_dishes_sql(enforce_open_hours: bool) -> Any:
             LIMIT 80
         )
         SELECT nr.id, nr.name, nr.address, nr.phone, nr.latitude, nr.longitude,
-               nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
+               nr.open_time, nr.close_time, nr.is_sponsor, nr.service_licenses, nr.service_license_images, nr.rating, nr.admin_rating, nr.distance_km, nr.image_url,
                d.id as dish_id, d.name as dish_name, d.price as dish_price,
                d.calories as dish_calories, d.spicy_level as dish_spicy_level,
                d.allergens as dish_allergens, d.dietary_tags as dish_dietary_tags,
@@ -621,8 +621,11 @@ class RecommendationService:
         )
         for entry in restaurant_dishes_map.values():
             info = entry["info"]
+            # Truyền kèm proof_images để Mobile hiển thị ngay ảnh minh chứng giấy phép khi mở quán từ Home/Explore (REQ-136)
             info["license_badges"] = ServiceLicenseService.resolve_badges(
-                info.get("service_licenses"), license_catalog
+                info.get("service_licenses"),
+                license_catalog,
+                proof_images=info.get("service_license_images") or {},
             )
         scored_restaurants = RecommendationService._score_restaurants(
             db, restaurant_dishes_map, user_ctx, weather_ctx, prefs_ctx, period_info, algo_cfg=algo_cfg
@@ -1070,6 +1073,7 @@ class RecommendationService:
                         "overall_rating": overall_rating_val,
                         "admin_rating": admin_rating_val,
                         "service_licenses": row.service_licenses or [],
+                        "service_license_images": getattr(row, "service_license_images", None) or {},
                         "distance_km": float(row.distance_km),
                         "distance_display": format_distance(float(row.distance_km)),
                         "image_url": getattr(row, "image_url", None),
