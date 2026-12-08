@@ -71,10 +71,6 @@ $POSTGIS_VERSION = "3.6.1"
 $POSTGIS_URL = "https://download.osgeo.org/postgis/windows/pg14/postgis-bundle-pg14-3.6.1x64.zip"
 $POSTGIS_ARCHIVE = "postgis-bundle-pg14-3.6.1x64.zip"
 
-$MINGIT_VERSION = "2.56.1.2"
-$MINGIT_URL = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip"
-$MINGIT_ARCHIVE = "MinGit-2.56.1.2-64-bit.zip"
-
 # Bat TLS 1.2 cho PowerShell 5.1 khi tai tu GitHub/Node/Google/OSGeo
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $ProgressPreference = "SilentlyContinue"
@@ -313,43 +309,15 @@ function Copy-OverlayArchive {
     }
 }
 
-function Find-GitExecutable {
+function Assert-GitAvailable {
     <#
     .SYNOPSIS
-        Tim git.exe co san (uu tien evn\git\cmd, sau do PATH va Program Files). Tra ve chuoi rong neu chua co.
+        Kiem tra Git for Windows (git.exe) co san tren may (Flutter bat buoc).
     #>
-    param([Parameter(Mandatory = $true)][string]$TargetEvnRoot)
-    $portableGit = Join-Path $TargetEvnRoot "git\cmd\git.exe"
-    if (Test-Path $portableGit) { return $portableGit }
     $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
     if ($gitCmd) { return $gitCmd.Source }
     if (Test-Path "C:\Program Files\Git\cmd\git.exe") { return "C:\Program Files\Git\cmd\git.exe" }
-    return ""
-}
-
-function Ensure-GitRuntime {
-    <#
-    .SYNOPSIS
-        Dam bao co git.exe (neu may chua cai Git for Windows thi tu tai MinGit portable vao evn\git\).
-    #>
-    param(
-        [Parameter(Mandatory = $true)][string]$TargetEvnRoot,
-        [Parameter(Mandatory = $true)][string]$CacheDownloadsDir
-    )
-    $existing = Find-GitExecutable -TargetEvnRoot $TargetEvnRoot
-    if ($existing) { return $existing }
-
-    $gitDir = Join-Path $TargetEvnRoot "git"
-    $gitExe = Join-Path $gitDir "cmd\git.exe"
-    Write-Host "[0/7] May chua cai Git for Windows. Dang tu dong tai MinGit $MINGIT_VERSION portable vao $gitDir ..."
-    $gitArchive = Join-Path $CacheDownloadsDir $MINGIT_ARCHIVE
-    Invoke-SafeDownload -Url $MINGIT_URL -OutFile $gitArchive
-    # MinGit zip giai nen truc tiep ra cmd/, mingw64/, usr/ (khong co thu muc boc ngoai)
-    Expand-PortableArchive -ArchivePath $gitArchive -DestDir $gitDir -StripTopDir $false
-    if (-not (Test-Path $gitExe)) {
-        throw "[SETUP] Khong tim thay cmd\git.exe sau khi giai nen MinGit tai $gitDir"
-    }
-    return $gitExe
+    throw "[SETUP] Khong tim thay Git for Windows (git.exe). Vui long cai dat tai https://git-scm.com/download/win roi chay lai CHAY_TAT_CA.bat."
 }
 
 function Enable-WindowsHypervisorPlatform {
@@ -393,17 +361,15 @@ $PgDataDir = Join-Path $EvnRoot "pgdata"
 $ReadyPath = Join-Path $EvnRoot ".ready"
 $whpxRebootRequired = $false
 
-$detectedGit = Find-GitExecutable -TargetEvnRoot $EvnRoot
-$gitDisplay = if ($detectedGit) { $detectedGit } else { "CHUA CO (se tu tai MinGit $MINGIT_VERSION vao evn\git\)" }
+$gitPath = Assert-GitAvailable
 
 Write-Host "=============================================================================="
 Write-Host "  [SETUP] PTC1 Portable Environment Bootstrap -> $EvnRoot"
-Write-Host "  [SETUP] Git: $gitDisplay | PG Port: $PgPort | DryRun: $DryRun"
+Write-Host "  [SETUP] Git: $gitPath | PG Port: $PgPort | DryRun: $DryRun"
 Write-Host "=============================================================================="
 
 if ($DryRun) {
     $steps = @(
-        @{ Name = "0. Git runtime (system hoac MinGit $MINGIT_VERSION portable)"; Ready = ([bool]$detectedGit) },
         @{ Name = "1. Python $PYTHON_VERSION + venv"; Ready = (Test-Path (Join-Path $VenvDir "Scripts\python.exe")) },
         @{ Name = "2. Node.js $NODE_VERSION + web\node_modules"; Ready = (Test-Path (Join-Path $NodeDir "node.exe")) },
         @{ Name = "3. Flutter $FLUTTER_VERSION + pub get"; Ready = (Test-Path (Join-Path $FlutterDir "bin\flutter.bat")) },
@@ -432,10 +398,6 @@ foreach ($dir in @(
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
 }
-
-# Giai doan 0: Dam bao co git.exe (tu tai MinGit portable vao evn\git\ neu may chua cai Git)
-$gitPath = Ensure-GitRuntime -TargetEvnRoot $EvnRoot -CacheDownloadsDir $DownloadsDir
-Write-Host "[0/7] Git san sang: $gitPath"
 
 # ------------------------------------------------------------------------------
 # GIAI DOAN 1: Python 3.9.25 + evn\venv + server\requirements.txt
