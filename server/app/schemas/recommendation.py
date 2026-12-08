@@ -1,6 +1,7 @@
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 from server.app.schemas.restaurant import HHMMTime
+from server.app.schemas.service_license import LicenseBadge
 
 
 class ContextInfo(BaseModel):
@@ -49,6 +50,7 @@ class RecommendedRestaurant(BaseModel):
     overall_rating: Optional[float] = None
     admin_rating: Optional[float] = None
     service_licenses: List[str] = Field(default_factory=list)
+    license_badges: List[LicenseBadge] = Field(default_factory=list, description="Danh sách nhãn chứng nhận đang kích hoạt (kèm tên hiển thị và ảnh)")
     distance_km: float = Field(..., description="Khoảng cách tính theo km")
     distance_display: str = Field(..., description="Khoảng cách hiển thị thân thiện (850m hoặc 1.2 km)")
     image_url: Optional[str] = Field(None, description="URL ảnh đại diện hoặc ảnh món đặc trưng của quán")

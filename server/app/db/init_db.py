@@ -203,6 +203,8 @@ def apply_schema_patches(conn) -> None:
     conn.execute(text("ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS phone VARCHAR(50) DEFAULT NULL;"))
     conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS service_licenses TEXT[] NOT NULL DEFAULT '{}';"))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_restaurants_service_licenses_gin ON restaurants USING gin (service_licenses);"))
+    from server.app.services.service_license_service import ServiceLicenseService
+    ServiceLicenseService.ensure_schema_and_seed(conn)
     conn.execute(text("ALTER TABLE IF EXISTS weather ADD COLUMN IF NOT EXISTS season VARCHAR(50) DEFAULT NULL;"))
     conn.execute(text("CREATE INDEX IF NOT EXISTS ix_weather_season ON weather (season);"))
 

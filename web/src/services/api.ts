@@ -502,4 +502,59 @@ export const api = {
       `/admin/tags?name=${encodeURIComponent(name)}`,
       { method: "DELETE" },
     ),
+
+  // --- DANH MỤC NHÃN CHỨNG NHẬN / GIẤY PHÉP QUÁN ĂN (ATTP, PCCC...) ---
+  getServiceLicenses: (includeInactive = true) =>
+    request<import("../types").ServiceLicenseType[]>(
+      `/admin/service-licenses?include_inactive=${includeInactive ? "true" : "false"}`,
+    ),
+  createServiceLicense: (data: { label: string; sort_order?: number; image_url?: string | null }) =>
+    request<import("../types").ServiceLicenseType>("/admin/service-licenses", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateServiceLicense: (
+    licenseId: number,
+    data: { label?: string; sort_order?: number; is_active?: boolean; image_url?: string | null },
+  ) =>
+    request<import("../types").ServiceLicenseType>(`/admin/service-licenses/${licenseId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  uploadServiceLicenseImage: async (licenseId: number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<import("../types").ServiceLicenseType>(
+      `/admin/service-licenses/${licenseId}/image`,
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+  },
+  deleteServiceLicenseImage: (licenseId: number) =>
+    request<import("../types").ServiceLicenseType>(`/admin/service-licenses/${licenseId}/image`, {
+      method: "DELETE",
+    }),
+  deleteServiceLicense: (licenseId: number, hard = false) =>
+    request<import("../types").ServiceLicenseDeleteResponse>(
+      `/admin/service-licenses/${licenseId}?hard=${hard ? "true" : "false"}`,
+      { method: "DELETE" },
+    ),
+  uploadRestaurantLicenseProof: async (restaurantId: number, licenseCode: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return request<import("../types").Restaurant>(
+      `/admin/restaurants/${restaurantId}/licenses/${encodeURIComponent(licenseCode)}/image`,
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+  },
+  deleteRestaurantLicenseProof: (restaurantId: number, licenseCode: string) =>
+    request<import("../types").Restaurant>(
+      `/admin/restaurants/${restaurantId}/licenses/${encodeURIComponent(licenseCode)}/image`,
+      { method: "DELETE" },
+    ),
 };

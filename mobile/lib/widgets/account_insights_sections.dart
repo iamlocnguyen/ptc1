@@ -19,17 +19,20 @@ typedef UserHistoryLoader = Future<List<UserHistoryItem>> Function(
 class AccountPreferencesSnapshot {
   final double? radiusKm;
   final double? maxBudget;
+  final double? budgetMealMax;
   final List<String> favoriteTags;
 
   const AccountPreferencesSnapshot({
     this.radiusKm,
     this.maxBudget,
+    this.budgetMealMax,
     this.favoriteTags = const [],
   });
 
   const AccountPreferencesSnapshot.empty()
       : radiusKm = null,
         maxBudget = null,
+        budgetMealMax = null,
         favoriteTags = const [];
 }
 
@@ -134,32 +137,46 @@ class AccountInsightsHelper {
   }
 
   /// Định dạng ngân sách ưu tiên mức tùy chỉnh hợp lệ từ `StudentPreferencesSheet`, fallback về `UserProfile.budgetRange`.
+  /// Nếu người dùng đã cấu hình thêm trần Bữa ăn tiết kiệm (`budgetMealMax`), nối thêm tóm tắt ngắn gọn.
   static String formatBudget(
     UserProfile? profile,
     AccountPreferencesSnapshot prefs, {
     required bool isVi,
   }) {
     final notSet = isVi ? 'Chưa thiết lập' : 'Not set';
+    final budgetMeal = prefs.budgetMealMax;
+    final budgetMealSuffix = (budgetMeal != null && budgetMeal.isFinite && budgetMeal > 0)
+        ? (isVi
+            ? ' · Tiết kiệm ≤ ${DisplayFormat.priceShort(budgetMeal)}'
+            : ' · Budget ≤ ${DisplayFormat.priceShort(budgetMeal)}')
+        : '';
+
     final maxBudget = prefs.maxBudget;
     if (maxBudget != null && maxBudget.isFinite && maxBudget > 0) {
-      return '≤ ${DisplayFormat.priceShort(maxBudget)}';
+      return '≤ ${DisplayFormat.priceShort(maxBudget)}$budgetMealSuffix';
     }
 
     final raw = profile?.budgetRange?.trim();
-    if (raw == null || raw.isEmpty) return notSet;
+    if (raw == null || raw.isEmpty) {
+      return budgetMealSuffix.isNotEmpty
+          ? (isVi
+              ? 'Tiết kiệm ≤ ${DisplayFormat.priceShort(budgetMeal!)}'
+              : 'Budget ≤ ${DisplayFormat.priceShort(budgetMeal!)}')
+          : notSet;
+    }
     final lower = raw.toLowerCase();
     if (lower == 'budget' || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
-      return isVi ? 'Tiết kiệm (< 40k)' : 'Budget (< 40k)';
+      return '${isVi ? 'Tiết kiệm (< 40k)' : 'Budget (< 40k)'}$budgetMealSuffix';
     }
     if (lower == 'moderate' || lower.contains('tầm trung') || lower.contains('vừa')) {
-      return isVi ? 'Tầm trung (40k–100k)' : 'Moderate (40k–100k)';
+      return '${isVi ? 'Tầm trung (40k–100k)' : 'Moderate (40k–100k)'}$budgetMealSuffix';
     }
     if (lower == 'premium' || lower.contains('cao cấp') || lower.contains('cao cap')) {
-      return isVi ? 'Cao cấp (> 100k)' : 'Premium (> 100k)';
+      return '${isVi ? 'Cao cấp (> 100k)' : 'Premium (> 100k)'}$budgetMealSuffix';
     }
     final numeric = double.tryParse(raw.replaceAll(',', '').replaceAll('.', ''));
     if (numeric != null && numeric.isFinite && numeric > 0) {
-      return '≤ ${DisplayFormat.priceShort(numeric)}';
+      return '≤ ${DisplayFormat.priceShort(numeric)}$budgetMealSuffix';
     }
     return notSet;
   }

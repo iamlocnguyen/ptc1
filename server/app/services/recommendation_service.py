@@ -373,8 +373,15 @@ class RecommendationService:
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
         seed: Optional[int] = None,
+        budget_meal_max: Optional[float] = None,
     ) -> CuratedHubResponse:
-        """API 2: Chia kết quả CARS thành 4 cụm riêng biệt (Top 3, Calo, Thẩm định, Tiết kiệm)."""
+        """API 2: Chia kết quả CARS thành 4 cụm riêng biệt (Top 3, Calo, Thẩm định, Tiết kiệm).
+
+        Args:
+            budget_meal_max: Trần giá tối đa (VNĐ) riêng cho cụm Bữa Ăn Tiết Kiệm.
+                Nếu được truyền (> 0), cụm Bữa Ăn Tiết Kiệm lọc nghiêm ngặt các món có
+                `0 < price <= budget_meal_max` độc lập với `user.budget_range`.
+        """
         bundle = RecommendationService._compute_contextual_bundle(
             db=db,
             lat=lat,
@@ -444,17 +451,19 @@ class RecommendationService:
             ) if k
         )
 
-        # Cụm 3: Thẩm Định Viên Khuyên Thử (admin_rating >= 4.0, có ATTP, hoặc rating >= 4.5)
+        # Cụm 3: Thẩm Định Viên Khuyên Thử (admin_rating >= 4.0, có nhãn chứng nhận active, hoặc rating >= 4.5)
         critic_candidates = [
             r for r in all_candidates
             if (r.admin_rating is not None and r.admin_rating >= 4.0)
+            or bool(r.license_badges)
             or "ATTP" in r.service_licenses
             or (r.rating is not None and r.rating >= 4.5)
         ]
         critic_candidates.sort(
             key=lambda r: (
                 r.admin_rating or 0.0,
-                1 if "ATTP" in r.service_licenses else 0,
+                1 if (r.license_badges or "ATTP" in r.service_licenses) else 0,
+                len(r.license_badges),
                 r.overall_rating or r.rating or 0.0,
             ),
             reverse=True,
@@ -473,7 +482,7 @@ class RecommendationService:
             ) if k
         )
 
-        # Cụm 4: Bữa Ăn Tiết Kiệm bám sát dải ngân sách & gu người dùng
+        # Cụm 4: Bữa Ăn Tiết Kiệm bám sát trần giá tiết kiệm riêng (nếu có) hoặc dải ngân sách & gu người dùng
         budget_picks = RecommendationService._select_budget_picks(
             scored_restaurants=bundle["scored_restaurants"],
             user=hub_user,
@@ -483,6 +492,7 @@ class RecommendationService:
             season_name=bundle["season_name"],
             limit=5,
             ceilings_map=hub_ceilings,
+            budget_meal_max=budget_meal_max,
         )
 
         return CuratedHubResponse(
@@ -601,6 +611,19 @@ class RecommendationService:
             dynamic_name_terms=user_ctx["db_dynamic_name_terms"],
             allergen_rules=algo_cfg.allergen_rules,
         )
+        # Ánh xạ danh mục nhãn chứng nhận active 1 lần duy nhất cho toàn bộ quán ứng viên (tránh N+1)
+        from server.app.services.service_license_service import ServiceLicenseService
+
+        license_catalog = _run_optional_db_query(
+            db,
+            lambda: ServiceLicenseService.get_catalog_map(db),
+            {},
+        )
+        for entry in restaurant_dishes_map.values():
+            info = entry["info"]
+            info["license_badges"] = ServiceLicenseService.resolve_badges(
+                info.get("service_licenses"), license_catalog
+            )
         scored_restaurants = RecommendationService._score_restaurants(
             db, restaurant_dishes_map, user_ctx, weather_ctx, prefs_ctx, period_info, algo_cfg=algo_cfg
         )
@@ -1496,8 +1519,14 @@ class RecommendationService:
         season_name: Optional[str],
         limit: int = 5,
         ceilings_map: Optional[Dict[str, float]] = None,
+        budget_meal_max: Optional[float] = None,
     ) -> List[RecommendedRestaurant]:
-        """Chọn tối đa `limit` quán cho cụm Bữa Ăn Tiết Kiệm với fallback 3 tầng không vượt trần giá."""
+        """Chọn tối đa `limit` quán cho cụm Bữa Ăn Tiết Kiệm với fallback 3 tầng không vượt trần giá.
+
+        Khi `budget_meal_max` hợp lệ (> 0, hữu hạn) được truyền vào, trần giá đó thay thế hoàn toàn
+        dải `user.budget_range` cho cụm Bữa Ăn Tiết Kiệm: mọi tầng fallback chỉ nới trùng quán/món
+        và tuyệt đối không trả về món có giá > `budget_meal_max` hoặc giá <= 0 (tuân thủ DEC-014).
+        """
         if limit <= 0 or not scored_restaurants:
             return []
 
@@ -1575,11 +1604,23 @@ class RecommendationService:
                 return moderate_max < price <= premium_max
             return 0.0 < price <= 50000.0
 
-        primary_pred = _in_active_band
         primary_sort = lambda ev, r_info: (
             -int(ev["personal_match"]), -ev["rest_score"], float(ev["dish"]["price"]),
             r_info["distance_km"], r_info["id"], ev["dish"]["id"],
         )
+
+        # Nhánh trần giá Bữa Ăn Tiết Kiệm riêng (REQ-133): độc lập với budget_range, bất biến giá <= cap
+        if budget_meal_max is not None:
+            if not RecommendationService._is_valid_positive_price(budget_meal_max):
+                return []
+            strict_cap = float(budget_meal_max)
+            cap_pred = lambda p: 0.0 < p <= strict_cap
+            run_pass(cap_pred, primary_sort, require_unique_r=True, require_unique_d=True)
+            run_pass(cap_pred, primary_sort, require_unique_r=False, require_unique_d=True)
+            run_pass(cap_pred, primary_sort, require_unique_r=False, require_unique_d=False)
+            return chosen
+
+        primary_pred = _in_active_band
         downward_sort = lambda ev, r_info: (
             -int(ev["personal_match"]), -ev["rest_score"], max(0.0, band_lo - float(ev["dish"]["price"])),
             r_info["distance_km"], r_info["id"], ev["dish"]["id"],
@@ -1675,6 +1716,9 @@ class RecommendationService:
         badges.append(f"Cách {r_info['distance_display']}")
         if "ATTP" in r_info["service_licenses"]:
             badges.append("Chuẩn ATTP")
+        for lic_badge in r_info.get("license_badges", []):
+            if lic_badge.get("code") != "ATTP" and lic_badge.get("label"):
+                badges.append(str(lic_badge["label"]))
         overall_score = r_info.get("overall_rating")
         if overall_score is not None and overall_score >= 4.5:
             badges.append(f"⭐ Đánh giá cao ({overall_score})")
@@ -1710,6 +1754,7 @@ class RecommendationService:
             overall_rating=r.get("overall_rating"),
             admin_rating=r.get("admin_rating"),
             service_licenses=r["service_licenses"],
+            license_badges=r.get("license_badges", []),
             distance_km=r["distance_km"],
             distance_display=r["distance_display"],
             image_url=public_restaurant_image(r.get("image_url")),

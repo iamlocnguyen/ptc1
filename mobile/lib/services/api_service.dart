@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import 'api/domain_apis.dart';
@@ -238,6 +239,18 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       queryParams['condition'] = condition.trim();
     }
     if (seed != null) queryParams['seed'] = seed.toString();
+
+    // Đọc trần giá Bữa ăn tiết kiệm đã lưu (nếu có) để giữ nguyên signature tương thích ngược.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final budgetMealMax = prefs.getDouble('student_budget_meal_max');
+      if (budgetMealMax != null &&
+          budgetMealMax.isFinite &&
+          budgetMealMax >= 10000 &&
+          budgetMealMax <= 500000) {
+        queryParams['budget_meal_max'] = budgetMealMax.round().toString();
+      }
+    } catch (_) {}
 
     final queryString = Uri(queryParameters: queryParams).query;
     final res = await _requestWithFallback((base) {

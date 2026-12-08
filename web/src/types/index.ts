@@ -7,6 +7,34 @@ export interface User {
   created_at?: string;
 }
 
+export interface LicenseBadge {
+  code: string;
+  label: string;
+  image_url?: string | null;
+  proof_image_url?: string | null;
+}
+
+export interface ServiceLicenseType {
+  id: number;
+  code: string;
+  label: string;
+  image_url?: string | null;
+  sort_order: number;
+  is_active: boolean;
+  usage_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ServiceLicenseDeleteResponse {
+  id: number;
+  code: string;
+  label: string;
+  hard_deleted: boolean;
+  affected_restaurants: number;
+  message: string;
+}
+
 export interface Restaurant {
   id: number;
   name: string;
@@ -17,6 +45,8 @@ export interface Restaurant {
   open_time?: string | null;
   close_time?: string | null;
   service_licenses?: string[];
+  service_license_images?: Record<string, string>;
+  license_badges?: LicenseBadge[];
   latitude: number;
   longitude: number;
   is_sponsor?: boolean;

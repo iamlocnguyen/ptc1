@@ -153,6 +153,12 @@ def get_curated_hub(
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0, description="Lượng mưa (mm)"),
     condition: Optional[str] = Query(None, max_length=100, description="Trạng thái thời tiết"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên"),
+    budget_meal_max: Optional[int] = Query(
+        None,
+        ge=10000,
+        le=500000,
+        description="Trần giá tối đa (VNĐ) riêng cho cụm Bữa ăn tiết kiệm (bỏ trống = dùng budget_range)",
+    ),
     db: Session = Depends(get_db),
 ) -> CuratedHubResponse:
     return RecommendationService.get_curated_hub(
@@ -166,4 +172,5 @@ def get_curated_hub(
         precipitation=precipitation,
         condition=condition,
         seed=seed,
+        budget_meal_max=budget_meal_max,
     )

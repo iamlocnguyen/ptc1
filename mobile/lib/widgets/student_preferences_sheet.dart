@@ -8,9 +8,10 @@ import '../theme/app_colors.dart';
 import 'app_animations.dart';
 
 /// Modal bottom sheet cho phép sinh viên cài đặt sở thích:
-/// 1. Mức ngân sách tối đa
-/// 2. Bán kính tìm kiếm
-/// 3. Các tag món ăn yêu thích
+/// 1. Ngân sách mỗi bữa (50.000đ / 100.000đ / Không giới hạn)
+/// 2. Trần giá Bữa ăn tiết kiệm (20.000đ / 25.000đ / 30.000đ)
+/// 3. Bán kính tìm kiếm
+/// 4. Các tag món ăn yêu thích
 class StudentPreferencesSheet extends StatefulWidget {
   final ApiService api;
   final RoleLoginResponse? currentUser;
@@ -26,6 +27,7 @@ class StudentPreferencesSheet extends StatefulWidget {
   });
 
   static const String keyMaxBudget = 'student_max_budget';
+  static const String keyBudgetMealMax = 'student_budget_meal_max';
   static const String keySearchRadius = 'student_search_radius_km';
   static const String keyFavoriteTags = 'student_favorite_tags';
 
@@ -69,6 +71,42 @@ class StudentPreferencesSheet extends StatefulWidget {
     }
   }
 
+  /// Đọc trần giá Bữa ăn tiết kiệm đã lưu (VNĐ), trả `null` nếu người dùng chưa thiết lập.
+  static Future<double?> getSavedBudgetMealMax() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getDouble(keyBudgetMealMax);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Chuẩn hóa giá trị ngân sách chung cũ (vd 30k, 70k) về đúng 1 trong 3 chip:
+  /// `50000`, `100000`, hoặc `null` (Không giới hạn) để tránh đánh dấu dirty giả khi mở sheet.
+  static double? normalizeMaxBudgetChip(double? raw) {
+    if (raw == null || !raw.isFinite || raw <= 0) return null;
+    if (raw <= 50000) return 50000;
+    if (raw <= 100000) return 100000;
+    return null;
+  }
+
+  /// Chuẩn hóa trần giá Bữa ăn tiết kiệm về 1 trong 3 chip (`20000`, `25000`, `30000`).
+  static double normalizeBudgetMealChip(double? raw) {
+    if (raw == null || !raw.isFinite || raw <= 0) return 30000;
+    if (raw <= 20000) return 20000;
+    if (raw <= 25000) return 25000;
+    return 30000;
+  }
+
+  /// Ánh xạ ngân sách mỗi bữa sang mã `budget_range` backend (`moderate`/`premium`).
+  /// Giá trị `null` (Không giới hạn) ánh xạ sang `'premium'` để không phạt món giá cao.
+  static String mapMaxBudgetToRange(double? maxBudget) {
+    if (maxBudget == null) return 'premium';
+    if (maxBudget <= 40000) return 'budget';
+    if (maxBudget <= 80000) return 'moderate';
+    return 'premium';
+  }
+
   static Future<List<String>> getSavedFavoriteTags() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -108,6 +146,7 @@ class StudentPreferencesSheet extends StatefulWidget {
 
 class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
   double? _maxBudget = 50000;
+  double _budgetMealMax = 30000;
   double _searchRadiusKm = 2.0;
   List<String> _availableTags = List.from(StudentPreferencesSheet.availableTags);
   final Set<String> _selectedTags = {};
@@ -117,7 +156,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
 
   String _currentSnapshot() {
     final tags = _selectedTags.toList()..sort();
-    return '${_maxBudget?.toStringAsFixed(0) ?? ''}|${_searchRadiusKm.toStringAsFixed(1)}|$tags';
+    return '${_maxBudget?.toStringAsFixed(0) ?? ''}|${_budgetMealMax.toStringAsFixed(0)}|${_searchRadiusKm.toStringAsFixed(1)}|$tags';
   }
 
   bool get _isDirty => _currentSnapshot() != _initialSnapshot;
@@ -166,13 +205,22 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedRadius = prefs.getDouble(StudentPreferencesSheet.keySearchRadius);
+      final hasSavedBudget = prefs.containsKey(StudentPreferencesSheet.keyMaxBudget);
       final savedBudget = prefs.getDouble(StudentPreferencesSheet.keyMaxBudget);
+      final savedBudgetMealMax = prefs.getDouble(StudentPreferencesSheet.keyBudgetMealMax);
       final savedTags = prefs.getStringList(StudentPreferencesSheet.keyFavoriteTags);
 
       if (mounted) {
         setState(() {
           if (savedRadius != null) _searchRadiusKm = savedRadius;
-          if (savedBudget != null) _maxBudget = savedBudget;
+          if (hasSavedBudget) {
+            _maxBudget = StudentPreferencesSheet.normalizeMaxBudgetChip(savedBudget);
+          } else if (widget.initialProfile?.budgetRange == 'premium') {
+            _maxBudget = null;
+          }
+          if (savedBudgetMealMax != null) {
+            _budgetMealMax = StudentPreferencesSheet.normalizeBudgetMealChip(savedBudgetMealMax);
+          }
           if (savedTags != null && savedTags.isNotEmpty) {
             _selectedTags.clear();
             _selectedTags.addAll(
@@ -202,25 +250,16 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
       } else {
         await prefs.remove(StudentPreferencesSheet.keyMaxBudget);
       }
+      await prefs.setDouble(StudentPreferencesSheet.keyBudgetMealMax, _budgetMealMax);
       await prefs.setDouble(StudentPreferencesSheet.keySearchRadius, _searchRadiusKm);
       await prefs.setStringList(
         StudentPreferencesSheet.keyFavoriteTags,
         _selectedTags.toList(),
       );
 
-      // Đồng bộ profile nếu đã đăng nhập
+      // Đồng bộ profile nếu đã đăng nhập (chỉ gọi onSaved sau khi API thành công)
       if (widget.currentUser != null) {
-        String budgetRange = 'moderate';
-        if (_maxBudget != null) {
-          if (_maxBudget! <= 40000) {
-            budgetRange = 'budget';
-          } else if (_maxBudget! <= 80000) {
-            budgetRange = 'moderate';
-          } else {
-            budgetRange = 'premium';
-          }
-        }
-
+        final budgetRange = StudentPreferencesSheet.mapMaxBudgetToRange(_maxBudget);
         final existingDiets = widget.initialProfile?.dietaryPreferences ?? [];
         final updatedDiets = Set<String>.from(existingDiets)..addAll(_selectedTags);
 
@@ -348,7 +387,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
 
-            // 1. MỨC NGÂN SÁCH TỐI ĐA
+            // 1. MỨC NGÂN SÁCH MỖI BỮA
             Text(
               isVi ? '1. Ngân sách mỗi bữa' : '1. Budget per Meal',
               style: appFont(
@@ -362,18 +401,37 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildBudgetChip(30000, '30.000đ'),
                 _buildBudgetChip(50000, '50.000đ'),
-                _buildBudgetChip(70000, '70.000đ'),
                 _buildBudgetChip(100000, '100.000đ'),
                 _buildBudgetChip(null, isVi ? 'Không giới hạn' : 'Unlimited'),
               ],
             ),
             const SizedBox(height: 20),
 
-            // 2. BÁN KÍNH TÌM KIẾM
+            // 2. BỮA ĂN TIẾT KIỆM (TRẦN GIÁ RIÊNG CHO CỤM TIẾT KIỆM)
             Text(
-              isVi ? '2. Bán kính tìm kiếm' : '2. Search Radius',
+              isVi ? '2. Bữa ăn tiết kiệm' : '2. Budget Meal',
+              style: appFont(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kTextDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildBudgetMealChip(20000, '20.000đ'),
+                _buildBudgetMealChip(25000, '25.000đ'),
+                _buildBudgetMealChip(30000, '30.000đ'),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // 3. BÁN KÍNH TÌM KIẾM
+            Text(
+              isVi ? '3. Bán kính tìm kiếm' : '3. Search Radius',
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -393,9 +451,9 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
             ),
             const SizedBox(height: 20),
 
-            // 3. CÁC TAG MÓN ĂN YÊU THÍCH
+            // 4. CÁC TAG MÓN ĂN YÊU THÍCH
             Text(
-              isVi ? '3. Món ăn yêu thích' : '3. Favorite Food Tags',
+              isVi ? '4. Món ăn yêu thích' : '4. Favorite Food Tags',
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -518,6 +576,31 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => setState(() => _maxBudget = value),
+        selectedColor: kBtnPrimaryBg,
+        labelStyle: appFont(
+          fontSize: 14,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+          color: isSelected ? kBtnPrimaryFg : kTextDark,
+        ),
+        backgroundColor: kSurfaceWhite,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: isSelected ? kBtnPrimaryBg : kBorderStrong,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBudgetMealChip(double value, String label) {
+    final isSelected = (_budgetMealMax - value).abs() < 1.0;
+    return AnimatedChipScale(
+      selected: isSelected,
+      child: ChoiceChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => setState(() => _budgetMealMax = value),
         selectedColor: kBtnPrimaryBg,
         labelStyle: appFont(
           fontSize: 14,

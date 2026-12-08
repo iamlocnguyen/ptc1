@@ -1,6 +1,6 @@
 import re
 from datetime import datetime, time
-from typing import Optional, List, Annotated
+from typing import Dict, Optional, List, Annotated
 from pydantic import BaseModel, ConfigDict, Field, BeforeValidator, PlainSerializer, field_validator, model_validator
 from server.app.core.url_validation import (
     public_restaurant_image,
@@ -8,6 +8,7 @@ from server.app.core.url_validation import (
     validate_restaurant_image_url,
 )
 from server.app.schemas.dish import DishResponse
+from server.app.schemas.service_license import LicenseBadge
 
 
 def parse_time_or_none(v: Optional[object]) -> Optional[object]:
@@ -176,6 +177,11 @@ class RestaurantResponse(RestaurantBase):
     closure_reports_count: int = Field(0, description="Số lượt báo cáo quán đã đóng cửa")
     is_closure_highlighted: bool = Field(False, description="Đánh dấu quán có 10+ lượt báo cáo đóng cửa (Cần kiểm duyệt ngay)")
     dish_count: int = Field(0, description="Số lượng món ăn của quán")
+    service_license_images: Dict[str, str] = Field(
+        default_factory=dict,
+        description="Bản đồ mã chứng chỉ -> URL ảnh minh chứng riêng của quán",
+    )
+    license_badges: List[LicenseBadge] = Field(default_factory=list, description="Danh sách nhãn chứng nhận đang kích hoạt (kèm tên hiển thị, ảnh biểu tượng và ảnh minh chứng riêng)")
     created_at: datetime
 
     @field_validator("image_url", mode="before")

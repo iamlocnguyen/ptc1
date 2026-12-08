@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, time
-from typing import Any, Optional, List, TYPE_CHECKING
+from typing import Any, Dict, Optional, List, TYPE_CHECKING
 from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column, Integer, DDL, event
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from geoalchemy2 import Geography
 from sqlmodel import Field, Relationship
 from server.app.core.url_validation import image_url_check_sql, restaurant_image_not_dish_check_sql
@@ -40,6 +40,10 @@ class Restaurant(Base, table=True):
     service_licenses: List[str] = Field(
         default_factory=list,
         sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
+    )
+    service_license_images: Dict[str, str] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     )
     is_sponsor: bool = Field(default=False, sa_column=Column(Boolean, default=False, server_default="false", nullable=False))
     rating: Optional[float] = Field(
@@ -129,6 +133,15 @@ class Restaurant(Base, table=True):
     @dish_count.setter
     def dish_count(self, value: int) -> None:
         self._dish_count_val = value
+
+    @property
+    def license_badges(self) -> List[Any]:
+        """Danh sách nhãn chứng nhận đang kích hoạt đã ánh xạ từ danh mục."""
+        return getattr(self, "_license_badges_val", None) or []
+
+    @license_badges.setter
+    def license_badges(self, value: List[Any]) -> None:
+        object.__setattr__(self, "_license_badges_val", value)
 
 
 event.listen(

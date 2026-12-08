@@ -3,6 +3,36 @@ import '../utils/display_format.dart';
 
 enum RestaurantImageSource { store, dish, none }
 
+/// Nhãn chứng nhận / giấy phép động của quán ăn (ATTP, PCCC hoặc nhãn do Admin tạo trên Web).
+class LicenseBadgeInfo {
+  final String code;
+  final String label;
+  final String? imageUrl;
+
+  const LicenseBadgeInfo({
+    required this.code,
+    required this.label,
+    this.imageUrl,
+  });
+
+  factory LicenseBadgeInfo.fromJson(Map<String, dynamic> json) {
+    final code = (json['code'] ?? '').toString().trim();
+    final label = (json['label'] ?? code).toString().trim();
+    final rawImg = json['image_url']?.toString().trim();
+    return LicenseBadgeInfo(
+      code: code,
+      label: label.isNotEmpty ? label : code,
+      imageUrl: rawImg != null && rawImg.isNotEmpty ? rawImg : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'label': label,
+        if (imageUrl != null) 'image_url': imageUrl,
+      };
+}
+
 class Restaurant {
   final int id;
   final String name;
@@ -22,6 +52,7 @@ class Restaurant {
   final double? appliedRadiusKm;
   final bool isFallback;
   final List<String> serviceLicenses;
+  final List<LicenseBadgeInfo> licenseBadges;
   final String? mapsUrl;
   final String? coordsSource;
   final int reviewsCount;
@@ -48,6 +79,19 @@ class Restaurant {
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
   List<String> get specialDiets => serviceLicenses;
+
+  /// Danh sách nhãn chứng nhận hiển thị trên giao diện (ưu tiên `licenseBadges` từ danh mục động,
+  /// tương thích ngược với `serviceLicenses` nếu backend chưa trả `license_badges`).
+  List<LicenseBadgeInfo> get displayLicenseBadges {
+    if (licenseBadges.isNotEmpty) {
+      return licenseBadges.where((b) => b.label.trim().isNotEmpty).toList(growable: false);
+    }
+    return serviceLicenses
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .map((e) => LicenseBadgeInfo(code: e, label: e))
+        .toList(growable: false);
+  }
   String get displayName => DisplayFormat.restaurantName(name);
   String? get displayDescription => description;
 
@@ -77,6 +121,7 @@ class Restaurant {
     this.appliedRadiusKm,
     this.isFallback = false,
     this.serviceLicenses = const [],
+    this.licenseBadges = const [],
     this.mapsUrl,
     this.coordsSource,
     this.reviewsCount = 0,
@@ -106,6 +151,7 @@ class Restaurant {
     double? distanceMeters,
     double? distanceKm,
     List<String>? serviceLicenses,
+    List<LicenseBadgeInfo>? licenseBadges,
     String? mapsUrl,
     String? coordsSource,
     int? reviewsCount,
@@ -134,6 +180,7 @@ class Restaurant {
       distanceMeters: distanceMeters ?? this.distanceMeters,
       distanceKm: distanceKm ?? this.distanceKm,
       serviceLicenses: serviceLicenses ?? this.serviceLicenses,
+      licenseBadges: licenseBadges ?? this.licenseBadges,
       mapsUrl: mapsUrl ?? this.mapsUrl,
       coordsSource: coordsSource ?? this.coordsSource,
       reviewsCount: reviewsCount ?? this.reviewsCount,
@@ -165,6 +212,20 @@ class Restaurant {
       licensesList = rawLicenses.map((e) => e.toString()).toList();
     }
 
+    var rawBadges = json['license_badges'];
+    List<LicenseBadgeInfo> badgesList = [];
+    if (rawBadges is List) {
+      for (final item in rawBadges) {
+        if (item is Map<String, dynamic>) {
+          final parsed = LicenseBadgeInfo.fromJson(item);
+          if (parsed.label.isNotEmpty) badgesList.add(parsed);
+        } else if (item is Map) {
+          final parsed = LicenseBadgeInfo.fromJson(Map<String, dynamic>.from(item));
+          if (parsed.label.isNotEmpty) badgesList.add(parsed);
+        }
+      }
+    }
+
     return Restaurant(
       id: json['id'] as int,
       name: json['name'] as String,
@@ -184,6 +245,7 @@ class Restaurant {
       appliedRadiusKm: (json['applied_radius_km'] as num?)?.toDouble(),
       isFallback: json['is_fallback'] as bool? ?? false,
       serviceLicenses: licensesList,
+      licenseBadges: badgesList,
       mapsUrl: json['maps_url'] as String?,
       coordsSource: json['coords_source'] as String?,
       reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
@@ -220,6 +282,7 @@ class Restaurant {
     'applied_radius_km': appliedRadiusKm,
     'is_fallback': isFallback,
     'service_licenses': serviceLicenses,
+    if (licenseBadges.isNotEmpty) 'license_badges': licenseBadges.map((b) => b.toJson()).toList(),
     'maps_url': mapsUrl,
     'coords_source': coordsSource,
     'reviews_count': reviewsCount,

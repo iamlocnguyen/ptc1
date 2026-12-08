@@ -35,6 +35,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToAccount;
   final ScrollController? scrollController;
   final DateTime Function()? clock;
+  final int profileVersion;
 
   const HomeScreen({
     super.key,
@@ -46,6 +47,7 @@ class HomeScreen extends StatefulWidget {
     this.onNavigateToAccount,
     this.scrollController,
     this.clock,
+    this.profileVersion = 0,
   });
 
   @override
@@ -148,6 +150,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (widget.currentUser?.id != oldWidget.currentUser?.id) {
       _loadSavedRestaurants();
+    }
+    if (widget.profileVersion != oldWidget.profileVersion) {
+      // Chỉ tải lại gợi ý món/quán, không gọi lại GPS/thời tiết tránh nháy hiệu ứng.
+      _loadData();
     }
   }
 

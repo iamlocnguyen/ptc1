@@ -29,6 +29,7 @@ class ExploreScreen extends StatefulWidget {
   final void Function(double lat, double lon, [Restaurant? restaurant])? onNavigateToMap;
   final VoidCallback? onNavigateToAccount;
   final ScrollController? scrollController;
+  final int profileVersion;
 
   const ExploreScreen({
     super.key,
@@ -39,6 +40,7 @@ class ExploreScreen extends StatefulWidget {
     this.onNavigateToMap,
     this.onNavigateToAccount,
     this.scrollController,
+    this.profileVersion = 0,
   });
 
   @override
@@ -54,6 +56,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _loading = false;
   double? _userLat;
   double? _userLon;
+  int _loadGeneration = 0;
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -67,7 +70,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void didUpdateWidget(ExploreScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentUser != oldWidget.currentUser) {
+    if (widget.currentUser != oldWidget.currentUser ||
+        widget.profileVersion != oldWidget.profileVersion) {
       _loadAllData();
     }
   }
@@ -76,6 +80,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // NHÓM 3: TẢI DỮ LIỆU KHÁM PHÁ (DATA FETCHING — 100% DỮ LIỆU THẬT)
   // ============================================================================
   Future<void> _loadAllData() async {
+    final gen = ++_loadGeneration;
     setState(() => _loading = true);
     try {
       final loc = await LocationService.getDeviceLocation();
@@ -99,7 +104,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           .then<CurrentWeather?>((v) => v)
           .catchError((_) => null);
 
-      if (mounted && w != null) {
+      if (mounted && gen == _loadGeneration && w != null) {
         setState(() {
           _currentWeather = w;
         });
@@ -144,7 +149,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       } catch (_) {}
     }
 
-    if (mounted) {
+    if (mounted && gen == _loadGeneration) {
       setState(() {
         _curatedHub = hub;
         _loading = false;
@@ -667,13 +672,42 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  /// Builds [MagazineCardData] for a curated Explore section item.
+  ///
+  /// For [BadgeSlot.exploreBudget] and [BadgeSlot.exploreNutrition], displays
+  /// the recommended dish (`featuredDish`) with its own image, name, price tag,
+  /// contextual badge (`kcal` for nutrition, `null` for budget), and bestseller
+  /// highlight — falling back to restaurant storefront info only when
+  /// `featuredDish` is absent or blank. Other curated slots (e.g.,
+  /// [BadgeSlot.exploreCritic]) render restaurant cards with rating, distance,
+  /// and section-specific badges.
   MagazineCardData _curatedCardData(Restaurant r, BadgeSlot badgeSlot) {
     final badge = ContextualBadgeResolver.resolve(
       badgeSlot,
       BadgeInput.fromRestaurant(r, selectedByServer: true),
     );
+    if (badgeSlot == BadgeSlot.exploreBudget || badgeSlot == BadgeSlot.exploreNutrition) {
+      final dish = r.recommendation?.featuredDish;
+      final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
+      final title = hasDish ? dish.displayName : r.displayName;
+      final priceLabel =
+          (hasDish && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
+      return MagazineCardData(
+        title: title,
+        // Per REQ-126: dish cards use dish.imageUrl with ramen fallback; never mix storefront image.
+        imageUrl: hasDish ? dish.imageUrl : r.storeImageUrl,
+        semanticLabel: title,
+        fallbackIcon: hasDish ? Icons.ramen_dining_outlined : Icons.storefront_outlined,
+        priceText: priceLabel,
+        contextualBadge: badge,
+        isBestSeller: dish?.bestSeller ?? false,
+      );
+    }
     final ratingVal = DisplayFormat.rating(r.rating);
     final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
+    final licenseBadges = badgeSlot == BadgeSlot.exploreCritic
+        ? r.displayLicenseBadges
+        : const <LicenseBadgeInfo>[];
     return MagazineCardData(
       title: r.displayName,
       imageUrl: r.storeImageUrl,
@@ -682,6 +716,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       rating: ratingVal,
       metaParts: distVal.isNotEmpty ? [distVal] : const [],
       contextualBadge: badge?.kind == BadgeKind.highScore ? null : badge,
+      licenseBadges: licenseBadges,
     );
   }
 

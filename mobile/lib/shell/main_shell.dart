@@ -154,12 +154,14 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     final results = await Future.wait<dynamic>([
       StudentPreferencesSheet.getSavedRadius(),
       StudentPreferencesSheet.getSavedMaxBudget(),
+      StudentPreferencesSheet.getSavedBudgetMealMax(),
       StudentPreferencesSheet.getSavedFavoriteTags(),
     ]);
     return AccountPreferencesSnapshot(
       radiusKm: results[0] as double?,
       maxBudget: results[1] as double?,
-      favoriteTags: results[2] as List<String>,
+      budgetMealMax: results[2] as double?,
+      favoriteTags: results[3] as List<String>,
     );
   }
 
@@ -370,6 +372,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         key: ValueKey('home_${_currentUser?.id}'),
         api: widget.apiService,
         currentUser: _currentUser,
+        profileVersion: _profileVersion,
         scrollController: _homeScrollController,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToExplore: () => setState(() => _currentIndex = 1),
@@ -382,6 +385,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         key: ValueKey('explore_${_currentUser?.id}'),
         api: widget.apiService,
         currentUser: _currentUser,
+        profileVersion: _profileVersion,
         scrollController: _exploreScrollController,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToMap: _onNavigateToMap,
@@ -423,6 +427,11 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
           }
         },
         profileVersion: _profileVersion,
+        onPreferencesChanged: () {
+          if (mounted) {
+            setState(() => _profileVersion++);
+          }
+        },
         onUserUpdated: _onUserUpdated,
         onLogout: _onLogout,
         onNavigateToFavourites: _openFavouritesScreen,

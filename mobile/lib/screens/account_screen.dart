@@ -9,7 +9,6 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
-import '../utils/display_format.dart';
 import '../widgets/account/account_editorial_sections.dart';
 import '../widgets/account/account_keys.dart';
 import '../widgets/account_insights_sections.dart';
@@ -28,6 +27,7 @@ class AccountScreen extends StatefulWidget {
   final void Function(RoleLoginResponse user, bool isNewRegistration)? onAuthSuccess;
   final ValueChanged<UserProfile?>? onRequestSurvey;
   final int profileVersion;
+  final VoidCallback? onPreferencesChanged;
   final ValueChanged<RoleLoginResponse>? onUserUpdated;
   final VoidCallback onLogout;
   final VoidCallback? onNavigateToFavourites;
@@ -47,6 +47,7 @@ class AccountScreen extends StatefulWidget {
     this.onAuthSuccess,
     this.onRequestSurvey,
     this.profileVersion = 0,
+    this.onPreferencesChanged,
     this.onUserUpdated,
     required this.onLogout,
     this.onNavigateToFavourites,
@@ -481,11 +482,6 @@ class _AccountScreenState extends State<AccountScreen> {
     return tr('bmi_overweight');
   }
 
-  String _formatGoal(String? goal) {
-    if (goal == null || goal.isEmpty) return tr('goal_maintain');
-    return DisplayFormat.goalLabel(goal);
-  }
-
   // ============================================================================
   // NHÓM 5: CÁC HỘP THOẠI & MODAL SHEET (DIALOGS & MODAL SHEETS)
   // ============================================================================
@@ -583,9 +579,6 @@ class _AccountScreenState extends State<AccountScreen> {
           ? _formatBmiCategory(_profile!.bmiCategory, bmi)
           : (bmi != null ? _formatBmiCategory(null, bmi) : (isVi ? 'Chưa nhập' : 'Not set'));
       final isNormalBmi = bmi != null && bmi >= 18.5 && bmi <= 22.9;
-      final goalText = _profile?.targetGoal != null && _profile!.targetGoal!.isNotEmpty
-          ? _formatGoal(_profile!.targetGoal)
-          : (isVi ? 'Chưa chọn' : 'Not set');
       final isOnboarded = _profile?.isOnboarded == true || bmi != null;
       final nutritionPlan = AccountInsightsHelper.calculateNutritionPlan(_profile);
       final validDailyKcal =
@@ -653,7 +646,6 @@ class _AccountScreenState extends State<AccountScreen> {
         ...cleanTags.take(2),
       ];
       final tasteNeedsSetup = tasteParts.isEmpty;
-      final tasteSummaryText = tasteNeedsSetup ? notSetLabel : tasteParts.join(' · ');
 
       return Scaffold(
         backgroundColor: kScaffoldBg,
@@ -759,8 +751,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           AccountUtilityRowData(
                             rowKey: AccountKeys.tastePrefs,
                             icon: Icons.tune_rounded,
-                            title: isVi ? 'Khẩu vị & Ngân sách' : 'Taste & Budget',
-                            subtitle: tasteSummaryText,
+                            title: isVi ? 'Sở thích & Ngân sách' : 'Preferences & Budget',
                             needsSetup: tasteNeedsSetup,
                             onTap: _openStudentPreferences,
                           ),
@@ -768,11 +759,6 @@ class _AccountScreenState extends State<AccountScreen> {
                             rowKey: AccountKeys.nutritionSurvey,
                             icon: Icons.assignment_outlined,
                             title: isVi ? 'Hồ sơ dinh dưỡng' : 'Nutrition & Preferences',
-                            subtitle: (validDailyKcal == null &&
-                                    _profile?.targetGoal != null &&
-                                    _profile!.targetGoal!.isNotEmpty)
-                                ? goalText
-                                : null,
                             trailingText: isOnboarded
                                 ? (isVi ? 'Đã thiết lập' : 'Completed')
                                 : (isVi ? 'Chưa thiết lập' : 'Not set'),
@@ -1018,6 +1004,7 @@ class _AccountScreenState extends State<AccountScreen> {
         onSaved: () {
           _loadProfile();
           _loadPreferencesOnly();
+          widget.onPreferencesChanged?.call();
         },
       );
     } finally {

@@ -3,10 +3,11 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Restaurant } from '../../types';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
-import { normalizeText, splitCommaList, formatCoord, toNullableNumber } from '../../utils/text';
+import { normalizeText, formatCoord, toNullableNumber } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import ImageUploadInput from '../common/ImageUploadInput.vue';
+import ServiceLicensePicker from './ServiceLicensePicker.vue';
 import L from 'leaflet';
 import {
   Plus,
@@ -121,7 +122,10 @@ const formIsActive = ref(true);
 const formIsSponsor = ref(false);
 const formRating = ref<number | undefined>(undefined);
 const formAdminRating = ref<number | undefined>(undefined);
-const formLicenses = ref('');
+const formLicenses = ref<string[]>([]);
+const savedLicenses = ref<string[]>([]);
+const formLicenseImages = ref<Record<string, string>>({});
+const pendingLicenseProofFiles = ref<Record<string, File>>({});
 const formSaving = ref(false);
 const formError = ref<string | null>(null);
 
@@ -301,7 +305,10 @@ function getFormFieldsSnapshot() {
     hours: { label: 'Giờ mở cửa', value: `${formOpenTime.value}-${formCloseTime.value}` },
     rating: { label: 'Đánh giá khách', value: formRating.value ?? null },
     adminRating: { label: 'Admin đánh giá', value: formAdminRating.value ?? null },
-    licenses: { label: 'Giấy phép', value: formLicenses.value },
+    licenses: {
+      label: 'Nhãn chứng nhận',
+      value: `${[...formLicenses.value].sort().join(',')}|pending:${Object.keys(pendingLicenseProofFiles.value).sort().join(',')}`,
+    },
     isSponsor: { label: 'Tài trợ', value: formIsSponsor.value },
     isActive: { label: 'Trạng thái', value: formIsActive.value },
     image: { label: 'Ảnh cửa hàng', value: `${formImageUrl.value}|${Boolean(pendingImageFile.value)}` },
@@ -384,8 +391,11 @@ function selectRestaurant(r: Restaurant, pan = true) {
   formRating.value = r.rating !== null && r.rating !== undefined ? r.rating : undefined;
   formAdminRating.value = r.admin_rating !== null && r.admin_rating !== undefined ? r.admin_rating : undefined;
   formLicenses.value = (r.service_licenses || [])
-    .map((l: any) => (typeof l === 'string' ? l : l.name || String(l)))
-    .join(', ');
+    .map((l: any) => (typeof l === 'string' ? l.trim() : l?.code || l?.name || String(l)))
+    .filter((code: string) => code.length > 0);
+  savedLicenses.value = [...formLicenses.value];
+  formLicenseImages.value = { ...(r.service_license_images || {}) };
+  pendingLicenseProofFiles.value = {};
   captureFormSnapshot();
 
   updateMarkerPosition(r.latitude, r.longitude, pan);
@@ -415,7 +425,10 @@ function switchToCreateMode() {
   formIsSponsor.value = false;
   formRating.value = undefined;
   formAdminRating.value = undefined;
-  formLicenses.value = '';
+  formLicenses.value = [];
+  savedLicenses.value = [];
+  formLicenseImages.value = {};
+  pendingLicenseProofFiles.value = {};
   captureFormSnapshot();
 
   updateMarkerPosition(HVNN_CENTER.lat, HVNN_CENTER.lng, true);
@@ -566,7 +579,7 @@ async function handleSubmitForm() {
       is_sponsor: formIsSponsor.value,
       rating: parseOptionalNum(formRating.value),
       admin_rating: parseOptionalNum(formAdminRating.value),
-      service_licenses: splitCommaList(formLicenses.value),
+      service_licenses: [...formLicenses.value],
     };
 
     if (mode.value === 'create') {
@@ -579,14 +592,29 @@ async function handleSubmitForm() {
         try {
           finalRestaurant = await api.uploadRestaurantImage(created.id, pendingImageFile.value);
           pendingImageFile.value = null;
-          showToast(`Đã thêm quán mới "${finalRestaurant.name}" và tải ảnh cửa hàng thành công!`);
         } catch (uploadErr: any) {
           showToast(
-            `Đã tạo quán "${created.name}", nhưng chưa tải được ảnh: ${uploadErr?.message || 'Lỗi tải ảnh'}`
+            `Đã tạo quán "${created.name}", nhưng chưa tải được ảnh cửa hàng: ${uploadErr?.message || 'Lỗi tải ảnh'}`
           );
         }
+      }
+      // Tải lần lượt các ảnh minh chứng giấy phép (ATTP, PCCC...) đã chọn khi tạo quán
+      const failedProofs: string[] = [];
+      for (const [code, file] of Object.entries(pendingLicenseProofFiles.value)) {
+        if (!formLicenses.value.includes(code)) continue;
+        try {
+          finalRestaurant = await api.uploadRestaurantLicenseProof(finalRestaurant.id, code, file);
+        } catch {
+          failedProofs.push(code);
+        }
+      }
+      pendingLicenseProofFiles.value = {};
+      if (failedProofs.length > 0) {
+        showToast(
+          `Đã tạo quán "${finalRestaurant.name}", nhưng chưa tải được ảnh minh chứng: ${failedProofs.join(', ')}`
+        );
       } else {
-        showToast(`Đã thêm quán mới "${created.name}" thành công!`);
+        showToast(`Đã thêm quán mới "${finalRestaurant.name}" thành công!`);
       }
       delete failedImageMap.value[finalRestaurant.id];
       emit('restaurantCreated', finalRestaurant);
@@ -594,15 +622,32 @@ async function handleSubmitForm() {
       revealInList(finalRestaurant.id);
     } else {
       if (!selectedRestaurantId.value) return;
-      const updated = await api.updateRestaurantAsAdmin(selectedRestaurantId.value, {
+      let finalRestaurant = await api.updateRestaurantAsAdmin(selectedRestaurantId.value, {
         ...basePayload,
         image_url: effectiveImageUrl || null,
         is_active: formIsActive.value,
       });
-      delete failedImageMap.value[updated.id];
-      emit('restaurantUpdated', updated);
-      showToast(`Đã lưu thay đổi cho quán "${updated.name}"!`);
-      selectRestaurant(updated);
+      // Tải các ảnh minh chứng đang chờ cho những chứng chỉ mới tích chọn ở chế độ sửa
+      const failedProofs: string[] = [];
+      for (const [code, file] of Object.entries(pendingLicenseProofFiles.value)) {
+        if (!formLicenses.value.includes(code)) continue;
+        try {
+          finalRestaurant = await api.uploadRestaurantLicenseProof(finalRestaurant.id, code, file);
+        } catch {
+          failedProofs.push(code);
+        }
+      }
+      pendingLicenseProofFiles.value = {};
+      delete failedImageMap.value[finalRestaurant.id];
+      emit('restaurantUpdated', finalRestaurant);
+      if (failedProofs.length > 0) {
+        showToast(
+          `Đã lưu quán "${finalRestaurant.name}", nhưng lỗi tải ảnh minh chứng: ${failedProofs.join(', ')}`
+        );
+      } else {
+        showToast(`Đã lưu thay đổi cho quán "${finalRestaurant.name}"!`);
+      }
+      selectRestaurant(finalRestaurant);
     }
   } catch (err: any) {
     const msg = err.message || 'Lỗi khi lưu thông tin quán ăn';
@@ -939,15 +984,20 @@ async function handleDeleteSubmit() {
 
                 <div class="form-group flex-2">
                   <label class="form-label">
-                    <span>Giấy phép kinh doanh</span>
-                    
+                    <span>Nhãn chứng nhận & Giấy phép (ATTP, PCCC...)</span>
                   </label>
-                  <input
+                  <ServiceLicensePicker
                     v-model="formLicenses"
-                    type="text"
-                    class="form-input"
-                    :class="{ 'is-dirty-input': dirtyFieldMap.licenses }"
-                    placeholder="ATTP, PCCC, GPKD..."
+                    v-model:pending-proof-files="pendingLicenseProofFiles"
+                    :dirty="Boolean(dirtyFieldMap.licenses)"
+                    :restaurant-id="mode === 'edit' ? selectedRestaurantId : null"
+                    :saved-licenses="savedLicenses"
+                    :proof-images="formLicenseImages"
+                    @proof-updated="(updated) => {
+                      formLicenseImages = { ...(updated.service_license_images || {}) };
+                      emit('restaurantUpdated', updated);
+                    }"
+                    @catalog-changed="emit('refresh')"
                   />
                 </div>
               </div>

@@ -16,10 +16,17 @@ from server.app.schemas.admin import (
     AdminTagActionResponse,
 )
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
+from server.app.schemas.service_license import (
+    ServiceLicenseDeleteResponse,
+    ServiceLicenseTypeCreate,
+    ServiceLicenseTypeResponse,
+    ServiceLicenseTypeUpdate,
+)
 from server.app.schemas.algorithm_config import AlgorithmConfigPayload, AlgorithmConfigResponse
 from server.app.services.admin_service import AdminService
 from server.app.services.algorithm_config_service import AlgorithmConfigService
 from server.app.services.restaurant_service import RestaurantService
+from server.app.services.service_license_service import ServiceLicenseService
 from server.app.services.image_upload_service import ImageUploadService
 
 router = APIRouter()
@@ -430,5 +437,167 @@ def delete_admin_tag(
 ) -> AdminTagActionResponse:
     res = AdminService.delete_tag(db, name)
     return AdminTagActionResponse(**res)
+
+
+# ==============================================================================
+# NHÓM ENDPOINT: Quản lý danh mục nhãn chứng nhận / giấy phép quán ăn (ATTP, PCCC...)
+# ==============================================================================
+
+@router.get(
+    "/service-licenses",
+    response_model=List[ServiceLicenseTypeResponse],
+    status_code=status.HTTP_200_OK,
+    summary="Liệt kê danh mục nhãn chứng nhận / giấy phép quán ăn",
+)
+def list_service_licenses(
+    include_inactive: bool = Query(True, description="Bao gồm cả nhãn đang tạm ẩn"),
+    db: Session = Depends(get_db),
+) -> List[ServiceLicenseTypeResponse]:
+    """Trả về toàn bộ danh mục nhãn chứng nhận kèm số quán đang sử dụng."""
+    return ServiceLicenseService.list_licenses(db, include_inactive=include_inactive)
+
+
+@router.post(
+    "/service-licenses",
+    response_model=ServiceLicenseTypeResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Tạo mới một nhãn chứng nhận / giấy phép quán ăn",
+)
+def create_service_license(
+    payload: ServiceLicenseTypeCreate,
+    db: Session = Depends(get_db),
+) -> ServiceLicenseTypeResponse:
+    """Tạo nhãn chứng nhận mới (tự sinh mã code bất biến từ tên hiển thị)."""
+    return ServiceLicenseService.create_license(db, payload)
+
+
+@router.put(
+    "/service-licenses/{license_id}",
+    response_model=ServiceLicenseTypeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Cập nhật tên hiển thị, ảnh, thứ tự hoặc trạng thái nhãn chứng nhận",
+)
+def update_service_license(
+    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    payload: ServiceLicenseTypeUpdate = ...,
+    db: Session = Depends(get_db),
+) -> ServiceLicenseTypeResponse:
+    """Cập nhật thông tin nhãn chứng nhận (mã code bất biến)."""
+    return ServiceLicenseService.update_license(db, license_id, payload)
+
+
+@router.post(
+    "/service-licenses/{license_id}/image",
+    response_model=ServiceLicenseTypeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Tải ảnh biểu tượng từ thiết bị cho nhãn chứng nhận",
+)
+async def upload_service_license_image(
+    request: Request,
+    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    file: UploadFile = File(..., description="Tập tin ảnh JPG/PNG/WEBP từ thiết bị"),
+    db: Session = Depends(get_db),
+) -> ServiceLicenseTypeResponse:
+    """Xác thực, nén WebP tối đa 256px và gắn ảnh biểu tượng cho nhãn chứng nhận."""
+    ServiceLicenseService.get_license_by_id(db, license_id)
+    upload_result = await ImageUploadService.upload_license_image(
+        file=file,
+        request=request,
+        license_id=license_id,
+    )
+    try:
+        return ServiceLicenseService.set_license_image(
+            db=db,
+            license_id=license_id,
+            image_url=upload_result["url"],
+        )
+    except Exception:
+        ImageUploadService.cleanup_uploaded_image(upload_result)
+        raise
+
+
+@router.delete(
+    "/service-licenses/{license_id}/image",
+    response_model=ServiceLicenseTypeResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Gỡ ảnh biểu tượng khỏi nhãn chứng nhận",
+)
+def remove_service_license_image(
+    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    db: Session = Depends(get_db),
+) -> ServiceLicenseTypeResponse:
+    """Xoá URL ảnh biểu tượng của nhãn chứng nhận và dọn tệp cũ nếu do hệ thống quản lý."""
+    return ServiceLicenseService.set_license_image(db=db, license_id=license_id, image_url=None)
+
+
+@router.delete(
+    "/service-licenses/{license_id}",
+    response_model=ServiceLicenseDeleteResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Ẩn mềm hoặc xoá vĩnh viễn một nhãn chứng nhận",
+)
+def delete_service_license(
+    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    hard: bool = Query(False, description="true = xoá vĩnh viễn và gỡ khỏi mọi quán; false = tạm ẩn"),
+    db: Session = Depends(get_db),
+) -> ServiceLicenseDeleteResponse:
+    """Ẩn mềm (mặc định) hoặc xoá vĩnh viễn nhãn chứng nhận khỏi danh mục."""
+    return ServiceLicenseService.delete_license(db, license_id, hard=hard)
+
+
+@router.post(
+    "/restaurants/{restaurant_id}/licenses/{license_code}/image",
+    response_model=RestaurantResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Tải ảnh minh chứng giấy phép (ATTP, PCCC...) riêng cho từng quán ăn",
+)
+async def upload_restaurant_license_proof(
+    request: Request,
+    restaurant_id: int = Path(..., ge=1, description="ID quán ăn"),
+    license_code: str = Path(..., min_length=1, max_length=40, description="Mã chứng chỉ đã gắn cho quán"),
+    file: UploadFile = File(..., description="Tập tin ảnh JPG/PNG/WEBP từ thiết bị (tối đa 10MB)"),
+    db: Session = Depends(get_db),
+) -> RestaurantResponse:
+    """Xác thực quán + chứng chỉ đang gắn, nén WebP tối đa 1280px và lưu ảnh minh chứng riêng của quán."""
+    canonical_code = RestaurantService.assert_restaurant_has_active_license(
+        db=db,
+        restaurant_id=restaurant_id,
+        license_code=license_code,
+    )
+    upload_result = await ImageUploadService.upload_license_proof_image(
+        file=file,
+        request=request,
+        restaurant_id=restaurant_id,
+    )
+    try:
+        return RestaurantService.set_restaurant_license_proof(
+            db=db,
+            restaurant_id=restaurant_id,
+            license_code=canonical_code,
+            image_url=upload_result["url"],
+        )
+    except Exception:
+        ImageUploadService.cleanup_uploaded_image(upload_result)
+        raise
+
+
+@router.delete(
+    "/restaurants/{restaurant_id}/licenses/{license_code}/image",
+    response_model=RestaurantResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Gỡ ảnh minh chứng giấy phép khỏi quán ăn",
+)
+def remove_restaurant_license_proof(
+    restaurant_id: int = Path(..., ge=1, description="ID quán ăn"),
+    license_code: str = Path(..., min_length=1, max_length=40, description="Mã chứng chỉ cần gỡ ảnh minh chứng"),
+    db: Session = Depends(get_db),
+) -> RestaurantResponse:
+    """Xoá URL ảnh minh chứng khỏi quán ăn và dọn tệp lưu trữ cũ nếu do hệ thống quản lý."""
+    return RestaurantService.set_restaurant_license_proof(
+        db=db,
+        restaurant_id=restaurant_id,
+        license_code=license_code,
+        image_url=None,
+    )
 
 

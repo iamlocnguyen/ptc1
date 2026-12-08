@@ -118,7 +118,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _targetGoal;
   String? _bodyStatus;
   String? _spicyTolerance;
-  String? _budgetRange;
 
   static const List<String> availableFoodTags = [
     'cơm bình dân',
@@ -210,9 +209,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       _targetGoal != null ||
       _bodyStatus != null;
   bool get _isTab3Filled =>
-      _selectedAllergies.isNotEmpty ||
-      _spicyTolerance != null ||
-      _budgetRange != null;
+      _selectedAllergies.isNotEmpty || _spicyTolerance != null;
 
   // ============================================================================
   // NHÓM 3: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -263,7 +260,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         }
       }
       _spicyTolerance = p.spicyTolerance ?? 'medium';
-      _budgetRange = p.budgetRange ?? 'budget';
 
       for (final d in p.dietaryPreferences) {
         if (d.isNotEmpty) _selectedDiets.add(d);
@@ -317,7 +313,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     final cats = _selectedCategoryIds.toList()..sort();
     final diets = _selectedDiets.toList()..sort();
     final algs = _selectedAllergies.toList()..sort();
-    return '${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_gender ?? ''}|${_activityLevel ?? ''}|${_targetGoal ?? ''}|${_bodyStatus ?? ''}|${_spicyTolerance ?? ''}|${_budgetRange ?? ''}|$cats|$diets|$algs';
+    return '${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_gender ?? ''}|${_activityLevel ?? ''}|${_targetGoal ?? ''}|${_bodyStatus ?? ''}|${_spicyTolerance ?? ''}|$cats|$diets|$algs';
   }
 
   bool get _isDirty => _currentSnapshot() != _initialSnapshot;
@@ -489,12 +485,12 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         return;
       }
 
+      // Ngân sách mỗi bữa được quản lý riêng trong StudentPreferencesSheet nên không gửi đè ở đây.
       final payload = <String, dynamic>{
         'gender': _gender,
         'activity_level': _activityLevel,
         'target_goal': _targetGoal,
         'spicy_tolerance': _spicyTolerance,
-        'budget_range': _budgetRange,
         'favorite_category_ids': _selectedCategoryIds.toList(),
         'dietary_preferences': _selectedDiets.toList(),
         'allergies': _selectedAllergies.toList(),
@@ -872,61 +868,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
       label: title,
       selected: selected,
       onTap: () => setState(() => _spicyTolerance = val),
-    );
-  }
-
-  Widget _buildBudgetCard({
-    required String keyVal,
-    required String title,
-    required String subtitle,
-  }) {
-    final selected = _budgetRange == keyVal;
-    return Expanded(
-      child: AnimatedChipScale(
-        selected: selected,
-        child: PressableScale(
-          scale: 0.96,
-          child: InkWell(
-            onTap: () => setState(() => _budgetRange = keyVal),
-            borderRadius: BorderRadius.circular(16),
-            child: AnimatedContainer(
-              duration: context.motion(const Duration(milliseconds: 180)),
-              curve: AppAnimationConfig.entranceCurve,
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              decoration: BoxDecoration(
-                color: selected ? kPrimarySoft : kSurfaceWhite,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: selected ? kPrimary : kBorderStrong,
-                  width: selected ? 1.5 : 1.2,
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: appFont(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? kPrimary : kTextDark,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: kTextMuted,
-                ),
-              ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1692,48 +1633,6 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 ),
                               ],
                             ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      _buildSectionCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('survey_budget_per_meal'),
-                              style: appFont(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: kTextDark,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildBudgetCard(
-                                  keyVal: 'budget',
-                                  title: tr('budget_saving_short'),
-                                  subtitle: tr('sub_under_40k'),
-                                ),
-                                const SizedBox(width: 8),
-                                _buildBudgetCard(
-                                  keyVal: 'moderate',
-                                  title: tr('budget_moderate_short'),
-                                  subtitle: tr('sub_40k_80k'),
-                                ),
-                                const SizedBox(width: 8),
-                                _buildBudgetCard(
-                                  keyVal: 'premium',
-                                  title: tr('budget_comfortable_short'),
-                                  subtitle: tr('sub_over_80k'),
-                                ),
-                              ],
-                            ),
-                            ),
                           ],
                         ),
                       ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../l10n/app_language.dart';
+import '../../models/models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/contextual_badge.dart';
@@ -93,6 +94,7 @@ class MagazineCardData {
   final Color? priceColor;
   final List<String> metaParts;
   final ContextualBadge? contextualBadge;
+  final List<LicenseBadgeInfo> licenseBadges;
   final bool isBestSeller;
 
   const MagazineCardData({
@@ -106,6 +108,7 @@ class MagazineCardData {
     this.priceColor,
     this.metaParts = const [],
     this.contextualBadge,
+    this.licenseBadges = const [],
     this.isBestSeller = false,
   });
 
@@ -119,6 +122,7 @@ class _MagazineFooterLayout {
   final String? badgeLabel;
   final Size? priceSize;
   final bool hideStarInInfo;
+  final double licenseRowHeight;
   final double secondaryHeight;
 
   const _MagazineFooterLayout({
@@ -127,6 +131,7 @@ class _MagazineFooterLayout {
     required this.badgeLabel,
     required this.priceSize,
     required this.hideStarInInfo,
+    required this.licenseRowHeight,
     required this.secondaryHeight,
   });
 }
@@ -165,6 +170,15 @@ class EditorialMagazineCard extends StatelessWidget {
   static const double _priceHPad = 10.0;
   static const double _priceVPad = 4.0;
   static const double _priceBorder = 1.0;
+  static const double _licenseRowGap = 5.0;
+  static const double _licensePillMinHeight = 24.0;
+
+  /// Chiều cao cố định 1 hàng cho dải nhãn chứng nhận (kẹp textScale tối đa 1.3 để giữ heightFor tất định).
+  static double _licenseRowHeight(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(12.0) / 12.0;
+    final clamped = scale.clamp(1.0, 1.3);
+    return math.max(_licensePillMinHeight, (12.0 * clamped * 1.25).ceilToDouble() + 8.0);
+  }
 
   /// Phần cao thêm của hàng meta để chứa nhãn giá dạng "price tag" (`REQ-122`, `REQ-123`):
   /// padding dọc `4 + 4` + viền `1 + 1`.
@@ -294,13 +308,17 @@ class EditorialMagazineCard extends StatelessWidget {
       secondaryH = wrapH + (hasInfo ? spec.gap + metaLine : 0.0);
     }
 
+    final licRowH = d.licenseBadges.isNotEmpty ? _licenseRowHeight(context) : 0.0;
+    final totalSecondaryH = secondaryH + (licRowH > 0 ? _licenseRowGap + licRowH : 0.0);
+
     return _MagazineFooterLayout(
       contentWidth: contentW,
       badgeSize: badgeSize,
       badgeLabel: badgeLabel,
       priceSize: priceSize,
       hideStarInInfo: hideStarInInfo,
-      secondaryHeight: secondaryH,
+      licenseRowHeight: licRowH,
+      secondaryHeight: totalSecondaryH,
     );
   }
 
@@ -631,6 +649,13 @@ class _EditorialCardFooter extends StatelessWidget {
           )
         else
           const SizedBox.shrink(),
+        if (data.licenseBadges.isNotEmpty) ...[
+          const SizedBox(height: EditorialMagazineCard._licenseRowGap),
+          _LicensePillRow(
+            badges: data.licenseBadges,
+            rowHeight: layout.licenseRowHeight,
+          ),
+        ],
       ],
     );
   }
@@ -756,6 +781,186 @@ class _PriceTag extends StatelessWidget {
           letterSpacing: 0,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
+      ),
+    );
+  }
+}
+
+/// Dải 1 hàng cố định hiển thị các nhãn chứng nhận quán ăn (ATTP, PCCC, nhãn Admin tạo) kèm ảnh biểu tượng & `+N`.
+class _LicensePillRow extends StatelessWidget {
+  final List<LicenseBadgeInfo> badges;
+  final double rowHeight;
+
+  const _LicensePillRow({
+    required this.badges,
+    required this.rowHeight,
+  });
+
+  static const double _gap = 5.0;
+  static const double _hPad = 7.0;
+  static const double _iconSize = 14.0;
+  static const double _iconGap = 4.0;
+  static const double _fontSize = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final labelsSummary = badges.map((b) => b.label).join(', ');
+    return Semantics(
+      label: labelsSummary,
+      child: ExcludeSemantics(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: SizedBox(
+            key: const ValueKey('editorial_magazine_license_row'),
+            height: rowHeight,
+            child: LayoutBuilder(
+              builder: (ctx, constraints) {
+                final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0;
+                final textStyle = appFont(
+                  fontSize: _fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: kPriceTagText,
+                  height: 1.2,
+                  letterSpacing: 0,
+                );
+                final scaler = MediaQuery.textScalerOf(ctx);
+                final direction = Directionality.of(ctx);
+
+                double measureTextW(String text) {
+                  final tp = TextPainter(
+                    text: TextSpan(text: text, style: textStyle),
+                    maxLines: 1,
+                    textDirection: direction,
+                    textScaler: scaler,
+                  )..layout();
+                  final w = tp.width.ceilToDouble();
+                  tp.dispose();
+                  return w;
+                }
+
+                double measurePillW(LicenseBadgeInfo b) {
+                  return measureTextW(b.label) + (_hPad * 2) + _iconSize + _iconGap + 4.0;
+                }
+
+                double measureMoreW(int count) {
+                  return measureTextW('+$count') + (_hPad * 2) + 4.0;
+                }
+
+                final shown = <LicenseBadgeInfo>[];
+                var used = 0.0;
+                for (var i = 0; i < badges.length; i++) {
+                  final remaining = badges.length - i - 1;
+                  final reserveMore = remaining > 0 ? (_gap + measureMoreW(remaining)) : 0.0;
+                  final need = (shown.isEmpty ? 0.0 : _gap) + measurePillW(badges[i]);
+                  if (shown.isNotEmpty && used + need + reserveMore > maxW) {
+                    break;
+                  }
+                  shown.add(badges[i]);
+                  used += need;
+                }
+
+                final hiddenCount = badges.length - shown.length;
+                final moreW = hiddenCount > 0 ? (_gap + measureMoreW(hiddenCount)) : 0.0;
+                final firstMaxW = shown.length == 1
+                    ? math.max(36.0, maxW - moreW)
+                    : maxW;
+
+                return ClipRect(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < shown.length; i++) ...[
+                        if (i > 0) const SizedBox(width: _gap),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: i == 0 ? firstMaxW : math.max(36.0, maxW),
+                          ),
+                          child: _LicensePillChip(
+                            badge: shown[i],
+                            textStyle: textStyle,
+                          ),
+                        ),
+                      ],
+                      if (hiddenCount > 0) ...[
+                        const SizedBox(width: _gap),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: _hPad, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: kSurfaceMuted,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: kBorderColor),
+                          ),
+                          child: Text(
+                            '+$hiddenCount',
+                            maxLines: 1,
+                            style: textStyle.copyWith(color: kTextSecondary),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LicensePillChip extends StatelessWidget {
+  final LicenseBadgeInfo badge;
+  final TextStyle textStyle;
+
+  const _LicensePillChip({
+    required this.badge,
+    required this.textStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final imgUrl = badge.imageUrl;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: kAmberSoftBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: kPriceTagBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (imgUrl != null && imgUrl.isNotEmpty)
+            ClipOval(
+              child: Image.network(
+                imgUrl,
+                width: 14,
+                height: 14,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.verified_outlined,
+                  size: 13,
+                  color: kPriceTagText,
+                ),
+              ),
+            )
+          else
+            const Icon(
+              Icons.verified_outlined,
+              size: 13,
+              color: kPriceTagText,
+            ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              badge.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle,
+            ),
+          ),
+        ],
       ),
     );
   }

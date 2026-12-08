@@ -18,6 +18,8 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 MAX_AVATAR_PIXELS = 25_000_000  # 25MP chống decompression bomb
 AVATAR_MAX_DIMENSION = 512
 RESTAURANT_IMAGE_MAX_DIMENSION = 1024
+LICENSE_IMAGE_MAX_DIMENSION = 256
+LICENSE_PROOF_IMAGE_MAX_DIMENSION = 1280
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,24 @@ RESTAURANT_UPLOAD_PROFILE = ImageUploadProfile(
     local_subdir="restaurants",
     file_prefix="r",
     label="ảnh cửa hàng",
+)
+
+LICENSE_BADGE_UPLOAD_PROFILE = ImageUploadProfile(
+    name="license",
+    max_dimension=LICENSE_IMAGE_MAX_DIMENSION,
+    cloud_folder_prefix="ptc1/licenses",
+    local_subdir="licenses",
+    file_prefix="lic",
+    label="ảnh nhãn chứng nhận",
+)
+
+LICENSE_PROOF_UPLOAD_PROFILE = ImageUploadProfile(
+    name="license_proof",
+    max_dimension=LICENSE_PROOF_IMAGE_MAX_DIMENSION,
+    cloud_folder_prefix="ptc1/license-proofs",
+    local_subdir="license-proofs",
+    file_prefix="proof",
+    label="ảnh minh chứng giấy phép",
 )
 
 
@@ -391,6 +411,34 @@ class ImageUploadService:
             request=request,
             entity_id=restaurant_id,
             profile=RESTAURANT_UPLOAD_PROFILE,
+        )
+
+    @staticmethod
+    async def upload_license_image(
+        file: UploadFile,
+        request: Request,
+        license_id: int,
+    ) -> Dict[str, Any]:
+        """Xác thực nghiêm ngặt và tải ảnh biểu tượng nhãn chứng nhận (JPEG/PNG/WEBP, re-encode WebP tối đa 256px)."""
+        return await ImageUploadService._upload_sanitized_webp(
+            file=file,
+            request=request,
+            entity_id=license_id,
+            profile=LICENSE_BADGE_UPLOAD_PROFILE,
+        )
+
+    @staticmethod
+    async def upload_license_proof_image(
+        file: UploadFile,
+        request: Request,
+        restaurant_id: int,
+    ) -> Dict[str, Any]:
+        """Xác thực nghiêm ngặt và tải ảnh minh chứng giấy phép riêng của từng quán (JPEG/PNG/WEBP, re-encode WebP tối đa 1280px)."""
+        return await ImageUploadService._upload_sanitized_webp(
+            file=file,
+            request=request,
+            entity_id=restaurant_id,
+            profile=LICENSE_PROOF_UPLOAD_PROFILE,
         )
 
     @staticmethod
