@@ -51,8 +51,8 @@ echo     - Tab 2: Backend FastAPI (Port 8001)
 echo     - Tab 3: Web Client Vue 3 (Port 5174)
 echo     - Tab 4: Flutter Mobile (Port 3000)
 
-:: Mo cua so Windows Terminal rieng (-w ptc1-dev) gom 4 Tab: DB log + Backend + Web + Mobile (khong long ngoac kep hay dau ';' trong tung lenh)
-start "" "%PTC1_WT_EXE%" -w ptc1-dev ^
+:: Mo cua so Windows Terminal moi (-w new) gom 4 Tab: DB log + Backend + Web + Mobile (khong long ngoac kep hay dau ';' trong tung lenh)
+start "" "%PTC1_WT_EXE%" -w new ^
     nt --title "PostgreSQL DB (54314)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & title [PTC1] PostgreSQL DB (Port 54314) & echo [*] PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata] & powershell -NoProfile -Command Get-Content %PTC1_ROOT%\evn\logs\postgres.log -Tail 30 -Wait" ; ^
     nt --title "Backend API (8001)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT% & title [PTC1] Backend API (Port 8001) & echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... & python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
     nt --title "Web Client (5174)" -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT%\web & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & npm run dev" ; ^
