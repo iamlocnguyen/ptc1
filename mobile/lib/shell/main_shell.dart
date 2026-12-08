@@ -97,11 +97,13 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
     _restoreSavedSession();
   }
 
+  /// Xử lý khi backend trả HTTP 401 hết phiên.
+  /// Chỉ mở modal đăng nhập khi người dùng thực sự đang đăng nhập (tránh bật modal đột ngột ở chế độ Khách).
   void _handleSessionExpired() {
     if (!mounted) return;
-    if (_currentUser != null) {
-      _onLogout();
-    }
+    final hadActiveUser = _currentUser != null;
+    if (!hadActiveUser) return;
+    _onLogout();
     Navigator.of(context).popUntil((route) => route.isFirst);
     _openAuthModal();
   }
@@ -109,6 +111,8 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
   // ============================================================================
   // NHÓM 3: QUẢN LÝ PHIÊN ĐĂNG NHẬP & PHIÊN LƯU TRỮ (SESSION MANAGEMENT)
   // ============================================================================
+  /// Khôi phục phiên đăng nhập đã lưu trong SecureStorage khi khởi động.
+  /// Nếu phiên đã hết hạn (> 7 ngày), xóa phiên âm thầm và giữ người dùng ở màn hình Khách thay vì ép mở Đăng nhập.
   Future<void> _restoreSavedSession() async {
     try {
       final raw = await _secureStorage.read(key: _secureStorageKey);
@@ -116,14 +120,9 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         final Map<String, dynamic> data = jsonDecode(raw);
         final user = RoleLoginResponse.fromJson(data);
 
-        // Kiểm tra hết hạn phiên session_id an toàn (7 ngày) -> xóa session và điều hướng về Đăng nhập
+        // Phiên hết hạn khi khởi động -> xóa sạch để app mở vào Trang chủ chế độ Khách.
         if (user.expiresAt != null && DateTime.now().isAfter(user.expiresAt!)) {
           await _secureStorage.delete(key: _secureStorageKey);
-          if (mounted) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _openAuthModal();
-            });
-          }
           return;
         }
 
@@ -496,6 +495,10 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
             height: 56,
             child: LayoutBuilder(
               builder: (context, constraints) {
+                // Tránh RenderFlex overflow trên khung hình khởi tạo/thu nhỏ cực bé của Flutter Web (vd: w=0.4, h=0.6).
+                if (constraints.maxHeight < 40 || constraints.maxWidth < 40) {
+                  return const SizedBox.shrink();
+                }
                 const tabCount = 4;
                 const barWidth = 28.0;
                 final cellWidth = constraints.maxWidth / tabCount;
