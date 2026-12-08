@@ -10,7 +10,7 @@
     Ten AVD se tao trong evn\avd (mac dinh: ptc1_lite).
 
 .PARAMETER RamMb
-    Dung luong RAM cua AVD tinh bang MB (mac dinh: 1024).
+    Dung luong RAM cua AVD tinh bang MB (mac dinh: 640 cho Android 11 + app-profile.apk - REQ-138/140).
 
 .PARAMETER CompileApi
     Phien ban Android compileSdk can cai theo Flutter SDK (mac dinh: 36).
@@ -19,25 +19,32 @@
     Phien ban Android build-tools tuong ung (mac dinh: 36.0.0).
 
 .PARAMETER SystemImagePackage
-    Goi system-image cho AVD (mac dinh: system-images;android-30;default;x86_64).
+    Goi system-image cho AVD (mac dinh: system-images;android-30;default;x86_64 - Android 11 on dinh tren Emulator 37 + WHPX).
+
+.PARAMETER RecreateAvd
+    Bat buoc xoa va tao lai AVD sach (tu dong bat khi phat hien AVD cu dang dung system-image khac).
 #>
 param(
     [string]$AvdName = "ptc1_lite",
-    [int]$RamMb = 1024,
+    [int]$RamMb = 640,
     [int]$CompileApi = 36,
     [string]$BuildToolsVersion = "36.0.0",
-    [string]$SystemImagePackage = "system-images;android-30;default;x86_64"
+    [string]$SystemImagePackage = "system-images;android-30;default;x86_64",
+    [switch]$RecreateAvd
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# Validate dau vao truoc khi thao tac (S1/S2)
-if ($AvdName -notmatch "^[a-zA-Z0-9._-]+$") {
+# Validate dau vao truoc khi thao tac (S1/S2/S3)
+if ([string]::IsNullOrWhiteSpace($AvdName) -or ($AvdName -notmatch "^[a-zA-Z0-9._-]+$")) {
     throw "[SETUP] Ten AVD khong hop le: '$AvdName' (chi chap nhan chu, so, '.', '_', '-')."
 }
 if ($RamMb -lt 512 -or $RamMb -gt 8192) {
     throw "[SETUP] RamMb=$RamMb ngoai khoang cho phep [512..8192]."
+}
+if ($SystemImagePackage -notmatch "^system-images;android-\d+;[a-z0-9_-]+;(x86_64|x86|arm64-v8a|armeabi-v7a)$") {
+    throw "[SETUP] SystemImagePackage khong hop le: '$SystemImagePackage'."
 }
 
 . (Join-Path $PSScriptRoot "env.ps1")
@@ -170,41 +177,68 @@ $EmulatorExe = Join-Path $SdkDir "emulator\emulator.exe"
 Write-Host "[*] Kiem tra tang toc phan cung (emulator -accel-check)..."
 & $EmulatorExe -accel-check
 
-# 5. Tao AVD sieu nhe trong evn\avd
+# 5. Tao (hoac tai tao neu lech system-image) AVD sieu nhe trong evn\avd
 $AvdManagerBat = Join-Path $CmdlineLatest "bin\avdmanager.bat"
 $AvdIni = Join-Path $AvdDir "$AvdName.ini"
 $AvdConfigIni = Join-Path $AvdDir "$AvdName.avd\config.ini"
+$ExpectedSysDir = ($SystemImagePackage -replace ";", "\") + "\"
+$AvdAbi = ($SystemImagePackage -split ";")[-1]
 
-if (-not (Test-Path $AvdIni)) {
-    Write-Host "[*] Dang tao AVD sieu nhe '$AvdName' ($SystemImagePackage)..."
-    "no`n" | & $AvdManagerBat create avd --force --name $AvdName --package $SystemImagePackage --abi "x86_64"
-    if ($LASTEXITCODE -ne 0) {
-        throw "[SETUP] avdmanager tao AVD '$AvdName' that bai (exit $LASTEXITCODE)."
+$needCreate = $RecreateAvd -or (-not (Test-Path $AvdIni))
+if ((-not $needCreate) -and (Test-Path $AvdConfigIni)) {
+    # Tu phat hien AVD cu dang dung system-image khac (vd: android-30 -> android-28) de dung lai sach
+    $curConfigText = Get-Content -Path $AvdConfigIni -Raw -Encoding UTF8
+    if ($curConfigText -notmatch [regex]::Escape($ExpectedSysDir)) {
+        Write-Host "[*] Phat hien AVD '$AvdName' dang dung system-image khac -> tao lai voi $SystemImagePackage..."
+        $needCreate = $true
     }
 }
 
-# Tinh chinh config.ini cua AVD ve cau hinh sieu nhe (~1 GB RAM, 540x960, tat audio/frame)
+if ($needCreate) {
+    # Xoa sach ca .ini va .avd cu de avdmanager tao moi 100% (tranh sot userdata/encryptionkey tu API khac)
+    $avdContentDir = Join-Path $AvdDir "$AvdName.avd"
+    if (Test-Path $AvdIni) { Remove-Item -Path $AvdIni -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $avdContentDir) { Remove-Item -Path $avdContentDir -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host "[*] Dang tao AVD sieu nhe '$AvdName' ($SystemImagePackage, ABI=$AvdAbi)..."
+    "no`n" | & $AvdManagerBat create avd --force --name $AvdName --package $SystemImagePackage --abi $AvdAbi
+    if ($LASTEXITCODE -ne 0) {
+        throw "[SETUP] avdmanager tao AVD '$AvdName' that bai (exit $LASTEXITCODE)."
+    }
+    # Xoa marker debloat cu de lan boot dau cua AVD moi chay lai buoc tat app he thong thua
+    $debloatMarker = Join-Path $AvdDir "$AvdName.avd\.ptc1_debloated"
+    if (Test-Path $debloatMarker) { Remove-Item -Path $debloatMarker -Force -ErrorAction SilentlyContinue }
+}
+
+# Tinh chinh config.ini cua AVD ve cau hinh sieu nhe (REQ-140: 600MB RAM, 480x854, giu GPS & sdCard, tat cam bien thua)
 if (-not (Test-Path $AvdConfigIni)) {
     throw "[SETUP] Khong tim thay file cau hinh AVD: $AvdConfigIni"
 }
 
+$apiMatch = [regex]::Match($SystemImagePackage, "android-(\d+)")
+$apiNum = if ($apiMatch.Success) { $apiMatch.Groups[1].Value } else { "30" }
+$displayLabel = if ($apiNum -eq "30") { "PTC1 Lite Android 11" } else { "PTC1 Lite API $apiNum" }
+
 $desiredProps = [ordered]@{
-    "avd.ini.displayname" = "PTC1 Lite Android 11"
-    "hw.cpu.ncore"        = "2"
-    "hw.ramSize"          = "$RamMb"
-    "vm.heapSize"         = "256"
-    "hw.lcd.width"        = "540"
-    "hw.lcd.height"       = "960"
-    "hw.lcd.density"      = "240"
-    "hw.gpu.enabled"      = "yes"
-    "hw.gpu.mode"         = "auto"
-    "hw.audioInput"       = "no"
-    "hw.audioOutput"      = "no"
-    "hw.keyboard"         = "yes"
-    "hw.camera.back"      = "none"
-    "hw.camera.front"     = "none"
-    "showDeviceFrame"     = "no"
-    "disk.dataPartition.size" = "2G"
+    "avd.ini.displayname"                 = $displayLabel
+    "hw.cpu.ncore"                        = "2"
+    "hw.ramSize"                          = "$RamMb"
+    "vm.heapSize"                         = "192"
+    "hw.lcd.width"                        = "480"
+    "hw.lcd.height"                       = "854"
+    "hw.lcd.density"                      = "213"
+    "hw.gpu.enabled"                      = "yes"
+    "hw.gpu.mode"                         = "auto"
+    "hw.audioInput"                       = "no"
+    "hw.audioOutput"                      = "no"
+    "hw.gsmModem"                         = "yes"
+    "hw.sdCard"                           = "yes"
+    "sdcard.size"                         = "256 MB"
+    "hw.gps"                              = "yes"
+    "hw.keyboard"                         = "yes"
+    "hw.camera.back"                      = "none"
+    "hw.camera.front"                     = "none"
+    "showDeviceFrame"                     = "no"
+    "disk.dataPartition.size"             = "2G"
 }
 
 $lines = Get-Content -Path $AvdConfigIni -Encoding UTF8
@@ -220,4 +254,4 @@ foreach ($k in $desiredProps.Keys) {
 $outLines = foreach ($k in $map.Keys) { "$k=$($map[$k])" }
 [System.IO.File]::WriteAllLines($AvdConfigIni, $outLines, (New-Object System.Text.UTF8Encoding($false)))
 
-Write-Host "[V] Da tao & toi uu AVD '$AvdName' (RAM=${RamMb}MB, 540x960, 240dpi) tai $AvdDir"
+Write-Host "[V] Da tao & toi uu AVD '$AvdName' ($displayLabel, RAM=${RamMb}MB, 480x854, 213dpi) tai $AvdDir"

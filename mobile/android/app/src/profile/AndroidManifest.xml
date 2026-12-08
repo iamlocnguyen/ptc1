@@ -4,4 +4,10 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Cho phep HTTP local (10.0.2.2:8001) va dung Skia tren Android 11 emulator cho ban profile (REQ-140) -->
+    <application android:usesCleartextTraffic="true">
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+    </application>
 </manifest>

@@ -37,8 +37,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Ẩn thanh trạng thái (giờ/pin) mặc định trên Android; vuốt từ mép trên xuống sẽ hiện tạm rồi tự ẩn lại
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  PaintingBinding.instance.imageCache.maximumSize = 200;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 150 << 20;
+  // Giới hạn cache ảnh 35 MB / 80 ảnh (thay vì 150 MB) để tránh phình VRAM/texture trên máy ảo RAM thấp (REQ-140)
+  PaintingBinding.instance.imageCache.maximumSize = 80;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 35 << 20;
   await PreferenceTracker.instance.init();
   await SearchHistoryManager.init();
   runApp(const Ptc1App());

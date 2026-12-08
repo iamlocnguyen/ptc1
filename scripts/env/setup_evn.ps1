@@ -530,7 +530,20 @@ if (-not (Test-Path $PgVersionFile)) {
     }
 
     $pgConf = Join-Path $PgDataDir "postgresql.conf"
-    $confAppend = "`n# PTC1 isolated evn port (REQ-121)`nlisten_addresses = '127.0.0.1'`nport = $PgPort`n"
+    # Tinh chinh RAM nhe cho local dev (~204 quan, giu max_connections=50 khop SQLAlchemy pool 15+25 - REQ-140)
+    $confAppend = @"
+
+# PTC1 isolated evn port & low-RAM tuning (REQ-121, REQ-140)
+listen_addresses = '127.0.0.1'
+port = $PgPort
+max_connections = 50
+shared_buffers = 32MB
+work_mem = 2MB
+maintenance_work_mem = 32MB
+max_parallel_workers = 0
+max_parallel_workers_per_gather = 0
+jit = off
+"@
     $existingConf = [System.IO.File]::ReadAllText($pgConf)
     Write-Utf8NoBom -Path $pgConf -Content ($existingConf + $confAppend)
 } else {
