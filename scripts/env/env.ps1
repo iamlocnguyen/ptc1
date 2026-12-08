@@ -25,8 +25,9 @@ foreach ($req in $RequiredPaths) {
     }
 }
 
+$portableGitExe = Join-Path $EvnRoot "git\cmd\git.exe"
 $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
-$gitDir = if ($gitCmd) { Split-Path -Parent $gitCmd.Source } elseif (Test-Path "C:\Program Files\Git\cmd\git.exe") { "C:\Program Files\Git\cmd" } else { "" }
+$gitDir = if (Test-Path $portableGitExe) { Split-Path -Parent $portableGitExe } elseif ($gitCmd) { Split-Path -Parent $gitCmd.Source } elseif (Test-Path "C:\Program Files\Git\cmd\git.exe") { "C:\Program Files\Git\cmd" } else { "" }
 if (-not $gitDir) {
     throw "[ENV] Git for Windows not found. Flutter requires git.exe."
 }

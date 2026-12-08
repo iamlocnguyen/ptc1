@@ -30,6 +30,9 @@
 
 .PARAMETER SkipWebInstall
     Bo qua buoc chay npm ci trong thu muc web\.
+
+.PARAMETER SkipWhpxEnable
+    Khong tu dong mo UAC de bat Windows Hypervisor Platform (WHPX) neu may chua bat.
 #>
 param(
     [string]$EvnRoot = "",
@@ -37,7 +40,8 @@ param(
     [switch]$DryRun,
     [switch]$SkipAndroidEmu,
     [switch]$SkipSeedImages,
-    [switch]$SkipWebInstall
+    [switch]$SkipWebInstall,
+    [switch]$SkipWhpxEnable
 )
 
 Set-StrictMode -Version Latest
@@ -66,6 +70,10 @@ $PG_ARCHIVE = "postgresql-14.15-1-windows-x64-binaries.zip"
 $POSTGIS_VERSION = "3.6.1"
 $POSTGIS_URL = "https://download.osgeo.org/postgis/windows/pg14/postgis-bundle-pg14-3.6.1x64.zip"
 $POSTGIS_ARCHIVE = "postgis-bundle-pg14-3.6.1x64.zip"
+
+$MINGIT_VERSION = "2.56.1.2"
+$MINGIT_URL = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip"
+$MINGIT_ARCHIVE = "MinGit-2.56.1.2-64-bit.zip"
 
 # Bat TLS 1.2 cho PowerShell 5.1 khi tai tu GitHub/Node/Google/OSGeo
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -305,26 +313,76 @@ function Copy-OverlayArchive {
     }
 }
 
-function Assert-GitAvailable {
+function Find-GitExecutable {
     <#
     .SYNOPSIS
-        Kiem tra Git for Windows (git.exe) co san tren may (Flutter bat buoc).
+        Tim git.exe co san (uu tien evn\git\cmd, sau do PATH va Program Files). Tra ve chuoi rong neu chua co.
     #>
+    param([Parameter(Mandatory = $true)][string]$TargetEvnRoot)
+    $portableGit = Join-Path $TargetEvnRoot "git\cmd\git.exe"
+    if (Test-Path $portableGit) { return $portableGit }
     $gitCmd = Get-Command git.exe -ErrorAction SilentlyContinue
     if ($gitCmd) { return $gitCmd.Source }
     if (Test-Path "C:\Program Files\Git\cmd\git.exe") { return "C:\Program Files\Git\cmd\git.exe" }
-    throw "[SETUP] Khong tim thay Git for Windows (git.exe). Vui long cai dat tai https://git-scm.com/download/win roi chay lai CHAY_TAT_CA.bat."
+    return ""
+}
+
+function Ensure-GitRuntime {
+    <#
+    .SYNOPSIS
+        Dam bao co git.exe (neu may chua cai Git for Windows thi tu tai MinGit portable vao evn\git\).
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$TargetEvnRoot,
+        [Parameter(Mandatory = $true)][string]$CacheDownloadsDir
+    )
+    $existing = Find-GitExecutable -TargetEvnRoot $TargetEvnRoot
+    if ($existing) { return $existing }
+
+    $gitDir = Join-Path $TargetEvnRoot "git"
+    $gitExe = Join-Path $gitDir "cmd\git.exe"
+    Write-Host "[0/7] May chua cai Git for Windows. Dang tu dong tai MinGit $MINGIT_VERSION portable vao $gitDir ..."
+    $gitArchive = Join-Path $CacheDownloadsDir $MINGIT_ARCHIVE
+    Invoke-SafeDownload -Url $MINGIT_URL -OutFile $gitArchive
+    # MinGit zip giai nen truc tiep ra cmd/, mingw64/, usr/ (khong co thu muc boc ngoai)
+    Expand-PortableArchive -ArchivePath $gitArchive -DestDir $gitDir -StripTopDir $false
+    if (-not (Test-Path $gitExe)) {
+        throw "[SETUP] Khong tim thay cmd\git.exe sau khi giai nen MinGit tai $gitDir"
+    }
+    return $gitExe
+}
+
+function Enable-WindowsHypervisorPlatform {
+    <#
+    .SYNOPSIS
+        Tu dong bat tinh nang Windows Hypervisor Platform (WHPX) qua dism.exe voi hop thoai UAC (quyen Admin).
+    .DESCRIPTION
+        Tra ve $true neu da bat thanh cong va Windows yeu cau khoi dong lai (exit 0 hoac 3010);
+        tra ve $false neu nguoi dung tu choi UAC hoac he thong khong ho tro (khong lam gian doan setup).
+    #>
+    Write-Host "[6/7] Phat hien may chua bat Windows Hypervisor Platform (WHPX) cho may ao Android."
+    Write-Host "      Dang mo hop thoai xin quyen Admin (UAC) de tu dong bat WHPX — vui long bam YES..."
+    try {
+        $proc = Start-Process -FilePath "dism.exe" `
+            -ArgumentList "/online /enable-feature /featurename:HypervisorPlatform /all /norestart" `
+            -Verb RunAs -Wait -PassThru
+        if ($proc.ExitCode -eq 0 -or $proc.ExitCode -eq 3010) {
+            Write-Host "[V] Da tu dong bat Windows Hypervisor Platform (WHPX) thanh cong!"
+            Write-Warning "[CAN KHOI DONG LAI] Vui long KHOI DONG LAI MAY (Restart Windows) 1 lan sau khi cai xong, roi bam lai CHAY_TAT_CA.bat de may ao Android hoat dong."
+            return $true
+        }
+        Write-Warning "[CANH BAO WHPX] dism.exe tra ve ma loi $($proc.ExitCode). Vui long bat thu cong 'Windows Hypervisor Platform' trong Turn Windows features on or off va kiem tra ao hoa BIOS (VT-x/AMD-V)."
+        return $false
+    } catch {
+        Write-Warning "[CANH BAO WHPX] Khong the tu dong bat WHPX (nguoi dung bam No hoac thieu quyen Admin): $($_.Exception.Message)"
+        Write-Warning "  -> Backend + Web + Database van chay binh thuong. De chay may ao Android, hay bat 'Windows Hypervisor Platform' va khoi dong lai may."
+        return $false
+    }
 }
 
 # ==============================================================================
 # BAT DAU QUY TRINH CAI DAT IDEMPOTENT (7 GIAI DOAN)
 # ==============================================================================
-$gitPath = Assert-GitAvailable
-Write-Host "=============================================================================="
-Write-Host "  [SETUP] PTC1 Portable Environment Bootstrap -> $EvnRoot"
-Write-Host "  [SETUP] Git: $gitPath | PG Port: $PgPort | DryRun: $DryRun"
-Write-Host "=============================================================================="
-
 $DownloadsDir = Join-Path $EvnRoot "cache\downloads"
 $PythonDir = Join-Path $EvnRoot "python"
 $VenvDir = Join-Path $EvnRoot "venv"
@@ -333,15 +391,25 @@ $FlutterDir = Join-Path $EvnRoot "flutter"
 $PgDir = Join-Path $EvnRoot "postgresql"
 $PgDataDir = Join-Path $EvnRoot "pgdata"
 $ReadyPath = Join-Path $EvnRoot ".ready"
+$whpxRebootRequired = $false
+
+$detectedGit = Find-GitExecutable -TargetEvnRoot $EvnRoot
+$gitDisplay = if ($detectedGit) { $detectedGit } else { "CHUA CO (se tu tai MinGit $MINGIT_VERSION vao evn\git\)" }
+
+Write-Host "=============================================================================="
+Write-Host "  [SETUP] PTC1 Portable Environment Bootstrap -> $EvnRoot"
+Write-Host "  [SETUP] Git: $gitDisplay | PG Port: $PgPort | DryRun: $DryRun"
+Write-Host "=============================================================================="
 
 if ($DryRun) {
     $steps = @(
+        @{ Name = "0. Git runtime (system hoac MinGit $MINGIT_VERSION portable)"; Ready = ([bool]$detectedGit) },
         @{ Name = "1. Python $PYTHON_VERSION + venv"; Ready = (Test-Path (Join-Path $VenvDir "Scripts\python.exe")) },
         @{ Name = "2. Node.js $NODE_VERSION + web\node_modules"; Ready = (Test-Path (Join-Path $NodeDir "node.exe")) },
         @{ Name = "3. Flutter $FLUTTER_VERSION + pub get"; Ready = (Test-Path (Join-Path $FlutterDir "bin\flutter.bat")) },
         @{ Name = "4. PostgreSQL $PG_VERSION + PostGIS $POSTGIS_VERSION + pgdata"; Ready = (Test-Path (Join-Path $PgDataDir "PG_VERSION")) },
         @{ Name = "5. .env + DB ptc1_db/ptc1_test_db + init_db + seed images"; Ready = (Test-Path $ReadyPath) },
-        @{ Name = "6. OpenJDK 17 + Android SDK + AVD ptc1_lite"; Ready = ($SkipAndroidEmu -or (Test-Path (Join-Path $EvnRoot "avd\ptc1_lite.ini"))) },
+        @{ Name = "6. OpenJDK 17 + Android SDK + AVD ptc1_lite + tu bat WHPX neu thieu"; Ready = ($SkipAndroidEmu -or (Test-Path (Join-Path $EvnRoot "avd\ptc1_lite.ini"))) },
         @{ Name = "7. Ghi marker evn\.ready"; Ready = (Test-Path $ReadyPath) }
     )
     foreach ($s in $steps) {
@@ -364,6 +432,10 @@ foreach ($dir in @(
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
 }
+
+# Giai doan 0: Dam bao co git.exe (tu tai MinGit portable vao evn\git\ neu may chua cai Git)
+$gitPath = Ensure-GitRuntime -TargetEvnRoot $EvnRoot -CacheDownloadsDir $DownloadsDir
+Write-Host "[0/7] Git san sang: $gitPath"
 
 # ------------------------------------------------------------------------------
 # GIAI DOAN 1: Python 3.9.25 + evn\venv + server\requirements.txt
@@ -602,16 +674,18 @@ if (-not $SkipAndroidEmu) {
         Write-Host "[6/7] OpenJDK 17 + Android SDK + AVD ptc1_lite da san sang."
     }
 
-    # Canh bao som neu may chua bat WHPX (khong chan qua trinh cai dat)
+    # Kiem tra WHPX va tu dong mo UAC bat WHPX neu chua bat (tru khi co -SkipWhpxEnable)
     if (Test-Path $EmuExe) {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         $accelOut = (& $EmuExe -accel-check 2>&1) -join "`n"
         $ErrorActionPreference = $prevEap
         if ($accelOut -notmatch "is installed and usable") {
-            Write-Warning "[CANH BAO WHPX] May nay chua bat Windows Hypervisor Platform (WHPX) hoac ao hoa CPU trong BIOS."
-            Write-Warning "  -> Backend + Web + Database van chay binh thuong, nhung may ao Android can bat:"
-            Write-Warning "     Turn Windows features on or off -> tick 'Windows Hypervisor Platform' -> Khoi dong lai may."
+            if ($SkipWhpxEnable) {
+                Write-Warning "[CANH BAO WHPX] May nay chua bat Windows Hypervisor Platform (WHPX) (bo qua tu dong bat theo -SkipWhpxEnable)."
+            } else {
+                $whpxRebootRequired = Enable-WindowsHypervisorPlatform
+            }
         }
     }
 } else {
@@ -654,5 +728,9 @@ if (-not (Test-Path $ReadyPath)) {
 
 Write-Host "=============================================================================="
 Write-Host "  [V] HOAN TAT CAI DAT MOI TRUONG PORTABLE PTC1 TRONG evn\ !"
+if ($whpxRebootRequired) {
+    Write-Host "  [!] LUU Y: WHPX vua duoc tu dong bat. Hay KHOI DONG LAI MAY 1 lan"
+    Write-Host "      roi bam lai CHAY_TAT_CA.bat de may ao Android hoat dong."
+}
 Write-Host "=============================================================================="
 exit 0

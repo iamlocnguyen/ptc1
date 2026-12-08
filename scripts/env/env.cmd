@@ -31,9 +31,12 @@ if not exist "%PTC1_EVN%\postgresql\bin\pg_ctl.exe" (
     exit /b 1
 )
 
-rem Locate Git for Windows before isolating PATH (required by Flutter CLI)
+rem Locate Git for Windows (uu tien portable evn\git\cmd truoc khi tim tren Windows)
 set "PTC1_GIT_DIR="
-for /f "delims=" %%G in ('where git.exe 2^>nul') do if not defined PTC1_GIT_DIR set "PTC1_GIT_DIR=%%~dpG"
+if exist "%PTC1_EVN%\git\cmd\git.exe" set "PTC1_GIT_DIR=%PTC1_EVN%\git\cmd\"
+if not defined PTC1_GIT_DIR (
+    for /f "delims=" %%G in ('where git.exe 2^>nul') do if not defined PTC1_GIT_DIR set "PTC1_GIT_DIR=%%~dpG"
+)
 if not defined PTC1_GIT_DIR (
     if exist "C:\Program Files\Git\cmd\git.exe" set "PTC1_GIT_DIR=C:\Program Files\Git\cmd\"
 )
