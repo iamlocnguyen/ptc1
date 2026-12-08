@@ -265,7 +265,8 @@ class EditorialMagazineCard extends StatelessWidget {
         d.contextualBadge == null ? null : ContextualBadgePill.measureInline(context, d.contextualBadge!, contentW);
     final badgeSize = measuredBadge?.size;
     final badgeLabel = measuredBadge?.label;
-    final hideStarInInfo = badgeLabel != null && badgeLabel.contains('★');
+    final hideStarInInfo = (badgeLabel != null && badgeLabel.contains('★')) ||
+        d.contextualBadge?.icon == Icons.star_rounded;
 
     final priceSize = d.hasPrice
         ? _measurePriceTag(

@@ -127,7 +127,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (isHubEmpty) {
       try {
         final list = await widget.api.getRestaurants(limit: 100);
-        final filteredList = widget.currentUser == null ? list.where((r) => r.isSponsor).toList() : list;
         hub = CuratedHubResponse(
           context: hub?.context ??
               RecommendationContext(
@@ -137,20 +136,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 targetCaloriesDisplay: '',
                 disclaimer: '',
               ),
-          top3QuickPicks: filteredList.take(3).toList(),
-          nutritionPicks: filteredList.skip(3).take(4).toList(),
-          criticPicks: filteredList.skip(7).take(4).toList(),
-          budgetPicks: filteredList.skip(11).take(4).toList(),
+          top3QuickPicks: list.take(3).toList(),
+          nutritionPicks: list.skip(3).take(4).toList(),
+          criticPicks: list.skip(7).take(4).toList(),
+          budgetPicks: list.skip(11).take(4).toList(),
         );
       } catch (_) {}
-    } else if (widget.currentUser == null) {
-      hub = CuratedHubResponse(
-        context: hub.context,
-        top3QuickPicks: hub.top3QuickPicks.where((r) => r.isSponsor).toList(),
-        nutritionPicks: hub.nutritionPicks.where((r) => r.isSponsor).toList(),
-        criticPicks: hub.criticPicks.where((r) => r.isSponsor).toList(),
-        budgetPicks: hub.budgetPicks.where((r) => r.isSponsor).toList(),
-      );
     }
 
     if (mounted) {
@@ -308,7 +299,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                     child: EditorialSectionHeader(
-                      title: isVi ? 'Top quán được yêu thích' : 'Top Rated Places',
+                      title: isVi ? 'Gợi ý hàng đầu' : 'Top Picks',
                     ),
                   ),
                 ),
@@ -677,22 +668,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   MagazineCardData _curatedCardData(Restaurant r, BadgeSlot badgeSlot) {
-    final dish = r.recommendation?.featuredDish;
-    final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
     final badge = ContextualBadgeResolver.resolve(
       badgeSlot,
       BadgeInput.fromRestaurant(r, selectedByServer: true),
     );
-    final title = hasDish ? dish.displayName : r.displayName;
-    final priceLabel = (hasDish && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
+    final ratingVal = DisplayFormat.rating(r.rating);
+    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     return MagazineCardData(
-      title: title,
-      imageUrl: hasDish ? dish.imageUrl : r.storeImageUrl,
-      semanticLabel: title,
-      fallbackIcon: hasDish ? Icons.ramen_dining_outlined : Icons.storefront_outlined,
-      priceText: priceLabel,
-      contextualBadge: badge,
-      isBestSeller: dish?.bestSeller ?? false,
+      title: r.displayName,
+      imageUrl: r.storeImageUrl,
+      semanticLabel: r.displayName,
+      fallbackIcon: Icons.storefront_outlined,
+      rating: ratingVal,
+      metaParts: distVal.isNotEmpty ? [distVal] : const [],
+      contextualBadge: badge?.kind == BadgeKind.highScore ? null : badge,
     );
   }
 
