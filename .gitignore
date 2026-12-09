@@ -46,4 +46,6 @@ test_check_existing.py
 uploads/
 .tmp/
 
+# Local handover / Drive sync folder (contains release APK, videos, reports)
+drive/
 
