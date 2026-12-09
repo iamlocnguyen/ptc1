@@ -22,10 +22,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -53,6 +55,49 @@ COLOR_QUESTION = RGBColor(0x0F, 0x17, 0x2A)
 COLOR_BODY = RGBColor(0x33, 0x41, 0x55)
 COLOR_MUTED = RGBColor(0x64, 0x74, 0x8B)
 COLOR_ACCENT = RGBColor(0x03, 0x69, 0xA1)
+
+# Danh sách 5 thành viên chính thức Nhóm 30 (K68CNTTD) dùng cho kịch bản thuyết trình
+TEAM_MEMBERS: Dict[str, str] = {
+    "TV1": "Nguyễn Xuân Lộc",
+    "TV2": "Lương Đức Mạnh",
+    "TV3": "Lại Hoàng Thành",
+    "TV4": "Trần Văn Thành",
+    "TV5": "Vũ Thị Mai Lan",
+}
+
+
+def render_speech(template: str) -> str:
+    """Điền tên thật 5 thành viên vào mẫu lời thoại và kiểm tra không sót placeholder.
+
+    Args:
+        template: Chuỗi lời thoại chứa placeholder `{TV1}`..`{TV5}`.
+
+    Returns:
+        Chuỗi lời thoại đã chuẩn hóa Unicode NFC.
+
+    Raises:
+        ValueError: Nếu sau khi render vẫn còn placeholder `[Tên TV` hoặc dấu `{`.
+    """
+    rendered = unicodedata.normalize("NFC", template.format(**TEAM_MEMBERS))
+    if "[Tên TV" in rendered or "{" in rendered:
+        raise ValueError("Phát hiện placeholder chưa được điền trong kịch bản thuyết trình.")
+    return rendered
+
+
+def _validate_clean_handover_text(text: str, source_name: str) -> None:
+    """Kiểm tra tài liệu sinh ra không còn chữ giữ chỗ `[Tên TV` hoặc `OpenRouteService`/`ORS`.
+
+    Args:
+        text: Toàn bộ nội dung văn bản cần rà soát.
+        source_name: Tên tài liệu phục vụ thông báo lỗi.
+
+    Raises:
+        ValueError: Nếu phát hiện chuỗi cũ chưa đồng bộ.
+    """
+    if "[Tên TV" in text:
+        raise ValueError(f"{source_name} vẫn còn placeholder [Tên TV*].")
+    if re.search(r"OpenRouteService|\bORS\b", text):
+        raise ValueError(f"{source_name} vẫn còn nhắc OpenRouteService/ORS chưa đồng bộ sang OSRM.")
 
 # 15 câu hỏi phản biện gốc (giữ nguyên văn từ Câu hỏi.docx) kèm câu trả lời chuẩn
 QA_SECTIONS: List[Dict[str, Any]] = [
@@ -136,20 +181,20 @@ QA_SECTIONS: List[Dict[str, Any]] = [
         "owner": "(Phụ trách trả lời chính: Thành viên 3 & Thành viên 4 – Mobile App)",
         "items": [
             {
-                "q": "So với Google Maps Platform, việc sử dụng OpenStreetMap (OSM) kết hợp OpenRouteService (ORS) có những ưu điểm và hạn chế gì trong đồ án này?",
+                "q": "So với Google Maps Platform, việc sử dụng OpenStreetMap (OSM) kết hợp OSRM (Open Source Routing Machine) có những ưu điểm và hạn chế gì trong đồ án này?",
                 "a": (
-                    "Ưu điểm lớn nhất là mã nguồn mở, miễn phí, không bị khóa bởi chính sách thẻ thanh toán quốc tế như Google Maps Platform, và cho phép tích hợp tự do trên flutter_map + Leaflet cùng Backend routing proxy (hỗ trợ cả ORS/OSRM). "
-                    "Hạn chế là dữ liệu địa điểm (POI) và độ chi tiết hẻm nhỏ trên OSM ở một số khu vực ngoại thành không đầy đủ bằng Google Maps, đồng thời server công cộng có giới hạn request và không khuyến nghị dùng trực tiếp cho tải cao production. Nhóm khắc phục hạn chế POI bằng bộ dữ liệu 204 quán ăn tự thu thập & chuẩn hóa tọa độ quanh Gia Lâm."
+                    "Ưu điểm lớn nhất là mã nguồn mở, miễn phí hoàn toàn, không cần thẻ thanh toán quốc tế hay API Key như Google Maps Platform, và cho phép tích hợp đồng bộ trên flutter_map + Leaflet cùng Backend routing proxy tại server/app/services/map_service.py (hỗ trợ 3 profile routed-foot, routed-bike quy đổi vận tốc xe máy đô thị 25 km/h và routed-car). "
+                    "Hạn chế là dữ liệu địa điểm (POI) và độ chi tiết hẻm nhỏ trên OSM ở một số khu vực ngoại thành không đầy đủ bằng Google Maps, đồng thời server OSRM công cộng (routing.openstreetmap.de) có giới hạn lưu lượng nên không khuyến nghị dùng trực tiếp cho tải cao production. Nhóm khắc phục hạn chế POI bằng bộ dữ liệu 204 quán ăn tự thu thập & chuẩn hóa tọa độ quanh Gia Lâm."
                 ),
             },
             {
-                "q": "OpenRouteService giới hạn số lượng request miễn phí theo phút và theo ngày. Nhóm làm gì để đảm bảo ứng dụng không bị khóa API Key khi nhiều người dùng cùng lúc?",
+                "q": "Server định tuyến OSRM công cộng có giới hạn tần suất truy cập và có thể bị quá tải hoặc mất kết nối. Nhóm làm gì để đảm bảo tính năng chỉ đường luôn ổn định?",
                 "a": (
                     "Nhóm áp dụng 4 lớp bảo vệ ở Backend proxy (server/app/services/map_service.py): "
-                    "(1) Mobile tuyệt đối không gọi trực tiếp ORS/OSRM nên không bao giờ lộ API Key; "
+                    "(1) Mobile tuyệt đối không gọi trực tiếp OSRM công cộng mà đi qua endpoint /api/v1/restaurants/{id}/route của Backend; "
                     "(2) Chỉ gọi tính tuyến đường theo nhu cầu khi người dùng bấm nút 'Chỉ đường' cho 1 quán cụ thể, không gọi hàng loạt cho toàn danh sách; "
-                    "(3) Cài đặt FIFOTtlCache(maxsize=1000, ttl_seconds=300) trên cặp tọa độ làm tròn 4 chữ số thập phân + restaurant_id + phương tiện (đi bộ, xe máy, ô tô) để dùng lại kết quả tuyến đường trong 5 phút; "
-                    "(4) Kết nối OSRM theo từng profile kèm timeout 5 giây và tự động fallback về đường nối Haversine * 1.3 nếu gặp lỗi mạng hoặc vượt hạn mức 429, giúp app không bao giờ treo."
+                    "(3) Cài đặt FIFOTtlCache(maxsize=1000, ttl_seconds=300) trên cặp tọa độ làm tròn 4 chữ số thập phân + restaurant_id + phương tiện (walk, motorbike, car) để dùng lại kết quả tuyến đường trong 5 phút; "
+                    "(4) Gọi OSRM theo từng profile kèm timeout 5 giây và tự động fallback về đường nối Haversine × 1.3 cùng vận tốc tương ứng nếu gặp lỗi mạng hoặc mã HTTP 429, giúp app không bao giờ treo."
                 ),
             },
             {
@@ -207,19 +252,19 @@ QA_SECTIONS: List[Dict[str, Any]] = [
 
 # Kịch bản thuyết trình 8 phút khớp chính xác bảng phân công & 12 slide PTC1_Presentation.pptx
 PRESENTATION_SCHEDULE: List[Tuple[str, str, str, str]] = [
-    ("0:00 – 1:30", "1 phút 30s", "Thành viên 1 (Leader / Backend)", "Slide 1–4: Đặt vấn đề, kiến trúc tổng thể & CSDL không gian PostGIS."),
-    ("1:30 – 3:00", "1 phút 30s", "Thành viên 2 (Data & Logic)", "Slide 5–6: Thuật toán gợi ý theo ngữ cảnh, bảng context_rules & Fallback."),
-    ("3:00 – 4:45", "1 phút 45s", "Thành viên 4 (Mobile UI/UX)", "Slide 7–8 + Demo: Luồng Mobile, Onboarding & Giả lập đổi thời tiết trực tiếp."),
-    ("4:45 – 6:15", "1 phút 30s", "Thành viên 3 (Mobile Maps)", "Slide 9 + Demo: Bản đồ OpenStreetMap, chỉ đường OpenRouteService & Đánh giá."),
-    ("6:15 – 8:00", "1 phút 45s", "Thành viên 5 (Web Admin & QA)", "Slide 10–12 + Demo: Quản trị VueJS, biểu đồ thống kê, đo hiệu năng & Kết luận."),
+    ("0:00 – 1:30", "1 phút 30s", f"{TEAM_MEMBERS['TV1']} (TV1 · Leader / Backend)", "Slide 1–4: Đặt vấn đề, kiến trúc tổng thể & CSDL không gian PostGIS."),
+    ("1:30 – 3:00", "1 phút 30s", f"{TEAM_MEMBERS['TV2']} (TV2 · Data & Logic)", "Slide 5–6: Thuật toán gợi ý theo ngữ cảnh, bảng context_rules & Fallback."),
+    ("3:00 – 4:45", "1 phút 45s", f"{TEAM_MEMBERS['TV4']} (TV4 · Mobile UI/UX)", "Slide 7–8 + Demo: Luồng Mobile, Onboarding & Giả lập đổi thời tiết trực tiếp."),
+    ("4:45 – 6:15", "1 phút 30s", f"{TEAM_MEMBERS['TV3']} (TV3 · Mobile Maps)", "Slide 9 + Demo: Bản đồ OpenStreetMap, chỉ đường OSRM & Đánh giá."),
+    ("6:15 – 8:00", "1 phút 45s", f"{TEAM_MEMBERS['TV5']} (TV5 · Web Admin & QA)", "Slide 10–12 + Demo: Quản trị VueJS, biểu đồ thống kê, đo hiệu năng & Kết luận."),
 ]
 
 PRESENTATION_SCRIPTS: List[Dict[str, str]] = [
     {
-        "member": "1. Thành viên 1 (Leader / Backend) — 0:00 – 1:30 (Slide 1–4)",
-        "cue": "Trình chiếu Slide 1 → Slide 4. Giữ nhịp rõ ràng, chuyển mic cho Thành viên 2 sau khi chốt phần PostGIS.",
+        "member": f"1. Thành viên 1 — {TEAM_MEMBERS['TV1']} (Leader / Backend) — 0:00 – 1:30 (Slide 1–4)",
+        "cue": f"Trình chiếu Slide 1 → Slide 4. Giữ nhịp rõ ràng, chuyển mic cho {TEAM_MEMBERS['TV2']} sau khi chốt phần PostGIS.",
         "speech": (
-            "Kính chào quý thầy cô trong hội đồng. Em là [Tên TV1], đại diện Nhóm 30 trình bày đồ án PTC1 Food Platform — "
+            "Kính chào quý thầy cô trong hội đồng. Em là {TV1}, đại diện Nhóm 30 trình bày đồ án PTC1 Food Platform — "
             "hệ thống gợi ý địa điểm ẩm thực thông minh theo ngữ cảnh dành cho sinh viên khu vực Gia Lâm. "
             "[Slide 2] Xuất phát từ thực tế sinh viên quanh Học viện Nông nghiệp Việt Nam thường mất thời gian chọn quán phù hợp với thời tiết, túi tiền và sức khỏe, "
             "các ứng dụng bản đồ hiện nay mới dừng ở tìm kiếm tĩnh, chưa hiểu hoàn cảnh ăn uống lúc mở app. "
@@ -227,14 +272,14 @@ PRESENTATION_SCRIPTS: List[Dict[str, str]] = [
             "Backend FastAPI làm cổng xử lý nghiệp vụ và tích hợp OpenWeatherMap, OpenStreetMap/OSRM. "
             "[Slide 4] Điểm nhấn ở tầng dữ liệu là CSDL PostgreSQL 14.15 kết hợp PostGIS 3.6.1 chuẩn hóa 3NF gồm 25 bảng, lưu trữ 204 quán ăn và 768 món ăn thật. "
             "Tọa độ mỗi quán lưu dưới dạng Geography Point SRID 4326 kèm chỉ mục không gian GiST, giúp lọc bán kính ST_DWithin và tính khoảng cách thực tế theo mét ngay trong SQL. "
-            "Tiếp theo, bạn [Tên TV2] sẽ trình bày về lõi thuật toán gợi ý theo ngữ cảnh."
+            "Tiếp theo, bạn {TV2} sẽ trình bày về lõi thuật toán gợi ý theo ngữ cảnh."
         ),
     },
     {
-        "member": "2. Thành viên 2 (Data & Logic) — 1:30 – 3:00 (Slide 5–6)",
+        "member": f"2. Thành viên 2 — {TEAM_MEMBERS['TV2']} (Data & Logic) — 1:30 – 3:00 (Slide 5–6)",
         "cue": "Trình chiếu Slide 5 → Slide 6. Nhấn mạnh quy trình 4 bước và tính an toàn của lọc dị ứng / fallback.",
         "speech": (
-            "Thưa thầy cô, em là [Tên TV2], phụ trách phần Dữ liệu và Thuật toán gợi ý CARS. "
+            "Thưa thầy cô, em là {TV2}, phụ trách phần Dữ liệu và Thuật toán gợi ý CARS. "
             "[Slide 5] Để giải quyết bài toán chọn món chính xác và minh bạch, hệ thống vận hành qua quy trình 4 bước: "
             "Bước 1 là Lọc cứng an toàn — loại tuyệt đối món chứa nguyên liệu người dùng dị ứng, lọc quán trong bán kính cho phép và đang mở cửa. "
             "Bước 2 là Chấm điểm đa chiều trên 5 trục: Khung giờ bữa ăn, Dinh dưỡng calo theo mục tiêu BMI, Khoảng cách phi tuyến, Sở thích cá nhân và Độ khớp thời tiết; "
@@ -242,40 +287,40 @@ PRESENTATION_SCRIPTS: List[Dict[str, str]] = [
             "Bước 3 chống lặp quán liên tiếp và Bước 4 xoay vòng Softmax giữ giao diện luôn mới mẻ. "
             "[Slide 6] Toàn bộ tri thức thời tiết được tách khỏi mã nguồn Python đưa vào bảng context_rules trong PostgreSQL, ghép thời tiết + nhiệt độ + buổi trong ngày thành các tags gợi ý. "
             "Khi bộ lọc quá khắt khe làm rỗng kết quả, cơ chế Fallback nhiều nấc sẽ tự nới bán kính hoặc lấy các cụm quán quanh trường nhưng vẫn khóa chặt nguyên tắc không vi phạm dị ứng. "
-            "Sau đây mời bạn [Tên TV4] demo trực tiếp luồng Mobile App."
+            "Sau đây mời bạn {TV4} trình bày luồng Mobile App."
         ),
     },
     {
-        "member": "3. Thành viên 4 (Mobile UI/UX) — 3:00 – 4:45 (Slide 7–8 + Demo Mobile)",
+        "member": f"3. Thành viên 4 — {TEAM_MEMBERS['TV4']} (Mobile UI/UX) — 3:00 – 4:45 (Slide 7–8 + Demo Mobile)",
         "cue": "Slide 7–8 → Chuyển màn hình sang Mobile App (hoặc phát Video dự phòng ptc1_product_demo_3d.mp4 nếu mất mạng, ghi rõ đây là video 3D minh họa).",
         "speech": (
-            "Em là [Tên TV4], xin trình bày luồng trải nghiệm trên Mobile App Flutter. "
+            "Em là {TV4}, xin trình bày luồng trải nghiệm trên Mobile App Flutter. "
             "[Slide 7] Ngay sau khi đăng nhập và lưu phiên bảo mật bằng FlutterSecureStorage, sinh viên thực hiện khảo sát Onboarding 1 lần để tính chỉ số BMI, nhu cầu calo/ngày, "
             "khẩu vị, ngân sách mỗi bữa và khai báo dị ứng. Tại Trang chủ, ứng dụng tự động đọc thời tiết thực tế từ Backend để hiển thị Banner ngữ cảnh cùng danh sách món gợi ý phù hợp. "
-            "[Slide 8 & Demo trực tiếp] Để chứng minh thuật toán phản ứng theo hoàn cảnh ngay trong hội trường, em sử dụng tính năng giả lập đổi thời tiết ngay trên Trang chủ: "
+            "[Slide 8 & Demo trực tiếp] Để chứng minh thuật toán phản ứng theo hoàn cảnh ngay trong hội trường, em sử dụng tính năng giả lập đổi thời tiết: "
             "khi chuyển từ trạng thái Nắng nóng 35 độ C sang Mưa lạnh 16 độ C, hệ thống gọi lại API ngữ cảnh và lập tức đổi danh sách sang các món nóng, nước, hợp trời mưa. "
             "Ngoài ra ở Tab Khám phá và Chi tiết quán, sinh viên có thể xem thực đơn, giá tiền và ảnh minh chứng giấy phép ATTP/PCCC. "
-            "Mời bạn [Tên TV3] tiếp tục phần Bản đồ và Đánh giá."
+            "Mời bạn {TV3} tiếp tục phần Bản đồ và Đánh giá."
         ),
     },
     {
-        "member": "4. Thành viên 3 (Mobile Maps) — 4:45 – 6:15 (Slide 9 + Demo Bản đồ & Review)",
+        "member": f"4. Thành viên 3 — {TEAM_MEMBERS['TV3']} (Mobile Maps) — 4:45 – 6:15 (Slide 9 + Demo Bản đồ & Review)",
         "cue": "Slide 9 → Thao tác trực tiếp trên bản đồ flutter_map: chạm marker → Chỉ đường → Đánh giá 5 sao.",
         "speech": (
-            "Em là [Tên TV3], phụ trách phân hệ Bản đồ và Chỉ đường. "
+            "Em là {TV3}, phụ trách phân hệ Bản đồ và Chỉ đường. "
             "[Slide 9 & Demo] Trên Tab Bản đồ, ứng dụng sử dụng thư viện flutter_map kết hợp dữ liệu đường phố OpenStreetMap và geolocator để định vị vị trí hiện tại của sinh viên, "
             "hiển thị các điểm quán ăn lân cận kèm trạng thái mở cửa. Khi chạm vào một điểm quán trên bản đồ, thẻ tóm tắt hiện lên cho phép xem chi tiết và bấm nút 'Chỉ đường'. "
-            "Lúc này, Mobile gửi yêu cầu qua Backend Proxy để gọi định tuyến theo từng phương tiện đi bộ, xe máy hoặc ô tô, trả về tuyến đường GeoJSON và tự động căn khung nhìn LatLngBounds ôm trọn cả người dùng lẫn quán đích, "
+            "Lúc này, Mobile gửi yêu cầu qua Backend Proxy để gọi OSRM theo từng phương tiện đi bộ, xe máy hoặc ô tô, trả về tuyến đường GeoJSON và tự động căn khung nhìn LatLngBounds ôm trọn cả người dùng lẫn quán đích, "
             "đồng thời ghi nhận ngầm sự kiện click_route vào bảng lịch sử tương tác. "
             "Sau khi trải nghiệm, sinh viên có thể gửi đánh giá 1–5 sao kèm bình luận; điểm trung bình rating và lượt đánh giá của quán sẽ được cập nhật đồng bộ ngay lập tức trên toàn hệ thống. "
-            "Cuối cùng mời bạn [Tên TV5] trình bày Web Admin và phần tổng kết."
+            "Cuối cùng mời bạn {TV5} trình bày Web Admin và phần tổng kết."
         ),
     },
     {
-        "member": "5. Thành viên 5 (Web Admin & QA) — 6:15 – 8:00 (Slide 10–12 + Demo Web Admin)",
+        "member": f"5. Thành viên 5 — {TEAM_MEMBERS['TV5']} (Web Admin & QA) — 6:15 – 8:00 (Slide 10–12 + Demo Web Admin)",
         "cue": "Slide 10 → Mở nhanh trình duyệt Web Admin Vue 3 chỉ biểu đồ & Context Rules → Slide 11–12 chốt bài.",
         "speech": (
-            "Kính thưa hội đồng, em là [Tên TV5], phụ trách Web Admin Vue 3 và kiểm thử hệ thống. "
+            "Kính thưa hội đồng, em là {TV5}, phụ trách Web Admin Vue 3 và kiểm thử hệ thống. "
             "[Slide 10 & Demo Web] Trên cổng quản trị, quản trị viên theo dõi Dashboard với 4 thẻ KPI tổng quan và biểu đồ Chart.js thống kê Top 5 quán được tìm đường nhiều nhất cùng phân bố tương tác theo thời tiết; "
             "đồng thời có thể chọn tọa độ quán trực quan trên bản đồ Leaflet, kiểm duyệt đánh giá, khóa tài khoản vi phạm và thêm mới luật ngữ cảnh context_rules để áp dụng ngay xuống Mobile mà không cần sửa code. "
             "[Slide 11] Về hiệu năng thực nghiệm qua 6 kịch bản thời tiết và bán kính chuẩn trên dữ liệu 204 quán, thời gian phản hồi API đạt từ 19.44 đến 73.66 ms, vượt xa ngưỡng mục tiêu dưới 500 ms. "
@@ -410,6 +455,9 @@ def update_qa_docx(target_path: Path, dry_run: bool = False) -> Tuple[int, int]:
             q_text.bold = True
             q_text.font.color.rgb = COLOR_QUESTION
 
+            _validate_clean_handover_text(item["q"], "Câu hỏi.docx")
+            _validate_clean_handover_text(item["a"], "Câu hỏi.docx")
+
             ap = doc.add_paragraph()
             ap.paragraph_format.left_indent = Cm(0.5)
             ap.paragraph_format.space_after = Pt(6)
@@ -482,6 +530,7 @@ def update_presentation_script_docx(target_path: Path, dry_run: bool = False) ->
     for row_data in PRESENTATION_SCHEDULE:
         row = table.add_row()
         for i, val in enumerate(row_data):
+            _validate_clean_handover_text(val, "Thuyết trình.docx (Schedule)")
             cell = row.cells[i]
             cell.width = col_widths[i]
             p = cell.paragraphs[0]
@@ -516,14 +565,19 @@ def update_presentation_script_docx(target_path: Path, dry_run: bool = False) ->
         cr.font.size = Pt(10.5)
         cr.font.color.rgb = COLOR_MUTED
 
+        speech_text = render_speech(part["speech"])
+        _validate_clean_handover_text(part["member"], "Thuyết trình.docx")
+        _validate_clean_handover_text(part["cue"], "Thuyết trình.docx")
+        _validate_clean_handover_text(speech_text, "Thuyết trình.docx")
+
         sp = doc.add_paragraph()
         sp.paragraph_format.left_indent = Cm(0.5)
         sp.paragraph_format.space_after = Pt(6)
         sp.paragraph_format.line_spacing = 1.25
-        sr = sp.add_run(part["speech"])
+        sr = sp.add_run(speech_text)
         sr.font.color.rgb = COLOR_BODY
 
-        total_words += len(part["speech"].split())
+        total_words += len(speech_text.split())
 
     summary_p = doc.add_paragraph()
     summary_p.paragraph_format.space_before = Pt(8)

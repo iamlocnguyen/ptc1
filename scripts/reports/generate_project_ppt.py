@@ -5,7 +5,7 @@
 - Slide 1-4:  Đặt vấn đề, kiến trúc tổng thể & CSDL không gian PostGIS
 - Slide 5-6:  Thuật toán gợi ý theo ngữ cảnh, bảng context_rules & Fallback
 - Slide 7-8:  Luồng Mobile, Onboarding & Giả lập đổi thời tiết trực tiếp (+ Demo)
-- Slide 9:    Bản đồ OpenStreetMap, chỉ đường OpenRouteService & Đánh giá (+ Demo)
+- Slide 9:    Bản đồ OpenStreetMap, chỉ đường OSRM & Đánh giá (+ Demo)
 - Slide 10-12: Quản trị VueJS, biểu đồ thống kê, đo hiệu năng & Kết luận (+ Demo)
 
 Usage:
@@ -791,7 +791,7 @@ def build_slide_03_architecture(prs: Presentation, ctx: BuildContext) -> None:
     add_picture_contain(slide, ctx, "arch", (emu(0.85), emu(1.80), emu(11.63), emu(3.56)))
 
     tiers = [
-        ("Tầng Client (Đa nền tảng)", BLUE_SOFT, BLUE_BORDER, ACCENT_BLUE_TEXT, "Flutter 3.44 Mobile (OpenStreetMap/ORS) & Vue 3 TypeScript Admin (Chart.js)"),
+        ("Tầng Client (Đa nền tảng)", BLUE_SOFT, BLUE_BORDER, ACCENT_BLUE_TEXT, "Flutter 3.44 Mobile (OpenStreetMap/OSRM) & Vue 3 TypeScript Admin (Chart.js)"),
         ("Tầng Backend & CARS", AMBER_SOFT, AMBER_BORDER, ACCENT_AMBER_TEXT, "FastAPI (Python 3.9), SQLAlchemy ORM, CARS Engine, Random Forest thời tiết"),
         ("Tầng Dữ liệu & Triển khai", EMERALD_SOFT, EMERALD_BORDER, ACCENT_EMERALD_TEXT, "PostgreSQL 14.15 + PostGIS 3.6.1, Cloudinary ảnh, Docker Compose & evn/"),
     ]
@@ -1278,18 +1278,18 @@ def build_slide_08_weather_simulation_demo(prs: Presentation, ctx: BuildContext)
     )
 
 
-# ---------- PART 4: SLIDE 9 + DEMO (Bản đồ OSM, chỉ đường ORS & Đánh giá) ----------
+# ---------- PART 4: SLIDE 9 + DEMO (Bản đồ OSM, chỉ đường OSRM & Đánh giá) ----------
 
 
 def build_slide_09_map_ors_review(prs: Presentation, ctx: BuildContext) -> None:
-    """Slide 9 + Demo: Bản đồ OpenStreetMap, chỉ đường OpenRouteService & Đánh giá."""
+    """Slide 9 + Demo: Bản đồ OpenStreetMap, chỉ đường OSRM & Đánh giá."""
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     add_slide_chrome(
         slide,
         ctx,
         9,
-        "Phần 4 · Bản đồ OSM, Chỉ đường ORS & Đánh giá",
-        "Định vị OpenStreetMap, vẽ lộ trình OpenRouteService & đồng bộ đánh giá",
+        "Phần 4 · Bản đồ OSM, Chỉ đường OSRM & Đánh giá",
+        "Định vị OpenStreetMap, vẽ lộ trình OSRM & đồng bộ đánh giá",
         demo_badge="LIVE DEMO · BẢN ĐỒ",
     )
 
@@ -1337,11 +1337,11 @@ def build_slide_09_map_ors_review(prs: Presentation, ctx: BuildContext) -> None:
             "Hiển thị ghim phân loại ẩm thực kèm điểm sao đánh giá quanh Gia Lâm, lọc tức thời theo tọa độ PostGIS.",
         ),
         (
-            "Chỉ đường OpenRouteService (ORS)",
+            "Chỉ đường OSRM (Open Source Routing Machine)",
             AMBER_SOFT,
             AMBER_BORDER,
             ACCENT_AMBER_TEXT,
-            "Vẽ lộ trình PolylineLayer trực tiếp trên bản đồ, hiển thị khoảng cách & thời gian di chuyển, kiểm tra giới hạn 50 km.",
+            "Vẽ lộ trình PolylineLayer theo phương tiện (routed-foot/bike/car), cache 5 phút & fallback Haversine × 1.3.",
         ),
         (
             "Đánh giá & Đồng bộ thời gian thực",
@@ -1381,7 +1381,7 @@ def build_slide_09_map_ors_review(prs: Presentation, ctx: BuildContext) -> None:
     add_textbox(
         slide,
         ctx,
-        "Demo trực tiếp: Chọn 1 quán trên bản đồ → Bấm Chỉ đường (ORS) → Gửi đánh giá sao & xem điểm cập nhật ngay.",
+        "Demo trực tiếp: Chọn 1 quán trên bản đồ → Bấm Chỉ đường (OSRM) → Gửi đánh giá sao & xem điểm cập nhật ngay.",
         (emu(6.78), emu(6.12), emu(5.68), emu(0.56)),
         size_pt=12,
         color=ACCENT_EMERALD_TEXT,
@@ -1394,7 +1394,7 @@ def build_slide_09_map_ors_review(prs: Presentation, ctx: BuildContext) -> None:
 
     set_notes(
         slide,
-        "Slide 9 + Demo: Trình diễn bản đồ OpenStreetMap hiển thị các quán ăn quanh Gia Lâm kèm điểm sao, gọi OpenRouteService để vẽ tuyến đường chỉ dẫn và thực hiện gửi đánh giá sao đồng bộ thời gian thực giữa các màn hình.",
+        "Slide 9 + Demo: Trình diễn bản đồ OpenStreetMap hiển thị các quán ăn quanh Gia Lâm kèm điểm sao, gọi OSRM qua Backend proxy để vẽ tuyến đường chỉ dẫn và thực hiện gửi đánh giá sao đồng bộ thời gian thực giữa các màn hình.",
     )
 
 

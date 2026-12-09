@@ -150,7 +150,17 @@ def test_generate_presentation_e2e_structure_geometry_and_metrics(tmp_path: Path
     assert "context_rules" in slide_6_text and "Fallback" in slide_6_text
 
     slide_9_text = " ".join(s.text_frame.text for s in prs.slides[8].shapes if s.has_text_frame)
-    assert "OpenStreetMap" in slide_9_text and "OpenRouteService" in slide_9_text
+    assert "OpenStreetMap" in slide_9_text and "OSRM" in slide_9_text
+
+    # Guard against stale OpenRouteService / ORS references anywhere in the 12 slides (DEC-014)
+    all_slides_text = " ".join(
+        s.text_frame.text
+        for slide in prs.slides
+        for s in slide.shapes
+        if s.has_text_frame
+    )
+    assert "OpenRouteService" not in all_slides_text
+    assert "ORS" not in all_slides_text.split()
 
     slide_10_text = " ".join(s.text_frame.text for s in prs.slides[9].shapes if s.has_text_frame)
     assert "VueJS" in slide_10_text or "vue-chartjs" in slide_10_text
