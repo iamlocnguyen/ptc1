@@ -114,7 +114,7 @@ echo ===========================================================================
 echo [V] DANG KHOI CHAY BACKEND TAI TAB NAY (PORT 8001)!
 echo     - Database: evn\pgdata (127.0.0.1:%PTC1_PG_PORT%)
 echo     - Chuyen sang Tab "Web Client (5174)" de xem Web Vite
-echo     - Chuyen sang Tab "Mobile App (Android Emu)" de xem Flutter (Nhan 'r' de Hot Reload)
+echo     - Chuyen sang Tab "Mobile App (Android Emu)" de xem Flutter (tu dong build moi APK --profile)
 echo ==============================================================================
 echo.
 

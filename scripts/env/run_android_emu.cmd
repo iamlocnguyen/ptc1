@@ -2,34 +2,26 @@
 rem ==============================================================================
 rem PTC1 — Khoi dong may ao Android sieu nhe trong evn\ va chay Flutter Mobile (REQ-138, REQ-140)
 rem Tham so tuy chon:
-rem   --emu-only : Chi bat may ao, khong mo app
-rem   --rebuild  : Build lai APK --profile (khi vua sua code Mobile) roi cai & mo app
-rem   --dev      : Chay bang 'flutter run' (giu Hot Reload 'r', ton them ~1GB RAM Windows)
+rem   --emu-only : Chi bat may ao, khong build va khong mo app
 rem   <avd_name> : Ten AVD tuy chinh (mac dinh: ptc1_lite)
-rem Mac dinh: cai & mo thang APK --profile bang adb (khong treo flutter run -> tiet kiem ~1GB RAM, app muot hon)
+rem Mac dinh: moi lan chay luon build moi APK --profile (android-x64), cai de bang adb va mo app
+rem (khong dung Hot Reload / flutter run -> luon co code moi nhat va tiet kiem ~1GB RAM)
 rem Ma loi:
-rem   1  : Thieu moi truong evn\, SDK hoac AVD
+rem   1  : Thieu moi truong evn\, SDK, AVD hoac build/cai/mo APK that bai
 rem   2  : May ao khoi dong qua thoi gian cho (120s)
 rem ==============================================================================
 setlocal EnableExtensions EnableDelayedExpansion
 
 set "SCRIPT_DIR=%~dp0"
 set "AVD_NAME=ptc1_lite"
-rem 640 MB RAM cho Android 11 voi app-profile.apk (tu dong nang len 768 MB khi chay --dev Hot Reload - REQ-140)
+rem 640 MB RAM cho Android 11 chay app-profile.apk (REQ-140)
 set "EMU_RAM_MB=640"
 set "EMU_ONLY=0"
-set "RUN_DEV=0"
-set "FORCE_REBUILD=0"
 
 :PARSE_ARGS
 if "%~1"=="" goto :ARGS_DONE
 if /I "%~1"=="--emu-only" (
     set "EMU_ONLY=1"
-) else if /I "%~1"=="--dev" (
-    set "RUN_DEV=1"
-    set "EMU_RAM_MB=768"
-) else if /I "%~1"=="--rebuild" (
-    set "FORCE_REBUILD=1"
 ) else (
     set "AVD_NAME=%~1"
 )
@@ -141,47 +133,33 @@ if "%EMU_ONLY%"=="1" (
 )
 
 cd /d "%PTC1_ROOT%\mobile"
-if "%RUN_DEV%"=="1" (
-    echo [*] Dang chay Flutter Mobile che do DEV ^(Hot Reload 'r'^) tren !EMU_SERIAL!...
-    call flutter run -d !EMU_SERIAL! --no-enable-impeller
-    exit /b !ERRORLEVEL!
-)
-
 set "PROFILE_APK=%PTC1_ROOT%\mobile\build\app\outputs\flutter-apk\app-profile.apk"
-set "NEED_BUILD=0"
-if "%FORCE_REBUILD%"=="1" set "NEED_BUILD=1"
-if not exist "%PROFILE_APK%" set "NEED_BUILD=1"
 
-if "%NEED_BUILD%"=="1" (
-    echo [*] Dang build APK --profile ^(android-x64^) de chay muot va khong treo Hot Reload...
-    call flutter build apk --profile --target-platform android-x64
-    if errorlevel 1 (
-        echo [X] Build APK --profile that bai.
-        exit /b 1
-    )
+rem Luon build moi APK --profile (incremental) moi lan chay de luon nhan code Mobile moi nhat ma khong can Hot Reload
+echo [*] Dang build moi APK --profile ^(android-x64^) tu code Mobile hien tai...
+call flutter build apk --profile --target-platform android-x64
+if errorlevel 1 (
+    echo [X] Build APK --profile that bai.
+    exit /b 1
+)
+if not exist "%PROFILE_APK%" (
+    echo [X] Khong tim thay file APK sau khi build: %PROFILE_APK%
+    exit /b 1
 )
 
-rem Chi cai lai APK khi vua build moi hoac app chua co tren may ao
-set "NEED_INSTALL=%NEED_BUILD%"
-if "%NEED_INSTALL%"=="0" (
-    "%ADB_EXE%" -s !EMU_SERIAL! shell pm list packages com.example.mobile 2>nul | findstr /C:"package:com.example.mobile" >nul || set "NEED_INSTALL=1"
+echo [*] Dang cai dat app-profile.apk moi len !EMU_SERIAL!...
+"%ADB_EXE%" -s !EMU_SERIAL! install -r "%PROFILE_APK%"
+if errorlevel 1 (
+    echo [X] Cai dat APK that bai.
+    exit /b 1
 )
 
-if "%NEED_INSTALL%"=="1" (
-    echo [*] Dang cai dat app-profile.apk len !EMU_SERIAL!...
-    "%ADB_EXE%" -s !EMU_SERIAL! install -r "%PROFILE_APK%"
-    if errorlevel 1 (
-        echo [X] Cai dat APK that bai.
-        exit /b 1
-    )
-)
-
-echo [*] Dang mo app PTC1 Mobile tren !EMU_SERIAL! ^(khong giu flutter run - tiet kiem ~1GB RAM^)...
+echo [*] Dang mo app PTC1 Mobile tren !EMU_SERIAL! ^(ban --profile, khong giu flutter run^)...
 "%ADB_EXE%" -s !EMU_SERIAL! shell am force-stop com.example.mobile >nul 2>&1
 "%ADB_EXE%" -s !EMU_SERIAL! shell am start -n com.example.mobile/.MainActivity
 if errorlevel 1 (
     echo [X] Khong the mo MainActivity tren !EMU_SERIAL!.
     exit /b 1
 )
-echo [V] App da mo thanh cong. ^(Sua code Mobile: chay 'scripts\env\run_android_emu.cmd --rebuild', can Hot Reload: '--dev'^)
+echo [V] Da build moi, cai dat va mo app thanh cong.
 exit /b 0
