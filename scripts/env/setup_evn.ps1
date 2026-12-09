@@ -69,6 +69,9 @@ $PG_ARCHIVE = "postgresql-14.15-1-windows-x64-binaries.zip"
 
 $POSTGIS_VERSION = "3.6.1"
 $POSTGIS_URL = "https://download.osgeo.org/postgis/windows/pg14/postgis-bundle-pg14-3.6.1x64.zip"
+$POSTGIS_FALLBACK_URLS = @(
+    "https://ftp.osuosl.org/pub/osgeo/download/postgis/windows/pg14/postgis-bundle-pg14-3.6.1x64.zip"
+)
 $POSTGIS_ARCHIVE = "postgis-bundle-pg14-3.6.1x64.zip"
 
 # Bat TLS 1.2 cho PowerShell 5.1 khi tai tu GitHub/Node/Google/OSGeo
@@ -267,22 +270,26 @@ function Test-ArchiveIntegrity {
 function Invoke-SafeDownload {
     <#
     .SYNOPSIS
-        Tai tep qua HTTPS vao file .part, xac minh tinh toan ven file nen roi doi ten nguyen tu.
+        Tai tep qua HTTPS vao file .part, xac minh tinh toan ven file nen roi doi ten nguyen tu; ho tro chuyen mirror du phong.
     .DESCRIPTION
         Uu tien curl.exe (co san Win10 1803+) vi nhanh hon nhieu so voi Invoke-WebRequest tren PS 5.1.
-        Tu dong phat hien va xoa file cache hong truoc khi dung; chi dung -C - khi khong bat -ForceFresh
-        va da co san .part. Xoa sach .part khi loi de khong de file rac (S8/S10).
+        Tu dong phat hien va xoa file cache hong truoc khi dung; chi dung -C - tren URL chinh khi khong bat
+        -ForceFresh va da co san .part. Neu URL chinh gap loi mang/502/500 hoac tep tai ve hong, xoa .part
+        va tu dong thu lan luot cac URL trong -FallbackUrls (khong dung -C - giua cac mirror khac nhau).
     .PARAMETER Url
-        URL HTTPS nguon can tai.
+        URL HTTPS nguon chinh can tai.
     .PARAMETER OutFile
         Duong dan file dich trong thu muc cache.
     .PARAMETER ForceFresh
         Khi bat, xoa bo cache/.part cu va tai lai sach tu byte 0 (khong dung -C -).
+    .PARAMETER FallbackUrls
+        Danh sach URL mirror du phong chinh thuc se duoc thu tuan tu neu URL chinh that bai.
     #>
     param(
         [Parameter(Mandatory = $true)][string]$Url,
         [Parameter(Mandatory = $true)][string]$OutFile,
-        [switch]$ForceFresh
+        [switch]$ForceFresh,
+        [string[]]$FallbackUrls = @()
     )
     $partFile = "$OutFile.part"
 
@@ -310,31 +317,50 @@ function Invoke-SafeDownload {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
 
-    Write-Host "[*] Dang tai $Url ..."
-    $curlExe = Get-Command curl.exe -ErrorAction SilentlyContinue
-    try {
-        if ($curlExe) {
-            $curlArgs = @("-fL", "--connect-timeout", "20", "--retry", "3", "--retry-delay", "3")
-            # Chi resume (-C -) khi khong bat ForceFresh va da co .part tu lan ngat truoc
-            if ((-not $ForceFresh) -and (Test-Path -LiteralPath $partFile)) {
-                $curlArgs += @("-C", "-")
-            }
-            $curlArgs += @("-o", $partFile, $Url)
-            Invoke-Native -FilePath $curlExe.Source -Arguments $curlArgs
-        } else {
-            Invoke-WebRequest -Uri $Url -OutFile $partFile -UseBasicParsing
+    $candidateUrls = @($Url)
+    foreach ($fb in $FallbackUrls) {
+        if (-not [string]::IsNullOrWhiteSpace($fb)) {
+            $candidateUrls += $fb
         }
-
-        if (-not (Test-ArchiveIntegrity -ArchivePath $partFile)) {
-            throw "[SETUP] Tep tai ve bi rong hoac hong (kiem tra toan ven that bai): $Url"
-        }
-        Move-Item -LiteralPath $partFile -Destination $OutFile -Force
-    } catch {
-        if (Test-Path -LiteralPath $partFile) {
-            Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
-        }
-        throw
     }
+
+    $curlExe = Get-Command curl.exe -ErrorAction SilentlyContinue
+    $lastError = $null
+
+    for ($i = 0; $i -lt $candidateUrls.Count; $i++) {
+        $currentUrl = $candidateUrls[$i]
+        $isMirror = ($i -gt 0)
+        Write-Host "[*] Dang tai $currentUrl ..."
+        try {
+            if ($curlExe) {
+                $curlArgs = @("-fL", "--connect-timeout", "20", "--retry", "3", "--retry-delay", "3")
+                # Chi resume (-C -) tren URL chinh khi khong bat ForceFresh va da co .part; khong resume cheo mirror
+                if ((-not $ForceFresh) -and (-not $isMirror) -and (Test-Path -LiteralPath $partFile)) {
+                    $curlArgs += @("-C", "-")
+                }
+                $curlArgs += @("-o", $partFile, $currentUrl)
+                Invoke-Native -FilePath $curlExe.Source -Arguments $curlArgs
+            } else {
+                Invoke-WebRequest -Uri $currentUrl -OutFile $partFile -UseBasicParsing
+            }
+
+            if (-not (Test-ArchiveIntegrity -ArchivePath $partFile)) {
+                throw "[SETUP] Tep tai ve bi rong hoac hong (kiem tra toan ven that bai): $currentUrl"
+            }
+            Move-Item -LiteralPath $partFile -Destination $OutFile -Force
+            return
+        } catch {
+            $lastError = $_
+            if (Test-Path -LiteralPath $partFile) {
+                Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
+            }
+            if ($i -lt ($candidateUrls.Count - 1)) {
+                Write-Warning "[SETUP] Tai that bai tu '$currentUrl' ($($_.Exception.Message)). Dang chuyen sang mirror du phong ($($i + 2)/$($candidateUrls.Count))..."
+            }
+        }
+    }
+
+    throw $lastError
 }
 
 function Expand-PortableArchive {
@@ -431,18 +457,21 @@ function Invoke-DownloadAndExtract {
         "Portable" (giai nen thu muc moi nguyen tu) hoac "Overlay" (chep de bo sung nhu PostGIS).
     .PARAMETER StripTopDir
         Chi ap dung cho Mode="Portable": bo thu muc goc ben trong file nen.
+    .PARAMETER FallbackUrls
+        Danh sach URL mirror du phong truyen xuong Invoke-SafeDownload.
     #>
     param(
         [Parameter(Mandatory = $true)][string]$Url,
         [Parameter(Mandatory = $true)][string]$ArchivePath,
         [Parameter(Mandatory = $true)][string]$DestDir,
         [ValidateSet("Portable", "Overlay")][string]$Mode = "Portable",
-        [bool]$StripTopDir = $true
+        [bool]$StripTopDir = $true,
+        [string[]]$FallbackUrls = @()
     )
     for ($attempt = 1; $attempt -le 2; $attempt++) {
         $forceFresh = ($attempt -gt 1)
         try {
-            Invoke-SafeDownload -Url $Url -OutFile $ArchivePath -ForceFresh:$forceFresh
+            Invoke-SafeDownload -Url $Url -OutFile $ArchivePath -ForceFresh:$forceFresh -FallbackUrls $FallbackUrls
             if ($Mode -eq "Overlay") {
                 Copy-OverlayArchive -ArchivePath $ArchivePath -DestDir $DestDir
             } else {
@@ -651,7 +680,7 @@ $PostgisControl = Join-Path $PgDir "share\extension\postgis.control"
 if (-not (Test-Path $PostgisControl)) {
     Write-Host "[4/7] Dang cai bo sung PostGIS $POSTGIS_VERSION vao $PgDir ..."
     $postgisArchive = Join-Path $DownloadsDir $POSTGIS_ARCHIVE
-    Invoke-DownloadAndExtract -Url $POSTGIS_URL -ArchivePath $postgisArchive -DestDir $PgDir -Mode "Overlay"
+    Invoke-DownloadAndExtract -Url $POSTGIS_URL -ArchivePath $postgisArchive -DestDir $PgDir -Mode "Overlay" -FallbackUrls $POSTGIS_FALLBACK_URLS
     if (-not (Test-Path $PostgisControl)) {
         throw "[SETUP] Khong tim thay postgis.control sau khi giai nen PostGIS."
     }
