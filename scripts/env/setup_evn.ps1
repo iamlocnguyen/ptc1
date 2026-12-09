@@ -187,48 +187,151 @@ function Move-ItemWithRetry {
     }
 }
 
+function Test-ArchiveIntegrity {
+    <#
+    .SYNOPSIS
+        Kiem tra nhanh tinh toan ven cua file nen .zip hoac .tar.gz (ke ca file tam .part).
+    .DESCRIPTION
+        Ngan chan loi "tar.exe: Damaged Zip archive" do file cache bi dut quang, trang HTML loi,
+        hoac tai tiep (-C -) bi lech byte.
+        - Voi .zip: mo bang .NET ZipFile.OpenRead de xac minh End-Of-Central-Directory va danh sach entry
+          trong vai mili-giay (khong giai nen toan bo ~1GB).
+        - Voi .tar.gz/.tgz: kiem tra 2 byte magic gzip (0x1F 0x8B) va chay tar.exe -tzf.
+    .PARAMETER ArchivePath
+        Duong dan file nen can kiem tra (ho tro duoi .part).
+    .OUTPUTS
+        [bool] Tra ve $true neu file hop le va khong rong, $false neu thieu/nho <= 1KB/hong cau truc.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ArchivePath
+    )
+    if ([string]::IsNullOrWhiteSpace($ArchivePath) -or (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf))) {
+        return $false
+    }
+    if ((Get-Item -LiteralPath $ArchivePath).Length -le 1024) {
+        return $false
+    }
+
+    # Loai bo hau to .part (neu co) de nhan dien dung dinh dang file nen goc
+    $logicalPath = $ArchivePath -replace "\.part$", ""
+
+    if ($logicalPath -like "*.zip") {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = $null
+        try {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+            return ($zip.Entries.Count -gt 0)
+        } catch {
+            return $false
+        } finally {
+            if ($null -ne $zip) {
+                $zip.Dispose()
+            }
+        }
+    }
+
+    if (($logicalPath -like "*.tar.gz") -or ($logicalPath -like "*.tgz")) {
+        $fs = $null
+        try {
+            $fs = [System.IO.File]::OpenRead($ArchivePath)
+            $magic = New-Object byte[] 2
+            $readCount = $fs.Read($magic, 0, 2)
+            if (($readCount -lt 2) -or ($magic[0] -ne 0x1F) -or ($magic[1] -ne 0x8B)) {
+                return $false
+            }
+        } catch {
+            return $false
+        } finally {
+            if ($null -ne $fs) {
+                $fs.Dispose()
+            }
+        }
+
+        $tarExe = Get-Command tar.exe -ErrorAction SilentlyContinue
+        if ($tarExe) {
+            $prevEap = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = "Continue"
+                & $tarExe.Source -tzf $ArchivePath *> $null
+                return ($LASTEXITCODE -eq 0)
+            } finally {
+                $ErrorActionPreference = $prevEap
+            }
+        }
+        return $true
+    }
+
+    return $true
+}
+
 function Invoke-SafeDownload {
     <#
     .SYNOPSIS
-        Tai tep qua HTTPS vao file .part (ho tro resume -C -), xac minh kich thuoc > 1KB roi doi ten nguyen tu.
+        Tai tep qua HTTPS vao file .part, xac minh tinh toan ven file nen roi doi ten nguyen tu.
     .DESCRIPTION
         Uu tien curl.exe (co san Win10 1803+) vi nhanh hon nhieu so voi Invoke-WebRequest tren PS 5.1.
-        Xoa sach .part khi loi de khong de file rac (S8).
+        Tu dong phat hien va xoa file cache hong truoc khi dung; chi dung -C - khi khong bat -ForceFresh
+        va da co san .part. Xoa sach .part khi loi de khong de file rac (S8/S10).
+    .PARAMETER Url
+        URL HTTPS nguon can tai.
+    .PARAMETER OutFile
+        Duong dan file dich trong thu muc cache.
+    .PARAMETER ForceFresh
+        Khi bat, xoa bo cache/.part cu va tai lai sach tu byte 0 (khong dung -C -).
     #>
     param(
         [Parameter(Mandatory = $true)][string]$Url,
-        [Parameter(Mandatory = $true)][string]$OutFile
+        [Parameter(Mandatory = $true)][string]$OutFile,
+        [switch]$ForceFresh
     )
-    if ((Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 1024)) {
-        Write-Host "[*] Da co san file cache: $OutFile"
-        return
+    $partFile = "$OutFile.part"
+
+    if ($ForceFresh) {
+        if (Test-Path -LiteralPath $OutFile) {
+            Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
+        }
+        if (Test-Path -LiteralPath $partFile) {
+            Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
+        }
+    } elseif (Test-Path -LiteralPath $OutFile) {
+        if (Test-ArchiveIntegrity -ArchivePath $OutFile) {
+            Write-Host "[*] Da co san file cache: $OutFile"
+            return
+        }
+        Write-Warning "[SETUP] Phat hien file cache bi hong hoac chua day du, dang xoa de tai lai sach: $OutFile"
+        Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $partFile) {
+            Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
+        }
     }
+
     $parent = Split-Path -Parent $OutFile
     if (-not (Test-Path $parent)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
-    $partFile = "$OutFile.part"
 
     Write-Host "[*] Dang tai $Url ..."
     $curlExe = Get-Command curl.exe -ErrorAction SilentlyContinue
     try {
         if ($curlExe) {
-            # Dung -C - de ho tro tai tiep khi rot mang giua chung
-            Invoke-Native -FilePath $curlExe.Source -Arguments @(
-                "-fL", "--connect-timeout", "20", "--retry", "3", "--retry-delay", "3",
-                "-C", "-", "-o", $partFile, $Url
-            )
+            $curlArgs = @("-fL", "--connect-timeout", "20", "--retry", "3", "--retry-delay", "3")
+            # Chi resume (-C -) khi khong bat ForceFresh va da co .part tu lan ngat truoc
+            if ((-not $ForceFresh) -and (Test-Path -LiteralPath $partFile)) {
+                $curlArgs += @("-C", "-")
+            }
+            $curlArgs += @("-o", $partFile, $Url)
+            Invoke-Native -FilePath $curlExe.Source -Arguments $curlArgs
         } else {
             Invoke-WebRequest -Uri $Url -OutFile $partFile -UseBasicParsing
         }
 
-        if (-not (Test-Path $partFile) -or ((Get-Item $partFile).Length -le 1024)) {
-            throw "[SETUP] Tep tai ve bi rong hoac hong: $Url"
+        if (-not (Test-ArchiveIntegrity -ArchivePath $partFile)) {
+            throw "[SETUP] Tep tai ve bi rong hoac hong (kiem tra toan ven that bai): $Url"
         }
-        Move-Item -Path $partFile -Destination $OutFile -Force
+        Move-Item -LiteralPath $partFile -Destination $OutFile -Force
     } catch {
-        if (Test-Path $partFile) {
-            Remove-Item -Path $partFile -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $partFile) {
+            Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
         }
         throw
     }
@@ -305,6 +408,60 @@ function Copy-OverlayArchive {
     } finally {
         if (Test-Path $tmpDir) {
             Remove-Item -Path $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Invoke-DownloadAndExtract {
+    <#
+    .SYNOPSIS
+        Tai (hoac tai su dung cache) va giai nen goi portable, tu dong xoa cache hong va tai lai sach 1 lan neu giai nen loi.
+    .DESCRIPTION
+        Boc quy trinh Invoke-SafeDownload + Expand-PortableArchive/Copy-OverlayArchive voi toi da 2 lan thu:
+        - Lan 1: dung cache hop le (neu co) hoac tai moi.
+        - Neu giai nen that bai (vi du: zip dung central directory nhung hong CRC payload giua chung),
+          xoa sach file cache & .part roi thu tai lai sach bang -ForceFresh dung 1 lan nua (tranh vong lap vo han).
+    .PARAMETER Url
+        URL nguon cua goi nen.
+    .PARAMETER ArchivePath
+        Duong dan file cache dich.
+    .PARAMETER DestDir
+        Thu muc giai nen dich trong evn\.
+    .PARAMETER Mode
+        "Portable" (giai nen thu muc moi nguyen tu) hoac "Overlay" (chep de bo sung nhu PostGIS).
+    .PARAMETER StripTopDir
+        Chi ap dung cho Mode="Portable": bo thu muc goc ben trong file nen.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$ArchivePath,
+        [Parameter(Mandatory = $true)][string]$DestDir,
+        [ValidateSet("Portable", "Overlay")][string]$Mode = "Portable",
+        [bool]$StripTopDir = $true
+    )
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $forceFresh = ($attempt -gt 1)
+        try {
+            Invoke-SafeDownload -Url $Url -OutFile $ArchivePath -ForceFresh:$forceFresh
+            if ($Mode -eq "Overlay") {
+                Copy-OverlayArchive -ArchivePath $ArchivePath -DestDir $DestDir
+            } else {
+                Expand-PortableArchive -ArchivePath $ArchivePath -DestDir $DestDir -StripTopDir $StripTopDir
+            }
+            return
+        } catch {
+            # Luon don sach file cache hong de lan chay sau khong bao gio ket lai o file cu
+            if (Test-Path -LiteralPath $ArchivePath) {
+                Remove-Item -LiteralPath $ArchivePath -Force -ErrorAction SilentlyContinue
+            }
+            $partFile = "$ArchivePath.part"
+            if (Test-Path -LiteralPath $partFile) {
+                Remove-Item -LiteralPath $partFile -Force -ErrorAction SilentlyContinue
+            }
+            if ($attempt -ge 2) {
+                throw
+            }
+            Write-Warning "[SETUP] Loi tai/giai nen '$ArchivePath' ($($_.Exception.Message)). Dang xoa cache hong va thu tai lai sach (lan 2/2)..."
         }
     }
 }
@@ -406,8 +563,7 @@ $PythonExe = Join-Path $PythonDir "python.exe"
 if (-not (Test-Path $PythonExe)) {
     Write-Host "[1/7] Dang cai portable Python $PYTHON_VERSION vao $PythonDir ..."
     $pyArchive = Join-Path $DownloadsDir $PYTHON_ARCHIVE
-    Invoke-SafeDownload -Url $PYTHON_URL -OutFile $pyArchive
-    Expand-PortableArchive -ArchivePath $pyArchive -DestDir $PythonDir -StripTopDir $true
+    Invoke-DownloadAndExtract -Url $PYTHON_URL -ArchivePath $pyArchive -DestDir $PythonDir -Mode "Portable" -StripTopDir $true
     if (-not (Test-Path $PythonExe)) {
         throw "[SETUP] Khong tim thay python.exe sau khi giai nen tai $PythonDir"
     }
@@ -446,8 +602,7 @@ $NodeExe = Join-Path $NodeDir "node.exe"
 if (-not (Test-Path $NodeExe)) {
     Write-Host "[2/7] Dang cai portable Node.js $NODE_VERSION vao $NodeDir ..."
     $nodeArchive = Join-Path $DownloadsDir $NODE_ARCHIVE
-    Invoke-SafeDownload -Url $NODE_URL -OutFile $nodeArchive
-    Expand-PortableArchive -ArchivePath $nodeArchive -DestDir $NodeDir -StripTopDir $true
+    Invoke-DownloadAndExtract -Url $NODE_URL -ArchivePath $nodeArchive -DestDir $NodeDir -Mode "Portable" -StripTopDir $true
 } else {
     Write-Host "[2/7] Node.js $NODE_VERSION da san sang: $NodeExe"
 }
@@ -475,8 +630,7 @@ $FlutterBat = Join-Path $FlutterDir "bin\flutter.bat"
 if (-not (Test-Path $FlutterBat)) {
     Write-Host "[3/7] Dang cai portable Flutter $FLUTTER_VERSION vao $FlutterDir (co the mat vai phut) ..."
     $flutterArchive = Join-Path $DownloadsDir $FLUTTER_ARCHIVE
-    Invoke-SafeDownload -Url $FLUTTER_URL -OutFile $flutterArchive
-    Expand-PortableArchive -ArchivePath $flutterArchive -DestDir $FlutterDir -StripTopDir $true
+    Invoke-DownloadAndExtract -Url $FLUTTER_URL -ArchivePath $flutterArchive -DestDir $FlutterDir -Mode "Portable" -StripTopDir $true
 } else {
     Write-Host "[3/7] Flutter $FLUTTER_VERSION da san sang: $FlutterBat"
 }
@@ -488,8 +642,7 @@ $PgCtlExe = Join-Path $PgDir "bin\pg_ctl.exe"
 if (-not (Test-Path $PgCtlExe)) {
     Write-Host "[4/7] Dang cai portable PostgreSQL $PG_VERSION vao $PgDir ..."
     $pgArchive = Join-Path $DownloadsDir $PG_ARCHIVE
-    Invoke-SafeDownload -Url $PG_URL -OutFile $pgArchive
-    Expand-PortableArchive -ArchivePath $pgArchive -DestDir $PgDir -StripTopDir $true
+    Invoke-DownloadAndExtract -Url $PG_URL -ArchivePath $pgArchive -DestDir $PgDir -Mode "Portable" -StripTopDir $true
 } else {
     Write-Host "[4/7] PostgreSQL $PG_VERSION da san sang: $PgCtlExe"
 }
@@ -498,8 +651,7 @@ $PostgisControl = Join-Path $PgDir "share\extension\postgis.control"
 if (-not (Test-Path $PostgisControl)) {
     Write-Host "[4/7] Dang cai bo sung PostGIS $POSTGIS_VERSION vao $PgDir ..."
     $postgisArchive = Join-Path $DownloadsDir $POSTGIS_ARCHIVE
-    Invoke-SafeDownload -Url $POSTGIS_URL -OutFile $postgisArchive
-    Copy-OverlayArchive -ArchivePath $postgisArchive -DestDir $PgDir
+    Invoke-DownloadAndExtract -Url $POSTGIS_URL -ArchivePath $postgisArchive -DestDir $PgDir -Mode "Overlay"
     if (-not (Test-Path $PostgisControl)) {
         throw "[SETUP] Khong tim thay postgis.control sau khi giai nen PostGIS."
     }
