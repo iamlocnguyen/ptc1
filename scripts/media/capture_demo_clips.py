@@ -37,6 +37,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts._paths import DEMO_CAPTURES_DIR, REPO_ROOT, ensure_repo_paths
+from server.app.core.url_validation import is_dish_asset_url
 
 ensure_repo_paths()
 
@@ -262,18 +263,18 @@ def plan_demo_image_dedup(
     rest_updates: dict[int, str | None] = {}
     effective_rest: dict[int, str | None] = {}
 
-    # Bước 1: giữ lại ảnh đầu tiên chưa trùng; nếu quán trùng URL/byte/slug mẫu, ưu tiên ảnh món khác của quán đó
+    # Bước 1: giữ lại ảnh đầu tiên chưa trùng; nếu quán trùng URL/byte/slug mẫu, ưu tiên ảnh không phải asset món ăn (/ptc1/dishes/ hoặc /uploads/dishes/) để tuân thủ REQ-126 & ck_restaurants_image_url_not_dish
     for rid, raw_rurl in restaurants:
         if isinstance(rid, bool) or int(rid) < 0:
             raise ValueError(f"Invalid restaurant_id={rid!r}")
         r_int = int(rid)
         orig = _norm(raw_rurl)
         picked: str | None = None
-        if orig is not None and not _is_used(orig, used_sigs):
+        if orig is not None and not _is_used(orig, used_sigs) and not is_dish_asset_url(orig):
             picked = orig
         else:
             for _, cand_u in own_dishes.get(r_int, ()):
-                if not _is_used(cand_u, used_sigs):
+                if not _is_used(cand_u, used_sigs) and not is_dish_asset_url(cand_u):
                     picked = cand_u
                     break
         if picked is not None:
@@ -354,6 +355,29 @@ def validate_demo_db_target(src_db_name: str, target_db_name: str) -> None:
 
 
 def _resolve_pg_tool(tool_name: str) -> str:
+    """Resolve a PostgreSQL CLI binary, prioritizing portable `evn/` over global PATH.
+
+    Purpose:
+        Avoid PostgreSQL major-version mismatches (e.g. global PG 16 `pg_restore`
+        against portable PG 14.15 `ptc1_db` with PostGIS 3.6 on port 54314).
+    Args:
+        tool_name: Base executable name (e.g. `pg_dump`, `pg_restore`, `dropdb`).
+    Returns:
+        Absolute path string to the resolved executable.
+    Raises:
+        FileNotFoundError: If no matching binary exists in override, `evn/`, PATH, or Program Files.
+    """
+    exe = f"{tool_name}.exe" if os.name == "nt" else tool_name
+    env_bin = os.environ.get("PTC1_PG_BIN", "").strip()
+    priority_candidates: list[Path] = []
+    if env_bin:
+        priority_candidates.append(Path(env_bin) / exe)
+    # Prioritize portable evn/postgresql/bin (REQ-121/REQ-139) before system PATH
+    priority_candidates.append(REPO_ROOT / "evn" / "postgresql" / "bin" / exe)
+    for cand in priority_candidates:
+        if cand.is_file():
+            return str(cand)
+
     found = shutil.which(tool_name)
     if found:
         return found
@@ -797,20 +821,43 @@ def _is_backend_healthy(port: int) -> bool:
 
 
 def _start_isolated_backend(root_dir: Path, port: int, database_url: str) -> subprocess.Popen[bytes]:
-    venv_python = root_dir / ".venv" / "Scripts" / "python.exe"
-    py_exe = str(venv_python) if venv_python.is_file() else sys.executable
+    """Launch isolated FastAPI uvicorn process against `ptc1_demo` with portable `evn/` Python priority.
+
+    Purpose:
+        Start an independent demo API server whose clock (`PTC1_DEMO_ISO_NOW`) and
+        database (`ptc1_demo`) never touch production `ptc1_db`.
+    Args:
+        root_dir: Repository root directory (`cwd` for uvicorn so `/uploads` mounts correctly).
+        port: Local loopback port bound exclusively by this demo backend.
+        database_url: Isolated `ptc1_demo` SQLAlchemy/PostgreSQL connection URI.
+    Returns:
+        Running `subprocess.Popen` handle once `/health` or `/docs` responds healthy.
+    Raises:
+        RuntimeError: If uvicorn exits early or does not become healthy within 25s.
+    """
+    # Prioritize portable evn/venv (REQ-121/REQ-139) before legacy .venv or sys.executable
+    py_candidates = (
+        root_dir / "evn" / "venv" / "Scripts" / "python.exe",
+        root_dir / ".venv" / "Scripts" / "python.exe",
+    )
+    py_exe = next((str(p) for p in py_candidates if p.is_file()), sys.executable)
     env = {
         **os.environ,
         "DATABASE_URL": database_url,
         "AUTO_SEED_INITIAL_DATA": "false",
         "PTC1_DEMO_ISO_NOW": DEMO_CAPTURE_ISO_TIME,
     }
+    popen_kwargs: dict[str, object] = {}
+    if os.name == "nt":
+        # Create a dedicated process group so `finally` cleanup can kill child workers cleanly
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     proc = subprocess.Popen(
         [py_exe, "-m", "uvicorn", "server.app.main:app", "--host", "127.0.0.1", "--port", str(port)],
         cwd=str(root_dir),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        **popen_kwargs,
     )
     deadline = time.monotonic() + 25.0
     while time.monotonic() < deadline:
@@ -1331,9 +1378,71 @@ def _install_demo_safety_routes(
     backend_base_url: str | None = None,
     image_cache: dict[str, tuple[bytes, str]] | None = None,
 ) -> None:
-    """Route Flutter API requests to isolated demo backend, filter unsafe items, and serve pre-cached images."""
+    """Route Flutter API/upload requests to isolated demo backend, filter unsafe items, and serve cached images.
+
+    Purpose:
+        Keep Flutter Web requests isolated to the temporary demo backend, serve local
+        `/uploads/...` files (including WebP license proofs) with CORS headers for CanvasKit,
+        and fulfill pre-fetched remote CDN images from RAM at 0ms.
+    Args:
+        page: Active Playwright `Page` instance.
+        backend_base_url: Loopback URL of the isolated uvicorn backend (e.g. `http://127.0.0.1:51234`).
+        image_cache: Optional pre-fetched map of `{url: (bytes, mime_type)}`.
+    Returns:
+        None.
+    """
     seen_lucky_ids: list[int] = []
     cached_images = image_cache or {}
+    uploads_root = (REPO_ROOT / "uploads").resolve()
+
+    def _handle_local_uploads(route: Route) -> None:
+        """Serve local `uploads/` assets (e.g., WebP license proofs) safely with CORS for CanvasKit."""
+        if route.request.method == "OPTIONS":
+            route.fulfill(
+                status=204,
+                headers={
+                    "access-control-allow-origin": "*",
+                    "access-control-allow-headers": "*",
+                    "access-control-allow-methods": "GET,OPTIONS",
+                },
+            )
+            return
+        parsed_req = urllib.parse.urlsplit(route.request.url)
+        raw_path = urllib.parse.unquote(parsed_req.path or "")
+        # Reject raw traversal tokens before resolving (S3)
+        if ".." in raw_path.replace("\\", "/").split("/"):
+            route.fulfill(status=403, body=b"Forbidden")
+            return
+        rel_path = raw_path.lstrip("/")
+        if not rel_path.startswith("uploads/"):
+            route.continue_()
+            return
+        target = (REPO_ROOT / rel_path).resolve()
+        try:
+            target.relative_to(uploads_root)
+        except ValueError:
+            route.fulfill(status=403, body=b"Forbidden")
+            return
+        if target.is_file():
+            body = target.read_bytes()
+            mime = _sniff_image_mime(body)
+            if mime is not None:
+                route.fulfill(
+                    status=200,
+                    body=body,
+                    headers={
+                        "content-type": mime,
+                        "access-control-allow-origin": "*",
+                        "cache-control": "public, max-age=86400",
+                    },
+                )
+                return
+        if backend_base_url:
+            target_url = _rewrite_api_url(route.request.url, backend_base_url)
+            resp = route.fetch(url=target_url)
+            route.fulfill(status=resp.status, headers=_forward_headers(resp), body=resp.body())
+            return
+        route.continue_()
 
     def _handle_cached_image(route: Route) -> None:
         if route.request.method == "OPTIONS":
@@ -1554,6 +1663,8 @@ def _install_demo_safety_routes(
     page.route("**/api/v1/recommendations/curated-hub**", _handle_restaurant_feeds)
     page.route("**/api/v1/recommendations/contextual**", _handle_restaurant_feeds)
     page.route("**/api/v1/recommendations/lucky-pick**", _handle_lucky_pick)
+    # Serve local /uploads/** (license proofs & badge icons) directly with CORS headers for CanvasKit
+    page.route("**/uploads/**", _handle_local_uploads)
     if cached_images:
         page.route(lambda u: u in cached_images, _handle_cached_image)
 
@@ -1779,12 +1890,11 @@ def capture_all_demo_scenes(
                         onboarding_actions.append((6.78, _act(lambda t, taps: _try_click_aria(
                             page, ("3. Khẩu Vị", "Khẩu vị"), t, taps, fallback_norm=None, label="tab_taste", max_cy=685.0, kind="navigate"
                         ))))
-                        _schedule_smooth_scroll(onboarding_actions, page, start_t=7.02, x=195, y=540, total_dy=102, steps=6, step_interval_s=0.025)
                         onboarding_actions.append((7.38, _act(lambda t, taps: _try_click_aria(
-                            page, ("Sữa", "Sữa bò"), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=710.0, kind="select"
+                            page, ("Cay nhẹ", "Cay vừa"), t, taps, fallback_norm=(0.68, 0.35), label="pick_spicy_mild", max_cy=520.0, kind="select"
                         ))))
                         onboarding_actions.append((8.22, _act(lambda t, taps: _try_click_aria(
-                            page, ("Vừa phải",), t, taps, fallback_norm=None, label="pick_budget_moderate", max_cy=735.0, kind="select"
+                            page, ("Sữa", "Sữa bò"), t, taps, fallback_norm=None, label="pick_allergy_milk", max_cy=740.0, kind="select"
                         ))))
                         onboarding_actions.append((9.65, _act(lambda t, taps: _try_click_aria(
                             page, ("Lưu & Hoàn tất",), t, taps, fallback_norm=None, label="save_onboarding", kind="submit"
@@ -1808,8 +1918,8 @@ def capture_all_demo_scenes(
                             "fill_weight",
                             "pick_goal",
                             "tab_taste",
+                            "pick_spicy_mild",
                             "pick_allergy_milk",
-                            "pick_budget_moderate",
                             "save_onboarding",
                         } - recorded_labels
                         if missing_labels:
@@ -1839,11 +1949,8 @@ def capture_all_demo_scenes(
                         _try_click_aria(page, ("Giảm cân / Đốt mỡ", "Giảm cân"), 0.0, [], fallback_norm=None, label="pick_goal", max_cy=750.0)
                         _try_click_aria(page, ("3. Khẩu Vị", "Khẩu vị"), 0.0, [], fallback_norm=None, label="tab_taste", max_cy=685.0)
                         page.wait_for_timeout(450)
-                        page.mouse.move(195, 540)
-                        page.mouse.wheel(0, 115)
-                        page.wait_for_timeout(250)
-                        _try_click_aria(page, ("Sữa", "Sữa bò"), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=710.0)
-                        _try_click_aria(page, ("Vừa phải",), 0.0, [], fallback_norm=None, label="pick_budget_moderate", max_cy=735.0)
+                        _try_click_aria(page, ("Cay nhẹ", "Cay vừa"), 0.0, [], fallback_norm=(0.68, 0.35), label="pick_spicy_mild", max_cy=520.0)
+                        _try_click_aria(page, ("Sữa", "Sữa bò"), 0.0, [], fallback_norm=None, label="pick_allergy_milk", max_cy=740.0)
                         _try_click_aria(page, ("Lưu & Hoàn tất",), 0.0, [], fallback_norm=None, label="save_onboarding")
                         page.wait_for_timeout(1500)
                 finally:
@@ -2046,33 +2153,46 @@ def capture_all_demo_scenes(
                             ("Đánh giá",),
                             t_now,
                             taps,
-                            fallback_norm=(0.75, 0.675),
+                            fallback_norm=(0.75, 0.12),
                             label="tab_reviews",
-                            min_cy=90.0,
+                            min_cy=50.0,
                             max_cy=780.0,
                             kind="navigate",
                         )
 
                     def _scroll_reviews_into_view(t_now: float, taps: list[CaptureTapEvent]) -> None:
-                        # Cuộn vừa đủ để giữ nguyên hàng điểm tổng 4.6 ★ & thanh 5★ cùng 2 nhận xét 5★ thực khách
-                        page.mouse.move(195, 690)
+                        # Cuộn vừa đủ để hiển thị điểm tổng 4.6 ★ & thanh 5★ cùng nhận xét 5★ thực khách
+                        page.mouse.move(195, 720)
                         page.mouse.down()
-                        page.mouse.move(195, 425, steps=14)
+                        page.mouse.move(195, 290, steps=16)
                         page.mouse.up()
 
+                    # Cuộn Tab 0 xuống cuối thực đơn tới mục Giấy phép & Chứng chỉ (DEC-052) để lộ ảnh ATTP & HACCP trước khi chuyển tab Đánh giá
                     detail_actions: list[tuple[float, Callable[[float, list[CaptureTapEvent]], None]]] = [
-                        (1.15, _tap_fav_restaurant),
-                        (3.15, _detail_tap_dish),
-                        (5.35, _save_dish_in_sheet),
-                        (7.55, _dismiss_dish_sheet),
-                        (8.25, _switch_to_reviews_tab),
-                        (8.85, _scroll_reviews_into_view),
+                        (1.10, _tap_fav_restaurant),
+                        (2.95, _detail_tap_dish),
+                        (5.05, _save_dish_in_sheet),
+                        (7.10, _dismiss_dish_sheet),
                     ]
+                    _schedule_smooth_scroll(
+                        detail_actions,
+                        page,
+                        start_t=7.70,
+                        x=195,
+                        y=540,
+                        total_dy=1150,
+                        steps=20,
+                        step_interval_s=0.025,
+                    )
+                    detail_actions.extend([
+                        (10.60, _switch_to_reviews_tab),
+                        (11.35, _scroll_reviews_into_view),
+                    ])
 
                     res_detail = _record_timed_segment(
                         page,
                         output_dir / "scene_5_detail",
-                        duration_s=13.0,
+                        duration_s=14.5,
                         fps=fps,
                         scheduled_actions=detail_actions,
                     )
@@ -2095,12 +2215,12 @@ def capture_all_demo_scenes(
                     def _open_favourites(t_now: float, taps: list[CaptureTapEvent]) -> None:
                         _try_click_aria(
                             page,
-                            ("Danh sách yêu thích", "Yêu thích"),
+                            ("Đã lưu", "Danh sách yêu thích", "Yêu thích"),
                             t_now,
                             taps,
-                            fallback_norm=(0.50, 0.66),
+                            fallback_norm=(0.28, 0.48),
                             label="open_favourites",
-                            min_cy=360.0,
+                            min_cy=240.0,
                             max_cy=790.0,
                             kind="navigate",
                         )
@@ -2124,12 +2244,12 @@ def capture_all_demo_scenes(
                     def _open_user_history(t_now: float, taps: list[CaptureTapEvent]) -> None:
                         _try_click_aria(
                             page,
-                            ("Lịch sử đã xem & chỉ đường", "Lịch sử đã xem"),
+                            ("Lịch sử", "Lịch sử đã xem & chỉ đường", "Lịch sử đã xem"),
                             t_now,
                             taps,
-                            fallback_norm=(0.50, 0.74),
+                            fallback_norm=(0.72, 0.48),
                             label="open_user_history",
-                            min_cy=420.0,
+                            min_cy=240.0,
                             max_cy=810.0,
                             kind="navigate",
                         )
@@ -2292,19 +2412,19 @@ def capture_all_demo_scenes(
                         res_map = _record_timed_segment(
                             page,
                             output_dir / "scene_7_map",
-                            duration_s=14.0,
+                            duration_s=12.5,
                             fps=fps,
                             scheduled_actions=[
-                                (0.45, _open_radius),
-                                (1.05, _pick_2km),
-                                (1.85, _apply_radius),
-                                (2.75, _zoom_in_for_pin),
-                                (3.30, _pan_map_to_center_cluster),
-                                (4.05, _select_dandan_pin),
-                                (4.95, _scroll_hero_sheet),
-                                (5.45, _tap_motorbike),
-                                (6.85, _tap_directions),
-                                (10.50, _toggle_satellite),
+                                (0.35, _open_radius),
+                                (0.90, _pick_2km),
+                                (1.60, _apply_radius),
+                                (2.40, _zoom_in_for_pin),
+                                (2.90, _pan_map_to_center_cluster),
+                                (3.60, _select_dandan_pin),
+                                (4.45, _scroll_hero_sheet),
+                                (4.95, _tap_motorbike),
+                                (6.15, _tap_directions),
+                                (9.40, _toggle_satellite),
                             ],
                         )
                         results[res_map.key] = {
@@ -2336,8 +2456,17 @@ def capture_all_demo_scenes(
             try:
                 backend_proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                backend_proc.kill()
-                backend_proc.wait()
+                if os.name == "nt":
+                    # Force-kill process tree so child uvicorn workers release ptc1_demo locks before DROP DATABASE
+                    subprocess.run(
+                        ["taskkill", "/PID", str(backend_proc.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                else:
+                    backend_proc.kill()
+                backend_proc.wait(timeout=5)
         _safe_drop_demo_db(src_db_url, DEFAULT_DEMO_DB_NAME, primary_failed=primary_failed)
 
     return _flush_manifest()
