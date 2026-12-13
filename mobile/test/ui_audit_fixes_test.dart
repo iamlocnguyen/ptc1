@@ -703,6 +703,52 @@ void main() {
       expect(find.byKey(const ValueKey('route_gps_fallback_banner')), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
     });
+
+    testWidgets(
+        'Mid-range GPS (18km..50km, e.g. ~21km) shows real GPS distance in restaurant sheet without HVNN fallback label', (
+      tester,
+    ) async {
+      // Hạp Lĩnh, Bắc Ninh (~21.4 km northeast of HVNN Gia Lâm, >18 km coverageRadiusKm but <49.5 km routing limit)
+      LocationService.debugProvider = () async => {'lat': 21.1480, 'lon': 106.0700};
+      final target = _makeRestaurant(
+        id: 23,
+        name: 'Nhà Hàng Thanh Tú',
+        lat: LocationGuard.giaLamCenterLat,
+        lon: LocationGuard.giaLamCenterLon,
+        isSponsor: true,
+      );
+      final api = _AuditMockApi(restaurants: [target]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MapScreen(
+              api: api,
+              currentUser: null,
+              initialLat: target.latitude,
+              initialLon: target.longitude,
+              initialRestaurant: target,
+              onRequireLogin: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final expectedKm = LocationGuard.distanceKm(
+        21.1480,
+        106.0700,
+        target.latitude,
+        target.longitude,
+      );
+      expect(expectedKm, greaterThan(18.0));
+      expect(expectedKm, lessThan(49.5));
+
+      expect(find.byKey(const ValueKey('restaurant_distance_km_text')), findsOneWidget);
+      final distText = tester.widget<Text>(find.byKey(const ValueKey('restaurant_distance_km_text')));
+      expect(distText.data, 'Khoảng cách: ${expectedKm.toStringAsFixed(1)} km');
+      expect(find.byKey(const ValueKey('restaurant_distance_fallback_label')), findsNothing);
+    });
   });
 
   group('MOB-008: SearchScreen top alignment & query history validation', () {

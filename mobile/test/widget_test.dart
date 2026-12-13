@@ -684,17 +684,12 @@ void main() {
     expect(find.text('Chỉ đường'), findsOneWidget);
     expect(find.text('Bắt đầu'), findsNothing);
 
-    // 5. Bấm lại 'Chỉ đường' và test chạm vào bản đồ -> cũng xóa đường đi và quay về chi tiết quán
+    // 5. Bấm lại 'Chỉ đường' -> xác nhận chỉ có nút 'Bắt đầu' (không còn 'Thực đơn' & 'Chi tiết quán')
     await tester.tap(find.text('Chỉ đường'));
     await tester.pumpAndSettle();
     expect(find.text('Bắt đầu'), findsOneWidget);
-
-    // 5. Nút 'Chi tiết quán' trên sheet cũng xóa tuyến đường và quay về chi tiết quán
-    await tester.tap(find.text('Chi tiết quán'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chỉ đường'), findsOneWidget);
-    expect(find.text('Đi bộ'), findsNothing);
-    expect(find.text('Bắt đầu'), findsNothing);
+    expect(find.text('Thực đơn'), findsNothing);
+    expect(find.text('Chi tiết quán'), findsNothing);
   });
 
   testWidgets('Kiểm thử Cụm ẩm thực LOD và Viewport Culling trên MapScreen', (WidgetTester tester) async {

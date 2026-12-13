@@ -326,7 +326,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('MapScreen hiển thị đủ 3 nút Bắt đầu, Thực đơn, Chi tiết quán không cắt/tràn ở màn 360px & 390px', (tester) async {
+  testWidgets('MapScreen chỉ hiển thị nút Bắt đầu gọn gàng (ẩn Thực đơn & Chi tiết quán) trên sheet chỉ đường ở màn 360px & 390px', (tester) async {
     for (final size in const [Size(360, 780), Size(390, 844)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
@@ -369,12 +369,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Bắt đầu'), findsOneWidget);
-      expect(find.text('Thực đơn'), findsOneWidget);
-      expect(find.text('Chi tiết quán'), findsOneWidget);
+      expect(find.text('Thực đơn'), findsNothing);
+      expect(find.text('Chi tiết quán'), findsNothing);
 
-      // Xác nhận toàn bộ box của nút 'Chi tiết quán' nằm hoàn toàn bên trong chiều ngang màn hình
-      final detailBox = tester.getRect(find.text('Chi tiết quán'));
-      expect(detailBox.right, lessThanOrEqualTo(size.width));
+      // Xác nhận nút 'Bắt đầu' nằm hoàn toàn bên trong chiều ngang màn hình
+      final startBox = tester.getRect(find.text('Bắt đầu'));
+      expect(startBox.right, lessThanOrEqualTo(size.width));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

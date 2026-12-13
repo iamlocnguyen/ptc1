@@ -14,7 +14,6 @@ import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
 import '../utils/location_guard.dart';
-import '../widgets/restaurant_menu_widget.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/map/google_maps_pin.dart';
 export '../widgets/map/google_maps_pin.dart';
@@ -1490,57 +1489,6 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  // ============================================================================
-  // NHÓM 7: HỘP THOẠI & SHEET PHỤ (DIALOGS & MODAL SHEETS)
-  // ============================================================================
-  void _showMenuBottomSheet(Restaurant r) {
-    showEditorialSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(ctx).pop(),
-            child: const SizedBox.expand(),
-          ),
-          MouseDraggable(
-            child: DraggableScrollableSheet(
-              initialChildSize: 0.92,
-              minChildSize: 0.5,
-              maxChildSize: 0.95,
-              builder: (_, scrollController) {
-              return Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: RestaurantMenuWidget(
-                  api: widget.api,
-                  restaurant: r,
-                  scrollController: scrollController,
-                  currentUser: widget.currentUser,
-                  onRequireLogin: widget.onRequireLogin,
-                  onNavigateToMap: (lat, lon, [res]) {
-                    final target = res ?? r;
-                    setState(() {
-                      _selectedRestaurant = target;
-                    });
-                    _mapController.move(LatLng(lat, lon), 16.0);
-                    _fetchWalkingRoute(target);
-                  },
-                ),
-              );
-            },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-
   double _getZoomForRadius(double radiusKm) {
     if (radiusKm <= 0.3) return 17.2;
     if (radiusKm <= 0.6) return 16.3;
@@ -2435,107 +2383,40 @@ class _MapScreenState extends State<MapScreen> {
         ],
         const SizedBox(height: 16),
 
-        // Dãy nút hành động: [Bắt đầu] (Obsidian) | [Thực đơn] | [Chi tiết quán]
-        Row(
-          children: [
-            Expanded(
-              flex: 10,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
+        // Nút hành động chính: [Bắt đầu] (Obsidian, full-width)
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: kBtnPrimaryBg,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('${tr('start_walking')} ${_selectedRestaurant!.name}'),
                   backgroundColor: kBtnPrimaryBg,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-                  shape: const StadiumBorder(),
+                  duration: const Duration(seconds: 2),
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${tr('start_walking')} ${_selectedRestaurant!.name}'),
-                      backgroundColor: kBtnPrimaryBg,
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.navigation, size: 16),
-                      const SizedBox(width: 5),
-                      Text(
-                        tr('start'),
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                    ],
-                  ),
+              );
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.navigation, size: 18),
+                const SizedBox(width: 6),
+                Text(
+                  tr('start'),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(width: 6),
-            Expanded(
-              flex: 10,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE0F2FE),
-                  foregroundColor: const Color(0xFF0369A1),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => _showMenuBottomSheet(_selectedRestaurant!),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.restaurant_menu, size: 16),
-                      const SizedBox(width: 5),
-                      Text(
-                        AppLanguage.instance.isVietnamese ? 'Thực đơn' : 'Menu',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              flex: 12,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFF1F5F9),
-                  foregroundColor: const Color(0xFF475569),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: () => _openRestaurantDetail(_selectedRestaurant!),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.info_outline, size: 16),
-                      const SizedBox(width: 5),
-                      Text(
-                        AppLanguage.instance.isVietnamese ? 'Chi tiết quán' : 'Details',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -2566,14 +2447,12 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildRestaurantDetailsSheet(ScrollController scrollController) {
     final r = _selectedRestaurant!;
     final isVi = AppLanguage.instance.isVietnamese;
-    final anchor = _userLocation != null
-        ? LocationGuard.resolveQueryAnchor(
-            deviceLat: _userLocation!.latitude,
-            deviceLon: _userLocation!.longitude,
-            isVietnamese: isVi,
-          )
-        : null;
-    final rawUserDistKm = _userLocation != null
+    final hasValidUserGps = _userLocation != null &&
+        LocationGuard.isValidCoordinate(
+          _userLocation!.latitude,
+          _userLocation!.longitude,
+        );
+    final rawUserDistKm = hasValidUserGps
         ? _calculateDistanceKm(
             _userLocation!.latitude,
             _userLocation!.longitude,
@@ -2581,14 +2460,16 @@ class _MapScreenState extends State<MapScreen> {
             r.longitude,
           )
         : 0.0;
-    final usingFallbackOrigin = _userLocation != null &&
-        ((anchor?.isOutOfCoverage ?? false) || rawUserDistKm * 1000.0 > _maxRouteDistanceMeters);
+    // Đồng bộ mốc tính khoảng cách với _fetchWalkingRoute: chỉ fallback về tâm HVNN
+    // khi GPS thực tế cách quán vượt giới hạn chỉ đường (~50 km), thay vì ngưỡng phủ sóng 18 km.
+    final usingFallbackOrigin = hasValidUserGps &&
+        rawUserDistKm * 1000.0 > _maxRouteDistanceMeters;
     final refPos = usingFallbackOrigin
-        ? LatLng(
-            anchor?.lat ?? LocationGuard.giaLamCenterLat,
-            anchor?.lon ?? LocationGuard.giaLamCenterLon,
+        ? const LatLng(
+            LocationGuard.giaLamCenterLat,
+            LocationGuard.giaLamCenterLon,
           )
-        : (_userLocation ?? _currentCenter);
+        : (hasValidUserGps ? _userLocation! : _currentCenter);
     final localDistKm = _calculateDistanceKm(
       refPos.latitude,
       refPos.longitude,
@@ -2723,6 +2604,14 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                 decoration: BoxDecoration(
