@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app.dart';
+import 'services/background_notification_sync.dart';
 import 'services/preference_tracker.dart';
+import 'services/system_notification_service.dart';
 import 'widgets/search_history_block.dart';
 
 // Tái xuất (re-export) toàn bộ module để đảm bảo tương thích ngược 100%
@@ -42,5 +44,9 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 35 << 20;
   await PreferenceTracker.instance.init();
   await SearchHistoryManager.init();
+  await SystemNotificationService.instance.initialize(
+    onTap: Ptc1App.handleSystemNotificationTap,
+  );
+  await BackgroundNotificationSync.registerWorkerIfSupported();
   runApp(const Ptc1App());
 }

@@ -5,6 +5,20 @@ from typing import Any, Optional, Protocol, Tuple, runtime_checkable
 
 
 @dataclass(frozen=True)
+class HourlyWeatherPoint:
+    """Một điểm dự báo thời tiết theo giờ (UTC+7)."""
+
+    time: str
+    temperature: float
+    precipitation_probability: Optional[int] = None
+    precipitation: float = 0.0
+    weather_code: int = 0
+    description: str = ""
+    icon_code: str = "01d"
+    uv_index: Optional[float] = None
+
+
+@dataclass(frozen=True)
 class WeatherReading:
     """Normalized weather reading produced from either a live provider or fallback."""
 
@@ -18,6 +32,12 @@ class WeatherReading:
     icon_code: str
     location_name: str
     is_live: bool
+    wind_speed_kmh: Optional[float] = None
+    uv_index: Optional[float] = None
+    precipitation_probability: Optional[int] = None
+    cloud_cover: Optional[int] = None
+    provider: str = "fallback"
+    hourly_forecast: Tuple[HourlyWeatherPoint, ...] = ()
 
     @property
     def icon_url(self) -> Optional[str]:

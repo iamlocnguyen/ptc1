@@ -32,8 +32,8 @@ router = APIRouter()
     description="Truy vấn dữ liệu thời tiết thời gian thực theo tọa độ (mặc định Học viện Nông nghiệp Việt Nam - HVNN), tự động chuẩn hóa và trả về các danh mục món ăn phù hợp.",
 )
 async def get_current_weather(
-    lat: Optional[float] = Query(None, description="Vĩ độ (mặc định: toạ độ HVNN 21.0046)"),
-    lon: Optional[float] = Query(None, description="Kinh độ (mặc định: toạ độ HVNN 105.9387)"),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0, description="Vĩ độ (mặc định: toạ độ HVNN 21.0046)"),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0, description="Kinh độ (mặc định: toạ độ HVNN 105.9387)"),
     db: Session = Depends(get_db),
 ) -> CurrentWeatherResponse:
     # 1. Đảm bảo dữ liệu thời tiết mặc định đã được khởi tạo trong CSDL

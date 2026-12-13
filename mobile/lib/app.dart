@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'l10n/app_language.dart';
 import 'constants/app_constants.dart';
 
+import 'screens/notification_screen.dart';
 import 'screens/nutrition_survey_screen.dart';
 import 'screens/restaurant_detail_screen.dart';
 import 'screens/welcome_screen.dart';
@@ -26,19 +27,38 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 class Ptc1App extends StatelessWidget {
   final ApiService? apiService;
 
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static ApiService? _activeApiService;
+
   const Ptc1App({
     super.key,
     this.apiService,
   });
 
+  /// Điều hướng tới màn hình Thông báo khi người dùng bấm thông báo hệ thống ngoài app.
+  static void handleSystemNotificationTap(Map<String, dynamic> payload) {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    final route = payload['route'] as String?;
+    if (route == null || route == 'notifications') {
+      nav.push(
+        AppPageRoutes.fadeSlide(
+          NotificationScreen(api: _activeApiService ?? ApiService()),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final effectiveApiService = apiService ?? ApiService();
+    _activeApiService = effectiveApiService;
 
     return ListenableBuilder(
       listenable: AppLanguage.instance,
       builder: (context, _) {
         return MaterialApp(
+          navigatorKey: navigatorKey,
           title: '${AppConstants.brandName} Spatial Food',
           debugShowCheckedModeBanner: false,
           locale: AppLanguage.instance.locale,
@@ -160,6 +180,10 @@ class Ptc1App extends StatelessWidget {
               case '/account':
                 return AppPageRoutes.fadeSlide(
                   MainShell(apiService: effectiveApiService, initialIndex: 4),
+                );
+              case '/notifications':
+                return AppPageRoutes.fadeSlide(
+                  NotificationScreen(api: effectiveApiService),
                 );
               default:
                 return AppPageRoutes.fadeSlide(

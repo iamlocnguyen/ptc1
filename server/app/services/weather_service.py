@@ -17,12 +17,15 @@ from server.app.schemas.weather import (
     WeatherUpdate,
     WeatherResponse,
     CurrentWeatherResponse,
+    HourlyWeatherPointSchema,
     WeatherLabelSummary,
     WeatherPagedResponse,
 )
 from server.app.schemas.category import CategoryResponse
 from server.app.models.category import Category
 from server.app.services.weather import (
+    CompositeWeatherProvider,
+    OpenMeteoProvider,
     OpenWeatherMapProvider,
     VN_TZ,
     WeatherCacheProtocol,
@@ -30,6 +33,7 @@ from server.app.services.weather import (
     find_weather_data_file,
     map_condition_to_code as _map_condition_to_code,
     parse_openweather_payload,
+    parse_weather_payload,
     resolve_fallback_icon as _resolve_fallback_icon,
     resolve_season_for_weather,
     to_vn_datetime,
@@ -574,10 +578,11 @@ class WeatherService:
         cache: Optional[WeatherCacheProtocol] = None,
     ) -> CurrentWeatherResponse:
         """
-        Lấy thông tin thời tiết thời gian thực từ OpenWeatherMap API theo tọa độ.
+        Lấy thông tin thời tiết thời gian thực (ưu tiên Open-Meteo không cần key + dự báo theo giờ,
+        tự động dự phòng sang OpenWeatherMap nếu cấu hình key).
         - Mặc định tọa độ là Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội).
         - Hỗ trợ Dependency Injection cho `provider` (WeatherProvider) và `cache` (WeatherCacheProtocol).
-        - Nếu API Key chưa được thiết lập hoặc API gặp sự cố, tự động fallback an toàn mà không làm sập request.
+        - Nếu mọi API gặp sự cố, tự động fallback an toàn mà không làm sập request.
         """
         actual_lat = lat if lat is not None else settings.DEFAULT_WEATHER_LAT
         actual_lon = lon if lon is not None else settings.DEFAULT_WEATHER_LON
@@ -585,13 +590,29 @@ class WeatherService:
         active_cache: WeatherCacheProtocol = cache if cache is not None else WeatherService._weather_cache
         active_provider: Optional[WeatherProvider] = provider
         if active_provider is None:
+            client_factory = (lambda: client) if client is not None else WeatherService.get_shared_client
+            providers: List[WeatherProvider] = []
+            if getattr(settings, "WEATHER_USE_OPEN_METEO", True):
+                providers.append(
+                    OpenMeteoProvider(
+                        base_url=settings.OPENMETEO_BASE_URL,
+                        client_factory=client_factory,
+                        timeout=settings.OPENMETEO_TIMEOUT_SECONDS,
+                    )
+                )
             api_key = settings.OPENWEATHERMAP_API_KEY.strip()
             if api_key:
-                active_provider = OpenWeatherMapProvider(
-                    api_key=api_key,
-                    base_url=settings.OPENWEATHERMAP_BASE_URL,
-                    client_factory=(lambda: client) if client is not None else WeatherService.get_shared_client,
+                providers.append(
+                    OpenWeatherMapProvider(
+                        api_key=api_key,
+                        base_url=settings.OPENWEATHERMAP_BASE_URL,
+                        client_factory=client_factory,
+                    )
                 )
+            if len(providers) == 1:
+                active_provider = providers[0]
+            elif len(providers) > 1:
+                active_provider = CompositeWeatherProvider(providers)
 
         data = None
         is_live = False
@@ -611,7 +632,7 @@ class WeatherService:
                         active_cache.set(cache_key, data)
                     is_live = True
 
-        reading = parse_openweather_payload(
+        reading = parse_weather_payload(
             data,
             now=now,
             default_location_name=settings.DEFAULT_WEATHER_LOCATION_NAME,
@@ -747,6 +768,11 @@ class WeatherService:
             temperature=round(temp, 1),
             feels_like=round(feels_like, 1) if feels_like is not None else None,
             humidity=humidity,
+            precipitation=round(precipitation, 2) if precipitation is not None else None,
+            precipitation_probability=reading.precipitation_probability,
+            wind_speed_kmh=reading.wind_speed_kmh,
+            uv_index=reading.uv_index,
+            cloud_cover=reading.cloud_cover,
             condition=condition,
             description=desc,
             icon=icon_code,
@@ -760,4 +786,18 @@ class WeatherService:
             matched_weather=WeatherResponse.model_validate(matched_weather) if matched_weather else None,
             recommended_categories=recommended_categories,
             is_live=is_live,
+            provider=reading.provider,
+            hourly_forecast=[
+                HourlyWeatherPointSchema(
+                    time=pt.time,
+                    temperature=pt.temperature,
+                    precipitation_probability=pt.precipitation_probability,
+                    precipitation=pt.precipitation,
+                    weather_code=pt.weather_code,
+                    description=pt.description,
+                    icon_url=f"https://openweathermap.org/img/wn/{pt.icon_code}@2x.png" if pt.icon_code else None,
+                    uv_index=pt.uv_index,
+                )
+                for pt in reading.hourly_forecast
+            ],
         )

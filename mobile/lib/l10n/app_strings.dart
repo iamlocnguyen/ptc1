@@ -1298,6 +1298,25 @@ class AppStrings {
     'weather_preview_rain': {'vi': 'Mưa rào', 'en': 'Rainy'},
     'weather_preview_cloudy': {'vi': 'Nhiều mây', 'en': 'Cloudy'},
     'weather_preview_storm': {'vi': 'Dông bão', 'en': 'Stormy'},
+
+    // ----------------------------------------------------
+    // WEATHER DETAILS & HOURLY FORECAST
+    // ----------------------------------------------------
+    'weather_detail_title': {'vi': 'Chi tiết thời tiết', 'en': 'Weather details'},
+    'weather_hourly_title': {'vi': 'Dự báo theo giờ', 'en': 'Hourly forecast'},
+    'weather_hourly_empty': {
+      'vi': 'Chưa có dữ liệu dự báo theo giờ ở chế độ dự phòng.',
+      'en': 'Hourly forecast is unavailable in fallback mode.',
+    },
+    'weather_feels_like': {'vi': 'Cảm giác như', 'en': 'Feels like'},
+    'weather_humidity': {'vi': 'Độ ẩm', 'en': 'Humidity'},
+    'weather_rain_chance': {'vi': 'Khả năng mưa', 'en': 'Rain chance'},
+    'weather_precipitation': {'vi': 'Lượng mưa', 'en': 'Precipitation'},
+    'weather_wind': {'vi': 'Tốc độ gió', 'en': 'Wind speed'},
+    'weather_uv': {'vi': 'Chỉ số UV', 'en': 'UV index'},
+    'weather_cloud_cover': {'vi': 'Độ che phủ mây', 'en': 'Cloud cover'},
+    'weather_tap_hourly': {'vi': 'Xem theo giờ', 'en': 'Hourly'},
+    'weather_source_fallback': {'vi': 'Chế độ dự phòng', 'en': 'Fallback mode'},
   };
 
   /// Toàn bộ tập key đang khai báo (phục vụ kiểm thử đối chiếu song ngữ)

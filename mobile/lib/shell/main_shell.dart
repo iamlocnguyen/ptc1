@@ -10,10 +10,12 @@ import '../screens/favourites_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
 import '../services/api_service.dart';
+import '../services/background_notification_sync.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/preference_tracker.dart';
 import '../services/notification_service.dart';
+import '../services/system_notification_service.dart';
 import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
 import '../widgets/account_insights_sections.dart';
@@ -36,7 +38,8 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> with SingleTickerProviderStateMixin {
+class _MainShellState extends State<MainShell>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const int _kMapTab = 2;
 
   // ============================================================================
@@ -92,9 +95,23 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _currentIndex = widget.initialIndex.clamp(0, 3);
     ApiService.onUnauthorized = _handleSessionExpired;
     _restoreSavedSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      SystemNotificationService.instance.flushPendingLaunchIfAny();
+      unawaited(SystemNotificationService.instance.requestPermissionIfNeeded());
+      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
+      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
+    }
   }
 
   /// Xử lý khi backend trả HTTP 401 hết phiên.
@@ -167,6 +184,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tabFadeController.dispose();
     _homeScrollController.dispose();
     _exploreScrollController.dispose();

@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     OPENWEATHERMAP_API_KEY: str = ""
     OPENWEATHERMAP_BASE_URL: str = "https://api.openweathermap.org/data/2.5"
     OPENWEATHERMAP_TIMEOUT_SECONDS: float = 6.0
+
+    # Open-Meteo Settings (mặc định bật — không cần API key, hỗ trợ dự báo theo giờ)
+    WEATHER_USE_OPEN_METEO: bool = True
+    OPENMETEO_BASE_URL: str = "https://api.open-meteo.com/v1/forecast"
+    OPENMETEO_TIMEOUT_SECONDS: float = 6.0
     # Toạ độ mặc định: Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội)
     DEFAULT_WEATHER_LAT: float = 21.0046
     DEFAULT_WEATHER_LON: float = 105.9387

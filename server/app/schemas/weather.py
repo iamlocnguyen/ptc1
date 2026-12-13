@@ -113,10 +113,28 @@ class WeatherResponse(WeatherBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class HourlyWeatherPointSchema(BaseModel):
+    """Một mốc dự báo thời tiết theo giờ (tiếng Việt)."""
+
+    time: str = Field(..., description="Thời điểm dự báo (ISO UTC+7)")
+    temperature: float = Field(..., description="Nhiệt độ dự báo (°C)")
+    precipitation_probability: Optional[int] = Field(None, description="Xác suất mưa (%)")
+    precipitation: float = Field(0.0, description="Lượng mưa dự kiến (mm)")
+    weather_code: int = Field(0, description="Mã thời tiết WMO")
+    description: str = Field("", description="Mô tả tiếng Việt")
+    icon_url: Optional[str] = Field(None, description="Icon thời tiết tương ứng")
+    uv_index: Optional[float] = Field(None, description="Chỉ số UV")
+
+
 class CurrentWeatherResponse(BaseModel):
     temperature: float = Field(..., description="Nhiệt độ hiện tại (°C)")
     feels_like: Optional[float] = Field(None, description="Nhiệt độ cảm nhận (°C)")
     humidity: Optional[int] = Field(None, description="Độ ẩm (%)")
+    precipitation: Optional[float] = Field(None, description="Lượng mưa hiện tại (mm)")
+    precipitation_probability: Optional[int] = Field(None, description="Xác suất mưa hiện tại (%)")
+    wind_speed_kmh: Optional[float] = Field(None, description="Tốc độ gió (km/h)")
+    uv_index: Optional[float] = Field(None, description="Chỉ số tia UV")
+    cloud_cover: Optional[int] = Field(None, description="Độ che phủ mây (%)")
     condition: str = Field(..., description="Điều kiện thời tiết (rainy, clear, clouds...)")
     description: str = Field(..., description="Mô tả chi tiết thời tiết tiếng Việt")
     icon: Optional[str] = Field(None, description="Mã icon OpenWeatherMap")
@@ -132,7 +150,12 @@ class CurrentWeatherResponse(BaseModel):
         default_factory=list,
         description="Danh sách nhóm danh mục món ăn phù hợp với thời tiết này",
     )
-    is_live: bool = Field(True, description="True nếu lấy trực tiếp từ OpenWeatherMap, False nếu dùng fallback")
+    is_live: bool = Field(True, description="True nếu lấy trực tiếp từ API thời tiết, False nếu dùng fallback")
+    provider: str = Field("fallback", description="Nguồn cung cấp dữ liệu (open-meteo, openweathermap, fallback)")
+    hourly_forecast: List[HourlyWeatherPointSchema] = Field(
+        default_factory=list,
+        description="Dự báo chi tiết theo từng giờ tiếp theo",
+    )
 
 
 class WeatherLabelSummary(BaseModel):

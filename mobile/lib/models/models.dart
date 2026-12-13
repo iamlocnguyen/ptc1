@@ -527,10 +527,51 @@ class Category {
   }
 }
 
+/// Một mốc dự báo thời tiết theo giờ trả về từ Backend (Open-Meteo).
+class HourlyWeatherPoint {
+  final String time;
+  final double temperature;
+  final int? precipitationProbability;
+  final double precipitation;
+  final int weatherCode;
+  final String description;
+  final String? iconUrl;
+  final double? uvIndex;
+
+  const HourlyWeatherPoint({
+    required this.time,
+    required this.temperature,
+    this.precipitationProbability,
+    this.precipitation = 0.0,
+    this.weatherCode = 0,
+    this.description = '',
+    this.iconUrl,
+    this.uvIndex,
+  });
+
+  factory HourlyWeatherPoint.fromJson(Map<String, dynamic> json) {
+    return HourlyWeatherPoint(
+      time: json['time'] as String? ?? '',
+      temperature: (json['temperature'] as num?)?.toDouble() ?? 0.0,
+      precipitationProbability: (json['precipitation_probability'] as num?)?.toInt(),
+      precipitation: (json['precipitation'] as num?)?.toDouble() ?? 0.0,
+      weatherCode: (json['weather_code'] as num?)?.toInt() ?? 0,
+      description: json['description'] as String? ?? '',
+      iconUrl: json['icon_url'] as String?,
+      uvIndex: (json['uv_index'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class CurrentWeather {
   final double temperature;
   final double? feelsLike;
   final int? humidity;
+  final double? precipitation;
+  final int? precipitationProbability;
+  final double? windSpeedKmh;
+  final double? uvIndex;
+  final int? cloudCover;
   final String condition;
   final String description;
   final String? icon;
@@ -539,11 +580,18 @@ class CurrentWeather {
   final double longitude;
   final String? locationName;
   final bool isLive;
+  final String? provider;
+  final List<HourlyWeatherPoint> hourlyForecast;
 
   CurrentWeather({
     required this.temperature,
     this.feelsLike,
     this.humidity,
+    this.precipitation,
+    this.precipitationProbability,
+    this.windSpeedKmh,
+    this.uvIndex,
+    this.cloudCover,
     required this.condition,
     required this.description,
     this.icon,
@@ -552,13 +600,27 @@ class CurrentWeather {
     required this.longitude,
     this.locationName,
     this.isLive = true,
+    this.provider,
+    this.hourlyForecast = const [],
   });
 
   factory CurrentWeather.fromJson(Map<String, dynamic> json) {
+    final rawHourly = json['hourly_forecast'];
+    final hourlyList = rawHourly is List
+        ? rawHourly
+            .whereType<Map<String, dynamic>>()
+            .map(HourlyWeatherPoint.fromJson)
+            .toList()
+        : <HourlyWeatherPoint>[];
     return CurrentWeather(
       temperature: (json['temperature'] as num).toDouble(),
       feelsLike: (json['feels_like'] as num?)?.toDouble(),
       humidity: (json['humidity'] as num?)?.toInt(),
+      precipitation: (json['precipitation'] as num?)?.toDouble(),
+      precipitationProbability: (json['precipitation_probability'] as num?)?.toInt(),
+      windSpeedKmh: (json['wind_speed_kmh'] as num?)?.toDouble(),
+      uvIndex: (json['uv_index'] as num?)?.toDouble(),
+      cloudCover: (json['cloud_cover'] as num?)?.toInt(),
       condition: json['condition'] as String? ?? 'Clear',
       description: json['description'] as String? ?? tr('wx.troi_dep'),
       icon: json['icon'] as String?,
@@ -567,6 +629,8 @@ class CurrentWeather {
       longitude: (json['longitude'] as num).toDouble(),
       locationName: json['location_name'] as String?,
       isLive: json['is_live'] as bool? ?? true,
+      provider: json['provider'] as String?,
+      hourlyForecast: hourlyList,
     );
   }
 }
