@@ -1208,21 +1208,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             ],
                           ),
                         ),
-                        if (_currentUser != null)
-                          IconButton(
-                            key: ValueKey('sheet_fav_dish_${dish.id}'),
-                            visualDensity: VisualDensity.compact,
-                            icon: AnimatedFavoriteHeart(
-                              isFavorite: isFav,
-                              size: 23,
-                              activeColor: Colors.red,
-                              inactiveColor: const Color(0xFF94A3B8),
-                            ),
-                            onPressed: () async {
-                              await _toggleDishFavourite(dish);
-                              setModalState(() {});
-                            },
+                        IconButton(
+                          key: ValueKey('sheet_fav_dish_${dish.id}'),
+                          visualDensity: VisualDensity.compact,
+                          icon: AnimatedFavoriteHeart(
+                            isFavorite: isFav,
+                            size: 23,
+                            activeColor: Colors.red,
+                            inactiveColor: const Color(0xFF94A3B8),
                           ),
+                          onPressed: () async {
+                            await _toggleDishFavourite(dish);
+                            setModalState(() {});
+                          },
+                        ),
                       ],
                     ),
                     if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
@@ -1391,7 +1390,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Widget _buildMenuItem(Dish dish) {
-    final isDishSaved = _favDishIds.contains(dish.id);
     return PressableScale(
       scale: 0.98,
       child: InkWell(
@@ -1435,18 +1433,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                   fontWeight: FontWeight.w700,
                   color: const Color(0xFF0F2423),
                 ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                icon: AnimatedFavoriteHeart(
-                  isFavorite: isDishSaved,
-                  size: 22,
-                  activeColor: Colors.red,
-                  inactiveColor: const Color(0xFF94A3B8),
-                ),
-                onPressed: () {
-                  _toggleDishFavourite(dish);
-                },
               ),
             ],
           ),

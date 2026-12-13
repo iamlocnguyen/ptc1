@@ -279,13 +279,14 @@ class AccountHealthSummaryPill extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final kcalLabel = isVi ? 'kcal/ngày' : 'kcal/day';
 
-    return Container(
+    return Material(
       key: AccountKeys.healthCard,
-      decoration: BoxDecoration(
-        color: kSurfaceWhite,
+      color: kSurfaceWhite,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kBorderColor),
+        side: const BorderSide(color: kBorderColor),
       ),
+      clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stackTrailing = constraints.maxWidth < 300 || textScale >= 1.5;
@@ -345,7 +346,10 @@ class AccountHealthSummaryPill extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Icon(icon, size: 18, color: kTextDark),
+                            SizedBox(
+                              width: 20,
+                              child: Center(child: Icon(icon, size: 19, color: kTextDark)),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -363,14 +367,17 @@ class AccountHealthSummaryPill extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Padding(
-                          padding: const EdgeInsets.only(left: 30),
+                          padding: const EdgeInsets.only(left: 32),
                           child: trailing,
                         ),
                       ],
                     )
                   : Row(
                       children: [
-                        Icon(icon, size: 18, color: kTextDark),
+                        SizedBox(
+                          width: 20,
+                          child: Center(child: Icon(icon, size: 19, color: kTextDark)),
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           label,
@@ -406,7 +413,7 @@ class AccountHealthSummaryPill extends StatelessWidget {
               const Divider(
                 height: 1,
                 thickness: 1,
-                indent: 46,
+                indent: 48,
                 endIndent: 16,
                 color: kBorderSubtle,
               ),
@@ -921,17 +928,17 @@ class _ActivityTile extends StatelessWidget {
     return Material(
       color: kSurfaceWhite,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: kBorderColor),
       ),
       child: InkWell(
         key: tileKey,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: (isLoading || caption.trim().isNotEmpty)
@@ -940,8 +947,11 @@ class _ActivityTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(icon, size: 17, color: kTextDark),
-                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: 20,
+                      child: Center(child: Icon(icon, size: 19, color: kTextDark)),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         title,
@@ -949,13 +959,13 @@ class _ActivityTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: appFont(
                           fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: kTextDark,
                         ),
                       ),
                     ),
                     if (!isLoading && value.trim().isNotEmpty) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       Text(
                         value,
                         maxLines: 1,
@@ -967,8 +977,8 @@ class _ActivityTile extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(width: 2),
-                    const Icon(Icons.chevron_right_rounded, size: 18, color: kTextMuted),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded, size: 19, color: kTextMuted),
                   ],
                 ),
                 if (isLoading) ...[
@@ -1070,7 +1080,7 @@ class AccountUtilityList extends StatelessWidget {
                   const Divider(
                     height: 1,
                     thickness: 1,
-                    indent: 52,
+                    indent: 48,
                     endIndent: 16,
                     color: kBorderSubtle,
                   ),
@@ -1129,10 +1139,13 @@ class _UtilityRow extends StatelessWidget {
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Icon(data.icon, size: 19, color: kTextDark),
+            SizedBox(
+              width: 20,
+              child: Center(child: Icon(data.icon, size: 19, color: kTextDark)),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

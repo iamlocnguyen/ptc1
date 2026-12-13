@@ -215,10 +215,9 @@ void main() {
       expect(find.textContaining('24° - 32°'), findsNothing);
       expect(find.text('Bún Cá Thật Gia Lâm'), findsWidgets);
 
-      // Guest bấm tim -> gọi onRequireLogin, không ghi vào FavoriteRestaurantsService
-      await tester.tap(find.byKey(const ValueKey('home_featured_fav_501')));
-      await tester.pump();
-      expect(loginPrompted, isTrue);
+      // Thẻ quán ở Trang chủ không còn nút trái tim yêu thích
+      expect(find.byKey(const ValueKey('home_featured_fav_501')), findsNothing);
+      expect(loginPrompted, isFalse);
       final saved = await FavoriteRestaurantsService().getFavorites(0);
       expect(saved, isEmpty);
     });
@@ -263,7 +262,7 @@ void main() {
       expect(find.text('Cơm Tấm Thật'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(find.textContaining('4.5'), findsOneWidget);
-      expect(find.textContaining('Gần bạn'), findsOneWidget);
+      expect(find.textContaining('Gần bạn'), findsNothing);
       expect(find.text('45.000đ'), findsNothing);
       expect(find.text('Chuẩn Thể Trạng & Calo'), findsOneWidget);
     });

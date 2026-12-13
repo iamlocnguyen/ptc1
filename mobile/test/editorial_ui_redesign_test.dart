@@ -213,10 +213,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('home_featured_fav_22')));
-      await tester.pumpAndSettle();
-
-      expect(loginPrompted, isTrue);
+      // Thẻ quán ở Trang chủ không còn nút trái tim yêu thích
+      expect(find.byKey(const ValueKey('home_featured_fav_22')), findsNothing);
+      expect(loginPrompted, isFalse);
       expect(tester.takeException(), isNull);
     });
 

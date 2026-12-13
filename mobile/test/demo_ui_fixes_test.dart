@@ -12,6 +12,7 @@ import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
 import 'package:mobile/utils/display_format.dart';
+import 'package:mobile/widgets/app_animations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _DemoUiMockApi extends Fake implements ApiService {
@@ -30,6 +31,14 @@ class _DemoUiMockApi extends Fake implements ApiService {
   @override
   Future<List<Restaurant>> getRestaurants({int skip = 0, int limit = 200}) async =>
       restaurants;
+
+  @override
+  Future<Restaurant?> getRestaurantById(int restaurantId) async {
+    for (final r in restaurants) {
+      if (r.id == restaurantId) return r;
+    }
+    return null;
+  }
 
   @override
   Future<List<Restaurant>> getPresetHubRestaurants({String? hub, int limit = 100}) async =>
@@ -604,6 +613,11 @@ void main() {
 
       await tester.ensureVisible(find.text('Há cảo tôm tươi hấp xửng tre'));
       await tester.pumpAndSettle();
+
+      // Trước khi mở chi tiết món: chỉ còn nút Yêu thích quán ở thanh đáy, không có nút tim cạnh từng món trong danh sách thực đơn
+      expect(find.byKey(const ValueKey('btn_detail_save')), findsOneWidget);
+      expect(find.byType(AnimatedFavoriteHeart), findsOneWidget);
+
       await tester.tap(find.text('Há cảo tôm tươi hấp xửng tre'));
       await tester.pumpAndSettle();
 

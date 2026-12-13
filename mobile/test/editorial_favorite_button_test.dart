@@ -380,16 +380,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final favFinder = find.byKey(const ValueKey('home_featured_fav_501'));
-      expect(favFinder, findsOneWidget);
-      final size = tester.getSize(favFinder);
-      expect(size.width, greaterThanOrEqualTo(44.0));
-      expect(size.height, greaterThanOrEqualTo(44.0));
-
-      // S3: Guest tap calls onRequireLogin without mutating favorites
-      await tester.tap(favFinder);
-      await tester.pumpAndSettle();
-      expect(loginPrompted, isTrue);
+      // Thẻ quán ở Trang chủ đã bỏ nút trái tim yêu thích (chỉ yêu thích trong trang chi tiết)
+      expect(find.byKey(const ValueKey('home_featured_fav_501')), findsNothing);
+      expect(find.byType(EditorialFavoriteButton), findsNothing);
+      expect(loginPrompted, isFalse);
       expect(await FavoriteRestaurantsService().getFavorites(0), isEmpty);
       expect(tester.takeException(), isNull);
     });

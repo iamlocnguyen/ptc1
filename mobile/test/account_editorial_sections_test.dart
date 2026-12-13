@@ -643,5 +643,71 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'Tất cả card (BMI/kcal, Đã lưu, Lịch sử, Tiện ích) thẳng hàng tuyệt đối icon, tiêu đề và mũi tên',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final api = _EditorialStubApi();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AccountScreen(
+              api: api,
+              currentUser: _member(7, name: 'Nguyễn Văn Thực Khách', email: 'user@example.com'),
+              preferencesLoader: () async => const AccountPreferencesSnapshot(),
+              historyLoader: (_, {int limit = 50}) async => const [],
+              onLoginSuccess: (_) {},
+              onLogout: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final bmiTextX = tester.getTopLeft(find.text('BMI')).dx;
+        final kcalTextX = tester.getTopLeft(find.text('kcal/ngày')).dx;
+        final savedTextX = tester.getTopLeft(find.text('Đã lưu')).dx;
+        final historyTextX = tester.getTopLeft(find.text('Lịch sử')).dx;
+        final editTextX = tester.getTopLeft(find.text('Sửa thông tin')).dx;
+
+        expect(kcalTextX, closeTo(bmiTextX, 0.5));
+        expect(savedTextX, closeTo(bmiTextX, 0.5));
+        expect(historyTextX, closeTo(bmiTextX, 0.5));
+        expect(editTextX, closeTo(bmiTextX, 0.5));
+
+        final savedChevronRightX = tester
+            .getTopRight(
+              find.descendant(
+                of: find.byKey(AccountKeys.favourites),
+                matching: find.byIcon(Icons.chevron_right_rounded),
+              ),
+            )
+            .dx;
+        final historyChevronRightX = tester
+            .getTopRight(
+              find.descendant(
+                of: find.byKey(AccountKeys.history),
+                matching: find.byIcon(Icons.chevron_right_rounded),
+              ),
+            )
+            .dx;
+        final editChevronRightX = tester
+            .getTopRight(
+              find.descendant(
+                of: find.byKey(AccountKeys.editProfile),
+                matching: find.byIcon(Icons.chevron_right_rounded),
+              ),
+            )
+            .dx;
+
+        expect(historyChevronRightX, closeTo(savedChevronRightX, 0.5));
+        expect(editChevronRightX, closeTo(savedChevronRightX, 0.5));
+      },
+    );
   });
 }

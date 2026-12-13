@@ -6,7 +6,6 @@ import '../models/models.dart';
 import '../painters/weather_card_painters.dart';
 import '../services/api_service.dart';
 import '../services/background_notification_sync.dart';
-import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
@@ -17,7 +16,6 @@ import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
-import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
@@ -69,7 +67,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ContextualRecommendation? _contextualRec;
   double? _userLat;
   double? _userLon;
-  final Set<int> _savedRestaurantIds = {};
   final Map<int, (double, double)> _restaurantPriceRanges = {};
   final Map<int, List<Dish>> _restaurantDishes = {};
 
@@ -126,7 +123,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    FavoriteRestaurantsService().addListener(_onFavRestaurantsChanged);
     ApiService.ratingOverrides.addListener(_onRatingOverridesChanged);
     if (!_isWidgetTest) {
       _dayNightTimer = Timer.periodic(
@@ -136,7 +132,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     _loadData();
     _loadWeatherAndLocation();
-    _loadSavedRestaurants();
   }
 
   @override
@@ -149,9 +144,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.currentUser?.id != oldWidget.currentUser?.id) {
-      _loadSavedRestaurants();
-    }
     if (widget.profileVersion != oldWidget.profileVersion) {
       // Chỉ tải lại gợi ý món/quán, không gọi lại GPS/thời tiết tránh nháy hiệu ứng.
       _loadData();
@@ -162,7 +154,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     _dayNightTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    FavoriteRestaurantsService().removeListener(_onFavRestaurantsChanged);
     ApiService.ratingOverrides.removeListener(_onRatingOverridesChanged);
     super.dispose();
   }
@@ -177,52 +168,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (ov == null) return r;
         return r.copyWith(rating: ov.rating ?? r.rating, reviewsCount: ov.reviewsCount);
       }).toList();
-    });
-  }
-
-  void _onFavRestaurantsChanged() {
-    if (mounted) {
-      _loadSavedRestaurants();
-    }
-  }
-
-  Future<void> _loadSavedRestaurants() async {
-    if (widget.currentUser == null) {
-      if (mounted && _savedRestaurantIds.isNotEmpty) {
-        setState(() => _savedRestaurantIds.clear());
-      }
-      return;
-    }
-    final favs = await FavoriteRestaurantsService().getFavorites(
-      widget.currentUser!.id,
-      api: widget.api,
-    );
-    if (mounted) {
-      setState(() {
-        _savedRestaurantIds
-          ..clear()
-          ..addAll(favs.map((e) => e.id));
-      });
-    }
-  }
-
-  Future<void> _toggleFavoriteRestaurant(Restaurant r) async {
-    if (widget.currentUser == null) {
-      widget.onRequireLogin();
-      return;
-    }
-    final isAdded = await FavoriteRestaurantsService().toggleFavorite(
-      widget.currentUser!.id,
-      r,
-      api: widget.api,
-    );
-    if (!mounted) return;
-    setState(() {
-      if (isAdded) {
-        _savedRestaurantIds.add(r.id);
-      } else {
-        _savedRestaurantIds.remove(r.id);
-      }
     });
   }
 
@@ -783,7 +728,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       index: index,
     );
     final ratingStr = DisplayFormat.rating(r.rating);
-    final isSaved = _savedRestaurantIds.contains(r.id);
     final open = isOpenNow(r.openTime, r.closeTime);
     final openTimeText = r.openTime?.trim() ?? '';
     final closeTimeText = r.closeTime?.trim() ?? '';
@@ -839,39 +783,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              r.displayName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: kTextDark,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          EditorialFavoriteButton(
-                            key: ValueKey('home_featured_fav_${r.id}'),
-                            isFavorite: isSaved,
-                            onTap: () => _toggleFavoriteRestaurant(r),
-                            semanticsLabel: isSaved
-                                ? (isVi
-                                    ? 'Bỏ yêu thích ${r.displayName}'
-                                    : 'Remove ${r.displayName} from favourites')
-                                : (isVi
-                                    ? 'Thêm ${r.displayName} vào yêu thích'
-                                    : 'Add ${r.displayName} to favourites'),
-                            tooltip: isSaved
-                                ? (isVi ? 'Bỏ yêu thích' : 'Remove favourite')
-                                : (isVi ? 'Thêm vào yêu thích' : 'Add to favourites'),
-                          ),
-                        ],
+                      Text(
+                        r.displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
+                          letterSpacing: 0,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Row(
