@@ -31,7 +31,12 @@ String formatErrorMessage(Object error) {
   if (lower.contains('failed to fetch') ||
       lower.contains('connection refused') ||
       lower.contains('socketexception') ||
-      lower.contains('clientexception')) {
+      lower.contains('clientexception') ||
+      lower.contains('timeoutexception') ||
+      lower.contains('timed out') ||
+      lower.contains('quá thời gian') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('network is unreachable')) {
     return tr('err_backend_offline');
   }
   if (lower.contains('401') ||

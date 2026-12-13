@@ -1317,6 +1317,18 @@ class AppStrings {
     'weather_cloud_cover': {'vi': 'Độ che phủ mây', 'en': 'Cloud cover'},
     'weather_tap_hourly': {'vi': 'Xem theo giờ', 'en': 'Hourly'},
     'weather_source_fallback': {'vi': 'Chế độ dự phòng', 'en': 'Fallback mode'},
+
+    // ----------------------------------------------------
+    // OFFLINE MODE
+    // ----------------------------------------------------
+    'offline_mode_banner': {
+      'vi': 'Đang ngoại tuyến · Đang xem dữ liệu đã lưu',
+      'en': 'Offline · Viewing saved data',
+    },
+    'err_route_estimated_offline': {
+      'vi': 'Đang ngoại tuyến — hiển thị đường ước tính thẳng.',
+      'en': 'Offline — showing estimated straight-line route.',
+    },
   };
 
   /// Toàn bộ tập key đang khai báo (phục vụ kiểm thử đối chiếu song ngữ)

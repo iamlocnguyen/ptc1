@@ -5,6 +5,7 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/helpers.dart';
 import 'app_animations.dart';
 
 /// Widget tái dùng hiển thị đánh giá cộng đồng & form chấm sao/bình luận cho quán ăn
@@ -127,7 +128,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(formatErrorMessage(e))),
         );
       }
     } finally {
@@ -153,7 +154,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(formatErrorMessage(e))),
         );
       }
     } finally {

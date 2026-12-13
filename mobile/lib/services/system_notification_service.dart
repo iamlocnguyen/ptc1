@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../models/models.dart';
 
@@ -58,7 +59,7 @@ class SystemNotificationService {
     if (_initialized) return;
 
     try {
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings = AndroidInitializationSettings('ic_stat_mapfood');
       const initSettings = InitializationSettings(android: androidSettings);
       await _plugin.initialize(
         settings: initSettings,
@@ -86,7 +87,7 @@ class SystemNotificationService {
     if (!_isAndroidNative) return;
     if (_initialized) return;
     try {
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings = AndroidInitializationSettings('ic_stat_mapfood');
       const initSettings = InitializationSettings(android: androidSettings);
       await _plugin.initialize(settings: initSettings);
       await _createAndroidChannels();
@@ -233,15 +234,23 @@ class SystemNotificationService {
       await initializeForBackground();
     }
     try {
+      final summaryLabel = isWeather ? 'Gợi ý thời tiết' : 'Thông báo mới';
       final androidDetails = AndroidNotificationDetails(
         isWeather ? weatherChannelId : adminChannelId,
         isWeather ? weatherChannelName : adminChannelName,
         channelDescription: isWeather ? weatherChannelDesc : adminChannelDesc,
+        icon: 'ic_stat_mapfood',
+        color: const Color(0xFFD97706),
+        subText: summaryLabel,
         importance: isWeather ? Importance.high : Importance.max,
         priority: Priority.high,
         visibility: NotificationVisibility.public,
         ticker: title,
-        styleInformation: BigTextStyleInformation(body),
+        styleInformation: BigTextStyleInformation(
+          body,
+          contentTitle: title,
+          summaryText: summaryLabel,
+        ),
       );
       await _plugin.show(
         id: id,

@@ -16,7 +16,6 @@ import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/app_header.dart';
 import '../widgets/hero_tags.dart';
-import '../widgets/weather_detail_sheet.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_favorite_button.dart';
 import '../widgets/editorial/editorial_image.dart';
@@ -522,29 +521,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? DisplayFormat.weatherDescription(w.description)
         : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
     final IconData bannerIcon = _weatherIcon(w?.condition, isNight: isNight);
-    final metricParts = <String>[];
-    if (w?.precipitationProbability != null) {
-      metricParts.add(isVi ? 'Mưa ${w!.precipitationProbability}%' : 'Rain ${w!.precipitationProbability}%');
-    } else if (w?.humidity != null) {
-      metricParts.add(isVi ? 'Ẩm ${w!.humidity}%' : 'Hum ${w!.humidity}%');
-    }
-    if (w?.windSpeedKmh != null && w!.windSpeedKmh! > 0) {
-      metricParts.add(isVi ? 'Gió ${w.windSpeedKmh!.toStringAsFixed(0)} km/h' : 'Wind ${w.windSpeedKmh!.toStringAsFixed(0)} km/h');
-    }
-    if (w?.uvIndex != null && w!.uvIndex! >= 1) {
-      metricParts.add('UV ${w.uvIndex!.toStringAsFixed(0)}');
-    }
-    final metricsSummary = metricParts.join(' · ');
 
     final gradientColors = weatherCardGradientColors(effectiveType, isNight: isNight);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const ValueKey('home_weather_card_tap'),
-        onTap: w != null ? () => WeatherDetailSheet.show(context, weather: w) : null,
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
+    return AnimatedContainer(
         key: const ValueKey('home_editorial_weather_card'),
         duration: const Duration(milliseconds: 300),
         width: double.infinity,
@@ -652,55 +632,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               color: Colors.white.withValues(alpha: 0.95),
                             ),
                           ),
-                          if (metricsSummary.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              metricsSummary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                    if (w != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.schedule_rounded, size: 13, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text(
-                              tr('weather_tap_hourly'),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
             ],
           ),
         ),
-      ),
-      ),
       );
   }
 

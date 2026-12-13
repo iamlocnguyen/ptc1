@@ -7,6 +7,7 @@ import '../config/env.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'notification_service.dart';
+import 'offline_cache_service.dart';
 import 'system_notification_service.dart';
 
 /// Ứng viên cảnh báo thời tiết tiếng Việt kèm mức độ & dấu vân tay chống spam.
@@ -235,6 +236,7 @@ class BackgroundNotificationSync {
     if (lat != null && lon != null) {
       await persistCoordinates(lat, lon);
     }
+    if (OfflineCacheService.instance.isOffline.value) return;
     await NotificationService().fetchNotifications(api);
     await syncAndNotify(
       overrideBaseUrl: Env.baseUrl,

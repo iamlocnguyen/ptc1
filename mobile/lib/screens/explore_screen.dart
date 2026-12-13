@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/offline_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
@@ -1011,8 +1012,17 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
       if (res == null) {
         hasError = true;
       }
-    } catch (_) {
-      hasError = true;
+    } catch (e) {
+      if (OfflineCacheService.isTransportError(e)) {
+        res = await OfflineCacheService.instance.pickOfflineLucky(
+          userId: widget.userId,
+          lat: widget.userLat,
+          lon: widget.userLon,
+        );
+        hasError = res == null;
+      } else {
+        hasError = true;
+      }
     }
 
     final minSpinMs = _allowLoop ? 1200 : 0;

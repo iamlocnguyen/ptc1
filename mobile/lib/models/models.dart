@@ -1372,6 +1372,21 @@ class UserHistoryItem {
 
   String? get safeRestaurantImageUrl => sanitizeStoreImageUrl(restaurantImageUrl);
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_id': userId,
+        'restaurant_id': restaurantId,
+        'action_type': actionType,
+        'created_at': createdAt,
+        'restaurant_name': restaurantName,
+        'restaurant_address': restaurantAddress,
+        'restaurant_image_url': restaurantImageUrl,
+        'restaurant_rating': restaurantRating,
+        'restaurant_reviews_count': restaurantReviewsCount,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
   Restaurant toRestaurant() {
     return Restaurant(
       id: restaurantId,

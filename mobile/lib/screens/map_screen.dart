@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
+import '../services/offline_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
@@ -883,6 +884,45 @@ class _MapScreenState extends State<MapScreen> {
       });
     } catch (e) {
       if (!mounted || currentRequestId != _routeRequestId) return;
+
+      if (OfflineCacheService.isTransportError(e)) {
+        final origin = startPos;
+        final distKm = LocationGuard.distanceKm(
+          origin.latitude,
+          origin.longitude,
+          r.latitude,
+          r.longitude,
+        );
+        final speedKmh = _selectedTravelMode.name == 'car'
+            ? 28.0
+            : (_selectedTravelMode.name == 'bike' ? 15.0 : 4.5);
+        final estDurationSec = (distKm / speedKmh * 3600).round().toDouble();
+        setState(() {
+          _routePoints = [origin, LatLng(r.latitude, r.longitude)];
+          _routeDistanceMeters = distKm * 1000.0;
+          _routeDurationSeconds = estDurationSec;
+          _isRouteFallback = true;
+          _routeGpsFallbackUsed = gpsFallbackUsed;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || currentRequestId != _routeRequestId || _routePoints.isEmpty) return;
+          final bounds = LatLngBounds.fromPoints(_routePoints);
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: bounds,
+              maxZoom: 17.0,
+              padding: const EdgeInsets.only(top: 90, bottom: 240, left: 50, right: 50),
+            ),
+          );
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('err_route_estimated_offline')),
+            backgroundColor: kPrimaryDark,
+          ),
+        );
+        return;
+      }
 
       String message;
       final errStr = e.toString().replaceFirst('Exception: ', '').trim();

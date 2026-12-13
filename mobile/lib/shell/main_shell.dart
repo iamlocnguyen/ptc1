@@ -13,6 +13,8 @@ import '../services/api_service.dart';
 import '../services/background_notification_sync.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
+import '../services/offline_cache_service.dart';
+import '../services/offline_sync_queue.dart';
 import '../services/preference_tracker.dart';
 import '../services/notification_service.dart';
 import '../services/system_notification_service.dart';
@@ -109,7 +111,10 @@ class _MainShellState extends State<MainShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(OfflineSyncQueue.instance.flushCurrentUser(widget.apiService));
+      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
+    } else if (state == AppLifecycleState.paused) {
       unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
     }
   }
@@ -457,47 +462,86 @@ class _MainShellState extends State<MainShell>
     ];
 
     return Scaffold(
-      body: Stack(
+      body: Column(
         children: [
-          IndexedStack(
-            index: _currentIndex,
-            children: [
-              for (int i = 0; i < tabs.length; i++)
-                Builder(
-                  builder: (_) {
-                    final active = i == _currentIndex;
-                    final animateTab = active && i != _kMapTab;
-                    return HeroMode(
-                      enabled: active,
-                      child: TickerMode(
-                        enabled: active,
-                        child: FadeTransition(
-                          opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
-                          child: SlideTransition(
-                            position: animateTab
-                                ? _tabSlide
-                                : const AlwaysStoppedAnimation<Offset>(Offset.zero),
-                            child: tabs[i],
+          ValueListenableBuilder<bool>(
+            valueListenable: OfflineCacheService.instance.isOffline,
+            builder: (context, offline, _) {
+              if (!offline) return const SizedBox.shrink();
+              return SafeArea(
+                bottom: false,
+                child: Container(
+                  key: const ValueKey('main_offline_banner'),
+                  width: double.infinity,
+                  color: kAmberSoftBg,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.wifi_off_rounded, size: 15, color: kPrimaryDark),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr('offline_mode_banner'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: kPrimaryDark,
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
-            ],
+              );
+            },
           ),
-          Opacity(
-            opacity: 0.0,
-            child: SizedBox(
-              width: 1,
-              height: 1,
-              child: Stack(
-                children: [
-                  const Icon(Icons.favorite_border_rounded),
-                  Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
-                  Text(AppLanguage.instance.isVietnamese ? 'Yêu thích' : 'Favourites'),
-                ],
-              ),
+          Expanded(
+            child: Stack(
+              children: [
+                IndexedStack(
+                  index: _currentIndex,
+                  children: [
+                    for (int i = 0; i < tabs.length; i++)
+                      Builder(
+                        builder: (_) {
+                          final active = i == _currentIndex;
+                          final animateTab = active && i != _kMapTab;
+                          return HeroMode(
+                            enabled: active,
+                            child: TickerMode(
+                              enabled: active,
+                              child: FadeTransition(
+                                opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
+                                child: SlideTransition(
+                                  position: animateTab
+                                      ? _tabSlide
+                                      : const AlwaysStoppedAnimation<Offset>(Offset.zero),
+                                  child: tabs[i],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                Opacity(
+                  opacity: 0.0,
+                  child: SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Stack(
+                      children: [
+                        const Icon(Icons.favorite_border_rounded),
+                        Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
+                        Text(AppLanguage.instance.isVietnamese ? 'Yêu thích' : 'Favourites'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

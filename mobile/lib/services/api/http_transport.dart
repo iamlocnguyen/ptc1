@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import '../../config/env.dart';
+import '../offline_cache_service.dart';
 
 /// DIP/ISP transport abstraction for HTTP requests with port fallback and 401 handling.
 abstract interface class HttpTransport {
@@ -15,12 +16,15 @@ abstract interface class HttpTransport {
 class DefaultHttpTransport implements HttpTransport {
   final http.Client _client;
   final VoidCallback? Function()? _onUnauthorizedProvider;
+  final VoidCallback? _onOnlineRecovered;
 
   DefaultHttpTransport({
     http.Client? client,
     VoidCallback? Function()? onUnauthorizedProvider,
+    VoidCallback? onOnlineRecovered,
   })  : _client = client ?? http.Client(),
-        _onUnauthorizedProvider = onUnauthorizedProvider;
+        _onUnauthorizedProvider = onUnauthorizedProvider,
+        _onOnlineRecovered = onOnlineRecovered;
 
   @override
   Map<String, String> buildHeaders([String? token]) => {
@@ -34,27 +38,39 @@ class DefaultHttpTransport implements HttpTransport {
   ) async {
     http.Response res;
     try {
-      res = await makeRequest(Env.baseUrl, _client);
+      final attemptTimeout = OfflineCacheService.instance.isOffline.value
+          ? const Duration(seconds: 2)
+          : const Duration(seconds: 4);
+      res = await makeRequest(Env.baseUrl, _client).timeout(attemptTimeout);
     } catch (e) {
-      final errStr = e.toString().toLowerCase();
-      final isConnError = errStr.contains('failed to fetch') ||
-          errStr.contains('connection refused') ||
-          errStr.contains('socketexception') ||
-          errStr.contains('clientexception');
-      if (isConnError) {
+      if (OfflineCacheService.isTransportError(e)) {
+        // Nếu đã xác định ngoại tuyến ở request trước thì không chờ thử cổng dự phòng nữa để fallback tức thì.
+        if (OfflineCacheService.instance.isOffline.value) {
+          rethrow;
+        }
         final originalPort = Env.activePort;
         Env.switchPort();
         try {
-          res = await makeRequest(Env.baseUrl, _client);
+          res = await makeRequest(Env.baseUrl, _client).timeout(const Duration(seconds: 2));
           if (res.statusCode >= 400) {
             Env.activePort = originalPort;
           }
-        } catch (_) {
+        } catch (fallbackErr) {
           Env.activePort = originalPort;
+          if (OfflineCacheService.isTransportError(fallbackErr)) {
+            OfflineCacheService.instance.markOffline();
+          }
           rethrow;
         }
       } else {
         rethrow;
+      }
+    }
+    if (res.statusCode < 500) {
+      final wasOffline = OfflineCacheService.instance.isOffline.value;
+      OfflineCacheService.instance.markOnline();
+      if (wasOffline) {
+        _onOnlineRecovered?.call();
       }
     }
     if (res.statusCode == 401) {
