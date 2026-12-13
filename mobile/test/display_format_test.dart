@@ -136,5 +136,14 @@ void main() {
         'Bún Cá Trâu Quỳ',
       );
     });
+
+    test('address chuẩn hóa dấu phẩy thừa ở đầu, cuối hoặc lặp liên tiếp', () {
+      expect(DisplayFormat.address(', Gia Lâm, Hà Nội'), 'Gia Lâm, Hà Nội');
+      expect(DisplayFormat.address('  , , Trâu Quỳ , , Gia Lâm, Hà Nội, '), 'Trâu Quỳ, Gia Lâm, Hà Nội');
+      expect(DisplayFormat.address('125 Trâu Quỳ, Gia Lâm, Hà Nội'), '125 Trâu Quỳ, Gia Lâm, Hà Nội');
+      expect(DisplayFormat.address(' , , '), isNull);
+      expect(DisplayFormat.address(''), isNull);
+      expect(DisplayFormat.address(null), isNull);
+    });
   });
 }

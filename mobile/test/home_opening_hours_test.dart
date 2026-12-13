@@ -106,8 +106,60 @@ void main() {
     expect(find.textContaining('Đang mở cửa'), findsWidgets);
     expect(find.textContaining('Đóng lúc 23:59'), findsOneWidget);
 
-    // 2. Kiểm tra quán đóng hiển thị "Đã đóng cửa" và "Mở lại lúc 03:00"
+    // 2. Kiểm tra quán đóng hiển thị "Đã đóng cửa" và "Mở cửa: 03:00 - 03:01"
     expect(find.textContaining('Đã đóng cửa'), findsWidgets);
-    expect(find.textContaining('Mở lại lúc 03:00'), findsOneWidget);
+    expect(find.text('Mở cửa: 03:00 - 03:01'), findsOneWidget);
+    expect(find.byIcon(Icons.access_time_rounded), findsWidgets);
+  });
+
+  testWidgets('HomeScreen card tự động xuống dòng hiển thị đủ giờ mở cửa trên màn hình hẹp', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      AppLanguage.instance.setLocale(const Locale('vi'));
+    });
+
+    AppLanguage.instance.setLocale(const Locale('vi'));
+
+    final closedRestaurant = Restaurant(
+      id: 3,
+      name: 'Nhà Hàng Sơn Dương Trâu Quỳ',
+      address: 'Trâu Quỳ, Gia Lâm',
+      latitude: 21.0060,
+      longitude: 105.9395,
+      openTime: '03:00',
+      closeTime: '03:01',
+      rating: 4.8,
+      isSponsor: true,
+    );
+
+    final api = _MockHoursApiService([closedRestaurant]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          api: api,
+          currentUser: null,
+          onRequireLogin: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final closedFinder = find.text('Đã đóng cửa');
+    final hoursFinder = find.text('Mở cửa: 03:00 - 03:01');
+    expect(closedFinder, findsOneWidget);
+    expect(hoursFinder, findsOneWidget);
+
+    // Không bị cắt dấu ba chấm (maxLines == null) và tự xuống dòng dưới "Đã đóng cửa" trên màn 360px
+    final hoursTextWidget = tester.widget<Text>(hoursFinder);
+    expect(hoursTextWidget.maxLines, isNull);
+    expect(hoursTextWidget.overflow, isNull);
+    expect(
+      tester.getTopLeft(hoursFinder).dy,
+      greaterThan(tester.getTopLeft(closedFinder).dy),
+    );
   });
 }

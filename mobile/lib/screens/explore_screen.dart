@@ -606,14 +606,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   MagazineCardData _featuredCardData(Restaurant r) {
     final ratingVal = DisplayFormat.rating(r.rating);
-    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
     return MagazineCardData(
       title: r.displayName,
       imageUrl: r.storeImageUrl,
       semanticLabel: r.displayName,
       fallbackIcon: Icons.storefront_outlined,
       rating: ratingVal,
-      metaParts: distVal.isNotEmpty ? [distVal] : const [],
+      metaParts: const [],
     );
   }
 
@@ -709,6 +708,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final licenseBadges = badgeSlot == BadgeSlot.exploreCritic
         ? r.displayLicenseBadges
         : const <LicenseBadgeInfo>[];
+    final hideDuplicateLicenseBadge =
+        badge?.kind == BadgeKind.license && licenseBadges.isNotEmpty;
     return MagazineCardData(
       title: r.displayName,
       imageUrl: r.storeImageUrl,
@@ -716,7 +717,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
       fallbackIcon: Icons.storefront_outlined,
       rating: ratingVal,
       metaParts: distVal.isNotEmpty ? [distVal] : const [],
-      contextualBadge: badge?.kind == BadgeKind.highScore ? null : badge,
+      contextualBadge:
+          (badge?.kind == BadgeKind.highScore || hideDuplicateLicenseBadge) ? null : badge,
       licenseBadges: licenseBadges,
     );
   }

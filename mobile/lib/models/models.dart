@@ -122,6 +122,7 @@ class Restaurant {
     return List.unmodifiable(result);
   }
   String get displayName => DisplayFormat.restaurantName(name);
+  String? get displayAddress => DisplayFormat.address(address);
   String? get displayDescription => description;
 
   bool matchesQuery(String query) {
@@ -272,7 +273,7 @@ class Restaurant {
     return Restaurant(
       id: json['id'] as int,
       name: json['name'] as String,
-      address: json['address'] as String?,
+      address: DisplayFormat.address(json['address'] as String?),
       phone: json['phone'] as String?,
       description: json['description'] as String?,
       openTime: json['open_time'] as String?,
@@ -1361,7 +1362,7 @@ class UserHistoryItem {
       actionType: json['action_type'] as String? ?? 'view',
       createdAt: json['created_at'] as String? ?? '',
       restaurantName: json['restaurant_name'] as String? ?? '',
-      restaurantAddress: json['restaurant_address'] as String? ?? '',
+      restaurantAddress: DisplayFormat.address(json['restaurant_address'] as String?) ?? '',
       restaurantImageUrl: json['restaurant_image_url'] as String?,
       restaurantRating: (json['restaurant_rating'] as num?)?.toDouble(),
       restaurantReviewsCount: (json['restaurant_reviews_count'] as num?)?.toInt() ?? 0,

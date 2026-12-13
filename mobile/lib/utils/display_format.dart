@@ -211,6 +211,19 @@ class DisplayFormat {
     return p.trim();
   }
 
+  /// Chuẩn hóa chuỗi địa chỉ: loại bỏ dấu phẩy/khoảng trắng thừa ở đầu, cuối hoặc lặp liên tiếp.
+  /// Ví dụ: `", Gia Lâm, Hà Nội"` -> `"Gia Lâm, Hà Nội"`. Trả về `null` nếu rỗng sau khi chuẩn hóa.
+  static String? address(String? raw) {
+    if (raw == null) return null;
+    final parts = raw
+        .split(',')
+        .map((part) => part.trim().replaceAll(RegExp(r'\s+'), ' '))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return null;
+    return parts.join(', ');
+  }
+
   /// Nhãn hiển thị số điện thoại (fallback trung thực khi chưa có)
   static String phoneDisplay(String? p) {
     return phone(p) ?? tr('phone_not_updated');

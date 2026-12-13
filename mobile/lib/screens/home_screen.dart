@@ -785,6 +785,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final ratingStr = DisplayFormat.rating(r.rating);
     final isSaved = _savedRestaurantIds.contains(r.id);
     final open = isOpenNow(r.openTime, r.closeTime);
+    final openTimeText = r.openTime?.trim() ?? '';
+    final closeTimeText = r.closeTime?.trim() ?? '';
+    final openingHoursText = openTimeText.isNotEmpty && closeTimeText.isNotEmpty
+        ? '$openTimeText - $closeTimeText'
+        : (openTimeText.isNotEmpty ? openTimeText : closeTimeText);
 
     String? priceRangeText;
     final cachedRange = _restaurantPriceRanges[r.id];
@@ -900,54 +905,77 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 3,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            width: 6.5,
-                            height: 6.5,
-                            decoration: BoxDecoration(
-                              color: open ? kBadgeGreen : kBadgeRed,
-                              shape: BoxShape.circle,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6.5,
+                                height: 6.5,
+                                decoration: BoxDecoration(
+                                  color: open ? kBadgeGreen : kBadgeRed,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                open ? tr('open_now') : tr('closed_now'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: open ? kBadgeGreen : kBadgeRed,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: open ? tr('open_now') : tr('closed_now'),
-                                    style: TextStyle(
+                          if (open && closeTimeText.isNotEmpty)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 14,
+                                  color: kTextSecondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${isVi ? "Đóng lúc" : "Closes at"} $closeTimeText',
+                                    style: const TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: open ? kBadgeGreen : kBadgeRed,
+                                      fontWeight: FontWeight.w600,
+                                      color: kTextSecondary,
                                     ),
                                   ),
-                                  if (open && r.closeTime != null && r.closeTime!.trim().isNotEmpty) ...[
-                                    TextSpan(
-                                      text: ' • ${isVi ? "Đóng lúc" : "Closes at"} ${r.closeTime!.trim()}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: kTextSecondary,
-                                      ),
+                                ),
+                              ],
+                            )
+                          else if (!open && openingHoursText.isNotEmpty)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 14,
+                                  color: kTextSecondary,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    trArgs('opening_hours_prefix', {'hours': openingHoursText}),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: kTextSecondary,
                                     ),
-                                  ] else if (!open && r.openTime != null && r.openTime!.trim().isNotEmpty) ...[
-                                    TextSpan(
-                                      text: ' • ${isVi ? "Mở lại lúc" : "Opens at"} ${r.openTime!.trim()}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: kTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
                         ],
                       ),
                     ],

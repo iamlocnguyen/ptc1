@@ -846,6 +846,71 @@ void main() {
       );
     });
 
+    testWidgets('RestaurantDetailScreen strips leading comma in address & dish detail sheet scrolls safely',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 480);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final res = _makeRestaurant(id: 89, name: 'Dơm - Vua Bánh Tráng').copyWith(
+        address: ', Gia Lâm, Hà Nội',
+      );
+      final dish = Dish.fromJson({
+        'id': 777,
+        'restaurant_id': res.id,
+        'name': 'Ốc mít xào dừa cay mặn ngọt #24',
+        'description': 'Ốc mít tươi sống xào cùng nước cốt dừa béo ngậy, sả ớt thơm lừng, ăn kèm bánh tráng nướng.',
+        'price': 60000.0,
+        'calories': 310,
+        'ingredients': List.generate(16, (i) => 'Nguyên liệu tươi số ${i + 1}'),
+        'allergens': const ['Hải sản có vỏ', 'Đậu phộng'],
+        'macro_estimate': const {
+          'protein_g': 19,
+          'carbs_g': 40,
+          'fat_g': 8,
+          'protein_pct': 24,
+          'carbs_pct': 52,
+          'fat_pct': 24,
+          'source': 'ingredients',
+        },
+      });
+      final api = _AuditMockApi(restaurants: [res], dishes: [dish]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RestaurantDetailScreen(
+            api: api,
+            restaurant: res,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gia Lâm, Hà Nội'), findsOneWidget);
+      expect(find.text(', Gia Lâm, Hà Nội'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text(dish.displayName),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(dish.displayName));
+      await tester.pumpAndSettle();
+
+      final scrollFinder = find.byKey(const ValueKey('detail_dish_sheet_scroll'));
+      expect(scrollFinder, findsOneWidget);
+      final scrollWidget = tester.widget<SingleChildScrollView>(scrollFinder);
+      expect(scrollWidget.padding, const EdgeInsets.fromLTRB(20, 0, 20, 24));
+
+      await tester.drag(scrollFinder, const Offset(0, -250));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('S10: Narrow 360x640 textScale 1.3 renders labels without 1-line clipping/overflow errors',
         (tester) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -929,6 +994,53 @@ void main() {
       expect(tester.widget<Text>(find.text('Phiên bản ứng dụng')).maxLines, 2);
       expect(find.text('NK'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('RestaurantDetailScreen khử trùng nhãn chứng nhận ISO_22000 / ISO 22000', (tester) async {
+      final api = _AuditMockApi();
+      final restaurant = Restaurant(
+        id: 46,
+        name: 'Nhà Hàng Chay Cao Cấp Belotus',
+        address: 'Số 47 Nguyễn Mậu Tài, Thị trấn Trâu Quỳ, Huyện Gia Lâm, Hà Nội',
+        phone: '0964814806',
+        latitude: 21.0105367,
+        longitude: 105.9381369,
+        isSponsor: true,
+        serviceLicenses: const ['ATTP', 'HACCP', 'ISO_22000'],
+        licenseBadges: const [
+          LicenseBadgeInfo(code: 'ATTP', label: 'ATTP'),
+          LicenseBadgeInfo(code: 'HACCP', label: 'HACCP'),
+          LicenseBadgeInfo(code: 'ISO_22000', label: 'ISO 22000'),
+        ],
+        recommendation: RestaurantRecommendation(
+          score: 0.9,
+          badges: const ['🔥 Bán chạy', 'Chuẩn ATTP', 'HACCP', 'ISO 22000'],
+          explanation: 'Gợi ý phù hợp',
+          featuredDish: FeaturedDish(
+            id: 159,
+            name: 'Bún riêu chay',
+            price: 45000,
+            bestSeller: true,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RestaurantDetailScreen(
+            api: api,
+            restaurant: restaurant,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bán chạy'), findsOneWidget);
+      expect(find.text('Nhà tài trợ'), findsOneWidget);
+      expect(find.text('ATTP'), findsOneWidget);
+      expect(find.text('HACCP'), findsOneWidget);
+      expect(find.text('ISO 22000'), findsOneWidget);
+      expect(find.text('ISO_22000'), findsNothing);
     });
   });
 }

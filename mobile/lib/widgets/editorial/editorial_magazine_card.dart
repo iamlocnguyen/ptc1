@@ -918,15 +918,24 @@ class _LicensePillChip extends StatelessWidget {
     required this.textStyle,
   });
 
+  static bool _isAttp(LicenseBadgeInfo badge) {
+    return badge.code.trim().toUpperCase() == 'ATTP' ||
+        badge.label.trim().toUpperCase() == 'ATTP';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isAttp = _isAttp(badge);
+    final bgColor = isAttp ? kBadgeGreenSoftBg : kAmberSoftBg;
+    final borderColor = isAttp ? kBadgeGreenBorder : kPriceTagBorder;
+    final fgColor = isAttp ? kBadgeGreen : kPriceTagText;
     final imgUrl = badge.imageUrl;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: kAmberSoftBg,
+        color: bgColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: kPriceTagBorder),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -938,18 +947,18 @@ class _LicensePillChip extends StatelessWidget {
                 width: 14,
                 height: 14,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, __, ___) => Icon(
                   Icons.verified_outlined,
                   size: 13,
-                  color: kPriceTagText,
+                  color: fgColor,
                 ),
               ),
             )
           else
-            const Icon(
+            Icon(
               Icons.verified_outlined,
               size: 13,
-              color: kPriceTagText,
+              color: fgColor,
             ),
           const SizedBox(width: 4),
           Flexible(
@@ -957,7 +966,7 @@ class _LicensePillChip extends StatelessWidget {
               badge.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: textStyle,
+              style: isAttp ? textStyle.copyWith(color: fgColor) : textStyle,
             ),
           ),
         ],

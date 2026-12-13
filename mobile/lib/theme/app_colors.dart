@@ -57,6 +57,8 @@ const Color kBestSellerGlow = Color(0x40F59E0B);
 const Color kBadgeRed = Color(0xFFB91C1C); // Refined Crimson / Terracotta
 const Color kTerracotta = Color(0xFFB44C3E);
 const Color kBadgeGreen = Color(0xFF15803D);
+const Color kBadgeGreenSoftBg = Color(0xFFF0FDF4);
+const Color kBadgeGreenBorder = Color(0xFFBBF7D0);
 const Color kBadgeBlue = Color(0xFF0369A1);
 const Color kSunYellow = Color(0xFFD99B26);
 

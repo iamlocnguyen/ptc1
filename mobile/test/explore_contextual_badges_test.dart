@@ -10,7 +10,7 @@ import 'package:mobile/services/api_service.dart';
 import 'package:mobile/services/favorite_dishes_service.dart';
 import 'package:mobile/services/favorite_restaurants_service.dart';
 import 'package:mobile/services/location_service.dart';
-import 'package:mobile/utils/contextual_badge.dart';
+import 'package:mobile/theme/app_colors.dart';
 import 'package:mobile/widgets/editorial/contextual_badge_pill.dart';
 import 'package:mobile/widgets/editorial/editorial_image.dart';
 import 'package:mobile/widgets/editorial/editorial_magazine_card.dart';
@@ -218,7 +218,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Top quán được yêu thích: hiển thị tên quán + sao đánh giá + quãng đường (không hiện #1 hay price tag)
+    // Gợi ý cấp tốc: hiển thị tên quán + sao đánh giá (không hiện khoảng cách m/km, #1 hay price tag)
     final topRestaurantCard = find.ancestor(
       of: find.text('Quán Top 1'),
       matching: find.byType(EditorialMagazineCard),
@@ -234,7 +234,7 @@ void main() {
     );
     expect(
       find.descendant(of: topRestaurantCard, matching: find.textContaining('500m')),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.text('45.000đ'), findsNothing);
     expect(find.text('#1 · 4.6★'), findsNothing);
@@ -286,7 +286,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ExploreScreen critic ATTP restaurant renders ATTP pill + price below image cleanly', (tester) async {
+  testWidgets('ExploreScreen critic ATTP restaurant renders single green ATTP pill cleanly without duplicate', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -313,7 +313,11 @@ void main() {
           reviewsCount: 0,
           distanceKm: 0.3,
           isSponsor: true,
-          serviceLicenses: const ['ATTP'],
+          serviceLicenses: const ['ATTP', 'HACCP'],
+          licenseBadges: const [
+            LicenseBadgeInfo(code: 'ATTP', label: 'ATTP'),
+            LicenseBadgeInfo(code: 'HACCP', label: 'HACCP'),
+          ],
           recommendation: RestaurantRecommendation(
             score: 88,
             featuredDish: FeaturedDish(
@@ -344,14 +348,20 @@ void main() {
       ),
       findsNothing,
     );
-    final footerBadge = find.descendant(
-      of: find.byKey(const ValueKey('editorial_magazine_footer')),
-      matching: find.byType(ContextualBadgePill),
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('editorial_magazine_footer')),
+        matching: find.byType(ContextualBadgePill),
+      ),
+      findsNothing,
     );
-    expect(footerBadge, findsOneWidget);
-    expect(tester.widget<ContextualBadgePill>(footerBadge).surface, BadgeSurface.inline);
+    expect(find.byKey(const ValueKey('editorial_magazine_license_row')), findsOneWidget);
     expect(find.text('ATTP'), findsOneWidget);
-    expect(find.text('45.000đ'), findsOneWidget);
+    expect(find.text('HACCP'), findsOneWidget);
+    final attpText = tester.widget<Text>(find.text('ATTP'));
+    expect(attpText.style?.color, kBadgeGreen);
+    final haccpText = tester.widget<Text>(find.text('HACCP'));
+    expect(haccpText.style?.color, kPriceTagText);
     expect(tester.takeException(), isNull);
   });
 
@@ -791,14 +801,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Valid card: shows star + rating + distance (km), no price tag, no bestSeller highlight, no review count
+    // Valid card: shows star + rating, hides distance (km/m), price tag, bestSeller highlight, review count
     final validCard = find.ancestor(
       of: find.text('Bún Chả Hàng Quạt Truyền Thống Gia Truyền'),
       matching: find.byType(EditorialMagazineCard),
     );
     expect(find.descendant(of: validCard, matching: find.byIcon(Icons.star_rounded)), findsOneWidget);
     expect(find.descendant(of: validCard, matching: find.textContaining('4.9')), findsOneWidget);
-    expect(find.descendant(of: validCard, matching: find.textContaining('2.3 km')), findsOneWidget);
+    expect(find.descendant(of: validCard, matching: find.textContaining('2.3 km')), findsNothing);
     expect(find.descendant(of: validCard, matching: find.byKey(const ValueKey('editorial_magazine_price_tag'))), findsNothing);
     expect(
       find.descendant(of: validCard, matching: find.byKey(const ValueKey('editorial_magazine_bestseller_highlight'))),
@@ -806,13 +816,13 @@ void main() {
     );
     expect(find.descendant(of: validCard, matching: find.textContaining('đánh giá')), findsNothing);
 
-    // Null rating + meters distance: omits star icon, shows 420m
+    // Null rating + meters distance: omits star icon and omits 420m
     final nullRatingCard = find.ancestor(
       of: find.text('Quán Chưa Có Đánh Giá'),
       matching: find.byType(EditorialMagazineCard),
     );
     expect(find.descendant(of: nullRatingCard, matching: find.byIcon(Icons.star_rounded)), findsNothing);
-    expect(find.descendant(of: nullRatingCard, matching: find.textContaining('420m')), findsOneWidget);
+    expect(find.descendant(of: nullRatingCard, matching: find.textContaining('420m')), findsNothing);
 
     // Scroll horizontal list to inspect S2 invalid rating / negative distance cards
     final horizontalList = find.byType(ListView).first;
@@ -826,7 +836,7 @@ void main() {
     expect(find.descendant(of: invalidRangeCard, matching: find.byIcon(Icons.star_rounded)), findsNothing);
     expect(find.descendant(of: invalidRangeCard, matching: find.textContaining('5.5')), findsNothing);
     expect(find.descendant(of: invalidRangeCard, matching: find.textContaining('-1.5')), findsNothing);
-    expect(find.descendant(of: invalidRangeCard, matching: find.textContaining('Gần bạn')), findsOneWidget);
+    expect(find.descendant(of: invalidRangeCard, matching: find.textContaining('Gần bạn')), findsNothing);
 
     await tester.drag(horizontalList, const Offset(-300, 0));
     await tester.pumpAndSettle();
@@ -837,7 +847,7 @@ void main() {
     );
     expect(find.descendant(of: nanCard, matching: find.byIcon(Icons.star_rounded)), findsNothing);
     expect(find.descendant(of: nanCard, matching: find.textContaining('NaN')), findsNothing);
-    expect(find.descendant(of: nanCard, matching: find.textContaining('Gần bạn')), findsOneWidget);
+    expect(find.descendant(of: nanCard, matching: find.textContaining('Gần bạn')), findsNothing);
 
     expect(tester.takeException(), isNull);
   });

@@ -1197,5 +1197,44 @@ void main() {
       await tester.pump();
       expect(cardTapped, 2);
     });
+
+    testWidgets('License pill row renders ATTP in green and other licenses in amber', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: EditorialMagazineCard(
+                variant: MagazineCardVariant.explore,
+                data: MagazineCardData(
+                  title: 'Guu Chicken - Trâu Quỳ',
+                  metaParts: ['281m'],
+                  licenseBadges: [
+                    LicenseBadgeInfo(code: 'ATTP', label: 'ATTP'),
+                    LicenseBadgeInfo(code: 'HACCP', label: 'HACCP'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('editorial_magazine_license_row')), findsOneWidget);
+      expect(find.text('ATTP'), findsOneWidget);
+      expect(find.text('HACCP'), findsOneWidget);
+
+      final attpText = tester.widget<Text>(find.text('ATTP'));
+      expect(attpText.style?.color, kBadgeGreen);
+      final haccpText = tester.widget<Text>(find.text('HACCP'));
+      expect(haccpText.style?.color, kPriceTagText);
+
+      final attpContainer = tester.widget<Container>(
+        find.ancestor(of: find.text('ATTP'), matching: find.byType(Container)).first,
+      );
+      final attpDecoration = attpContainer.decoration! as BoxDecoration;
+      expect(attpDecoration.color, kBadgeGreenSoftBg);
+      expect((attpDecoration.border! as Border).top.color, kBadgeGreenBorder);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -481,8 +481,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         const SizedBox(height: 6),
                         _buildInfoRow(
                           Icons.location_on_outlined,
-                          res.address ?? tr('hanoi_default'),
-                          onTap: res.address != null && res.address!.isNotEmpty ? () => _onAddressTap(res.address) : null,
+                          res.displayAddress ?? tr('hanoi_default'),
+                          onTap: res.displayAddress != null ? () => _onAddressTap(res.displayAddress) : null,
                         ),
                         if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
                           const SizedBox(height: 8),
@@ -882,6 +882,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
   }
 
+  /// Chuẩn hóa khóa so khớp huy hiệu để khử trùng giữa mã (`ISO_22000`) và nhãn hiển thị (`ISO 22000`).
+  String _normalizeBadgeKey(String raw) {
+    return raw
+        .replaceAll('✨', '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s_\-]+'), ' ');
+  }
+
   Widget _buildRestaurantBadges(Restaurant res) {
     final badgeWidgets = <Widget>[];
     final isVi = AppLanguage.instance.isVietnamese;
@@ -908,15 +917,25 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ));
     }
 
-    // 3. Giấy phép & Chứng nhận an toàn thực phẩm (ATTP, HACCP...)
+    // 3. Giấy phép & Chứng nhận an toàn thực phẩm (ATTP, HACCP, ISO 22000...)
     final existingLicenses = <String>{};
-    for (final license in res.serviceLicenses) {
-      final clean = license.trim();
-      if (clean.isEmpty) continue;
-      existingLicenses.add(clean.toLowerCase());
+    for (final rawLicense in res.serviceLicenses) {
+      final norm = _normalizeBadgeKey(rawLicense);
+      if (norm.isNotEmpty) existingLicenses.add(norm);
+    }
+    final renderedLicenseKeys = <String>{};
+    for (final badge in res.displayLicenseBadges) {
+      final cleanLabel = badge.label.trim();
+      if (cleanLabel.isEmpty) continue;
+      final labelKey = _normalizeBadgeKey(cleanLabel);
+      final codeKey = _normalizeBadgeKey(badge.code);
+      if (labelKey.isNotEmpty) existingLicenses.add(labelKey);
+      if (codeKey.isNotEmpty) existingLicenses.add(codeKey);
+      final dedupeKey = labelKey.isNotEmpty ? labelKey : codeKey;
+      if (dedupeKey.isNotEmpty && !renderedLicenseKeys.add(dedupeKey)) continue;
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.verified_rounded,
-        label: clean,
+        label: cleanLabel,
         color: kBadgeGreen,
         bgColor: kSurfaceMuted,
       ));
@@ -924,14 +943,18 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
 
     // 4. Các huy hiệu đề xuất khác (đã lọc bỏ trùng lặp và không phù hợp)
     if (res.recommendation?.badges != null) {
+      final renderedRecBadges = <String>{};
       for (final rawBadge in res.recommendation!.badges) {
         final b = rawBadge.trim();
         final lower = b.toLowerCase();
+        final normalized = _normalizeBadgeKey(b);
 
+        if (normalized.isEmpty) continue;
         if (_isExcludedRecommendationBadge(b)) continue;
         if (lower.contains('bán chạy') || lower.contains('best seller')) continue;
         if (lower.contains('attp') && existingLicenses.any((l) => l.contains('attp'))) continue;
-        if (existingLicenses.contains(lower)) continue;
+        if (existingLicenses.contains(normalized)) continue;
+        if (!renderedRecBadges.add(normalized)) continue;
 
         IconData badgeIcon = Icons.auto_awesome_rounded;
         Color badgeColor = kPrimary;
@@ -1083,24 +1106,36 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           builder: (sheetCtx, setModalState) {
             final isFav = _favDishIds.contains(dish.id);
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCBD5E1),
-                          borderRadius: BorderRadius.circular(2),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 12),
+                      child: Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCBD5E1),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
+                    Flexible(
+                      child: SingleChildScrollView(
+                        key: const ValueKey('detail_dish_sheet_scroll'),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         EditorialImage(
@@ -1341,6 +1376,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             .toList(),
                       ),
                     ],
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
