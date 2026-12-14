@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import type { ContextRule } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -100,8 +101,8 @@ async function fetchData() {
     ]);
     rules.value = rulesRes;
     mealTypes.value = mealsRes;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải danh sách luật ngữ cảnh');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải danh sách luật ngữ cảnh'));
   } finally {
     loading.value = false;
   }
@@ -233,8 +234,8 @@ async function handleSave() {
     }
     showModal.value = false;
     loadTagSuggestions();
-  } catch (err: any) {
-    const msg = err?.message || 'Lưu luật ngữ cảnh thất bại';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Lưu luật ngữ cảnh thất bại');
     formError.value = msg;
     showToast(msg);
   } finally {
@@ -247,8 +248,8 @@ async function toggleActive(rule: ContextRule) {
     const updated = await api.updateContextRule(rule.id, { is_active: !rule.is_active });
     const idx = rules.value.findIndex((r) => r.id === updated.id);
     if (idx !== -1) rules.value[idx] = updated;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể đổi trạng thái luật');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể đổi trạng thái luật'));
   }
 }
 
@@ -265,8 +266,8 @@ async function handleDelete() {
     rules.value = rules.value.filter((r) => r.id !== deletingRule.value!.id);
     showToast('Đã xoá luật ngữ cảnh');
     showDeleteDialog.value = false;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xoá luật ngữ cảnh');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xoá luật ngữ cảnh'));
   } finally {
     deleting.value = false;
   }

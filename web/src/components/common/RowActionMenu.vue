@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick, type Ref } from 'vue';
 import { MoreVertical } from 'lucide-vue-next';
+
+interface WindowWithActiveMenu extends Window {
+  __ptc1_active_menu_id?: Ref<string | null>;
+}
 
 defineProps<{
   ariaLabel?: string;
@@ -13,8 +17,9 @@ const emit = defineEmits<{
 
 // Global coordinator to ensure only one menu is open at a time across the entire app
 const menuId = 'menu_' + Math.random().toString(36).slice(2, 9);
-const activeMenuId = (window as any).__ptc1_active_menu_id || ref<string | null>(null);
-(window as any).__ptc1_active_menu_id = activeMenuId;
+const win = window as WindowWithActiveMenu;
+const activeMenuId: Ref<string | null> = win.__ptc1_active_menu_id || ref<string | null>(null);
+win.__ptc1_active_menu_id = activeMenuId;
 
 const isOpen = computed(() => activeMenuId.value === menuId);
 

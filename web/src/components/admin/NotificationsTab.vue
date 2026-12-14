@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { Bell, Plus, Pencil, Trash2, RefreshCw } from 'lucide-vue-next';
 import { api } from '../../services/api';
 import type { NotificationItem } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
 import { formatLocalDateTime } from '../../utils/text';
@@ -35,8 +36,8 @@ async function loadNotifications() {
     const list = await api.getNotifications(false, 0, 100);
     notifications.value = list;
     emit('count-changed', list.filter((n) => n.is_active).length);
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải danh sách thông báo', 3000);
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải danh sách thông báo'), 3000);
   } finally {
     loading.value = false;
   }
@@ -134,8 +135,8 @@ async function handleSave() {
     }
     emit('count-changed', notifications.value.filter((n) => n.is_active).length);
     showFormModal.value = false;
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể lưu thông báo';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể lưu thông báo');
     formError.value = msg;
     showToast(msg, 3000);
   } finally {
@@ -150,8 +151,8 @@ async function handleToggleActive(item: NotificationItem, nextValue: boolean) {
     if (idx !== -1) notifications.value[idx] = updated;
     emit('count-changed', notifications.value.filter((n) => n.is_active).length);
     showToast(nextValue ? 'Đã kích hoạt thông báo' : 'Đã tạm ẩn thông báo');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể đổi trạng thái thông báo', 3000);
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể đổi trạng thái thông báo'), 3000);
   }
 }
 
@@ -163,8 +164,8 @@ async function confirmDelete() {
     notifications.value = notifications.value.filter((n) => n.id !== id);
     emit('count-changed', notifications.value.filter((n) => n.is_active).length);
     showToast('Đã xóa thông báo');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa thông báo', 3000);
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa thông báo'), 3000);
   } finally {
     deletingItem.value = null;
   }

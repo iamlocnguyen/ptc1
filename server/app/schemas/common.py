@@ -1,6 +1,8 @@
 import uuid
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 from pydantic import BaseModel, Field
+
+from server.app.typedefs.common import JsonPrimitive
 
 
 class LoginRequest(BaseModel):
@@ -19,4 +21,4 @@ class RoleLoginResponse(BaseModel):
     id: Optional[int] = Field(None, description="ID của tài khoản")
     email: Optional[str] = Field(None, description="Email tài khoản")
     full_name: Optional[str] = Field(None, description="Họ và tên")
-    data: Dict[str, Any] = Field(..., description="Thông tin chi tiết của tài khoản đã đăng nhập")
+    data: Dict[str, JsonPrimitive] = Field(..., description="Thông tin chi tiết của tài khoản đã đăng nhập")

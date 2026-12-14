@@ -13,6 +13,7 @@ from server.app.schemas.algorithm_config import (
     BudgetCeilingsSchema,
     ScoringWeightsSchema,
 )
+from server.app.typedefs.common import AllergenRuleMapping
 from server.app.services.recommendation_constants import (
     BUDGET_CEILING_MAP,
     DEFAULT_ALLERGEN_RULES,
@@ -23,6 +24,17 @@ from server.app.services.recommendation_constants import (
 
 DEFAULT_CONFIG_KEY = "default"
 _CACHE_TTL_SECONDS = 30.0
+
+
+def _to_allergen_rule_mapping(rule: AllergenRuleSchema) -> AllergenRuleMapping:
+    """Chuyển đổi `AllergenRuleSchema` sang `AllergenRuleMapping` tĩnh để lưu JSONB."""
+    return {
+        "name": rule.name,
+        "aliases": list(rule.aliases),
+        "children": list(rule.children),
+        "name_keywords": list(rule.name_keywords),
+        "exclude_keywords": list(rule.exclude_keywords),
+    }
 
 
 def build_default_allergen_rules() -> List[AllergenRuleSchema]:
@@ -138,7 +150,7 @@ class AlgorithmConfigService:
                 weather_blend_category_pct=float(default_payload.weather_blend_category_pct),
                 budget_ceilings=default_payload.budget_ceilings.model_dump(),
                 bonuses=default_payload.bonuses.model_dump(),
-                allergen_rules=[r.model_dump() for r in (default_payload.allergen_rules or [])],
+                allergen_rules=[_to_allergen_rule_mapping(r) for r in (default_payload.allergen_rules or [])],
                 tag_keyword_rules={k: list(v) for k, v in (default_payload.tag_keyword_rules or {}).items()},
                 updated_at=datetime.now(timezone.utc),
             )
@@ -166,9 +178,9 @@ class AlgorithmConfigService:
         row.bonuses = payload.bonuses.model_dump()
 
         if payload.allergen_rules is not None:
-            row.allergen_rules = [r.model_dump() for r in payload.allergen_rules]
+            row.allergen_rules = [_to_allergen_rule_mapping(r) for r in payload.allergen_rules]
         elif not row.allergen_rules:
-            row.allergen_rules = [r.model_dump() for r in build_default_allergen_rules()]
+            row.allergen_rules = [_to_allergen_rule_mapping(r) for r in build_default_allergen_rules()]
 
         if payload.tag_keyword_rules is not None:
             row.tag_keyword_rules = payload.tag_keyword_rules

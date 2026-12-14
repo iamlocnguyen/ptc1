@@ -6,13 +6,32 @@ import unicodedata
 from collections import defaultdict
 from contextlib import nullcontext
 from datetime import datetime, time
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, TypeVar
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, TypeVar, Union, cast
 from zoneinfo import ZoneInfo
 
 _T = TypeVar("_T")
 
-from sqlalchemy import and_, select, text
+from sqlalchemy import TextClause, and_, select, text
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session, joinedload
+
+from server.app.typedefs.common import AllergenRuleInput, NumericInput
+from server.app.typedefs.recommendation import (
+    AlgoConfigLike,
+    ContextualBundleDict,
+    DishCandidateDict,
+    DishEvaluationDict,
+    DishSafetyFilterParamsDict,
+    MealPeriodInfoDict,
+    NearbyDishRowProtocol,
+    RestaurantDishGroupDict,
+    RestaurantInfoDict,
+    ScoredRestaurantDict,
+    TupleSortKeyFn,
+    UserNutritionContextDict,
+    UserPreferencesContextDict,
+    WeatherContextDict,
+)
 
 from server.app.core.url_validation import public_restaurant_image
 from server.app.core.weather_encoder import (
@@ -223,7 +242,7 @@ def _resolve_context_rule_category_ids(db: Session, raw_cat_strings: Sequence[st
 # ==============================================================================
 
 
-def _build_nearby_dishes_sql(enforce_open_hours: bool) -> Any:
+def _build_nearby_dishes_sql(enforce_open_hours: bool) -> TextClause:
     """Dựng câu SQL PostGIS tìm tối đa 80 quán gần nhất và các món đạt chuẩn an toàn.
 
     Khi `enforce_open_hours=True`, chỉ giữ quán đang mở và còn >= 30 phút trước khi đóng.
@@ -394,8 +413,8 @@ class RecommendationService:
             condition=condition,
             seed=seed,
         )
-        rec: ContextualRecommendationResponse = bundle["contextual_response"]
-        hub_user: Optional[User] = bundle["user"]
+        rec = bundle["contextual_response"]
+        hub_user = bundle["user"]
 
         feed_candidates: List[RecommendedRestaurant] = (
             ([rec.hero_restaurant] if rec.hero_restaurant else []) + list(rec.recommended_restaurants)
@@ -573,7 +592,7 @@ class RecommendationService:
         condition: Optional[str] = None,
         weather_label: Optional[int] = None,
         seed: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> ContextualBundleDict:
         """Điều phối toàn bộ 7 bước gợi ý CARS, dùng chung cho `/contextual` và `/curated-hub`."""
         now_local = _current_vn_datetime()
         now_time = now_local.time()
@@ -673,9 +692,9 @@ class RecommendationService:
     def _resolve_user_nutrition_and_safety(
         db: Session,
         user_id: Optional[int],
-        period_info: Dict[str, Any],
-        algo_cfg: Optional[Any] = None,
-    ) -> Dict[str, Any]:
+        period_info: MealPeriodInfoDict,
+        algo_cfg: Optional[AlgoConfigLike] = None,
+    ) -> UserNutritionContextDict:
         """Bước 1: Nạp hồ sơ người dùng, xử lý dị ứng động từ `algorithm_configs` + `ingredients` và tính Calo."""
         user: Optional[User] = None
         if isinstance(user_id, int) and not isinstance(user_id, bool) and 1 <= user_id <= 2_147_483_647:
@@ -687,15 +706,22 @@ class RecommendationService:
         )
 
         raw_allergies = (user.allergies if user else []) or []
-        rules_list = algo_cfg.allergen_rules if algo_cfg is not None else DEFAULT_ALLERGEN_RULES
+        rules_list: Sequence[AllergenRuleInput] = (
+            algo_cfg.allergen_rules if algo_cfg is not None else DEFAULT_ALLERGEN_RULES
+        )
         expanded_allergies, canonical_allergies, unverified_allergies = expand_allergies_with_rules(
             raw_allergies, rules_list
         )
-        rules_with_kw = {
-            normalize_text(r.name if hasattr(r, "name") else r.get("name", "")).casefold()
-            for r in rules_list
-            if (r.name_keywords if hasattr(r, "name_keywords") else r.get("name_keywords"))
-        }
+        rules_with_kw: Set[str] = set()
+        for r in rules_list:
+            if isinstance(r, Mapping):
+                r_name = normalize_text(str(r.get("name") or "")).casefold()
+                r_kw = r.get("name_keywords")
+            else:
+                r_name = normalize_text(r.name).casefold()
+                r_kw = r.name_keywords
+            if r_name and r_kw:
+                rules_with_kw.add(r_name)
 
         # Đọc bảng `ingredients` để tự động nhận diện dị ứng/nguyên liệu mới mà không cần sửa code
         db_dynamic_name_terms: List[str] = []
@@ -759,7 +785,7 @@ class RecommendationService:
         target_meal_cal = float(period_info["fallback_cal"])
 
         if is_valid_profile(user):
-            assert user is not None
+            assert user is not None and user.weight_kg is not None and user.height_cm is not None
             bmi = user.weight_kg / ((user.height_cm / 100.0) ** 2)
             goal_raw = normalize_text(user.target_goal).casefold()
             effective_goal = goal_raw if goal_raw in ("maintain", "lose_weight", "gain_muscle", "eat_healthy") else "maintain"
@@ -799,14 +825,14 @@ class RecommendationService:
     def _resolve_weather_and_season_context(
         db: Session,
         now_local: datetime,
-        period_info: Dict[str, Any],
+        period_info: MealPeriodInfoDict,
         temp: Optional[float],
         weather_code: Optional[str],
         humidity: Optional[float],
         precipitation: Optional[float],
         condition: Optional[str],
         weather_label: Optional[int],
-    ) -> Dict[str, Any]:
+    ) -> WeatherContextDict:
         """Bước 2: Xác định mùa hiện tại, nhãn thời tiết (0..14), danh mục hợp thời tiết & thẻ context_rules."""
         temp = _clean_range_float(temp, -10.0, 50.0)
         humidity = _clean_range_float(humidity, 0.0, 100.0)
@@ -911,7 +937,11 @@ class RecommendationService:
         }
 
     @staticmethod
-    def _load_user_preferences(db: Session, user: Optional[User], user_dietary: List[str]) -> Dict[str, Any]:
+    def _load_user_preferences(
+        db: Session,
+        user: Optional[User],
+        user_dietary: List[str],
+    ) -> UserPreferencesContextDict:
         """Bước 3: Tải món ăn đã thả tim và điểm quan tâm thể loại từ bảng `opinion`."""
         favourite_dish_ids: Set[int] = set()
         explicit_category_ids: Set[int] = set()
@@ -975,10 +1005,10 @@ class RecommendationService:
         is_vegan: bool,
         expanded_allergies: List[str],
         canonical_allergies: Optional[List[str]] = None,
-    ) -> Sequence[Any]:
+    ) -> Sequence[NearbyDishRowProtocol]:
         """Bước 4 (Tầng 1): Truy vấn quán gần nhất bằng PostGIS và lọc cứng an toàn ngay trong SQL."""
         canon_lower = [normalize_text(a).lower() for a in (canonical_allergies or []) if normalize_text(a)]
-        base_params = {
+        base_params: DishSafetyFilterParamsDict = {
             "lon": lon,
             "lat": lat,
             "now_time": now_time.strftime("%H:%M:%S"),
@@ -992,10 +1022,12 @@ class RecommendationService:
             "canonical_allergies_lower": canon_lower,
         }
 
-        def execute_with_radius(radius_m: float) -> Sequence[Any]:
-            params = {**base_params, "search_radius": radius_m}
-            rows = db.execute(_SQL_NEARBY_OPEN, params).fetchall()
-            return rows if rows else db.execute(_SQL_NEARBY_FALLBACK, params).fetchall()
+        def execute_with_radius(radius_m: float) -> Sequence[NearbyDishRowProtocol]:
+            params: DishSafetyFilterParamsDict = {**base_params, "search_radius": radius_m}
+            rows = cast(Sequence[NearbyDishRowProtocol], db.execute(_SQL_NEARBY_OPEN, params).fetchall())
+            if rows:
+                return rows
+            return cast(Sequence[NearbyDishRowProtocol], db.execute(_SQL_NEARBY_FALLBACK, params).fetchall())
 
         # Khách vãng lai mặc định 5 km; tự động nới lên 15 km nếu ít hơn 4 quán tài trợ
         initial_radius = 5000.0 if is_guest else 15000.0
@@ -1010,12 +1042,12 @@ class RecommendationService:
 
     @staticmethod
     def _group_safe_dishes_by_restaurant(
-        rows: Sequence[Any],
+        rows: Sequence[NearbyDishRowProtocol],
         expanded_allergies: List[str],
         canonical_allergies: Optional[List[str]] = None,
         dynamic_name_terms: Optional[List[str]] = None,
-        allergen_rules: Optional[Sequence[Any]] = None,
-    ) -> Dict[int, Dict[str, Any]]:
+        allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
+    ) -> Dict[int, RestaurantDishGroupDict]:
         """Bước 5: Lọc dị ứng lớp 2 (từ điển động + tên nguyên liệu DB) & lớp 3 (tên + `allergen_group`)."""
         name_matchers = _compile_allergen_name_matchers(
             expanded_allergies=expanded_allergies,
@@ -1025,7 +1057,7 @@ class RecommendationService:
         allergies_lower = [a.lower() for a in expanded_allergies]
         canon_lower = [normalize_text(a).lower() for a in (canonical_allergies or []) if normalize_text(a)]
 
-        restaurant_dishes_map: Dict[int, Dict[str, Any]] = {}
+        restaurant_dishes_map: Dict[int, RestaurantDishGroupDict] = {}
         for row in rows:
             dish_name = row.dish_name or ""
             is_unsafe_name = False
@@ -1101,13 +1133,13 @@ class RecommendationService:
     @staticmethod
     def _score_restaurants(
         db: Session,
-        restaurant_dishes_map: Dict[int, Dict[str, Any]],
-        user_ctx: Dict[str, Any],
-        weather_ctx: Dict[str, Any],
-        prefs_ctx: Dict[str, Any],
-        period_info: Dict[str, Any],
-        algo_cfg: Optional[Any] = None,
-    ) -> List[Dict[str, Any]]:
+        restaurant_dishes_map: Dict[int, RestaurantDishGroupDict],
+        user_ctx: UserNutritionContextDict,
+        weather_ctx: WeatherContextDict,
+        prefs_ctx: UserPreferencesContextDict,
+        period_info: MealPeriodInfoDict,
+        algo_cfg: Optional[AlgoConfigLike] = None,
+    ) -> List[ScoredRestaurantDict]:
         """Bước 6: Chấm điểm 5 trục cho từng món ăn và tổng hợp thành điểm quán ăn."""
         candidate_dish_ids = [
             d["id"]
@@ -1148,7 +1180,7 @@ class RecommendationService:
             if isinstance(t, str) and normalize_text(t)
         }
 
-        scored_restaurants: List[Dict[str, Any]] = []
+        scored_restaurants: List[ScoredRestaurantDict] = []
         for r_data in restaurant_dishes_map.values():
             r_info = r_data["info"]
             dishes = r_data["dishes"]
@@ -1156,11 +1188,11 @@ class RecommendationService:
                 continue
 
             s_distance = RecommendationService._compute_distance_score(r_info["distance_km"])
-            best_dish = None
+            best_dish: Optional[DishCandidateDict] = None
             best_dish_score = -1.0
             best_badges: List[str] = []
             all_dish_scores: List[float] = []
-            dish_evals: List[Dict[str, Any]] = []
+            dish_evals: List[DishEvaluationDict] = []
 
             for d in dishes:
                 s_time = RecommendationService._compute_time_score(d["meal_types"], period_info["match_code"])
@@ -1250,7 +1282,12 @@ class RecommendationService:
                     1,
                 )
             dish_evals.sort(
-                key=lambda ev: (-int(ev["personal_match"]), -ev["rest_score"], float(ev["dish"]["price"]), ev["dish"]["id"])
+                key=lambda ev: (
+                    -int(ev["personal_match"]),
+                    -ev.get("rest_score", 0.0),
+                    float(ev["dish"]["price"]),
+                    ev["dish"]["id"],
+                )
             )
 
             scored_restaurants.append({
@@ -1289,7 +1326,7 @@ class RecommendationService:
 
     @staticmethod
     def _compute_personal_score(
-        dish: Dict[str, Any],
+        dish: DishCandidateDict,
         favourite_dish_ids: Set[int],
         explicit_category_ids: Set[int],
         implicit_category_ids: Set[int],
@@ -1302,7 +1339,7 @@ class RecommendationService:
 
     @staticmethod
     def _compute_weather_score(
-        dish: Dict[str, Any],
+        dish: DishCandidateDict,
         weather_category_ids: Set[int],
         active_context_tags: Sequence[str],
         norm_context_tags: Set[str],
@@ -1321,7 +1358,7 @@ class RecommendationService:
 
     @staticmethod
     def match_dish_context_tags(
-        dish: Dict[str, Any],
+        dish: Union[DishCandidateDict, Mapping[str, object]],
         active_context_tags: Sequence[str],
         tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
     ) -> Set[str]:
@@ -1384,7 +1421,7 @@ class RecommendationService:
 
     @staticmethod
     def _compute_trust_boost(
-        r_info: Dict[str, Any],
+        r_info: RestaurantInfoDict,
         bonuses_cfg: Optional[Dict[str, float]] = None,
     ) -> float:
         """Cộng/trừ điểm uy tín cấp quán: ATTP, tài trợ, rating >= 4.5 hoặc < 3.0."""
@@ -1396,23 +1433,23 @@ class RecommendationService:
 
     @staticmethod
     def _softmax_sample_order(
-        items: List[Dict[str, Any]],
+        items: List[ScoredRestaurantDict],
         rng: random.Random,
         pool_limit: int = 10,
         temperature: float = 12.0,
-    ) -> List[Dict[str, Any]]:
+    ) -> List[ScoredRestaurantDict]:
         """Xáo trộn có trọng số Softmax (không hoàn lại) trong nhóm Top đầu để tránh lặp cố định."""
         return _rec_softmax_sample_order(items, rng=rng, pool_limit=pool_limit, temperature=temperature)
 
     @staticmethod
     def _select_feed_and_hero(
-        scored_restaurants: List[Dict[str, Any]],
+        scored_restaurants: List[ScoredRestaurantDict],
         explicit_category_ids: Set[int],
         implicit_category_ids: Set[int],
         seed: Optional[int],
-    ) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+    ) -> Tuple[Optional[ScoredRestaurantDict], List[ScoredRestaurantDict]]:
         """Bước 7: Lọc đa dạng, bốc ngẫu nhiên có trọng số Softmax (T=12) trong Top 8/10 và chèn quán Khám phá."""
-        selector = SoftmaxRotationSelector(
+        selector = SoftmaxRotationSelector[ScoredRestaurantDict](
             diverse_filter=RecommendationService._select_diverse_contextual_items,
             hero_pool_limit=8,
             feed_pool_limit=10,
@@ -1429,14 +1466,14 @@ class RecommendationService:
 
     @staticmethod
     def _select_diverse_contextual_items(
-        scored_restaurants: List[Dict[str, Any]],
+        scored_restaurants: List[ScoredRestaurantDict],
         target_min: int = 6,
-    ) -> List[Dict[str, Any]]:
+    ) -> List[ScoredRestaurantDict]:
         """Lọc đa dạng 3 pha: tránh trùng tên món đặc trưng và tránh dồn nhiều quán cùng danh mục."""
         if not scored_restaurants:
             return []
         min_needed = max(1, int(target_min))
-        chosen: List[Dict[str, Any]] = []
+        chosen: List[ScoredRestaurantDict] = []
         chosen_r_ids: Set[int] = set()
         seen_dish_keys: Set[str] = set()
         cat_counts: Dict[int, int] = {}
@@ -1515,11 +1552,11 @@ class RecommendationService:
 
     @staticmethod
     def _select_budget_picks(
-        scored_restaurants: List[Dict[str, Any]],
+        scored_restaurants: List[ScoredRestaurantDict],
         user: Optional[User],
         used_restaurant_ids: Set[int],
         used_dish_keys: Set[str],
-        period_info: Dict[str, Any],
+        period_info: MealPeriodInfoDict,
         season_name: Optional[str],
         limit: int = 5,
         ceilings_map: Optional[Dict[str, float]] = None,
@@ -1546,17 +1583,22 @@ class RecommendationService:
         seen_r: Set[int] = set(used_restaurant_ids)
         seen_d: Set[str] = set(used_dish_keys)
 
-        def run_pass(price_predicate: Any, sort_key_fn: Any, require_unique_r: bool, require_unique_d: bool) -> None:
+        def run_pass(
+            price_predicate: Callable[[float], bool],
+            sort_key_fn: TupleSortKeyFn,
+            require_unique_r: bool,
+            require_unique_d: bool,
+        ) -> None:
             if len(chosen) >= limit:
                 return
-            candidates: List[Tuple[Tuple[Any, ...], Dict[str, Any], Dict[str, Any]]] = []
+            candidates: List[Tuple[Tuple[object, ...], ScoredRestaurantDict, DishEvaluationDict]] = []
             for item in scored_restaurants:
                 r_info = item["restaurant"]
                 r_id = r_info["id"]
                 if r_id in chosen_r_ids or (require_unique_r and r_id in seen_r):
                     continue
 
-                eligible_dishes = []
+                eligible_dishes: List[DishEvaluationDict] = []
                 for ev in item.get("scored_dishes", []):
                     raw_price = ev["dish"].get("price")
                     if not RecommendationService._is_valid_positive_price(raw_price):
@@ -1588,7 +1630,7 @@ class RecommendationService:
                 chosen.append(
                     RecommendationService._to_recommended_restaurant({
                         "restaurant": r_info,
-                        "score": best_ev["rest_score"],
+                        "score": best_ev.get("rest_score", 0.0),
                         "featured_dish": best_ev["dish"],
                         "badges": badges,
                         "explanation": explanation,
@@ -1608,8 +1650,8 @@ class RecommendationService:
                 return moderate_max < price <= premium_max
             return 0.0 < price <= 50000.0
 
-        primary_sort = lambda ev, r_info: (
-            -int(ev["personal_match"]), -ev["rest_score"], float(ev["dish"]["price"]),
+        primary_sort: TupleSortKeyFn = lambda ev, r_info: (
+            -int(ev["personal_match"]), -ev.get("rest_score", 0.0), float(ev["dish"]["price"]),
             r_info["distance_km"], r_info["id"], ev["dish"]["id"],
         )
 
@@ -1625,8 +1667,8 @@ class RecommendationService:
             return chosen
 
         primary_pred = _in_active_band
-        downward_sort = lambda ev, r_info: (
-            -int(ev["personal_match"]), -ev["rest_score"], max(0.0, band_lo - float(ev["dish"]["price"])),
+        downward_sort: TupleSortKeyFn = lambda ev, r_info: (
+            -int(ev["personal_match"]), -ev.get("rest_score", 0.0), max(0.0, band_lo - float(ev["dish"]["price"])),
             r_info["distance_km"], r_info["id"], ev["dish"]["id"],
         )
 
@@ -1679,7 +1721,7 @@ class RecommendationService:
         return _rec_resolve_budget_band(budget_range)
 
     @staticmethod
-    def _is_valid_positive_price(price: Any) -> bool:
+    def _is_valid_positive_price(price: object) -> bool:
         """Kiểm tra giá món ăn hợp lệ dương hữu hạn (loại None, bool, NaN/Inf, <= 0)."""
         return _rec_is_valid_positive_price(price)
 
@@ -1700,9 +1742,9 @@ class RecommendationService:
 
     @staticmethod
     def _build_dish_badges_and_explanation(
-        d: Dict[str, Any],
-        r_info: Dict[str, Any],
-        period_info: Dict[str, Any],
+        d: DishCandidateDict,
+        r_info: RestaurantInfoDict,
+        period_info: MealPeriodInfoDict,
         season_name: Optional[str],
     ) -> Tuple[List[str], str]:
         """Sinh danh sách huy hiệu và câu giải thích đồng bộ cho một món ăn."""
@@ -1740,7 +1782,7 @@ class RecommendationService:
         return badges, explanation
 
     @staticmethod
-    def _to_recommended_restaurant(item: Dict[str, Any]) -> RecommendedRestaurant:
+    def _to_recommended_restaurant(item: ScoredRestaurantDict) -> RecommendedRestaurant:
         """Đóng gói dict ứng viên nội bộ thành `RecommendedRestaurant`."""
         r = item["restaurant"]
         d = item["featured_dish"]

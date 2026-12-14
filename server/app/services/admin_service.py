@@ -1,6 +1,6 @@
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Tuple
 from fastapi import HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -17,6 +17,14 @@ from server.app.models.ingredient import Ingredient
 from server.app.models.notification import Notification
 from server.app.models.review import Review
 from server.app.models.user_history import UserHistory
+from server.app.typedefs.admin import (
+    BehaviorStatsDict,
+    InteractionDistributionDict,
+    SystemStatsDict,
+    TagMutationResultDict,
+    TagSummaryDict,
+    TopRestaurantStatDict,
+)
 
 
 # Lớp dịch vụ quản trị hệ thống, thống kê và kiểm soát quyền admin
@@ -66,7 +74,7 @@ class AdminService:
 
     # Thống kê tổng hợp số liệu CSDL phục vụ hiển thị trên Admin Dashboard
     @staticmethod
-    def get_system_stats(db: Session) -> Dict[str, Any]:
+    def get_system_stats(db: Session) -> SystemStatsDict:
         """Thống kê tổng quan dữ liệu toàn hệ thống cho Dashboard Quản Trị."""
         # 1. Đếm tổng số cơ sở ẩm thực
         total_restaurants = db.scalar(select(func.count(Restaurant.id))) or 0
@@ -117,7 +125,7 @@ class AdminService:
     @staticmethod
     def _top_restaurants_by_action(
         db: Session, action_type: str, limit: int = 5
-    ) -> List[Dict[str, Any]]:
+    ) -> List[TopRestaurantStatDict]:
         """Thống kê Top quán ăn theo loại hành vi tương tác trong user_history."""
         rows = db.execute(
             select(
@@ -143,7 +151,7 @@ class AdminService:
         ]
 
     @staticmethod
-    def get_behavior_statistics(db: Session) -> Dict[str, Any]:
+    def get_behavior_statistics(db: Session) -> BehaviorStatsDict:
         """Phân tích hành vi từ bảng user_history: Top 5 route/view, phân bố khung giờ & thời tiết."""
         top_route = AdminService._top_restaurants_by_action(db, "click_route", limit=5)
         top_viewed = AdminService._top_restaurants_by_action(db, "view", limit=5)
@@ -178,10 +186,10 @@ class AdminService:
             w_key = (weather_label or "").strip() or "Chưa ghi nhận"
             weather_counts[w_key] = weather_counts.get(w_key, 0) + 1
 
-        by_time_slot = [
+        by_time_slot: List[InteractionDistributionDict] = [
             {"label": label, "count": count} for label, count in slot_counts.items()
         ]
-        by_weather = [
+        by_weather: List[InteractionDistributionDict] = [
             {"label": label, "count": count}
             for label, count in sorted(weather_counts.items(), key=lambda x: -x[1])
         ]
@@ -311,16 +319,16 @@ class AdminService:
         return affected_dishes, affected_rules
 
     @staticmethod
-    def list_tags(db: Session) -> List[Dict[str, Any]]:
+    def list_tags(db: Session) -> List[TagSummaryDict]:
         """Thống kê toàn bộ tag từ bảng dishes, context_rules và tag_keyword_rules."""
         from server.app.services.algorithm_config_service import AlgorithmConfigService
 
         algo_cfg = AlgorithmConfigService.get_active_config(db)
         rules_map = algo_cfg.tag_keyword_rules or {}
 
-        tags_by_cf: Dict[str, Dict[str, Any]] = {}
+        tags_by_cf: Dict[str, TagSummaryDict] = {}
 
-        def _ensure_entry(display: str) -> Dict[str, Any]:
+        def _ensure_entry(display: str) -> TagSummaryDict:
             cf = display.casefold()
             if cf not in tags_by_cf:
                 tags_by_cf[cf] = {
@@ -375,7 +383,7 @@ class AdminService:
         )
 
     @staticmethod
-    def create_tag(db: Session, name: str, keywords: List[str]) -> Dict[str, Any]:
+    def create_tag(db: Session, name: str, keywords: List[str]) -> TagSummaryDict:
         """Thêm tag mới và từ khóa nhận diện món vào cấu hình động trong DB."""
         from server.app.services.algorithm_config_service import AlgorithmConfigService
 
@@ -404,7 +412,7 @@ class AdminService:
         }
 
     @staticmethod
-    def update_tag(db: Session, old_name: str, new_name: str, keywords: List[str]) -> Dict[str, Any]:
+    def update_tag(db: Session, old_name: str, new_name: str, keywords: List[str]) -> TagMutationResultDict:
         """Đổi tên / gộp tag trên mọi món ăn & luật CARS, đồng thời cập nhật từ khóa nhận diện."""
         from server.app.services.algorithm_config_service import AlgorithmConfigService
 
@@ -466,7 +474,7 @@ class AdminService:
         }
 
     @staticmethod
-    def delete_tag(db: Session, name: str) -> Dict[str, Any]:
+    def delete_tag(db: Session, name: str) -> TagMutationResultDict:
         """Xoá hẳn một tag khỏi mọi món ăn, luật CARS và từ điển từ khóa."""
         from server.app.services.algorithm_config_service import AlgorithmConfigService
 

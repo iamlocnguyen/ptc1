@@ -3,7 +3,7 @@ from datetime import datetime, time
 import math
 import os
 import re
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 import unicodedata
 from zoneinfo import ZoneInfo
 
@@ -12,6 +12,12 @@ from server.app.services.recommendation_constants import (
     MEAL_PERIOD_CONFIG,
     PAL_MULTIPLIER_MAP,
     WEATHER_CONDITION_KEYWORD_GROUPS,
+)
+from server.app.typedefs.common import AllergenRuleInput, NumericInput
+from server.app.typedefs.recommendation import (
+    MealPeriodInfoDict,
+    TdeeUserProfileProtocol,
+    UserNutritionProfileProtocol,
 )
 
 
@@ -29,9 +35,27 @@ def normalize_dish_key(name: Optional[str]) -> str:
     return " ".join(unicodedata.normalize("NFC", str(name)).split()).casefold()
 
 
+def _extract_rule_name(rule: AllergenRuleInput) -> str:
+    """Đọc tên chuẩn của một quy tắc dị ứng từ đối tượng Protocol hoặc Mapping."""
+    if isinstance(rule, Mapping):
+        return normalize_text(str(rule.get("name") or ""))
+    return normalize_text(rule.name)
+
+
+def _extract_rule_str_seq(rule: AllergenRuleInput, attr: str) -> Sequence[str]:
+    """Đọc danh sách chuỗi con (`aliases`, `children`, ...) từ quy tắc dị ứng."""
+    if isinstance(rule, Mapping):
+        raw = rule.get(attr)
+        if isinstance(raw, (list, tuple)):
+            return [str(x) for x in raw if x is not None]
+        return ()
+    raw_attr = getattr(rule, attr, ())
+    return raw_attr if isinstance(raw_attr, (list, tuple)) else ()
+
+
 def expand_allergies_with_rules(
     user_allergies: Optional[Sequence[str]],
-    allergen_rules: Optional[Sequence[Any]] = None,
+    allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
 ) -> Tuple[List[str], List[str], List[str]]:
     """Normalize and expand allergies in 2 phases using dynamic allergen rules."""
     if user_allergies is None:
@@ -54,12 +78,12 @@ def expand_allergies_with_rules(
     alias_map: Dict[str, str] = {}
     groups_map: Dict[str, List[str]] = {}
     for r in rules_src:
-        r_name = normalize_text(r.name if hasattr(r, "name") else r.get("name", ""))
+        r_name = _extract_rule_name(r)
         if not r_name:
             continue
         valid_set.add(r_name)
-        r_aliases = r.aliases if hasattr(r, "aliases") else (r.get("aliases") or [])
-        r_children = r.children if hasattr(r, "children") else (r.get("children") or [])
+        r_aliases = _extract_rule_str_seq(r, "aliases")
+        r_children = _extract_rule_str_seq(r, "children")
         for al in r_aliases:
             al_c = normalize_text(al)
             if al_c:
@@ -98,20 +122,20 @@ def expand_allergies(user_allergies: Optional[Sequence[str]]) -> Tuple[List[str]
 
 def compile_allergen_name_matchers(
     expanded_allergies: Sequence[str],
-    allergen_rules: Optional[Sequence[Any]] = None,
+    allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
     dynamic_name_terms: Optional[Sequence[str]] = None,
 ) -> List[Tuple[re.Pattern, Optional[re.Pattern]]]:
     """Safely compile `(pos_regex, exclude_regex)` pairs from allergen rules and ingredients."""
     matchers: List[Tuple[re.Pattern, Optional[re.Pattern]]] = []
     expanded_set = {normalize_text(a).casefold() for a in expanded_allergies if normalize_text(a)}
 
-    rules = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
+    rules: Sequence[AllergenRuleInput] = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
     for r in rules:
-        r_name = normalize_text(r.name if hasattr(r, "name") else r.get("name", ""))
+        r_name = _extract_rule_name(r)
         if not r_name or r_name.casefold() not in expanded_set:
             continue
-        kws = r.name_keywords if hasattr(r, "name_keywords") else (r.get("name_keywords") or [])
-        excs = r.exclude_keywords if hasattr(r, "exclude_keywords") else (r.get("exclude_keywords") or [])
+        kws = _extract_rule_str_seq(r, "name_keywords")
+        excs = _extract_rule_str_seq(r, "exclude_keywords")
         clean_kws = sorted({re.escape(normalize_text(k)) for k in kws if normalize_text(k)}, key=len, reverse=True)
         if not clean_kws:
             continue
@@ -145,7 +169,7 @@ def current_vn_datetime() -> datetime:
     return datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
 
 
-def get_current_period_info(now_time: time) -> dict:
+def get_current_period_info(now_time: time) -> MealPeriodInfoDict:
     """Resolve one of the 6 daily meal periods with TDEE ratio and fallback calories."""
     t = now_time.hour * 60 + now_time.minute
     for key, match_code, name, time_range, s_min, e_min, ratio, fb_cal in MEAL_PERIOD_CONFIG:
@@ -169,7 +193,11 @@ def get_current_period_info(now_time: time) -> dict:
     }
 
 
-def is_valid_profile(user: Optional[Any], *, current_year: Optional[int] = None) -> bool:
+def is_valid_profile(
+    user: Optional[UserNutritionProfileProtocol],
+    *,
+    current_year: Optional[int] = None,
+) -> bool:
     """Validate whether a user profile has valid height, weight, age, and gender for TDEE."""
     if not user or not (user.height_cm and user.weight_kg and user.birth_year and user.gender):
         return False
@@ -184,8 +212,9 @@ def is_valid_profile(user: Optional[Any], *, current_year: Optional[int] = None)
     return normalize_text(user.gender).casefold() in ("male", "female", "nam", "nữ", "nu")
 
 
-def calculate_tdee(user: Any, *, current_year: Optional[int] = None) -> float:
+def calculate_tdee(user: TdeeUserProfileProtocol, *, current_year: Optional[int] = None) -> float:
     """Calculate daily TDEE using the Mifflin-St Jeor formula."""
+    assert user.weight_kg is not None and user.height_cm is not None and user.birth_year is not None
     ref_year = current_year if current_year is not None else current_vn_datetime().year
     age = ref_year - user.birth_year
     gender_norm = normalize_text(user.gender).casefold()
@@ -229,7 +258,7 @@ def matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
     return any(any(k in cw for k in grp) and any(k in rw for k in grp) for grp in WEATHER_CONDITION_KEYWORD_GROUPS)
 
 
-def clean_range_float(val: Any, low: float, high: float) -> Optional[float]:
+def clean_range_float(val: NumericInput, low: float, high: float) -> Optional[float]:
     """Validate finite float within [low, high], rejecting bool and NaN/Inf."""
     if val is None or isinstance(val, bool):
         return None
@@ -242,12 +271,12 @@ def clean_range_float(val: Any, low: float, high: float) -> Optional[float]:
     return num
 
 
-def clean_weather_label(val: Any) -> Optional[int]:
+def clean_weather_label(val: NumericInput) -> Optional[int]:
     """Validate weather label integer within [0, 14], rejecting bool."""
     if val is None or isinstance(val, bool):
         return None
     try:
-        lbl = int(val)
+        lbl = int(float(val)) if isinstance(val, str) else int(val)
     except (TypeError, ValueError):
         return None
     return lbl if 0 <= lbl <= 14 else None

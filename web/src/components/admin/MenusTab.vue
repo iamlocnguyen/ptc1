@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import type { Restaurant, Category, Dish, MealType, Ingredient, IngredientGroup } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -341,8 +342,8 @@ async function handleCreateDishSubmit() {
     loadDishTags();
     showToast(`Đã thêm món "${created.name}" thành công!`);
     showCreateDishModal.value = false;
-  } catch (err: any) {
-    const msg = err.message || 'Không thể tạo món ăn';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể tạo món ăn');
     createDishError.value = msg;
     showToast(msg);
   } finally {
@@ -491,8 +492,8 @@ async function handleEditDishSubmit() {
     loadDishTags();
     showToast(`Đã lưu thay đổi cho món "${updated.name}"!`);
     showEditDishModal.value = false;
-  } catch (err: any) {
-    const msg = err.message || 'Không thể cập nhật món ăn';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể cập nhật món ăn');
     editDishError.value = msg;
     showToast(msg);
   } finally {
@@ -521,8 +522,8 @@ async function handleDeleteDishSubmit() {
     emit('dishDeleted', target.id);
     showToast(`Đã xóa món "${target.name}" khỏi thực đơn.`);
     showDeleteDishConfirm.value = false;
-  } catch (err: any) {
-    showToast(err.message || 'Không thể xóa món ăn');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa món ăn'));
   } finally {
     deleteDishLoading.value = false;
   }

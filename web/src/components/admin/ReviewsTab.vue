@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import type { AdminReviewItem } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { formatLocalDateTime } from '../../utils/text';
@@ -33,8 +34,8 @@ async function loadReviews() {
     });
     reviews.value = res.reviews || [];
     total.value = res.total || 0;
-  } catch (err: any) {
-    error.value = err?.message || 'Không thể tải danh sách đánh giá';
+  } catch (err: unknown) {
+    error.value = getErrorMessage(err, 'Không thể tải danh sách đánh giá');
   } finally {
     loading.value = false;
   }
@@ -55,8 +56,8 @@ async function handleDelete() {
     total.value = Math.max(0, total.value - 1);
     showDeleteConfirm.value = false;
     showToast('Đã xóa đánh giá vi phạm thành công');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa đánh giá');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa đánh giá'));
   } finally {
     deleteLoading.value = false;
   }

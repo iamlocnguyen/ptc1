@@ -1,8 +1,10 @@
 """Concrete OpenWeatherMap provider implementing WeatherProvider (DIP/LSP)."""
 import logging
-from typing import Any, Callable, Optional
+from typing import Callable, Dict, Optional, Union
 
 import httpx
+
+from server.app.typedefs.weather import WeatherRawPayload
 
 logger = logging.getLogger(__name__)
 
@@ -23,14 +25,14 @@ class OpenWeatherMapProvider:
         self._client_factory = client_factory
         self._timeout = timeout
 
-    async def fetch_raw(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
+    async def fetch_raw(self, lat: float, lon: float) -> Optional[WeatherRawPayload]:
         if not self._api_key:
             return None
         if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):
             raise ValueError(f"Coordinates out of range: lat={lat}, lon={lon}")
 
         url = f"{self._base_url}/weather"
-        params = {
+        params: Dict[str, Union[str, float]] = {
             "lat": lat,
             "lon": lon,
             "appid": self._api_key,

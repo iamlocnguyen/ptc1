@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import type { Ingredient, IngredientDetail, IngredientGroup, AllergenRule } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -208,7 +209,7 @@ async function fetchGroups() {
   try {
     const res = await api.getIngredientGroups();
     groups.value = res || [];
-  } catch (err: any) {
+  } catch (_err: unknown) {
     // im lặng bỏ qua nếu lỗi
   } finally {
     loadingGroups.value = false;
@@ -223,9 +224,9 @@ async function fetchIngredients() {
     const res = await api.getIngredients({ limit: 500 });
     ingredients.value = res.items || [];
     emit('ingredientCountChanged', res.total);
-  } catch (err: any) {
-    error.value = err.message || 'Không thể tải danh sách nguyên liệu';
-    showToast(error.value!);
+  } catch (err: unknown) {
+    error.value = getErrorMessage(err, 'Không thể tải danh sách nguyên liệu');
+    showToast(error.value);
   } finally {
     loading.value = false;
   }
@@ -350,8 +351,8 @@ async function saveIngredient() {
     showModal.value = false;
     fetchGroups(); // cập nhật lại số lượng nguyên liệu trong nhóm
     fetchAllergenOptions(); // đồng bộ ngay nhóm dị ứng mới nếu có
-  } catch (err: any) {
-    const msg = err.message || 'Lỗi lưu nguyên liệu';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Lỗi lưu nguyên liệu');
     formError.value = msg;
     showToast(msg);
   } finally {
@@ -369,8 +370,8 @@ async function toggleActive(ing: Ingredient) {
     });
     ing.is_active = updated.is_active;
     showToast(`Đã ${nextStatus ? 'kích hoạt' : 'tạm ẩn'} nguyên liệu "${ing.name}".`);
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi cập nhật trạng thái');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi cập nhật trạng thái'));
   } finally {
     togglingId.value = null;
   }
@@ -384,8 +385,8 @@ async function viewIngredientDishes(ing: Ingredient) {
   try {
     const detail = await api.getIngredientDetail(ing.id);
     viewingIngredient.value = detail;
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi tải danh sách món ăn');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi tải danh sách món ăn'));
     showDishesModal.value = false;
   } finally {
     loadingDishes.value = false;
@@ -411,8 +412,8 @@ async function confirmDelete() {
     showToast(`Đã xóa nguyên liệu "${ing.name}" thành công!`);
     showDeleteConfirm.value = false;
     fetchGroups();
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi xóa nguyên liệu');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi xóa nguyên liệu'));
   } finally {
     deleteLoading.value = false;
   }
@@ -453,8 +454,8 @@ async function createGroup() {
     newGroupDesc.value = '';
     showAddGroupInline.value = false;
     showToast(`Tạo nhóm "${cleanName}" thành công!`);
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi tạo nhóm nguyên liệu');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi tạo nhóm nguyên liệu'));
   } finally {
     savingNewGroup.value = false;
   }
@@ -493,8 +494,8 @@ async function saveEditGroup(grp: IngredientGroup) {
     });
     editingGroupId.value = null;
     showToast(`Cập nhật nhóm "${cleanName}" thành công!`);
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi cập nhật nhóm');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi cập nhật nhóm'));
   } finally {
     savingEditGroup.value = false;
   }
@@ -532,8 +533,8 @@ async function confirmDeleteGroup() {
     });
     showToast(`Đã xóa nhóm "${grp.name}" thành công!`);
     showDeleteGroupConfirm.value = false;
-  } catch (err: any) {
-    showToast(err.message || 'Lỗi xóa nhóm nguyên liệu');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lỗi xóa nhóm nguyên liệu'));
   } finally {
     deletingGroup.value = false;
   }

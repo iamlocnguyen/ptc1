@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import type { AlgorithmConfig } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
@@ -98,8 +99,8 @@ async function fetchConfig() {
   loading.value = true;
   try {
     applyResponse(await api.getAlgorithmConfig());
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải cấu hình thuật toán');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải cấu hình thuật toán'));
   } finally {
     loading.value = false;
   }
@@ -114,8 +115,8 @@ async function handleSave() {
   try {
     applyResponse(await api.updateAlgorithmConfig(form.value));
     showToast('Đã lưu cấu hình trọng số & ngưỡng gợi ý');
-  } catch (err: any) {
-    showToast(err?.message || 'Lưu cấu hình thất bại');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lưu cấu hình thất bại'));
   } finally {
     saving.value = false;
   }
@@ -127,8 +128,8 @@ async function handleReset() {
     applyResponse(await api.resetAlgorithmConfig());
     showResetConfirm.value = false;
     showToast('Đã khôi phục cấu hình mặc định');
-  } catch (err: any) {
-    showToast(err?.message || 'Khôi phục mặc định thất bại');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Khôi phục mặc định thất bại'));
   } finally {
     resetting.value = false;
   }

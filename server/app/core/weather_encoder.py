@@ -1,3 +1,4 @@
+# pyright: reportExplicitAny=error, reportUnknownParameterType=error
 """Module quy đổi các thuộc tính thời tiết (chữ & chu kỳ) sang vector số chuẩn hóa.
 
 Dựa trên phân bố dữ liệu thật của 96,000 mẫu thời tiết trong bảng `weather`:
@@ -12,10 +13,13 @@ import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Dict, List, Optional, Tuple, cast
+
+from server.app.typedefs.common import NumericInput, OptionalTextInput
+from server.app.typedefs.weather import WeatherArtifactBundle
 
 logger = logging.getLogger(__name__)
-_RF_ARTIFACT_CACHE: Optional[Dict[str, Any]] = None
+_RF_ARTIFACT_CACHE: Optional[WeatherArtifactBundle] = None
 _DEFAULT_RF_ARTIFACT_PATH = Path(__file__).resolve().parents[2] / "artifacts" / "weather_label_rf.joblib"
 
 # Bảng quy ước điểm cho trạng thái thời tiết `condition` (thang 0.0 -> 10.0: khô ráo/nắng -> mây -> mưa/dông)
@@ -91,7 +95,7 @@ class EncodedWeatherFeatures:
     hour_sin: float
     hour_cos: float
 
-    def to_list(self) -> list[float]:
+    def to_list(self) -> List[float]:
         """Trả về vector 7 chiều theo đúng thứ tự chuẩn phục vụ scaler/model."""
         return [
             self.temperature,
@@ -104,7 +108,7 @@ class EncodedWeatherFeatures:
         ]
 
 
-def _safe_clip_float(value: Any, min_val: float, max_val: float, default: float) -> float:
+def _safe_clip_float(value: NumericInput, min_val: float, max_val: float, default: float) -> float:
     """Chuyển đổi an toàn sang float và kẹp trong miền vật lý [min_val, max_val]."""
     if value is None or isinstance(value, bool):
         return default
@@ -117,7 +121,10 @@ def _safe_clip_float(value: Any, min_val: float, max_val: float, default: float)
     return max(min_val, min(max_val, num))
 
 
-def encode_condition(condition: Optional[Any], weather_code: Optional[Any] = None) -> float:
+def encode_condition(
+    condition: OptionalTextInput,
+    weather_code: NumericInput = None,
+) -> float:
     """Quy đổi chuỗi trạng thái thời tiết (hoặc mã WMO) sang thang điểm 0.0 -> 10.0."""
     if isinstance(condition, str):
         norm = condition.strip().upper().replace("-", "_").replace(" ", "_")
@@ -156,7 +163,7 @@ def encode_condition(condition: Optional[Any], weather_code: Optional[Any] = Non
     # Fallback sang mã WMO nếu condition trống hoặc không khớp từ khóa
     if weather_code is not None and not isinstance(weather_code, bool):
         try:
-            wmo = int(weather_code)
+            wmo = int(float(weather_code)) if isinstance(weather_code, str) else int(weather_code)
             if wmo in WMO_CODE_SCORE_MAP:
                 return WMO_CODE_SCORE_MAP[wmo]
         except (TypeError, ValueError):
@@ -165,7 +172,7 @@ def encode_condition(condition: Optional[Any], weather_code: Optional[Any] = Non
     return DEFAULT_CONDITION_SCORE
 
 
-def encode_season(season: Optional[Any]) -> float:
+def encode_season(season: OptionalTextInput) -> float:
     """Quy đổi tên mùa (spring/summer/autumn/winter) sang điểm số."""
     if not isinstance(season, str):
         return DEFAULT_SEASON_SCORE
@@ -183,7 +190,7 @@ def encode_season(season: Optional[Any]) -> float:
     return DEFAULT_SEASON_SCORE
 
 
-def encode_hour_cyclical(hour: Optional[Any]) -> tuple[float, float]:
+def encode_hour_cyclical(hour: NumericInput) -> Tuple[float, float]:
     """Biến đổi giờ trong ngày (0..23) sang tọa độ tuần hoàn (hour_sin, hour_cos)."""
     if hour is None or isinstance(hour, bool):
         h = DEFAULT_HOUR
@@ -202,13 +209,13 @@ def encode_hour_cyclical(hour: Optional[Any]) -> tuple[float, float]:
 
 
 def encode_weather_features(
-    temperature: Optional[Any] = None,
-    humidity: Optional[Any] = None,
-    precipitation: Optional[Any] = None,
-    condition: Optional[Any] = None,
-    season: Optional[Any] = None,
-    hour: Optional[Any] = None,
-    weather_code: Optional[Any] = None,
+    temperature: NumericInput = None,
+    humidity: NumericInput = None,
+    precipitation: NumericInput = None,
+    condition: OptionalTextInput = None,
+    season: OptionalTextInput = None,
+    hour: NumericInput = None,
+    weather_code: NumericInput = None,
 ) -> EncodedWeatherFeatures:
     """Chuẩn hóa và quy đổi toàn bộ thông số thời tiết thành vector đặc trưng số 7 chiều."""
     temp_clean = _safe_clip_float(temperature, -10.0, 48.0, DEFAULT_TEMPERATURE)
@@ -259,10 +266,10 @@ def get_weather_label_name(label_id: Optional[int]) -> str:
 
 
 def normalize_to_db_condition(
-    condition: Optional[Any] = None,
-    description: Optional[Any] = None,
-    weather_id: Optional[Any] = None,
-    precipitation: Optional[Any] = None,
+    condition: OptionalTextInput = None,
+    description: OptionalTextInput = None,
+    weather_id: NumericInput = None,
+    precipitation: NumericInput = None,
 ) -> str:
     """Chuẩn hóa trạng thái thời tiết từ API ngoài (OpenWeatherMap) sang cụm từ chuẩn của bảng `weather`.
 
@@ -276,7 +283,7 @@ def normalize_to_db_condition(
     # 1. Nếu có mã OWM / WMO hợp lệ thì ưu tiên ánh xạ chính xác theo mã
     if weather_id is not None and not isinstance(weather_id, bool):
         try:
-            wid = int(weather_id)
+            wid = int(float(weather_id)) if isinstance(weather_id, str) else int(weather_id)
             if 200 <= wid < 300:
                 return "HEAVY_RAIN"
             if wid in (300, 310, 51):
@@ -341,7 +348,7 @@ def normalize_to_db_condition(
     return "CLOUDY"
 
 
-def _load_rf_artifact() -> Optional[Dict[str, Any]]:
+def _load_rf_artifact() -> Optional[WeatherArtifactBundle]:
     """Nạp singleton model RandomForest đã huấn luyện nếu tồn tại trên đĩa."""
     global _RF_ARTIFACT_CACHE
     if _RF_ARTIFACT_CACHE is not None:
@@ -350,7 +357,10 @@ def _load_rf_artifact() -> Optional[Dict[str, Any]]:
         return None
     try:
         import joblib
-        _RF_ARTIFACT_CACHE = joblib.load(_DEFAULT_RF_ARTIFACT_PATH)
+        loaded = joblib.load(_DEFAULT_RF_ARTIFACT_PATH)
+        if not isinstance(loaded, dict) or "model" not in loaded:
+            return None
+        _RF_ARTIFACT_CACHE = cast(WeatherArtifactBundle, loaded)
         return _RF_ARTIFACT_CACHE
     except Exception as exc:
         logger.warning("Không thể nạp model %s, dùng rule tính ngầm: %s", _DEFAULT_RF_ARTIFACT_PATH, exc)
@@ -358,13 +368,13 @@ def _load_rf_artifact() -> Optional[Dict[str, Any]]:
 
 
 def predict_weather_label(
-    temperature: Optional[Any] = None,
-    humidity: Optional[Any] = None,
-    precipitation: Optional[Any] = None,
-    condition: Optional[Any] = None,
-    season: Optional[Any] = None,
-    hour: Optional[Any] = None,
-    weather_code: Optional[Any] = None,
+    temperature: NumericInput = None,
+    humidity: NumericInput = None,
+    precipitation: NumericInput = None,
+    condition: OptionalTextInput = None,
+    season: OptionalTextInput = None,
+    hour: NumericInput = None,
+    weather_code: NumericInput = None,
     use_model: bool = True,
 ) -> int:
     """Đưa thông số thời tiết (đã chuẩn hóa cụm từ DB) về mã nhãn số nguyên `label` (0..14)."""
@@ -398,13 +408,13 @@ def predict_weather_label(
 
 
 def compute_weather_label(
-    temperature: Optional[Any] = None,
-    humidity: Optional[Any] = None,
-    precipitation: Optional[Any] = None,
-    condition: Optional[Any] = None,
-    season: Optional[Any] = None,
-    hour: Optional[Any] = None,
-    weather_code: Optional[Any] = None,
+    temperature: NumericInput = None,
+    humidity: NumericInput = None,
+    precipitation: NumericInput = None,
+    condition: OptionalTextInput = None,
+    season: OptionalTextInput = None,
+    hour: NumericInput = None,
+    weather_code: NumericInput = None,
 ) -> int:
     """Tính ngầm vector điểm thời tiết và quy về mã nhãn số nguyên (0..14) cho `weather.label`.
 

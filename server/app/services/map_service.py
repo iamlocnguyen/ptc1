@@ -1,7 +1,7 @@
 import logging
 import math
 import time
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Mapping, Optional, Tuple, Union
 
 import httpx
 from fastapi import HTTPException, status
@@ -13,6 +13,7 @@ from server.app.schemas.map import (
     PlaceItem,
 )
 from server.app.schemas.restaurant import RestaurantRouteResponse
+from server.app.typedefs.common import JsonPrimitive, JsonValue
 from server.app.utils.cache import FIFOTtlCache
 from server.app.utils.geo import haversine_distance
 
@@ -83,7 +84,9 @@ class MapService:
         self._client = client
         self._route_client: Optional[httpx.AsyncClient] = None
         self.foot_router_url = (foot_router_url or "https://routing.openstreetmap.de/routed-foot/route/v1/driving").rstrip("/")
-        self.route_cache = FIFOTtlCache(maxsize=1000, ttl_seconds=300.0)
+        self.route_cache: FIFOTtlCache[Tuple[float, float, int, str], RestaurantRouteResponse] = FIFOTtlCache(
+            maxsize=1000, ttl_seconds=300.0
+        )
 
     def set_route_client(self, client: Optional[httpx.AsyncClient]) -> None:
         """Cập nhật httpx client dùng riêng cho dịch vụ tìm đường đi bộ."""
@@ -95,7 +98,11 @@ class MapService:
             "Accept": "application/json",
         }
 
-    async def _send_request(self, endpoint: str, params: Dict[str, Any]) -> Any:
+    async def _send_request(
+        self,
+        endpoint: str,
+        params: Mapping[str, Union[str, int, float]],
+    ) -> JsonValue:
         global _NOMINATIM_FAILS_UNTIL
         # Circuit breaker: Nếu Nominatim đang gián đoạn, bỏ qua chờ đợi vô ích để phản hồi ngay lập tức
         if self._client is None and time.time() < _NOMINATIM_FAILS_UNTIL:
@@ -142,7 +149,7 @@ class MapService:
             )
 
     async def search(self, query: str, limit: int = 10) -> MapSearchResponse:
-        params = {
+        params: Dict[str, Union[str, int, float]] = {
             "q": query,
             "format": "jsonv2",
             "limit": limit,
@@ -153,19 +160,32 @@ class MapService:
             results: List[PlaceItem] = []
             if isinstance(data, list):
                 for item in data:
+                    if not isinstance(item, Mapping):
+                        continue
                     try:
+                        raw_bbox = item.get("boundingbox")
+                        bbox: Optional[List[str]] = (
+                            [str(b) for b in raw_bbox] if isinstance(raw_bbox, list) else None
+                        )
+                        raw_lat = item.get("lat", 0.0)
+                        raw_lon = item.get("lon", 0.0)
+                        lat_f = float(raw_lat) if isinstance(raw_lat, (int, float, str)) else 0.0
+                        lon_f = float(raw_lon) if isinstance(raw_lon, (int, float, str)) else 0.0
+                        raw_place_id = item.get("place_id")
+                        raw_osm_id = item.get("osm_id")
+                        raw_imp = item.get("importance")
                         results.append(
                             PlaceItem(
-                                place_id=item.get("place_id"),
-                                osm_id=item.get("osm_id"),
-                                osm_type=item.get("osm_type"),
-                                display_name=item.get("display_name", ""),
-                                lat=float(item.get("lat", 0.0)),
-                                lon=float(item.get("lon", 0.0)),
-                                category=item.get("category"),
-                                type=item.get("type"),
-                                importance=item.get("importance"),
-                                boundingbox=item.get("boundingbox"),
+                                place_id=int(raw_place_id) if isinstance(raw_place_id, int) else None,
+                                osm_id=int(raw_osm_id) if isinstance(raw_osm_id, int) else None,
+                                osm_type=str(item["osm_type"]) if item.get("osm_type") is not None else None,
+                                display_name=str(item.get("display_name") or ""),
+                                lat=lat_f,
+                                lon=lon_f,
+                                category=str(item["category"]) if item.get("category") is not None else None,
+                                type=str(item["type"]) if item.get("type") is not None else None,
+                                importance=float(raw_imp) if isinstance(raw_imp, (int, float, str)) else None,
+                                boundingbox=bbox,
                             )
                         )
                     except (ValueError, TypeError):
@@ -217,7 +237,7 @@ class MapService:
         )
 
     async def reverse(self, lat: float, lon: float) -> MapReverseResponse:
-        params = {
+        params: Dict[str, Union[str, int, float]] = {
             "lat": lat,
             "lon": lon,
             "format": "jsonv2",
@@ -226,14 +246,28 @@ class MapService:
         try:
             data = await self._send_request("reverse", params)
             if isinstance(data, dict) and "error" not in data:
+                raw_addr = data.get("address")
+                addr_clean: Dict[str, JsonPrimitive] = (
+                    {
+                        str(k): v
+                        for k, v in raw_addr.items()
+                        if v is None or isinstance(v, (str, int, float, bool))
+                    }
+                    if isinstance(raw_addr, Mapping)
+                    else {}
+                )
+                raw_pid = data.get("place_id")
+                raw_oid = data.get("osm_id")
+                raw_lat = data.get("lat", lat)
+                raw_lon = data.get("lon", lon)
                 return MapReverseResponse(
-                    place_id=data.get("place_id"),
-                    osm_id=data.get("osm_id"),
-                    osm_type=data.get("osm_type"),
-                    lat=float(data.get("lat", lat)),
-                    lon=float(data.get("lon", lon)),
-                    display_name=data.get("display_name", ""),
-                    address=data.get("address", {}),
+                    place_id=int(raw_pid) if isinstance(raw_pid, int) else None,
+                    osm_id=int(raw_oid) if isinstance(raw_oid, int) else None,
+                    osm_type=str(data["osm_type"]) if data.get("osm_type") is not None else None,
+                    lat=float(raw_lat) if isinstance(raw_lat, (int, float, str)) else lat,
+                    lon=float(raw_lon) if isinstance(raw_lon, (int, float, str)) else lon,
+                    display_name=str(data.get("display_name") or ""),
+                    address=addr_clean,
                 )
             if self._client is not None:
                 error_msg = data.get("error", "Không tìm thấy thông tin địa chỉ tại toạ độ này") if isinstance(data, dict) else "Không tìm thấy thông tin địa chỉ tại toạ độ này"

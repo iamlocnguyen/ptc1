@@ -2,9 +2,11 @@
 from datetime import datetime, timedelta, timezone
 import math
 from pathlib import Path
-from typing import Any, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 from server.app.services.weather.contracts import HourlyWeatherPoint, WeatherReading
+from server.app.typedefs.common import NumericInput
+from server.app.typedefs.weather import WeatherRawPayload
 
 VN_TZ = timezone(timedelta(hours=7))
 
@@ -116,46 +118,55 @@ def map_condition_to_code(
 
 
 def parse_openweather_payload(
-    data: Optional[dict[str, Any]],
+    data: Optional[WeatherRawPayload],
     *,
     now: Optional[datetime] = None,
     default_location_name: str = "Gia Lâm, Hà Nội",
     is_live: bool = False,
 ) -> WeatherReading:
     """Parse an OpenWeatherMap payload into a normalized WeatherReading with safe fallback."""
-    if isinstance(data, dict) and isinstance(data.get("main"), dict) and "temp" in data["main"]:
-        main = data["main"]
-        temp = float(main["temp"])
-        feels_like = float(main.get("feels_like", temp))
-        humidity = int(main.get("humidity", 65))
-        rain_obj = data.get("rain") or {}
-        if not isinstance(rain_obj, dict):
-            rain_obj = {}
-        precipitation = float(rain_obj.get("1h", rain_obj.get("3h", 0.0)) or 0.0)
-        weather_list = data.get("weather")
-        w0 = weather_list[0] if isinstance(weather_list, list) and weather_list and isinstance(weather_list[0], dict) else {}
-        w_id = int(w0.get("id", 800))
-        condition = str(w0.get("main", "Clear"))
-        desc = str(w0.get("description", "Trời quang mát mẻ"))
-        icon_code = str(w0.get("icon", "01d"))
-        raw_name = str(data.get("name") or "").strip()
-        if raw_name.lower() in ("xom pho", "xóm phố"):
-            location_name = "Gia Lâm, Hà Nội"
-        else:
-            location_name = raw_name or default_location_name
-        return WeatherReading(
-            temperature=temp,
-            feels_like=feels_like,
-            humidity=humidity,
-            precipitation=precipitation,
-            weather_id=w_id,
-            condition=condition,
-            description=desc,
-            icon_code=icon_code,
-            location_name=location_name,
-            is_live=is_live,
-            provider="openweathermap" if is_live else "fallback",
-        )
+    if isinstance(data, Mapping):
+        main_obj = data.get("main")
+        if isinstance(main_obj, Mapping) and "temp" in main_obj:
+            temp_val = _safe_float(main_obj.get("temp"))
+            if temp_val is not None:
+                feels_val = _safe_float(main_obj.get("feels_like"), temp_val)
+                feels_like = feels_val if feels_val is not None else temp_val
+                humidity_val = _safe_int(main_obj.get("humidity"), 65)
+                humidity = humidity_val if humidity_val is not None else 65
+                rain_raw = data.get("rain")
+                rain_obj: Mapping[str, object] = rain_raw if isinstance(rain_raw, Mapping) else {}
+                precip_raw = rain_obj.get("1h")
+                if precip_raw is None:
+                    precip_raw = rain_obj.get("3h")
+                precip_val = _safe_float(precip_raw, 0.0)
+                precipitation = precip_val if precip_val is not None else 0.0
+                weather_list = data.get("weather")
+                w0_raw = weather_list[0] if isinstance(weather_list, list) and weather_list else None
+                w0: Mapping[str, object] = w0_raw if isinstance(w0_raw, Mapping) else {}
+                w_id_val = _safe_int(w0.get("id"), 800)
+                w_id = w_id_val if w_id_val is not None else 800
+                condition = str(w0.get("main") or "Clear")
+                desc = str(w0.get("description") or "Trời quang mát mẻ")
+                icon_code = str(w0.get("icon") or "01d")
+                raw_name = str(data.get("name") or "").strip()
+                if raw_name.lower() in ("xom pho", "xóm phố"):
+                    location_name = "Gia Lâm, Hà Nội"
+                else:
+                    location_name = raw_name or default_location_name
+                return WeatherReading(
+                    temperature=temp_val,
+                    feels_like=feels_like,
+                    humidity=humidity,
+                    precipitation=precipitation,
+                    weather_id=w_id,
+                    condition=condition,
+                    description=desc,
+                    icon_code=icon_code,
+                    location_name=location_name,
+                    is_live=is_live,
+                    provider="openweathermap" if is_live else "fallback",
+                )
 
     return WeatherReading(
         temperature=26.0,
@@ -184,8 +195,9 @@ def map_wmo_to_descriptor(wmo_code: Optional[int], *, is_day: bool = True) -> Tu
     return 802, "Clouds", "Thời tiết thay đổi", f"03{suffix}"
 
 
-def _safe_float(value: Any, default: Optional[float] = None) -> Optional[float]:
-    if value is None or isinstance(value, bool):
+def _safe_float(value: object, default: Optional[float] = None) -> Optional[float]:
+    """Chuyển đổi giá trị JSON thô sang số thực hữu hạn, trả `default` khi rỗng hoặc NaN/Inf."""
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return default
     try:
         parsed = float(value)
@@ -194,7 +206,8 @@ def _safe_float(value: Any, default: Optional[float] = None) -> Optional[float]:
     return parsed if math.isfinite(parsed) else default
 
 
-def _safe_int(value: Any, default: Optional[int] = None) -> Optional[int]:
+def _safe_int(value: object, default: Optional[int] = None) -> Optional[int]:
+    """Chuyển đổi giá trị JSON thô sang số nguyên làm tròn gần nhất."""
     parsed = _safe_float(value, None)
     return int(round(parsed)) if parsed is not None else default
 
@@ -215,17 +228,18 @@ def _resolve_openmeteo_location_name(
 
 
 def parse_openmeteo_payload(
-    data: Optional[dict[str, Any]],
+    data: Optional[WeatherRawPayload],
     *,
     now: Optional[datetime] = None,
     default_location_name: str = "Gia Lâm, Hà Nội",
     is_live: bool = False,
 ) -> WeatherReading:
     """Chuyển đổi payload JSON từ Open-Meteo (`/v1/forecast`) thành `WeatherReading` chuẩn hoá tiếng Việt."""
-    if not isinstance(data, dict) or not isinstance(data.get("current"), dict):
+    if not isinstance(data, Mapping):
         return parse_openweather_payload(None, now=now, default_location_name=default_location_name, is_live=False)
-
-    current = data["current"]
+    current = data.get("current")
+    if not isinstance(current, Mapping):
+        return parse_openweather_payload(None, now=now, default_location_name=default_location_name, is_live=False)
     temp = _safe_float(current.get("temperature_2m"))
     if temp is None:
         return parse_openweather_payload(None, now=now, default_location_name=default_location_name, is_live=False)
@@ -240,8 +254,11 @@ def parse_openmeteo_payload(
     if is_day_raw is None:
         local_dt = to_vn_datetime(now)
         is_day = 6 <= local_dt.hour < 18
+    elif isinstance(is_day_raw, bool):
+        is_day = is_day_raw
     else:
-        is_day = bool(int(is_day_raw)) if not isinstance(is_day_raw, bool) else is_day_raw
+        parsed_day = _safe_int(is_day_raw, 1)
+        is_day = bool(parsed_day if parsed_day is not None else 1)
 
     w_id, condition, desc_vi, icon_code = map_wmo_to_descriptor(wmo_code, is_day=is_day)
     wind_speed_kmh = _safe_float(current.get("wind_speed_10m"))
@@ -249,46 +266,53 @@ def parse_openmeteo_payload(
     cloud_cover_raw = _safe_int(current.get("cloud_cover"))
     cloud_cover = max(0, min(100, cloud_cover_raw)) if cloud_cover_raw is not None else None
 
-    hourly_points: list[HourlyWeatherPoint] = []
+    hourly_points: List[HourlyWeatherPoint] = []
     hourly = data.get("hourly")
-    if isinstance(hourly, dict) and isinstance(hourly.get("time"), list):
-        times = hourly.get("time") or []
-        temps = hourly.get("temperature_2m") or []
-        probs = hourly.get("precipitation_probability") or []
-        precips = hourly.get("precipitation") or []
-        codes = hourly.get("weather_code") or []
-        uvs = hourly.get("uv_index") or []
-        for idx, raw_time in enumerate(times[:12]):
-            if not isinstance(raw_time, str) or not raw_time.strip():
-                continue
-            h_temp = _safe_float(temps[idx] if idx < len(temps) else None)
-            if h_temp is None:
-                continue
-            h_prob_raw = _safe_int(probs[idx] if idx < len(probs) else None)
-            h_prob = max(0, min(100, h_prob_raw)) if h_prob_raw is not None else None
-            h_precip = max(0.0, _safe_float(precips[idx] if idx < len(precips) else None, 0.0) or 0.0)
-            h_code = _safe_int(codes[idx] if idx < len(codes) else None, wmo_code) or 0
-            h_uv = _safe_float(uvs[idx] if idx < len(uvs) else None)
-            # Xác định ngày/đêm cho từng giờ dựa theo chuỗi giờ cục bộ (06h..17h là ngày)
-            h_is_day = is_day
-            try:
-                parsed_hour = datetime.fromisoformat(raw_time.strip()).hour
-                h_is_day = 6 <= parsed_hour < 18
-            except ValueError:
-                pass
-            _, _, h_desc, h_icon = map_wmo_to_descriptor(h_code, is_day=h_is_day)
-            hourly_points.append(
-                HourlyWeatherPoint(
-                    time=raw_time.strip(),
-                    temperature=round(h_temp, 1),
-                    precipitation_probability=h_prob,
-                    precipitation=round(h_precip, 2),
-                    weather_code=h_code,
-                    description=h_desc,
-                    icon_code=h_icon,
-                    uv_index=round(h_uv, 1) if h_uv is not None else None,
+    if isinstance(hourly, Mapping):
+        raw_times = hourly.get("time")
+        if isinstance(raw_times, list):
+            times: List[object] = raw_times
+            raw_temps = hourly.get("temperature_2m")
+            raw_probs = hourly.get("precipitation_probability")
+            raw_precips = hourly.get("precipitation")
+            raw_codes = hourly.get("weather_code")
+            raw_uvs = hourly.get("uv_index")
+            temps: List[object] = raw_temps if isinstance(raw_temps, list) else []
+            probs: List[object] = raw_probs if isinstance(raw_probs, list) else []
+            precips: List[object] = raw_precips if isinstance(raw_precips, list) else []
+            codes: List[object] = raw_codes if isinstance(raw_codes, list) else []
+            uvs: List[object] = raw_uvs if isinstance(raw_uvs, list) else []
+            for idx, raw_time in enumerate(times[:12]):
+                if not isinstance(raw_time, str) or not raw_time.strip():
+                    continue
+                h_temp = _safe_float(temps[idx] if idx < len(temps) else None)
+                if h_temp is None:
+                    continue
+                h_prob_raw = _safe_int(probs[idx] if idx < len(probs) else None)
+                h_prob = max(0, min(100, h_prob_raw)) if h_prob_raw is not None else None
+                h_precip = max(0.0, _safe_float(precips[idx] if idx < len(precips) else None, 0.0) or 0.0)
+                h_code = _safe_int(codes[idx] if idx < len(codes) else None, wmo_code) or 0
+                h_uv = _safe_float(uvs[idx] if idx < len(uvs) else None)
+                # Xác định ngày/đêm cho từng giờ dựa theo chuỗi giờ cục bộ (06h..17h là ngày)
+                h_is_day = is_day
+                try:
+                    parsed_hour = datetime.fromisoformat(raw_time.strip()).hour
+                    h_is_day = 6 <= parsed_hour < 18
+                except ValueError:
+                    pass
+                _, _, h_desc, h_icon = map_wmo_to_descriptor(h_code, is_day=h_is_day)
+                hourly_points.append(
+                    HourlyWeatherPoint(
+                        time=raw_time.strip(),
+                        temperature=round(h_temp, 1),
+                        precipitation_probability=h_prob,
+                        precipitation=round(h_precip, 2),
+                        weather_code=h_code,
+                        description=h_desc,
+                        icon_code=h_icon,
+                        uv_index=round(h_uv, 1) if h_uv is not None else None,
+                    )
                 )
-            )
 
     current_precip_prob = (
         hourly_points[0].precipitation_probability if hourly_points else None
@@ -318,20 +342,22 @@ def parse_openmeteo_payload(
 
 
 def parse_weather_payload(
-    data: Optional[dict[str, Any]],
+    data: Optional[WeatherRawPayload],
     *,
     now: Optional[datetime] = None,
     default_location_name: str = "Gia Lâm, Hà Nội",
     is_live: bool = False,
 ) -> WeatherReading:
     """Tự động nhận diện định dạng payload (Open-Meteo hoặc OpenWeatherMap) và chuẩn hoá về `WeatherReading`."""
-    if isinstance(data, dict) and isinstance(data.get("current"), dict) and "temperature_2m" in data["current"]:
-        return parse_openmeteo_payload(
-            data,
-            now=now,
-            default_location_name=default_location_name,
-            is_live=is_live,
-        )
+    if isinstance(data, Mapping):
+        current = data.get("current")
+        if isinstance(current, Mapping) and "temperature_2m" in current:
+            return parse_openmeteo_payload(
+                data,
+                now=now,
+                default_location_name=default_location_name,
+                is_live=is_live,
+            )
     return parse_openweather_payload(
         data,
         now=now,

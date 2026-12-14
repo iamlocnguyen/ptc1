@@ -12,6 +12,7 @@ import type {
   AdminUser,
 } from '../types';
 import { api } from '../services/api';
+import { getErrorMessage } from '../types/errors';
 import AppLayout from './common/AppLayout.vue';
 import DashboardOverviewTab from './admin/DashboardOverviewTab.vue';
 import RestaurantsTab from './admin/RestaurantsTab.vue';
@@ -169,7 +170,7 @@ const menuDishes = ref<Dish[]>([]);
 async function loadMasterCategories() {
   try {
     masterCategories.value = await api.getAllCategories(false);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Khong the nap danh muc he thong', err);
   }
 }
@@ -202,8 +203,8 @@ async function loadWeatherRulesData() {
       const current = paged.items.find((w: Weather) => w.id === selectedWeather.value!.id) || paged.items[0];
       if (current) selectWeather(current);
     }
-  } catch (err: any) {
-    showError(err?.message || 'Không thể nạp dữ liệu thời tiết và danh mục');
+  } catch (err: unknown) {
+    showError(getErrorMessage(err, 'Không thể nạp dữ liệu thời tiết và danh mục'));
   } finally {
     weatherRulesLoading.value = false;
   }
@@ -282,8 +283,8 @@ async function loadStats() {
         notificationCount.value = s.total_notifications;
       }
     }
-  } catch (err: any) {
-    showError(err.message || 'Không thể nạp chỉ số thống kê hệ thống');
+  } catch (err: unknown) {
+    showError(getErrorMessage(err, 'Không thể nạp chỉ số thống kê hệ thống'));
   } finally {
     statsLoading.value = false;
   }
@@ -297,8 +298,8 @@ async function loadRestaurants() {
     if (!selectedMenuRestaurantId.value && restaurants.value.length > 0) {
       selectedMenuRestaurantId.value = restaurants.value[0].id;
     }
-  } catch (err: any) {
-    showError(err.message || 'Không thể nạp danh sách quán ăn');
+  } catch (err: unknown) {
+    showError(getErrorMessage(err, 'Không thể nạp danh sách quán ăn'));
   } finally {
     restaurantsLoading.value = false;
   }
@@ -325,9 +326,9 @@ async function loadMenuData() {
     if (masterCategories.value.length === 0) {
       loadMasterCategories();
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (reqId !== currentMenuRequestId) return;
-    showError(err.message || 'Không thể nạp dữ liệu thực đơn của quán');
+    showError(getErrorMessage(err, 'Không thể nạp dữ liệu thực đơn của quán'));
   } finally {
     if (reqId === currentMenuRequestId) {
       menuLoading.value = false;
@@ -346,8 +347,8 @@ async function loadAccounts() {
   accountsLoading.value = true;
   try {
     users.value = await api.getAdminUsers();
-  } catch (err: any) {
-    showError(err.message || 'Không thể nạp danh sách tài khoản');
+  } catch (err: unknown) {
+    showError(getErrorMessage(err, 'Không thể nạp danh sách tài khoản'));
   } finally {
     accountsLoading.value = false;
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import type { AlgorithmConfig, AllergenRule } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { splitCommaList } from '../../utils/text';
@@ -142,8 +143,8 @@ async function fetchRules() {
     if (!selectedName.value && topLevelRules.value.length > 0) {
       selectedName.value = topLevelRules.value[0].name;
     }
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải danh sách quy tắc dị ứng');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải danh sách quy tắc dị ứng'));
   } finally {
     loading.value = false;
   }
@@ -167,8 +168,8 @@ async function persistRules(successMsg: string): Promise<boolean> {
     showToast(successMsg);
     emit('updated');
     return true;
-  } catch (err: any) {
-    showToast(err?.message || 'Lưu quy tắc dị ứng thất bại');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Lưu quy tắc dị ứng thất bại'));
     return false;
   } finally {
     saving.value = false;

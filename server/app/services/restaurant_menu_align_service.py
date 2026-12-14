@@ -11,7 +11,7 @@ Lẩu nướng BBQ, Dê núi, Vịt & Ngan, Gà Mạnh Hoạch, Đồ chay, Sush
 """
 
 import logging
-from typing import Dict, List, Tuple, Any, Set
+from typing import Dict, List, Tuple, Set
 from sqlalchemy import text, select, update
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from server.app.models.restaurant import Restaurant
 from server.app.models.dish import Dish
 from server.app.models.category import Category
 from server.app.models.ingredient import Ingredient, DishIngredient
+from server.app.typedefs.admin import DishDescriptionRepairResultDict, MenuAlignSummaryDict
 
 logger = logging.getLogger(__name__)
 
@@ -1439,7 +1440,7 @@ class RestaurantMenuAlignService:
         return _build_dish_description_impl(name, restaurant_name, ing_names)
 
     @staticmethod
-    def align_menus_for_all_restaurants(db: Session) -> Dict[str, Any]:
+    def align_menus_for_all_restaurants(db: Session) -> MenuAlignSummaryDict:
         """
         Duyệt qua toàn bộ quán ăn trong CSDL và cập nhật thực đơn món ăn
         chuẩn hóa đúng theo tên và phong cách của quán.
@@ -1576,7 +1577,7 @@ class RestaurantMenuAlignService:
     def repair_mismatched_dish_descriptions(
         db: Session,
         dry_run: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> DishDescriptionRepairResultDict:
         """Sửa có kiểm soát (Compare-And-Swap) các `dishes.description` bị lệch tên món do mẫu cũ.
 
         Chỉ cập nhật cột `dishes.description` cho các dòng đang chứa mẫu tự động cũ

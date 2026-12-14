@@ -1,11 +1,12 @@
 from datetime import datetime, timezone, time
-from typing import Any, Dict, Optional, List, TYPE_CHECKING
+from typing import Dict, Optional, List, Sequence, TYPE_CHECKING
 from sqlalchemy import String, Float, Boolean, DateTime, Index, CheckConstraint, Computed, Time, Text, text, Column, Integer, DDL, event
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from geoalchemy2 import Geography
 from sqlmodel import Field, Relationship
 from server.app.core.url_validation import image_url_check_sql, restaurant_image_not_dish_check_sql
 from server.app.db.base import Base
+from server.app.typedefs.recommendation import LicenseBadgeDict
 
 if TYPE_CHECKING:
     from server.app.models.dish import Dish
@@ -101,7 +102,7 @@ class Restaurant(Base, table=True):
     )
 
     # Cột không gian PostGIS (Geography POINT WGS84 - SRID 4326), tự động đồng bộ từ longitude/latitude
-    location: Optional[Any] = Field(
+    location: Optional[object] = Field(
         default=None,
         sa_column=Column(
             Geography(geometry_type="POINT", srid=4326, spatial_index=True),
@@ -135,13 +136,13 @@ class Restaurant(Base, table=True):
         self._dish_count_val = value
 
     @property
-    def license_badges(self) -> List[Any]:
+    def license_badges(self) -> List[LicenseBadgeDict]:
         """Danh sách nhãn chứng nhận đang kích hoạt đã ánh xạ từ danh mục."""
         return getattr(self, "_license_badges_val", None) or []
 
     @license_badges.setter
-    def license_badges(self, value: List[Any]) -> None:
-        object.__setattr__(self, "_license_badges_val", value)
+    def license_badges(self, value: Sequence[LicenseBadgeDict]) -> None:
+        object.__setattr__(self, "_license_badges_val", list(value))
 
 
 event.listen(

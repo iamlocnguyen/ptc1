@@ -6,6 +6,8 @@ from server.app.db.session import get_db
 from server.app.schemas.admin import (
     SystemStatsResponse,
     BehaviorStatisticsResponse,
+    TopRestaurantStatItem,
+    InteractionDistributionItem,
     AdminUserItem,
     RestaurantStatusUpdate,
     UserStatusUpdate,
@@ -15,6 +17,7 @@ from server.app.schemas.admin import (
     AdminTagUpdate,
     AdminTagActionResponse,
 )
+from server.app.typedefs.admin import ImageUploadResultDict
 from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
 from server.app.schemas.service_license import (
     ServiceLicenseDeleteResponse,
@@ -127,7 +130,12 @@ def get_statistics_overview(db: Session = Depends(get_db)) -> SystemStatsRespons
 )
 def get_statistics_behavior(db: Session = Depends(get_db)) -> BehaviorStatisticsResponse:
     behavior = AdminService.get_behavior_statistics(db=db)
-    return BehaviorStatisticsResponse(**behavior)
+    return BehaviorStatisticsResponse(
+        top_route_restaurants=[TopRestaurantStatItem(**it) for it in behavior["top_route_restaurants"]],
+        top_viewed_restaurants=[TopRestaurantStatItem(**it) for it in behavior["top_viewed_restaurants"]],
+        by_time_slot=[InteractionDistributionItem(**it) for it in behavior["by_time_slot"]],
+        by_weather=[InteractionDistributionItem(**it) for it in behavior["by_weather"]],
+    )
 
 
 # [POSTMAN GUIDE]
@@ -351,7 +359,7 @@ def delete_restaurant_as_admin(
 async def upload_image_as_admin(
     request: Request,
     file: UploadFile = File(..., description="Tập tin ảnh cần tải lên từ thiết bị"),
-) -> dict:
+) -> ImageUploadResultDict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
 
 
@@ -422,7 +430,13 @@ def update_admin_tag(
     db: Session = Depends(get_db),
 ) -> AdminTagActionResponse:
     res = AdminService.update_tag(db, payload.old_name, payload.new_name, payload.keywords)
-    return AdminTagActionResponse(**res)
+    tag_data = res["tag"]
+    return AdminTagActionResponse(
+        message=res["message"],
+        affected_dishes=res["affected_dishes"],
+        affected_rules=res["affected_rules"],
+        tag=AdminTagItem(**tag_data) if tag_data is not None else None,
+    )
 
 
 @router.delete(
@@ -436,7 +450,13 @@ def delete_admin_tag(
     db: Session = Depends(get_db),
 ) -> AdminTagActionResponse:
     res = AdminService.delete_tag(db, name)
-    return AdminTagActionResponse(**res)
+    tag_data = res["tag"]
+    return AdminTagActionResponse(
+        message=res["message"],
+        affected_dishes=res["affected_dishes"],
+        affected_rules=res["affected_rules"],
+        tag=AdminTagItem(**tag_data) if tag_data is not None else None,
+    )
 
 
 # ==============================================================================

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import type { Restaurant } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { normalizeText, formatCoord, toNullableNumber } from '../../utils/text';
@@ -392,8 +393,17 @@ function selectRestaurant(r: Restaurant, pan = true) {
   formIsSponsor.value = Boolean(r.is_sponsor);
   formRating.value = r.rating !== null && r.rating !== undefined ? r.rating : undefined;
   formAdminRating.value = r.admin_rating !== null && r.admin_rating !== undefined ? r.admin_rating : undefined;
-  formLicenses.value = (r.service_licenses || [])
-    .map((l: any) => (typeof l === 'string' ? l.trim() : l?.code || l?.name || String(l)))
+  const rawLicenses: unknown[] = Array.isArray(r.service_licenses) ? r.service_licenses : [];
+  formLicenses.value = rawLicenses
+    .map((l: unknown) => {
+      if (typeof l === 'string') return l.trim();
+      if (typeof l === 'object' && l !== null) {
+        const obj = l as { code?: unknown; name?: unknown };
+        if (typeof obj.code === 'string') return obj.code.trim();
+        if (typeof obj.name === 'string') return obj.name.trim();
+      }
+      return String(l ?? '');
+    })
     .filter((code: string) => code.length > 0);
   savedLicenses.value = [...formLicenses.value];
   formLicenseImages.value = { ...(r.service_license_images || {}) };
@@ -594,9 +604,9 @@ async function handleSubmitForm() {
         try {
           finalRestaurant = await api.uploadRestaurantImage(created.id, pendingImageFile.value);
           pendingImageFile.value = null;
-        } catch (uploadErr: any) {
+        } catch (uploadErr: unknown) {
           showToast(
-            `Đã tạo quán "${created.name}", nhưng chưa tải được ảnh cửa hàng: ${uploadErr?.message || 'Lỗi tải ảnh'}`
+            `Đã tạo quán "${created.name}", nhưng chưa tải được ảnh cửa hàng: ${getErrorMessage(uploadErr, 'Lỗi tải ảnh')}`
           );
         }
       }
@@ -651,8 +661,8 @@ async function handleSubmitForm() {
       }
       selectRestaurant(finalRestaurant);
     }
-  } catch (err: any) {
-    const msg = err.message || 'Lỗi khi lưu thông tin quán ăn';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Lỗi khi lưu thông tin quán ăn');
     formError.value = msg;
     showToast(msg);
   } finally {
@@ -687,8 +697,8 @@ async function handleDeleteSubmit() {
     } else {
       switchToCreateMode();
     }
-  } catch (err: any) {
-    showToast(err.message || 'Không thể xóa cơ sở quán ăn');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa cơ sở quán ăn'));
   } finally {
     deleteLoading.value = false;
   }

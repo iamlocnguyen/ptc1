@@ -2,6 +2,10 @@
  * DIP/SRP HTTP transport abstraction for the Web Admin API client.
  */
 
+import { ApiError, getErrorMessage, isApiStatus } from "../../types/errors.ts";
+
+export { ApiError, getErrorMessage, isApiStatus };
+
 export interface HttpClient {
   request<T>(path: string, options?: RequestInit): Promise<T>;
 }
@@ -74,13 +78,14 @@ export function createHttpClient(config: HttpClientConfig = {}): HttpClient {
 
       if (!response.ok) {
         let errorDetail = `Lỗi mạng: ${response.status} ${response.statusText}`;
+        let errJson: unknown = null;
         try {
-          const errJson = await response.json();
+          errJson = await response.json();
           errorDetail = extractApiErrorDetail(errJson, errorDetail);
         } catch {
           // ignore non-JSON error bodies
         }
-        throw new Error(errorDetail);
+        throw new ApiError(response.status, errorDetail, errJson);
       }
 
       if (response.status === 204) {

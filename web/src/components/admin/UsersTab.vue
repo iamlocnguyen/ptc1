@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue';
 import type { AdminUser, UserProfile, Category, FavouriteDish, FavouriteRestaurant } from '../../types';
+import {
+  parseActivityLevelCode,
+  parseBudgetRangeCode,
+  parseGenderCode,
+  parseSpicyToleranceCode,
+  parseTargetGoalCode,
+} from '../../types';
+import { getErrorMessage, isApiStatus } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -202,8 +210,8 @@ async function fetchSingleProfile(userId: number): Promise<UserProfile | null> {
       const p = await api.getUserProfile(userId);
       profileCache.set(userId, { ...p, _partial: false });
       return p;
-    } catch (err: any) {
-      if (err?.status === 404) {
+    } catch (err: unknown) {
+      if (isApiStatus(err, 404)) {
         profileCache.set(userId, null);
       } else {
         profileErrorMap.value[userId] = true;
@@ -233,15 +241,15 @@ function initProfileCacheFromUsers() {
         avatar_url: u.avatar_url,
         height_cm: u.height_cm,
         weight_kg: u.weight_kg,
-        gender: u.gender as any,
+        gender: parseGenderCode(u.gender),
         birth_year: u.birth_year,
-        activity_level: u.activity_level as any,
-        target_goal: u.target_goal as any,
+        activity_level: parseActivityLevelCode(u.activity_level),
+        target_goal: parseTargetGoalCode(u.target_goal),
         favorite_category_ids: u.favorite_category_ids || [],
         dietary_preferences: u.dietary_preferences || [],
-        spicy_tolerance: u.spicy_tolerance as any,
+        spicy_tolerance: parseSpicyToleranceCode(u.spicy_tolerance),
         allergies: u.allergies || [],
-        budget_range: u.budget_range as any,
+        budget_range: parseBudgetRangeCode(u.budget_range),
         is_onboarded: u.is_onboarded ?? false,
         created_at: u.created_at,
         updated_at: u.created_at,
@@ -359,8 +367,8 @@ async function fetchProfilesForPage() {
       try {
         const p = await api.getUserProfile(u.id);
         return { userId: u.id, profile: { ...p, _partial: false } as CachedUserProfile, error: false };
-      } catch (err: any) {
-        return { userId: u.id, profile: null, error: err?.status !== 404 };
+      } catch (err: unknown) {
+        return { userId: u.id, profile: null, error: !isApiStatus(err, 404) };
       }
     })
   );
@@ -471,9 +479,9 @@ async function fetchUserFavourites(userId: number) {
     favouritesCache.set(userId, list || []);
     if (reqSeq !== favDishesReqSeq || selectedUser.value?.id !== userId) return;
     userFavourites.value = list || [];
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (reqSeq !== favDishesReqSeq || selectedUser.value?.id !== userId) return;
-    favouritesError.value = err?.message || 'Không thể nạp danh sách món yêu thích';
+    favouritesError.value = getErrorMessage(err, 'Không thể nạp danh sách món yêu thích');
   } finally {
     if (reqSeq === favDishesReqSeq && selectedUser.value?.id === userId) {
       favouritesLoading.value = false;
@@ -500,9 +508,9 @@ async function fetchUserFavRestaurants(userId: number) {
     favRestaurantsCache.set(userId, list || []);
     if (reqSeq !== favRestaurantsReqSeq || selectedUser.value?.id !== userId) return;
     userFavRestaurants.value = list || [];
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (reqSeq !== favRestaurantsReqSeq || selectedUser.value?.id !== userId) return;
-    favRestaurantsError.value = err?.message || 'Không thể nạp danh sách quán yêu thích';
+    favRestaurantsError.value = getErrorMessage(err, 'Không thể nạp danh sách quán yêu thích');
   } finally {
     if (reqSeq === favRestaurantsReqSeq && selectedUser.value?.id === userId) {
       favRestaurantsLoading.value = false;
@@ -599,8 +607,8 @@ async function saveUserChanges() {
       isEditingUser.value = false;
     }
     showToast('Cập nhật thông tin liên hệ người dùng thành công!');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật thông tin người dùng');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể cập nhật thông tin người dùng'));
   } finally {
     if (selectedUser.value?.id === targetId || !selectedUser.value) {
       userSaving.value = false;
@@ -695,8 +703,8 @@ async function handleDeleteUserSubmit() {
       isEditingUser.value = false;
     }
     emit('refresh');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa tài khoản người dùng');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa tài khoản người dùng'));
   } finally {
     deleteUserLoading.value = false;
   }
@@ -719,8 +727,8 @@ async function handleToggleUserStatus(u: AdminUser) {
         ? `Đã khóa tài khoản "${u.email}"`
         : `Đã mở khóa tài khoản "${u.email}"`,
     );
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật trạng thái tài khoản');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể cập nhật trạng thái tài khoản'));
   } finally {
     statusUpdating.value = false;
   }

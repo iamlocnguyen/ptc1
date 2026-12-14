@@ -7,12 +7,17 @@
 """
 
 import logging
-from typing import Dict, Any, List
+from typing import List
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from server.app.models.dish import Dish
 from server.app.models.restaurant import Restaurant
+from server.app.typedefs.admin import (
+    AllDedupSummaryDict,
+    DishDedupSummaryDict,
+    RestaurantDedupSummaryDict,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +26,7 @@ class ImageDeduplicationService:
     """Service loáº¡i bá»  triá»‡t Ä‘á»ƒ áº£nh trÃ¹ng láº·p giá»¯a cÃ¡c mÃ³n Äƒn vÃ  quÃ¡n Äƒn."""
 
     @staticmethod
-    def deduplicate_dish_images(db: Session) -> Dict[str, Any]:
+    def deduplicate_dish_images(db: Session) -> DishDedupSummaryDict:
         """QuÃ©t toÃ n bá»™ báº£ng dishes vÃ  loáº¡i bá»  cÃ¡c áº£nh trÃ¹ng láº·p:
         - Giá»¯ láº¡i 1 mÃ³n Äƒn duy nháº¥t cÃ³ id nhá»  nháº¥t cho má»—i URL áº£nh.
         - Táº¥t cáº£ cÃ¡c mÃ³n Äƒn cÃ²n láº¡i cÃ³ cÃ¹ng URL sáº½ bá»‹ set image_url = None.
@@ -73,7 +78,7 @@ class ImageDeduplicationService:
         }
 
     @staticmethod
-    def deduplicate_restaurant_images(db: Session) -> Dict[str, Any]:
+    def deduplicate_restaurant_images(db: Session) -> RestaurantDedupSummaryDict:
         """QuÃ©t toÃ n bá»™ báº£ng restaurants vÃ  loáº¡i bá»  cÃ¡c áº£nh Ä‘áº¡i diá»‡n trÃ¹ng láº·p:
         - Giá»¯ láº¡i 1 quÃ¡n duy nháº¥t cÃ³ id nhá»  nháº¥t cho má»—i URL áº£nh.
         - Táº¥t cáº£ cÃ¡c quÃ¡n cÃ²n láº¡i sáº½ bá»‹ set image_url = None.
@@ -116,7 +121,7 @@ class ImageDeduplicationService:
         }
 
     @classmethod
-    def deduplicate_all(cls, db: Session) -> Dict[str, Any]:
+    def deduplicate_all(cls, db: Session) -> AllDedupSummaryDict:
         """Thá»±c hiá»‡n loáº¡i bá»  triá»‡t Ä‘á»ƒ áº£nh trÃ¹ng trÃªn cáº£ dishes vÃ  restaurants."""
         dish_res = cls.deduplicate_dish_images(db)
         rest_res = cls.deduplicate_restaurant_images(db)
@@ -126,6 +131,6 @@ class ImageDeduplicationService:
         }
 
 
-def run_image_deduplication(db: Session) -> Dict[str, Any]:
+def run_image_deduplication(db: Session) -> AllDedupSummaryDict:
     """HÃ m tiá»‡n Ã­ch gá» i nhanh tá»« init_db hoáº·c scripts."""
     return ImageDeduplicationService.deduplicate_all(db)

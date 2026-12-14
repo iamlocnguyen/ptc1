@@ -1,11 +1,12 @@
 """Open-Meteo provider and composite fallback provider implementing WeatherProvider (DIP/LSP)."""
 import logging
 import math
-from typing import Any, Callable, Optional, Sequence
+from typing import Callable, Dict, Optional, Sequence, Union
 
 import httpx
 
 from server.app.services.weather.contracts import WeatherProvider
+from server.app.typedefs.weather import WeatherRawPayload
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,7 @@ class OpenMeteoProvider:
         self._timeout = timeout
         self._forecast_hours = max(1, min(24, int(forecast_hours)))
 
-    async def fetch_raw(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
+    async def fetch_raw(self, lat: float, lon: float) -> Optional[WeatherRawPayload]:
         """Truy vấn dữ liệu thời tiết hiện tại + theo giờ từ Open-Meteo.
 
         Ném `ValueError` nếu toạ độ không hợp lệ hoặc ngoài miền [-90, 90] / [-180, 180].
@@ -47,7 +48,7 @@ class OpenMeteoProvider:
         ):
             raise ValueError(f"Coordinates out of range: lat={lat}, lon={lon}")
 
-        params: dict[str, Any] = {
+        params: Dict[str, Union[str, float, int]] = {
             "latitude": lat,
             "longitude": lon,
             "current": (
@@ -94,7 +95,7 @@ class CompositeWeatherProvider:
             raise ValueError("CompositeWeatherProvider requires at least one provider")
         self._providers = list(providers)
 
-    async def fetch_raw(self, lat: float, lon: float) -> Optional[dict[str, Any]]:
+    async def fetch_raw(self, lat: float, lon: float) -> Optional[WeatherRawPayload]:
         """Thử lần lượt các provider theo thứ tự ưu tiên; giữ nguyên ValueError toạ độ."""
         for provider in self._providers:
             try:

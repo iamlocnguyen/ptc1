@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from sqlalchemy import Column, DateTime, Float, String, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field
 from server.app.db.base import Base
+from server.app.typedefs.common import AllergenRuleMapping
 
 
 class AlgorithmConfig(Base, table=True):
@@ -36,7 +37,7 @@ class AlgorithmConfig(Base, table=True):
         default_factory=dict,
         sa_column=Column(JSONB, nullable=False),
     )
-    allergen_rules: List[Dict[str, Any]] = Field(
+    allergen_rules: List[AllergenRuleMapping] = Field(
         default_factory=list,
         sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     )

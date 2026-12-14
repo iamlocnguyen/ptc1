@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import type { Restaurant, ServiceLicenseType } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import BaseModal from '../common/BaseModal.vue';
@@ -145,8 +146,8 @@ async function handleProofFileChange(code: string, label: string, event: Event) 
       }
       emit('proofUpdated', updated);
       showToast(`Đã tải ảnh minh chứng ${label} thành công!`);
-    } catch (err: any) {
-      showToast(err?.message || `Không thể tải ảnh minh chứng ${label}.`);
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, `Không thể tải ảnh minh chứng ${label}.`));
     } finally {
       proofUploadingCode.value = null;
     }
@@ -175,8 +176,8 @@ async function handleRemoveProof(code: string, label: string) {
     const updated = await api.deleteRestaurantLicenseProof(props.restaurantId, code);
     emit('proofUpdated', updated);
     showToast(`Đã gỡ ảnh minh chứng ${label}.`);
-  } catch (err: any) {
-    showToast(err?.message || `Không thể gỡ ảnh minh chứng ${label}.`);
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, `Không thể gỡ ảnh minh chứng ${label}.`));
   } finally {
     proofUploadingCode.value = null;
   }
@@ -188,8 +189,8 @@ async function fetchCatalog() {
   loadError.value = null;
   try {
     catalog.value = await api.getServiceLicenses(true);
-  } catch (err: any) {
-    loadError.value = err?.message || 'Không thể tải danh mục nhãn chứng nhận.';
+  } catch (err: unknown) {
+    loadError.value = getErrorMessage(err, 'Không thể tải danh mục nhãn chứng nhận.');
   } finally {
     loading.value = false;
   }
@@ -263,9 +264,9 @@ async function submitQuickCreate() {
     if (newImageFile.value) {
       try {
         created = await api.uploadServiceLicenseImage(created.id, newImageFile.value);
-      } catch (uploadErr: any) {
+      } catch (uploadErr: unknown) {
         showToast(
-          `Đã tạo nhãn "${created.label}" nhưng tải ảnh thất bại: ${uploadErr?.message || 'Lỗi tải ảnh'}`,
+          `Đã tạo nhãn "${created.label}" nhưng tải ảnh thất bại: ${getErrorMessage(uploadErr, 'Lỗi tải ảnh')}`,
         );
       }
     }
@@ -279,8 +280,8 @@ async function submitQuickCreate() {
     newLabel.value = '';
     clearNewImagePreview();
     showQuickAdd.value = false;
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể tạo nhãn mới.';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể tạo nhãn mới.');
     // Nếu trùng nhãn đã tồn tại (409), tự chọn lại nhãn đó cho tiện thao tác
     const matched = catalog.value.find(
       (item) => item.label.trim().toLowerCase() === trimmed.toLowerCase(),
@@ -326,8 +327,8 @@ async function saveRename(item: ServiceLicenseType) {
     emit('catalogChanged');
     showToast(`Đã đổi tên nhãn thành "${trimmed}".`);
     cancelRename();
-  } catch (err: any) {
-    manageError.value = err?.message || 'Không thể đổi tên nhãn.';
+  } catch (err: unknown) {
+    manageError.value = getErrorMessage(err, 'Không thể đổi tên nhãn.');
   } finally {
     busyId.value = null;
   }
@@ -346,8 +347,8 @@ async function handleRowImageUpload(item: ServiceLicenseType, event: Event) {
     await fetchCatalog();
     emit('catalogChanged');
     showToast(`Đã cập nhật ảnh cho nhãn "${item.label}".`);
-  } catch (err: any) {
-    manageError.value = err?.message || 'Không thể tải ảnh cho nhãn.';
+  } catch (err: unknown) {
+    manageError.value = getErrorMessage(err, 'Không thể tải ảnh cho nhãn.');
   } finally {
     busyId.value = null;
   }
@@ -361,8 +362,8 @@ async function handleRemoveRowImage(item: ServiceLicenseType) {
     await fetchCatalog();
     emit('catalogChanged');
     showToast(`Đã gỡ ảnh khỏi nhãn "${item.label}".`);
-  } catch (err: any) {
-    manageError.value = err?.message || 'Không thể gỡ ảnh.';
+  } catch (err: unknown) {
+    manageError.value = getErrorMessage(err, 'Không thể gỡ ảnh.');
   } finally {
     busyId.value = null;
   }
@@ -382,8 +383,8 @@ async function toggleActive(item: ServiceLicenseType) {
     }
     emit('catalogChanged');
     showToast(item.is_active ? `Đã tạm ẩn nhãn "${item.label}".` : `Đã bật lại nhãn "${item.label}".`);
-  } catch (err: any) {
-    manageError.value = err?.message || 'Không thể thay đổi trạng thái nhãn.';
+  } catch (err: unknown) {
+    manageError.value = getErrorMessage(err, 'Không thể thay đổi trạng thái nhãn.');
   } finally {
     busyId.value = null;
   }
@@ -406,8 +407,8 @@ async function confirmHardDelete() {
     }
     emit('catalogChanged');
     showToast(res.message);
-  } catch (err: any) {
-    manageError.value = err?.message || 'Không thể xoá nhãn.';
+  } catch (err: unknown) {
+    manageError.value = getErrorMessage(err, 'Không thể xoá nhãn.');
   } finally {
     busyId.value = null;
   }

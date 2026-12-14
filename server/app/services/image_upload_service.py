@@ -3,11 +3,12 @@ import uuid
 import time
 import logging
 from dataclasses import dataclass
-from typing import Dict, Any, Optional
+from typing import Optional
 from urllib.parse import urlsplit
 from fastapi import UploadFile, Request, HTTPException, status
 
 from server.app.core.config import settings
+from server.app.typedefs.admin import ImageUploadResultDict
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         folder: str = "ptc1/dishes",
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Xác thực tập tin ảnh, upload lên Cloudinary CDN hoặc lưu trữ cục bộ nếu offline."""
         original_filename = file.filename or "upload.png"
         ext = os.path.splitext(original_filename)[1].lower()
@@ -135,8 +136,9 @@ class ImageUploadService:
                 if secure_url:
                     logger.info("Upload ảnh thành công lên Cloudinary: %s", secure_url)
                     return {
-                        "url": secure_url,
-                        "public_id": upload_result.get("public_id"),
+                        "url": str(secure_url),
+                        "public_id": str(upload_result.get("public_id")) if upload_result.get("public_id") is not None else None,
+                        "local_path": None,
                         "filename": original_filename,
                         "size": file_size,
                         "storage": "cloudinary",
@@ -294,7 +296,7 @@ class ImageUploadService:
         request: Request,
         entity_id: int,
         profile: ImageUploadProfile,
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Pipeline dùng chung: kiểm tra đuôi/magic bytes/size, nén WebP xoá EXIF, lưu Cloudinary hoặc local."""
         original_filename = os.path.basename(file.filename or f"{profile.name}.png")
         ext = os.path.splitext(original_filename)[1].lower()
@@ -346,8 +348,8 @@ class ImageUploadService:
                         entity_id,
                     )
                     return {
-                        "url": secure_url,
-                        "public_id": upload_result.get("public_id"),
+                        "url": str(secure_url),
+                        "public_id": str(upload_result.get("public_id")) if upload_result.get("public_id") is not None else None,
                         "local_path": None,
                         "filename": unique_name,
                         "size": len(sanitized_webp),
@@ -390,7 +392,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         user_id: int,
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Xác thực nghiêm ngặt và tải ảnh đại diện người dùng (JPEG/PNG/WEBP, re-encode WebP 512x512)."""
         return await ImageUploadService._upload_sanitized_webp(
             file=file,
@@ -404,7 +406,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         restaurant_id: int,
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Xác thực nghiêm ngặt và tải ảnh đại diện cửa hàng (JPEG/PNG/WEBP, re-encode WebP tối đa 1024px)."""
         return await ImageUploadService._upload_sanitized_webp(
             file=file,
@@ -418,7 +420,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         license_id: int,
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Xác thực nghiêm ngặt và tải ảnh biểu tượng nhãn chứng nhận (JPEG/PNG/WEBP, re-encode WebP tối đa 256px)."""
         return await ImageUploadService._upload_sanitized_webp(
             file=file,
@@ -432,7 +434,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         restaurant_id: int,
-    ) -> Dict[str, Any]:
+    ) -> ImageUploadResultDict:
         """Xác thực nghiêm ngặt và tải ảnh minh chứng giấy phép riêng của từng quán (JPEG/PNG/WEBP, re-encode WebP tối đa 1280px)."""
         return await ImageUploadService._upload_sanitized_webp(
             file=file,
@@ -442,7 +444,7 @@ class ImageUploadService:
         )
 
     @staticmethod
-    def cleanup_uploaded_image(upload_result: Dict[str, Any]) -> None:
+    def cleanup_uploaded_image(upload_result: ImageUploadResultDict) -> None:
         """Dọn dẹp asset vừa upload nếu bước lưu DB bị lỗi (compensation)."""
         try:
             local_path = upload_result.get("local_path")

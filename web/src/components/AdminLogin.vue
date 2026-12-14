@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { BRAND_NAME } from '../constants/app';
 import type { RoleLoginResponse } from '../types';
+import { getErrorMessage } from '../types/errors';
 import { api } from '../services/api';
 
 const emit = defineEmits<{
@@ -40,8 +41,8 @@ async function handleLogin() {
       password: password.value,
     });
     emit('loginSuccess', res);
-  } catch (err: any) {
-    error.value = err.message || 'Email hoặc mật khẩu quản trị không chính xác.';
+  } catch (err: unknown) {
+    error.value = getErrorMessage(err, 'Email hoặc mật khẩu quản trị không chính xác.');
   } finally {
     loading.value = false;
   }

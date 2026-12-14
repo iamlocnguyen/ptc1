@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List, Dict, Any
+from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select, func, desc, or_, and_, delete
 from sqlalchemy.orm import Session
@@ -14,6 +14,11 @@ from server.app.schemas.restaurant import (
     RestaurantReportItemResponse,
     RestaurantReportGroupResponse,
     RestaurantReportAdminListResponse,
+)
+from server.app.typedefs.admin import (
+    ReportHistoryDeleteResultDict,
+    ReportResolveResultDict,
+    ReportSubmitResultDict,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,7 +37,7 @@ class RestaurantReportService:
         payload: RestaurantReportCreate,
         user_id: Optional[int] = None,
         client_ip: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> ReportSubmitResultDict:
         """Khách hàng hoặc người dùng gửi báo cáo quán đã đóng cửa."""
         restaurant = db.get(Restaurant, restaurant_id)
         if not restaurant:
@@ -237,7 +242,7 @@ class RestaurantReportService:
         restaurant_id: int,
         action: str,
         admin_id: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> ReportResolveResultDict:
         """Admin xử lý duyệt báo cáo: APPROVE (xác nhận đóng cửa -> ẩn quán) hoặc REJECT (bác bỏ báo cáo rác)."""
         restaurant = db.get(Restaurant, restaurant_id)
         if not restaurant:
@@ -304,7 +309,7 @@ class RestaurantReportService:
     def delete_report_history(
         db: Session,
         restaurant_id: Optional[int] = None,
-    ) -> Dict[str, Any]:
+    ) -> ReportHistoryDeleteResultDict:
         """Xóa lịch sử báo cáo đã xử lý (status != 'PENDING')."""
         stmt = delete(RestaurantReport).where(RestaurantReport.status != "PENDING")
         if restaurant_id is not None:

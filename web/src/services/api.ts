@@ -1,8 +1,10 @@
 import type {
   Restaurant,
   GeocodePlace,
+  NominatimRawPlace,
   AdminReviewsResponse,
   UserProfile,
+  UserProfileUpdatePayload,
   RestaurantReportsAdminResponse,
   RestaurantReportsStats,
 } from "../types";
@@ -55,7 +57,7 @@ export const api = {
     ),
   getUserProfile: (userId: number) =>
     request<UserProfile>(`/users/${userId}/profile`),
-  updateUserProfile: (userId: number, data: any) =>
+  updateUserProfile: (userId: number, data: UserProfileUpdatePayload) =>
     request<UserProfile>(`/users/${userId}/profile`, {
       method: "PUT",
       body: JSON.stringify(data),
@@ -86,20 +88,20 @@ export const api = {
     ),
   // --- MAP (OPENSTREETMAP NOMINATIM) ---
 
-  searchMap: async (query: string, limit = 5, signal?: AbortSignal) => {
-    const res = await request<{ places: any[] }>(
+  searchMap: async (query: string, limit = 5, signal?: AbortSignal): Promise<GeocodePlace[]> => {
+    const res = await request<{ places: NominatimRawPlace[] }>(
       `/map/search?q=${encodeURIComponent(query)}&limit=${limit}`,
       { signal },
     );
 
-    return res.places.map((p) => ({
+    return res.places.map((p): GeocodePlace => ({
       place_id: p.place_id || p.osm_id || Math.random(),
       display_name: p.display_name || p.address || query,
       latitude: Number(p.latitude ?? p.lat),
       longitude: Number(p.longitude ?? p.lon),
       type: p.type,
       importance: p.importance,
-    })) as GeocodePlace[];
+    }));
   },
   // --- CATEGORIES ---
 

@@ -1,6 +1,6 @@
 """Pure CARS scoring functions & OCP pluggable RecommendationScorer strategies (SRP/OCP)."""
 import math
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from server.app.services.recommendation.contracts import RecommendationScorer, ScoreContribution
 from server.app.services.recommendation.text_and_allergy import clamp, normalize_text
@@ -9,6 +9,10 @@ from server.app.services.recommendation_constants import (
     BUDGET_CEILING_MAP,
     DEFAULT_BUDGET_BAND,
     DEFAULT_TAG_KEYWORD_RULES,
+)
+from server.app.typedefs.recommendation import (
+    DishCandidateDict,
+    RestaurantInfoDict,
 )
 
 SEASON_AFFINITY_MAP: Dict[str, Set[int]] = {
@@ -57,7 +61,7 @@ def compute_distance_score(distance_km: float) -> float:
 
 
 def compute_personal_score(
-    dish: Dict[str, Any],
+    dish: DishCandidateDict,
     favourite_dish_ids: Set[int],
     explicit_category_ids: Set[int],
     implicit_category_ids: Set[int],
@@ -86,12 +90,12 @@ def compute_personal_score(
 
 
 def match_dish_context_tags(
-    dish: Dict[str, Any],
+    dish: Union[DishCandidateDict, Mapping[str, object]],
     active_context_tags: Sequence[str],
     tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
 ) -> Set[str]:
     """Match active context tags against explicit tags, dish name, price, spiciness, and keyword rules."""
-    if not isinstance(dish, dict):
+    if not isinstance(dish, Mapping):
         raise TypeError("dish must be a dict")
     if not active_context_tags:
         return set()
@@ -104,15 +108,22 @@ def match_dish_context_tags(
     if not norm_context:
         return set()
 
+    raw_tags = dish.get("tags")
+    raw_dietary = dish.get("dietary_tags")
+    tag_lists: Tuple[Sequence[object], ...] = (
+        raw_tags if isinstance(raw_tags, Sequence) and not isinstance(raw_tags, (str, bytes)) else (),
+        raw_dietary if isinstance(raw_dietary, Sequence) and not isinstance(raw_dietary, (str, bytes)) else (),
+    )
     explicit_tags = {
         normalize_text(t).lower()
-        for src in (dish.get("tags") or [], dish.get("dietary_tags") or [])
+        for src in tag_lists
         for t in src
         if isinstance(t, str) and normalize_text(t)
     }
     matched = explicit_tags.intersection(norm_context)
 
-    dish_name_lower = normalize_text(dish.get("name") or "").lower()
+    raw_name = dish.get("name")
+    dish_name_lower = normalize_text(str(raw_name) if raw_name is not None else "").lower()
     price_val = dish.get("price")
     numeric_price = float(price_val) if isinstance(price_val, (int, float)) and not isinstance(price_val, bool) else None
     rules_map = tag_keyword_rules if tag_keyword_rules is not None else DEFAULT_TAG_KEYWORD_RULES
@@ -135,7 +146,7 @@ def match_dish_context_tags(
 
 
 def compute_weather_score(
-    dish: Dict[str, Any],
+    dish: Union[DishCandidateDict, Dict[str, object]],
     weather_category_ids: Set[int],
     active_context_tags: Sequence[str],
     norm_context_tags: Set[str],
@@ -143,7 +154,8 @@ def compute_weather_score(
     tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
 ) -> float:
     """Weather relevance score blending category match and context tag overlap."""
-    cat_is_match = dish["category_id"] in weather_category_ids
+    raw_cat = dish.get("category_id")
+    cat_is_match = isinstance(raw_cat, int) and raw_cat in weather_category_ids
     base_cat_score = 100.0 if cat_is_match else 40.0
     if not active_context_tags:
         return base_cat_score
@@ -205,7 +217,7 @@ def compute_opinion_bonus(score: int) -> float:
 
 
 def compute_trust_boost(
-    r_info: Dict[str, Any],
+    r_info: RestaurantInfoDict,
     bonuses_cfg: Optional[Dict[str, float]] = None,
 ) -> float:
     """Restaurant-level trust adjustment: ATTP, sponsor, high rating bonus, low rating penalty."""
@@ -254,7 +266,7 @@ def resolve_budget_band(budget_range: Optional[str]) -> Tuple[str, Tuple[float, 
     return (key, BUDGET_BAND_MAP[key])
 
 
-def is_valid_positive_price(price: Any) -> bool:
+def is_valid_positive_price(price: object) -> bool:
     """Validate finite positive numeric price (rejecting None, bool, NaN/Inf, <= 0)."""
     return (
         isinstance(price, (int, float))
@@ -285,6 +297,8 @@ def get_season_affinity_categories(season_code: Optional[str]) -> Set[int]:
 # --- OCP Pluggable Strategy Implementations ---
 
 class TimeScorer:
+    """Chiến lược chấm điểm mức độ phù hợp khung giờ ăn uống của món ăn."""
+
     name = "time"
 
     def __init__(self, weight: float = 0.20) -> None:
@@ -292,11 +306,16 @@ class TimeScorer:
             raise ValueError("weight must be >= 0")
         self.weight = weight
 
-    def score(self, candidate: Dict[str, Any], context: Dict[str, Any]) -> float:
-        return compute_time_score(candidate.get("meal_types") or [], str(context.get("match_code") or ""))
+    def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
+        """Tính điểm khớp bữa ăn dựa trên `candidate['meal_types']` và `context['match_code']`."""
+        raw_mt = candidate.get("meal_types")
+        meal_types = [str(m) for m in raw_mt] if isinstance(raw_mt, Sequence) and not isinstance(raw_mt, (str, bytes)) else []
+        return compute_time_score(meal_types, str(context.get("match_code") or ""))
 
 
 class NutritionScorer:
+    """Chiến lược chấm điểm mức độ phù hợp calo mục tiêu của món ăn."""
+
     name = "nutrition"
 
     def __init__(self, weight: float = 0.25) -> None:
@@ -304,15 +323,22 @@ class NutritionScorer:
             raise ValueError("weight must be >= 0")
         self.weight = weight
 
-    def score(self, candidate: Dict[str, Any], context: Dict[str, Any]) -> float:
+    def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
+        """Tính điểm dinh dưỡng bất đối xứng dựa trên calo món và mục tiêu bữa."""
+        raw_cal = candidate.get("calories")
+        calories = raw_cal if isinstance(raw_cal, int) and not isinstance(raw_cal, bool) else None
+        raw_target = context.get("target_meal_cal")
+        target_cal = float(raw_target) if isinstance(raw_target, (int, float)) and not isinstance(raw_target, bool) else 0.0
         return compute_nutrition_score(
-            candidate.get("calories"),
-            float(context.get("target_meal_cal") or 0.0),
+            calories,
+            target_cal,
             str(context.get("effective_goal") or "maintain"),
         )
 
 
 class DistanceScorer:
+    """Chiến lược chấm điểm suy giảm theo khoảng cách địa lý của quán."""
+
     name = "distance"
 
     def __init__(self, weight: float = 0.20) -> None:
@@ -320,11 +346,16 @@ class DistanceScorer:
             raise ValueError("weight must be >= 0")
         self.weight = weight
 
-    def score(self, candidate: Dict[str, Any], context: Dict[str, Any]) -> float:
-        return compute_distance_score(float(candidate.get("distance_km", 0.0)))
+    def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
+        """Tính điểm khoảng cách từ `candidate['distance_km']`."""
+        raw_dist = candidate.get("distance_km", 0.0)
+        dist = float(raw_dist) if isinstance(raw_dist, (int, float)) and not isinstance(raw_dist, bool) else 0.0
+        return compute_distance_score(dist)
 
 
 class WeatherScorer:
+    """Chiến lược chấm điểm mức độ phù hợp thời tiết và thẻ ngữ cảnh."""
+
     name = "weather"
 
     def __init__(self, weight: float = 0.20) -> None:
@@ -332,14 +363,35 @@ class WeatherScorer:
             raise ValueError("weight must be >= 0")
         self.weight = weight
 
-    def score(self, candidate: Dict[str, Any], context: Dict[str, Any]) -> float:
+    def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
+        """Tính điểm phù hợp thời tiết cho ứng viên món ăn."""
+        raw_w_cats = context.get("weather_category_ids")
+        w_cats: Set[int] = {c for c in raw_w_cats if isinstance(c, int)} if isinstance(raw_w_cats, Set) else set()
+        raw_active = context.get("active_context_tags")
+        active_tags: List[str] = (
+            [str(t) for t in raw_active]
+            if isinstance(raw_active, Sequence) and not isinstance(raw_active, (str, bytes))
+            else []
+        )
+        raw_norm = context.get("norm_context_tags")
+        norm_tags: Set[str] = {str(t) for t in raw_norm} if isinstance(raw_norm, Set) else set()
+        raw_blend = context.get("category_blend_pct", 0.65)
+        blend_pct = float(raw_blend) if isinstance(raw_blend, (int, float)) and not isinstance(raw_blend, bool) else 0.65
+        raw_rules = context.get("tag_keyword_rules")
+        rules: Optional[Dict[str, List[str]]] = None
+        if isinstance(raw_rules, Mapping):
+            rules = {
+                str(k): [str(kw) for kw in v]
+                for k, v in raw_rules.items()
+                if isinstance(v, Sequence) and not isinstance(v, (str, bytes))
+            }
         return compute_weather_score(
-            candidate,
-            context.get("weather_category_ids") or set(),
-            context.get("active_context_tags") or [],
-            context.get("norm_context_tags") or set(),
-            category_blend_pct=float(context.get("category_blend_pct", 0.65)),
-            tag_keyword_rules=context.get("tag_keyword_rules"),
+            dict(candidate),
+            w_cats,
+            active_tags,
+            norm_tags,
+            category_blend_pct=blend_pct,
+            tag_keyword_rules=rules,
         )
 
 
@@ -349,7 +401,12 @@ class CompositeScorer:
     def __init__(self, scorers: Sequence[RecommendationScorer]) -> None:
         self._scorers = list(scorers)
 
-    def evaluate(self, candidate: Dict[str, Any], context: Dict[str, Any]) -> Tuple[float, List[ScoreContribution]]:
+    def evaluate(
+        self,
+        candidate: Mapping[str, object],
+        context: Mapping[str, object],
+    ) -> Tuple[float, List[ScoreContribution]]:
+        """Tính tổng điểm có trọng số và trả về danh sách điểm đóng góp từng trục."""
         contributions: List[ScoreContribution] = []
         total = 0.0
         for scorer in self._scorers:

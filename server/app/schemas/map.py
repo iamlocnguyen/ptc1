@@ -1,5 +1,7 @@
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
+
+from server.app.typedefs.common import JsonPrimitive
 
 
 class PlaceItem(BaseModel):
@@ -29,5 +31,5 @@ class MapReverseResponse(BaseModel):
     lat: float
     lon: float
     display_name: str
-    address: Dict[str, Any] = Field(default_factory=dict)
+    address: Dict[str, JsonPrimitive] = Field(default_factory=dict)
     attribution: str = "© OpenStreetMap contributors"

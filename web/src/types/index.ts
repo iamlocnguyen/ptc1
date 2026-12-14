@@ -111,6 +111,22 @@ export interface GeocodePlace {
   importance?: number;
 }
 
+/**
+ * Dạng phản hồi thô từ API tìm kiếm địa chỉ bản đồ trước khi chuẩn hóa về `GeocodePlace`.
+ */
+export interface NominatimRawPlace {
+  place_id?: number | string | null;
+  osm_id?: number | null;
+  display_name?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  lat?: number | string | null;
+  longitude?: number | null;
+  lon?: number | string | null;
+  type?: string;
+  importance?: number;
+}
+
 export interface RoleLoginResponse {
   role: 'user' | 'admin';
   id: number;
@@ -378,6 +394,44 @@ export interface AdminReviewsResponse {
   reviews: AdminReviewItem[];
 }
 
+export type GenderCode = 'male' | 'female' | 'other';
+export type ActivityLevelCode = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type TargetGoalCode = 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy';
+export type BudgetRangeCode = 'budget' | 'moderate' | 'premium';
+export type SpicyToleranceCode = 'none' | 'mild' | 'medium' | 'hot';
+export type AccountStatusCode = 'active' | 'banned';
+
+const GENDER_CODES: ReadonlySet<string> = new Set(['male', 'female', 'other']);
+const ACTIVITY_CODES: ReadonlySet<string> = new Set(['sedentary', 'light', 'moderate', 'active', 'very_active']);
+const TARGET_GOAL_CODES: ReadonlySet<string> = new Set(['maintain', 'lose_weight', 'gain_muscle', 'eat_healthy']);
+const BUDGET_CODES: ReadonlySet<string> = new Set(['budget', 'moderate', 'premium']);
+const SPICY_CODES: ReadonlySet<string> = new Set(['none', 'mild', 'medium', 'hot']);
+
+/** Chuẩn hóa chuỗi giới tính sang union `GenderCode` hoặc `null`. */
+export function parseGenderCode(val?: string | null): GenderCode | null {
+  return val && GENDER_CODES.has(val) ? (val as GenderCode) : null;
+}
+
+/** Chuẩn hóa mức vận động sang union `ActivityLevelCode` hoặc `null`. */
+export function parseActivityLevelCode(val?: string | null): ActivityLevelCode | null {
+  return val && ACTIVITY_CODES.has(val) ? (val as ActivityLevelCode) : null;
+}
+
+/** Chuẩn hóa mục tiêu dinh dưỡng sang union `TargetGoalCode` hoặc `null`. */
+export function parseTargetGoalCode(val?: string | null): TargetGoalCode | null {
+  return val && TARGET_GOAL_CODES.has(val) ? (val as TargetGoalCode) : null;
+}
+
+/** Chuẩn hóa dải ngân sách sang union `BudgetRangeCode` hoặc `null`. */
+export function parseBudgetRangeCode(val?: string | null): BudgetRangeCode | null {
+  return val && BUDGET_CODES.has(val) ? (val as BudgetRangeCode) : null;
+}
+
+/** Chuẩn hóa mức chịu cay sang union `SpicyToleranceCode` hoặc `null`. */
+export function parseSpicyToleranceCode(val?: string | null): SpicyToleranceCode | null {
+  return val && SPICY_CODES.has(val) ? (val as SpicyToleranceCode) : null;
+}
+
 export interface UserProfile {
   id: number;
   user_id: number;
@@ -386,21 +440,40 @@ export interface UserProfile {
   avatar_url?: string | null;
   height_cm?: number | null;
   weight_kg?: number | null;
-  gender?: 'male' | 'female' | 'other' | null;
+  gender?: GenderCode | null;
   birth_year?: number | null;
-  activity_level?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
-  target_goal?: 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy' | null;
+  activity_level?: ActivityLevelCode | null;
+  target_goal?: TargetGoalCode | null;
   favorite_category_ids?: number[];
   dietary_preferences?: string[];
-  spicy_tolerance?: 'none' | 'mild' | 'medium' | 'hot' | null;
+  spicy_tolerance?: SpicyToleranceCode | null;
   allergies?: string[];
-  budget_range?: 'budget' | 'moderate' | 'premium' | null;
+  budget_range?: BudgetRangeCode | null;
   is_onboarded: boolean;
   onboarded_at?: string | null;
   bmi?: number | null;
   bmi_category?: 'underweight' | 'normal' | 'overweight' | 'obese' | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Payload cập nhật hồ sơ người dùng gửi tới `PUT /users/{userId}/profile`. */
+export interface UserProfileUpdatePayload {
+  full_name?: string | null;
+  phone?: string | null;
+  avatar_url?: string | null;
+  height_cm?: number | null;
+  weight_kg?: number | null;
+  gender?: GenderCode | null;
+  birth_year?: number | null;
+  activity_level?: ActivityLevelCode | null;
+  target_goal?: TargetGoalCode | null;
+  favorite_category_ids?: number[];
+  dietary_preferences?: string[];
+  spicy_tolerance?: SpicyToleranceCode | null;
+  allergies?: string[];
+  budget_range?: BudgetRangeCode | null;
+  is_onboarded?: boolean;
 }
 
 

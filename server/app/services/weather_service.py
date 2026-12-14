@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 import httpx
 from sqlalchemy import select, text, func, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -23,6 +23,7 @@ from server.app.schemas.weather import (
 )
 from server.app.schemas.category import CategoryResponse
 from server.app.models.category import Category
+from server.app.typedefs.weather import WeatherRawPayload
 from server.app.services.weather import (
     CompositeWeatherProvider,
     OpenMeteoProvider,
@@ -49,7 +50,9 @@ def _find_weather_data_file(*filenames: str) -> Optional[Path]:
 
 class WeatherService:
     _shared_http_client: Optional[httpx.AsyncClient] = None
-    _weather_cache = FIFOTtlCache(maxsize=500, ttl_seconds=1200.0)
+    _weather_cache: FIFOTtlCache[Tuple[float, float], WeatherRawPayload] = FIFOTtlCache(
+        maxsize=500, ttl_seconds=1200.0
+    )
 
     @classmethod
     def get_shared_client(cls) -> httpx.AsyncClient:
@@ -614,7 +617,7 @@ class WeatherService:
             elif len(providers) > 1:
                 active_provider = CompositeWeatherProvider(providers)
 
-        data = None
+        data: Optional[WeatherRawPayload] = None
         is_live = False
 
         if active_provider is not None:

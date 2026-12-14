@@ -1,3 +1,4 @@
+# pyright: reportExplicitAny=error, reportUnknownParameterType=error
 """Module Rule Engine phân loại và gợi ý 10 thể loại món ăn Việt Nam theo điều kiện thời tiết đa chiều.
 
 Định nghĩa ma trận chấm điểm đa trục:
@@ -13,7 +14,9 @@ Phục vụ gán nhãn cho bảng `weather_categories`, `WeatherService` và thu
 
 import math
 import re
-from typing import List, Optional, Tuple, Dict, Any
+from typing import Dict, List, Optional, Tuple
+
+from server.app.typedefs.common import NumericInput, OptionalTextInput
 
 # --- CÁC ĐỊNH DANH DANH MỤC CHUẨN TRONG DATABASE ---
 CAT_ID_PHO_BUN = 1            # Phở, Bún & Món nước (display_order: 1)
@@ -392,7 +395,7 @@ _COND_SANITIZE_RE = re.compile(r"[^a-z0-9à-ỹ\s_]", re.IGNORECASE)
 
 
 def _safe_float(
-    val: Any,
+    val: NumericInput,
     min_val: Optional[float] = None,
     max_val: Optional[float] = None,
 ) -> Optional[float]:
@@ -412,7 +415,7 @@ def _safe_float(
     return f
 
 
-def _sanitize_condition(condition: Optional[Any]) -> str:
+def _sanitize_condition(condition: OptionalTextInput) -> str:
     """Làm sạch chuỗi condition để tránh ký tự đặc biệt/injection khi so khớp từ khóa."""
     if not isinstance(condition, str):
         return ""
@@ -471,12 +474,12 @@ def get_hour_slot(hour: Optional[int]) -> str:
     return "night"
 
 
-def _rain_level_from_weather_code(weather_code: Optional[Any]) -> str:
+def _rain_level_from_weather_code(weather_code: NumericInput) -> str:
     """Ánh xạ mã WMO (0..99) hoặc OpenWeatherMap (200..899) sang 4 mức mưa."""
     if weather_code is None or isinstance(weather_code, bool):
         return "none"
     try:
-        code = int(weather_code)
+        code = int(float(weather_code)) if isinstance(weather_code, str) else int(weather_code)
     except (TypeError, ValueError):
         return "none"
 
@@ -495,7 +498,7 @@ def _rain_level_from_weather_code(weather_code: Optional[Any]) -> str:
     return "none"
 
 
-def _rain_level_from_condition(condition: Optional[Any]) -> str:
+def _rain_level_from_condition(condition: OptionalTextInput) -> str:
     """Nhận diện mức độ mưa từ chuỗi mô tả / condition đã làm sạch."""
     cond = _sanitize_condition(condition)
     if not cond:

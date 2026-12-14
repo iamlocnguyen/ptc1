@@ -1149,15 +1149,22 @@ def build_default_init_steps() -> list:
     from server.app.db.init_steps import CallableInitStep, InitContext
 
     def _run_schema_and_3nf(ctx: InitContext) -> None:
+        if ctx.engine is None:
+            raise RuntimeError("InitContext.engine is required for schema migration")
         with ctx.engine.begin() as conn:
             apply_schema_patches(conn)
             apply_3nf_migration(conn)
 
     def _run_ddl(ctx: InitContext) -> None:
+        if ctx.engine is None:
+            raise RuntimeError("InitContext.engine is required for DDL creation")
         Base.metadata.create_all(bind=ctx.engine)
 
     def _run_core_seeds(ctx: InitContext) -> None:
-        with ctx.session_factory() as db:
+        db = ctx.session_factory()
+        if db is None:
+            raise RuntimeError("InitContext.session_factory returned None")
+        with db:
             AdminService.seed_default_admin(db)
             UserService.seed_default_user(db)
             MealTypeService.seed_default_meal_types(db)
@@ -1169,7 +1176,10 @@ def build_default_init_steps() -> list:
     def _run_initial_data_seeds(ctx: InitContext) -> None:
         if not getattr(settings, "AUTO_SEED_INITIAL_DATA", True):
             return
-        with ctx.session_factory() as db:
+        db = ctx.session_factory()
+        if db is None:
+            raise RuntimeError("InitContext.session_factory returned None")
+        with db:
             from server.app.services.initial_seed_service import InitialSeedService
             from server.app.services.ingredient_seed_service import IngredientSeedService
             from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService

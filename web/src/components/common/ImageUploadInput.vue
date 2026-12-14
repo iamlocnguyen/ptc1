@@ -3,6 +3,7 @@ import { ref, computed, onBeforeUnmount } from 'vue';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import type { Restaurant } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import {
   Upload,
   Loader2,
@@ -156,8 +157,8 @@ async function handleFile(file: File) {
         throw new Error('Không nhận được URL ảnh từ máy chủ');
       }
     }
-  } catch (err: any) {
-    const errorMsg = err?.message || 'Lỗi không xác định khi tải ảnh lên';
+  } catch (err: unknown) {
+    const errorMsg = getErrorMessage(err, 'Lỗi không xác định khi tải ảnh lên');
     showToast(`Không thể tải ảnh: ${errorMsg}`);
   } finally {
     isUploading.value = false;

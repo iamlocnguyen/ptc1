@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import type { Weather, WeatherLabelSummary, Category } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -150,8 +151,8 @@ async function fetchPagedSamples() {
     ) {
       emit('selectWeather', res.items[0]);
     }
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải dữ liệu thời tiết phân trang');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải dữ liệu thời tiết phân trang'));
   } finally {
     samplesLoading.value = false;
   }
@@ -241,8 +242,8 @@ async function handleToggleLabelCategory(cat: Category) {
         ? `Đã gỡ "${cat.name}" khỏi nhãn "${lbl.name_vi}"`
         : `Đã gắn "${cat.name}" vào nhãn "${lbl.name_vi}"`
     );
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể cập nhật nhóm món cho nhãn');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể cập nhật nhóm món cho nhãn'));
   } finally {
     labelLinkingMap.value[cat.id] = false;
   }
@@ -404,8 +405,8 @@ async function handleEditWeatherSubmit() {
     emit('weatherUpdated', updated);
     showToast(`Đã cập nhật kiểu thời tiết "${updated.name}"!`);
     showEditWeatherModal.value = false;
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể cập nhật kiểu thời tiết';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể cập nhật kiểu thời tiết');
     editWeatherError.value = msg;
     showToast(msg);
   } finally {
@@ -436,8 +437,8 @@ async function handleDeleteWeatherSubmit() {
     emit('weatherDeleted', target.id);
     showToast(`Đã xóa kiểu thời tiết "${target.name}".`);
     showDeleteWeatherConfirm.value = false;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa kiểu thời tiết');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa kiểu thời tiết'));
   } finally {
     deleteWeatherLoading.value = false;
   }
@@ -528,8 +529,8 @@ async function handleEditCatSubmit() {
     emit('categoryUpdated', updated);
     showToast(`Đã cập nhật danh mục "${updated.name}" thành công!`);
     showEditCatModal.value = false;
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể cập nhật danh mục';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể cập nhật danh mục');
     editCatError.value = msg;
     showToast(msg);
   } finally {
@@ -558,8 +559,8 @@ async function handleDeleteCatSubmit() {
     emit('categoryDeleted', target.id);
     showToast(`Đã xóa danh mục "${target.name}".`);
     showDeleteCatConfirm.value = false;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa danh mục');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa danh mục'));
   } finally {
     deleteCatLoading.value = false;
   }
@@ -650,8 +651,8 @@ async function handleCreateCatSubmit() {
         : `Đã tạo nhóm "${created.name}" (chưa gắn nhãn thời tiết).`
     );
     showCreateCatModal.value = false;
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tạo danh mục mới');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tạo danh mục mới'));
   } finally {
     newCatSaving.value = false;
   }

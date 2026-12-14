@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { getErrorMessage } from '../../types/errors';
 import {
   AlertTriangle,
   CheckCircle,
@@ -138,8 +139,8 @@ async function loadReports() {
       selectedRestaurantId.value = null;
     }
     emit('stats-updated');
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể tải danh sách báo cáo');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể tải danh sách báo cáo'));
   } finally {
     loading.value = false;
   }
@@ -174,8 +175,8 @@ function handleResolve(groupId: number, action: 'APPROVE' | 'RESOLVE_KEEP' | 'RE
         const res = await api.resolveRestaurantReports(groupId, action);
         showToast(res.message);
         await loadReports();
-      } catch (err: any) {
-        showToast(err?.message || 'Lỗi khi xử lý báo cáo');
+      } catch (err: unknown) {
+        showToast(getErrorMessage(err, 'Lỗi khi xử lý báo cáo'));
       } finally {
         resolvingId.value = null;
       }
@@ -199,8 +200,8 @@ function handleDeleteHistory(restaurantId?: number, restaurantName?: string) {
         const res = await api.deleteRestaurantReportHistory(restaurantId);
         showToast(res.message);
         await loadReports();
-      } catch (err: any) {
-        showToast(err?.message || 'Lỗi khi xóa lịch sử báo cáo');
+      } catch (err: unknown) {
+        showToast(getErrorMessage(err, 'Lỗi khi xóa lịch sử báo cáo'));
       } finally {
         deletingId.value = null;
       }

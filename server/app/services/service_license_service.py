@@ -2,7 +2,7 @@ import logging
 import re
 import unicodedata
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Dict, List, Mapping, Optional, Protocol, Sequence
 from fastapi import HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
@@ -21,6 +21,30 @@ from server.app.schemas.service_license import (
     ServiceLicenseTypeUpdate,
     validate_license_label,
 )
+from server.app.typedefs.recommendation import LicenseBadgeDict
+
+if TYPE_CHECKING:
+    from server.app.models.restaurant import Restaurant
+
+
+class _LicenseTargetRestaurant(Protocol):
+    """Giao diện quán ăn có các trường chứng chỉ để gắn danh sách badge."""
+
+    @property
+    def service_licenses(self) -> List[str]:
+        ...
+
+    @property
+    def service_license_images(self) -> Dict[str, str]:
+        ...
+
+    @property
+    def license_badges(self) -> List[LicenseBadgeDict]:
+        ...
+
+    @license_badges.setter
+    def license_badges(self, value: Sequence[LicenseBadgeDict]) -> None:
+        ...
 from server.app.services.image_upload_service import (
     ImageUploadService,
     LICENSE_BADGE_UPLOAD_PROFILE,
@@ -204,8 +228,8 @@ class ServiceLicenseService:
     def resolve_badges(
         codes: Optional[Sequence[str]],
         catalog: Mapping[str, ServiceLicenseType],
-        proof_images: Optional[Mapping[str, Any]] = None,
-    ) -> List[Dict[str, Optional[str]]]:
+        proof_images: Optional[Mapping[str, object]] = None,
+    ) -> List[LicenseBadgeDict]:
         """Ánh xạ danh sách mã code trên quán sang danh sách badge đang kích hoạt, sắp theo `sort_order`.
 
         Args:
@@ -248,21 +272,17 @@ class ServiceLicenseService:
     @staticmethod
     def attach_badges_to_restaurants(
         db: Session,
-        restaurants: Sequence[Any],
+        restaurants: Sequence[_LicenseTargetRestaurant],
     ) -> None:
         """Gắn thuộc tính `license_badges` (kèm `proof_image_url`) cho một hoặc nhiều quán bằng đúng 1 query danh mục."""
         if not restaurants:
             return
         catalog = ServiceLicenseService.get_catalog_map(db)
         for rest in restaurants:
-            setattr(
-                rest,
-                "license_badges",
-                ServiceLicenseService.resolve_badges(
-                    getattr(rest, "service_licenses", None),
-                    catalog,
-                    getattr(rest, "service_license_images", None),
-                ),
+            rest.license_badges = ServiceLicenseService.resolve_badges(
+                rest.service_licenses,
+                catalog,
+                rest.service_license_images,
             )
 
     @staticmethod
@@ -303,7 +323,7 @@ class ServiceLicenseService:
 
     @staticmethod
     def prune_removed_proof_images(
-        restaurant: Any,
+        restaurant: "Restaurant",
         allowed_codes: Sequence[str],
     ) -> List[str]:
         """Gỡ các ảnh minh chứng thuộc những chứng chỉ đã bị bỏ chọn khỏi `restaurant.service_license_images`.

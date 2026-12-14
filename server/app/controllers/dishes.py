@@ -6,6 +6,7 @@ from server.app.db.session import get_db
 from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
 from server.app.services.dish_service import DishService
 from server.app.services.image_upload_service import ImageUploadService
+from server.app.typedefs.admin import ImageUploadResultDict
 
 router = APIRouter()
 
@@ -349,6 +350,6 @@ def get_user_favourite_dishes(
 async def upload_dish_image(
     request: Request,
     file: UploadFile = File(..., description="Tập tin ảnh món ăn tải lên từ thiết bị"),
-) -> dict:
+) -> ImageUploadResultDict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
 

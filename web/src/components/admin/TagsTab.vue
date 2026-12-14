@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import type { AdminTagItem } from '../../types';
+import { getErrorMessage } from '../../types/errors';
 import { api } from '../../services/api';
 import { useToast } from '../../composables/useToast';
 import { useDirtyFields } from '../../composables/useDirtyFields';
@@ -79,8 +80,8 @@ async function fetchTags() {
   try {
     tags.value = await api.getAdminTags();
     emit('tagCountChanged', tags.value.length);
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể tải danh sách Tag';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể tải danh sách Tag');
     error.value = msg;
     showToast(msg);
   } finally {
@@ -160,8 +161,8 @@ async function handleSave() {
     }
     showModal.value = false;
     await fetchTags();
-  } catch (err: any) {
-    const msg = err?.message || 'Không thể lưu Tag';
+  } catch (err: unknown) {
+    const msg = getErrorMessage(err, 'Không thể lưu Tag');
     formError.value = msg;
     showToast(msg);
   } finally {
@@ -183,8 +184,8 @@ async function confirmDelete() {
     showDeleteConfirm.value = false;
     deletingTag.value = null;
     await fetchTags();
-  } catch (err: any) {
-    showToast(err?.message || 'Không thể xóa Tag');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể xóa Tag'));
   } finally {
     deleting.value = false;
   }
