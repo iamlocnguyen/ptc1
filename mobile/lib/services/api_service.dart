@@ -9,9 +9,6 @@ import '../models/models.dart';
 import 'api/domain_apis.dart';
 import 'api/http_transport.dart';
 import 'contracts/service_contracts.dart';
-import 'favorite_restaurants_service.dart';
-import 'offline_cache_service.dart';
-import 'offline_sync_queue.dart';
 
 class ApiService implements RestaurantApiPort, WeatherApiPort {
   final http.Client _client;
@@ -20,7 +17,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       DefaultHttpTransport(
         client: _client,
         onUnauthorizedProvider: () => onUnauthorized,
-        onOnlineRecovered: () => unawaited(OfflineSyncQueue.instance.flushCurrentUser(this)),
       );
   late final RestaurantApi _restaurantApi = RestaurantApi(_transport);
   late final WeatherApi _weatherApi = WeatherApi(_transport);
@@ -97,16 +93,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
           return Restaurant.fromJson(decoded);
         }
       }
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadRestaurants();
-        if (cached != null) {
-          for (final r in cached) {
-            if (r.id == restaurantId) return r;
-          }
-        }
-      }
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -196,26 +183,16 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
 
     final queryString = Uri(queryParameters: queryParams).query;
 
-    try {
-      final res = await _requestWithFallback((base) {
-        final uri = Uri.parse('$base/recommendations/contextual?$queryString');
-        return _client.get(uri).timeout(const Duration(seconds: 5));
-      });
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/recommendations/contextual?$queryString');
+      return _client.get(uri).timeout(const Duration(seconds: 5));
+    });
 
-      if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final Map<String, dynamic> data = jsonDecode(rawBody);
-        final parsed = ContextualRecommendation.fromJson(data);
-        unawaited(OfflineCacheService.instance.saveContextualRaw(rawBody));
-        return parsed;
-      }
-      return null;
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        return await OfflineCacheService.instance.loadContextual();
-      }
-      rethrow;
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
+      return ContextualRecommendation.fromJson(data);
     }
+    return null;
   }
 
   Future<LuckyPickResponse?> getLuckyPick({
@@ -298,26 +275,16 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     } catch (_) {}
 
     final queryString = Uri(queryParameters: queryParams).query;
-    try {
-      final res = await _requestWithFallback((base) {
-        final uri = Uri.parse('$base/recommendations/curated-hub?$queryString');
-        return _client.get(uri).timeout(const Duration(seconds: 5));
-      });
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/recommendations/curated-hub?$queryString');
+      return _client.get(uri).timeout(const Duration(seconds: 5));
+    });
 
-      if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final Map<String, dynamic> data = jsonDecode(rawBody);
-        final parsed = CuratedHubResponse.fromJson(data);
-        unawaited(OfflineCacheService.instance.saveCuratedHubRaw(rawBody));
-        return parsed;
-      }
-      return null;
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        return await OfflineCacheService.instance.loadCuratedHub();
-      }
-      rethrow;
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
+      return CuratedHubResponse.fromJson(data);
     }
+    return null;
   }
 
   Future<void> trackUserInteraction({
@@ -449,17 +416,10 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         if (label.isNotEmpty) {
           latestWeatherLabel = label;
         }
-        unawaited(OfflineCacheService.instance.saveWeatherRaw(rawBody));
         return weather;
       }
       throw Exception(tr('err_fetch_weather'));
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadWeather();
-        if (cached != null) {
-          return cached;
-        }
-      }
+    } catch (_) {
       rethrow;
     }
   }
@@ -513,30 +473,11 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         return _client.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
       });
       if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final List list = jsonDecode(rawBody) as List;
-        final parsed = list.map((e) => Dish.fromJson(e as Map<String, dynamic>)).toList();
-        if (categoryId == null) {
-          final pinnedIds = FavoriteRestaurantsService().cachedIdsFor(currentUserNotifier.value?.id);
-          unawaited(
-            OfflineCacheService.instance.saveRestaurantDishesRaw(
-              restaurantId,
-              rawBody,
-              pinnedRestaurantIds: pinnedIds,
-            ),
-          );
-        }
-        return parsed;
+        final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+        return list.map((e) => Dish.fromJson(e as Map<String, dynamic>)).toList();
       }
       return [];
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadRestaurantDishes(
-          restaurantId,
-          categoryId: categoryId,
-        );
-        if (cached != null) return cached;
-      }
+    } catch (_) {
       rethrow;
     }
   }
@@ -845,20 +786,11 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         return _client.get(uri).timeout(const Duration(seconds: 10));
       });
       if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final List<dynamic> data = jsonDecode(rawBody) as List<dynamic>;
-        final list = data.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
-        if (skip == 0) {
-          unawaited(OfflineCacheService.instance.saveNotificationsRaw(rawBody));
-        }
-        return list;
+        final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
+        return data.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
       }
       return [];
-    } catch (e) {
-      if (skip == 0 && OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadNotifications();
-        if (cached != null) return cached;
-      }
+    } catch (_) {
       rethrow;
     }
   }
@@ -1086,24 +1018,13 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       if (res.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final rawItems = data['items'] as List? ?? [];
-        final items = rawItems
+        return rawItems
             .whereType<Map<String, dynamic>>()
             .map(UserHistoryItem.fromJson)
             .toList();
-        if (skip == 0 && (actionType == null || actionType.isEmpty)) {
-          unawaited(OfflineCacheService.instance.saveUserHistory(userId, items));
-        }
-        return items;
       }
       _throwError(res);
-    } catch (e) {
-      if (skip == 0 && OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadUserHistory(
-          userId,
-          actionType: actionType,
-        );
-        if (cached != null) return cached;
-      }
+    } catch (_) {
       rethrow;
     }
   }

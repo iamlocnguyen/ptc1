@@ -242,13 +242,13 @@ def _resolve_context_rule_category_ids(db: Session, raw_cat_strings: Sequence[st
 # ==============================================================================
 
 
-def _build_nearby_dishes_sql(enforce_open_hours: bool) -> TextClause:
-    """Dựng câu SQL PostGIS tìm tối đa 80 quán gần nhất và các món đạt chuẩn an toàn.
+def _build_nearby_dishes_sql() -> TextClause:
+    """Dựng câu SQL PostGIS tìm tối đa 80 quán đang mở gần nhất và các món đạt chuẩn an toàn.
 
-    Khi `enforce_open_hours=True`, chỉ giữ quán đang mở và còn >= 30 phút trước khi đóng.
-    Khi không có quán nào (vd nửa đêm), hệ thống gọi bản fallback với `enforce_open_hours=False`.
+    Chỉ giữ quán đang mở (`is_open` không phải FALSE và đang trong khung giờ mở, còn >= 30 phút trước khi đóng).
     """
     open_hours_clause = """
+              AND (r.is_open IS NULL OR r.is_open = TRUE)
               AND (
                   (r.open_time IS NULL AND r.close_time IS NULL) OR (r.open_time = r.close_time)
                   OR (
@@ -258,7 +258,7 @@ def _build_nearby_dishes_sql(enforce_open_hours: bool) -> TextClause:
                       )
                       AND ((EXTRACT(EPOCH FROM (r.close_time - CAST(:now_time AS time))) / 60)::int + 1440) % 1440 >= 30
                   )
-              )""" if enforce_open_hours else ""
+              )"""
 
     dish_safety_filters = """
         {alias}.is_available = TRUE
@@ -324,8 +324,7 @@ def _build_nearby_dishes_sql(enforce_open_hours: bool) -> TextClause:
     """)
 
 
-_SQL_NEARBY_OPEN = _build_nearby_dishes_sql(enforce_open_hours=True)
-_SQL_NEARBY_FALLBACK = _build_nearby_dishes_sql(enforce_open_hours=False)
+_SQL_NEARBY_OPEN = _build_nearby_dishes_sql()
 
 
 # ==============================================================================
@@ -426,10 +425,22 @@ class RecommendationService:
             if it["restaurant"]["id"] not in feed_ids
         ]
 
-        # Cụm 1: Top 3 gợi ý cấp tốc (ưu tiên gần nhất + điểm CARS cao)
-        quick_candidates = sorted(
-            all_candidates,
-            key=lambda r: (r.distance_km, -r.recommendation.score, r.id),
+        hub_rng = random.Random(seed) if seed is not None else random.Random()
+
+        def _rotate_top(items: List[RecommendedRestaurant], window: int) -> List[RecommendedRestaurant]:
+            if len(items) <= 1 or window <= 1:
+                return items
+            head = list(items[:window])
+            hub_rng.shuffle(head)
+            return head + list(items[window:])
+
+        # Cụm 1: Top 3 gợi ý cấp tốc (ưu tiên gần nhất + điểm CARS cao, xoay vòng trong Top 8)
+        quick_candidates = _rotate_top(
+            sorted(
+                all_candidates,
+                key=lambda r: (r.distance_km, -r.recommendation.score, r.id),
+            ),
+            window=8,
         )
         top3_picks = RecommendationService._pick_diverse_curated(quick_candidates, 3)
         used_r: Set[int] = {r.id for r in top3_picks}
@@ -456,6 +467,7 @@ class RecommendationService:
             ),
             reverse=True,
         )
+        nutrition_candidates = _rotate_top(nutrition_candidates, window=12)
         nutrition_picks = RecommendationService._pick_diverse_curated(
             nutrition_candidates or all_candidates,
             5 if nutrition_candidates else 4,
@@ -487,6 +499,7 @@ class RecommendationService:
             ),
             reverse=True,
         )
+        critic_candidates = _rotate_top(critic_candidates, window=12)
         critic_picks = RecommendationService._pick_diverse_curated(
             critic_candidates or all_candidates,
             5 if critic_candidates else 4,
@@ -1024,10 +1037,7 @@ class RecommendationService:
 
         def execute_with_radius(radius_m: float) -> Sequence[NearbyDishRowProtocol]:
             params: DishSafetyFilterParamsDict = {**base_params, "search_radius": radius_m}
-            rows = cast(Sequence[NearbyDishRowProtocol], db.execute(_SQL_NEARBY_OPEN, params).fetchall())
-            if rows:
-                return rows
-            return cast(Sequence[NearbyDishRowProtocol], db.execute(_SQL_NEARBY_FALLBACK, params).fetchall())
+            return cast(Sequence[NearbyDishRowProtocol], db.execute(_SQL_NEARBY_OPEN, params).fetchall())
 
         # Khách vãng lai mặc định 5 km; tự động nới lên 15 km nếu ít hơn 4 quán tài trợ
         initial_radius = 5000.0 if is_guest else 15000.0
@@ -1451,9 +1461,9 @@ class RecommendationService:
         """Bước 7: Lọc đa dạng, bốc ngẫu nhiên có trọng số Softmax (T=12) trong Top 8/10 và chèn quán Khám phá."""
         selector = SoftmaxRotationSelector[ScoredRestaurantDict](
             diverse_filter=RecommendationService._select_diverse_contextual_items,
-            hero_pool_limit=8,
-            feed_pool_limit=10,
-            temperature=12.0,
+            hero_pool_limit=12,
+            feed_pool_limit=15,
+            temperature=18.0,
             target_min=6,
         )
         rng = random.Random(seed) if seed is not None else random.Random()

@@ -4,8 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
-import 'offline_cache_service.dart';
-import 'offline_sync_queue.dart';
 
 /// Dịch vụ quản lý danh sách món ăn yêu thích của người dùng
 /// Hỗ trợ lưu trữ offline bền vững (SharedPreferences) + hợp nhất (merge) đồng bộ 2 chiều với Backend API
@@ -89,12 +87,6 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       syncFuture = () async {
         final localFavs = await _getLocalFavorites(userId);
         try {
-          // Đẩy hàng đợi thao tác món yêu thích lúc offline TRƯỚC khi tải danh sách mới từ Backend
-          final flushed = await OfflineSyncQueue.instance.flushForUser(api, userId);
-          if (!flushed) {
-            _userFavoritesCache[userId] = localFavs;
-            return List<FavouriteDish>.unmodifiable(localFavs);
-          }
           final remoteFavs = await api.getUserFavourites(userId);
           if (gen != _cacheGeneration) {
             return List<FavouriteDish>.unmodifiable(_userFavoritesCache[userId] ?? localFavs);
@@ -154,17 +146,7 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       list.removeAt(index);
       added = false;
       if (api != null) {
-        api.removeFavouriteDish(userId, dish.id).catchError((e) async {
-          if (OfflineCacheService.isTransportError(e)) {
-            await OfflineSyncQueue.instance.enqueue(
-              OfflineFavOp(
-                entity: 'dish',
-                userId: userId,
-                entityId: dish.id,
-                action: 'remove',
-              ),
-            );
-          }
+        api.removeFavouriteDish(userId, dish.id).catchError((e) {
           debugPrint('Error calling remote removeFavouriteDish: $e');
         });
       }
@@ -179,17 +161,7 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       list.insert(0, newFav);
       added = true;
       if (api != null) {
-        api.addFavouriteDish(userId, dish.id).catchError((e) async {
-          if (OfflineCacheService.isTransportError(e)) {
-            await OfflineSyncQueue.instance.enqueue(
-              OfflineFavOp(
-                entity: 'dish',
-                userId: userId,
-                entityId: dish.id,
-                action: 'add',
-              ),
-            );
-          }
+        api.addFavouriteDish(userId, dish.id).catchError((e) {
           debugPrint('Error calling remote addFavouriteDish: $e');
         });
       }
@@ -214,16 +186,6 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
         try {
           await api.removeFavouriteDish(userId, dishId);
         } catch (e) {
-          if (OfflineCacheService.isTransportError(e)) {
-            await OfflineSyncQueue.instance.enqueue(
-              OfflineFavOp(
-                entity: 'dish',
-                userId: userId,
-                entityId: dishId,
-                action: 'remove',
-              ),
-            );
-          }
           debugPrint('Error calling remote removeFavouriteDish: $e');
         }
       }

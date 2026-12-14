@@ -13,8 +13,7 @@ import '../services/api_service.dart';
 import '../services/background_notification_sync.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
-import '../services/offline_cache_service.dart';
-import '../services/offline_sync_queue.dart';
+import '../services/network_status.dart';
 import '../services/preference_tracker.dart';
 import '../services/notification_service.dart';
 import '../services/system_notification_service.dart';
@@ -51,6 +50,8 @@ class _MainShellState extends State<MainShell>
   RoleLoginResponse? _currentUser;
   bool _surveyOpening = false;
   int _profileVersion = 0;
+  bool _retryingNetwork = false;
+  int _networkRetryVersion = 0;
 
   late final AnimationController _tabFadeController = AnimationController(
     vsync: this,
@@ -111,11 +112,26 @@ class _MainShellState extends State<MainShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(OfflineSyncQueue.instance.flushCurrentUser(widget.apiService));
+    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
       unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
-    } else if (state == AppLifecycleState.paused) {
-      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
+    }
+  }
+
+  Future<void> _retryNetworkConnection() async {
+    if (_retryingNetwork) return;
+    setState(() => _retryingNetwork = true);
+    try {
+      await widget.apiService.getRestaurants(limit: 1);
+      NetworkStatus.instance.markOnline();
+      if (mounted) {
+        setState(() => _networkRetryVersion++);
+      }
+    } catch (_) {
+      // Vẫn mất mạng -> giữ màn hình thông báo kết nối
+    } finally {
+      if (mounted) {
+        setState(() => _retryingNetwork = false);
+      }
     }
   }
 
@@ -462,89 +478,131 @@ class _MainShellState extends State<MainShell>
     ];
 
     return Scaffold(
-      body: Column(
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: OfflineCacheService.instance.isOffline,
-            builder: (context, offline, _) {
-              if (!offline) return const SizedBox.shrink();
-              return SafeArea(
-                bottom: false,
-                child: Container(
-                  key: const ValueKey('main_offline_banner'),
-                  width: double.infinity,
-                  color: kAmberSoftBg,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  child: const Row(
+      body: ValueListenableBuilder<bool>(
+        valueListenable: NetworkStatus.instance.isOffline,
+        builder: (context, offline, _) {
+          if (offline) {
+            final isVi = AppLanguage.instance.isVietnamese;
+            return SafeArea(
+              child: Center(
+                key: const ValueKey('main_offline_required'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.wifi_off_rounded, size: 15, color: kPrimaryDark),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Đang ngoại tuyến · Đang xem dữ liệu đã lưu',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: kPrimaryDark,
+                      Container(
+                        width: 72,
+                        height: 72,
+                        decoration: const BoxDecoration(
+                          color: kAmberSoftBg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.wifi_off_rounded,
+                          size: 36,
+                          color: kPrimaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        isVi ? 'Cần kết nối mạng' : 'Internet connection required',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isVi
+                            ? 'Vui lòng bật Wi-Fi hoặc dữ liệu di động để xem quán ăn đang mở cửa.'
+                            : 'Please turn on Wi-Fi or mobile data to view open restaurants.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.45,
+                          color: kTextSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      ElevatedButton.icon(
+                        onPressed: _retryingNetwork ? null : _retryNetworkConnection,
+                        icon: _retryingNetwork
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(isVi ? 'Thử lại' : 'Retry'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kPrimary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-          Expanded(
-            child: Stack(
-              children: [
-                IndexedStack(
-                  index: _currentIndex,
-                  children: [
-                    for (int i = 0; i < tabs.length; i++)
-                      Builder(
-                        builder: (_) {
-                          final active = i == _currentIndex;
-                          final animateTab = active && i != _kMapTab;
-                          return HeroMode(
+              ),
+            );
+          }
+
+          return Stack(
+            children: [
+              IndexedStack(
+                key: ValueKey('main_tabs_$_networkRetryVersion'),
+                index: _currentIndex,
+                children: [
+                  for (int i = 0; i < tabs.length; i++)
+                    Builder(
+                      builder: (_) {
+                        final active = i == _currentIndex;
+                        final animateTab = active && i != _kMapTab;
+                        return HeroMode(
+                          enabled: active,
+                          child: TickerMode(
                             enabled: active,
-                            child: TickerMode(
-                              enabled: active,
-                              child: FadeTransition(
-                                opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
-                                child: SlideTransition(
-                                  position: animateTab
-                                      ? _tabSlide
-                                      : const AlwaysStoppedAnimation<Offset>(Offset.zero),
-                                  child: tabs[i],
-                                ),
+                            child: FadeTransition(
+                              opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
+                              child: SlideTransition(
+                                position: animateTab
+                                    ? _tabSlide
+                                    : const AlwaysStoppedAnimation<Offset>(Offset.zero),
+                                child: tabs[i],
                               ),
                             ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-                Opacity(
-                  opacity: 0.0,
-                  child: SizedBox(
-                    width: 1,
-                    height: 1,
-                    child: Stack(
-                      children: [
-                        const Icon(Icons.favorite_border_rounded),
-                        Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
-                        Text(AppLanguage.instance.isVietnamese ? 'Yêu thích' : 'Favourites'),
-                      ],
+                          ),
+                        );
+                      },
                     ),
+                ],
+              ),
+              Opacity(
+                opacity: 0.0,
+                child: SizedBox(
+                  width: 1,
+                  height: 1,
+                  child: Stack(
+                    children: [
+                      const Icon(Icons.favorite_border_rounded),
+                      Text(AppLanguage.instance.isVietnamese ? 'Đã lưu' : 'Saved'),
+                      Text(AppLanguage.instance.isVietnamese ? 'Yêu thích' : 'Favourites'),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(

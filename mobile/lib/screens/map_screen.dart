@@ -9,7 +9,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/location_service.dart';
-import '../services/offline_cache_service.dart';
+import '../services/network_status.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import '../utils/display_format.dart';
@@ -884,7 +884,7 @@ class _MapScreenState extends State<MapScreen> {
     } catch (e) {
       if (!mounted || currentRequestId != _routeRequestId) return;
 
-      if (OfflineCacheService.isTransportError(e)) {
+      if (NetworkStatus.isTransportError(e)) {
         final origin = startPos;
         final distKm = LocationGuard.distanceKm(
           origin.latitude,

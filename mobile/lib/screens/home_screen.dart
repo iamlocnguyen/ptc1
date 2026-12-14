@@ -1001,35 +1001,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       contextualPicks.addAll(_contextualRec!.recommendedRestaurants);
     }
-    final filteredContextual = widget.currentUser == null
-        ? contextualPicks.where((r) => r.isSponsor).toList()
-        : contextualPicks;
+    bool isCurrentlyOpen(Restaurant r) =>
+        (r.isOpen ?? true) && isOpenNow(r.openTime, r.closeTime);
 
-    final List<Restaurant> displayList = [];
-    if (widget.currentUser == null) {
-      final seenGuestIds = <int>{};
-      for (final r in filteredContextual) {
-        if (seenGuestIds.add(r.id)) displayList.add(r);
-      }
-      for (final r in _restaurants.where((r) => r.isSponsor)) {
-        if (seenGuestIds.add(r.id)) displayList.add(r);
-      }
-    } else {
-      displayList.addAll(filteredContextual.isNotEmpty
-          ? filteredContextual
-          : _restaurants
-              .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
-              .toList());
+    final filteredContextual = (widget.currentUser == null
+            ? contextualPicks.where((r) => r.isSponsor)
+            : contextualPicks)
+        .where(isCurrentlyOpen)
+        .toList();
 
-      if (displayList.isEmpty && _restaurants.isNotEmpty) {
-        final nearbyFallback = _restaurants.where((r) {
-          final d = _getRestaurantDistance(r);
-          return d != null && d <= _nearbyRadiusKm;
-        }).toList();
-        displayList.addAll(
-          (nearbyFallback.isNotEmpty ? nearbyFallback : _restaurants).take(6),
-        );
+    final openRestaurants = _restaurants.where(isCurrentlyOpen).toList();
+    List<Restaurant> buildDisplayList(List<Restaurant> pool, List<Restaurant> contextual) {
+      final result = <Restaurant>[];
+      if (widget.currentUser == null) {
+        final seenGuestIds = <int>{};
+        for (final r in contextual) {
+          if (seenGuestIds.add(r.id)) result.add(r);
+        }
+        for (final r in pool.where((r) => r.isSponsor)) {
+          if (seenGuestIds.add(r.id)) result.add(r);
+        }
+      } else {
+        result.addAll(contextual.isNotEmpty
+            ? contextual
+            : pool
+                .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
+                .toList());
+
+        if (result.isEmpty && pool.isNotEmpty) {
+          final nearbyFallback = pool.where((r) {
+            final d = _getRestaurantDistance(r);
+            return d != null && d <= _nearbyRadiusKm;
+          }).toList();
+          result.addAll(
+            (nearbyFallback.isNotEmpty ? nearbyFallback : pool).take(6),
+          );
+        }
       }
+      return result;
+    }
+
+    var displayList = buildDisplayList(openRestaurants, filteredContextual);
+    final isClosedFallback = displayList.isEmpty && _restaurants.isNotEmpty;
+    if (isClosedFallback) {
+      final now = DateTime.now();
+      final dayRng = math.Random(now.year * 10000 + now.month * 100 + now.day);
+      final rotatedPool = List<Restaurant>.from(_restaurants)..shuffle(dayRng);
+      displayList = buildDisplayList(
+        rotatedPool,
+        widget.currentUser == null
+            ? contextualPicks.where((r) => r.isSponsor).toList()
+            : contextualPicks,
+      );
     }
 
     // Deduplicate theo id: khách vãng lai hiển thị phong phú tối đa 12 quán tài trợ, user thường lấy 6 quán
@@ -1129,6 +1152,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         },
                       ),
                     ] else ...[
+                      if (isClosedFallback) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: kAmberSoftBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: kAmberGold.withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.schedule_rounded, size: 16, color: kPrimaryDark),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isVi
+                                      ? 'Hiện các quán quanh đây đã đóng cửa · Gợi ý tham khảo'
+                                      : 'Nearby restaurants are currently closed · Reference picks',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: kPrimaryDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       for (int i = 0; i < curatedList.length; i++) ...[
                         if (i < 8)
                           StaggeredFadeSlide(

@@ -4,8 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
-import 'offline_cache_service.dart';
-import 'offline_sync_queue.dart';
 
 /// Dịch vụ quản lý danh sách quán ăn yêu thích của người dùng
 /// Lưu trữ bền vững qua SharedPreferences theo từng userId, đồng bộ 2 chiều với Backend API
@@ -89,11 +87,6 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
       syncFuture = () async {
         try {
           await _ensureLocalLoaded(userId);
-          // Đẩy các thao tác Yêu thích phát sinh lúc offline lên server TRƯỚC khi lấy bản mới nhất
-          final flushed = await OfflineSyncQueue.instance.flushForUser(api, userId);
-          if (!flushed) {
-            return List<Restaurant>.unmodifiable(_userFavoritesCache[userId] ?? []);
-          }
           final localIds = (_userFavoritesCache[userId] ?? []).map((r) => r.id).toList();
           final prefs = await _getPrefs();
           final alreadySynced = prefs?.getBool('$_syncedPrefix$userId') ?? false;
@@ -162,16 +155,6 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
           await api.removeFavouriteRestaurant(userId, restaurant.id);
         }
       } catch (e) {
-        if (OfflineCacheService.isTransportError(e)) {
-          await OfflineSyncQueue.instance.enqueue(
-            OfflineFavOp(
-              entity: 'restaurant',
-              userId: userId,
-              entityId: restaurant.id,
-              action: added ? 'add' : 'remove',
-            ),
-          );
-        }
         debugPrint('Error syncing toggleFavorite to backend: $e');
       }
     }
@@ -193,16 +176,6 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
       try {
         await api.removeFavouriteRestaurant(userId, restaurantId);
       } catch (e) {
-        if (OfflineCacheService.isTransportError(e)) {
-          await OfflineSyncQueue.instance.enqueue(
-            OfflineFavOp(
-              entity: 'restaurant',
-              userId: userId,
-              entityId: restaurantId,
-              action: 'remove',
-            ),
-          );
-        }
         debugPrint('Error syncing removeFavorite to backend: $e');
       }
     }

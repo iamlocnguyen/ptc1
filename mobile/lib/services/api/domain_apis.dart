@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
 import '../../l10n/app_language.dart';
 import '../../models/models.dart';
 import '../contracts/service_contracts.dart';
-import '../offline_cache_service.dart';
 import 'http_transport.dart';
 
 /// SRP/DIP domain client for Restaurant endpoints.
@@ -17,37 +15,21 @@ class RestaurantApi implements RestaurantApiPort {
     if (skip < 0 || limit <= 0) {
       throw ArgumentError('skip must be >= 0 and limit must be > 0');
     }
-    try {
-      final res = await _transport.sendWithFallback((base, client) {
-        final uri = Uri.parse('$base/restaurants?skip=$skip&limit=$limit');
-        return client.get(uri).timeout(const Duration(seconds: 5));
-      });
+    final res = await _transport.sendWithFallback((base, client) {
+      final uri = Uri.parse('$base/restaurants?skip=$skip&limit=$limit');
+      return client.get(uri).timeout(const Duration(seconds: 5));
+    });
 
-      if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final decoded = jsonDecode(rawBody);
-        if (decoded is! List) {
-          throw const FormatException('Expected JSON list for restaurants');
-        }
-        final list = decoded
-            .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
-            .toList();
-        if (skip == 0) {
-          unawaited(OfflineCacheService.instance.saveRestaurantsRaw(rawBody));
-        }
-        return list;
+    if (res.statusCode == 200) {
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      if (decoded is! List) {
+        throw const FormatException('Expected JSON list for restaurants');
       }
-      throw Exception(trArgs('err_load_restaurants', {'code': res.statusCode}));
-    } catch (e) {
-      if (skip == 0 && OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadRestaurants();
-        if (cached != null) {
-          OfflineCacheService.instance.markOffline();
-          return cached.take(limit).toList();
-        }
-      }
-      rethrow;
+      return decoded
+          .map((e) => Restaurant.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
+    throw Exception(trArgs('err_load_restaurants', {'code': res.statusCode}));
   }
 
   @override
@@ -98,32 +80,18 @@ class WeatherApi implements WeatherApiPort {
       throw ArgumentError('lon out of range: $lon');
     }
     final query = (lat != null && lon != null) ? '?lat=$lat&lon=$lon' : '';
-    try {
-      final res = await _transport.sendWithFallback((base, client) {
-        final uri = Uri.parse('$base/weather/current$query');
-        return client.get(uri).timeout(const Duration(seconds: 5));
-      });
+    final res = await _transport.sendWithFallback((base, client) {
+      final uri = Uri.parse('$base/weather/current$query');
+      return client.get(uri).timeout(const Duration(seconds: 5));
+    });
 
-      if (res.statusCode == 200) {
-        final rawBody = utf8.decode(res.bodyBytes);
-        final decoded = jsonDecode(rawBody);
-        if (decoded is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON object for current weather');
-        }
-        final weather = CurrentWeather.fromJson(decoded);
-        unawaited(OfflineCacheService.instance.saveWeatherRaw(rawBody));
-        return weather;
+    if (res.statusCode == 200) {
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Expected JSON object for current weather');
       }
-      throw Exception('Failed to load current weather (HTTP ${res.statusCode})');
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        final cached = await OfflineCacheService.instance.loadWeather();
-        if (cached != null) {
-          OfflineCacheService.instance.markOffline();
-          return cached;
-        }
-      }
-      rethrow;
+      return CurrentWeather.fromJson(decoded);
     }
+    throw Exception('Failed to load current weather (HTTP ${res.statusCode})');
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,10 +8,10 @@ import '../models/models.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
-import '../services/offline_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
+import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
 import '../widgets/hero_tags.dart';
@@ -55,9 +56,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   CuratedHubResponse? _curatedHub;
   CurrentWeather? _currentWeather;
   bool _loading = false;
+  bool _isClosedFallback = false;
   double? _userLat;
   double? _userLon;
   int _loadGeneration = 0;
+
+  bool _isCurrentlyOpen(Restaurant r) =>
+      (r.isOpen ?? true) && isOpenNow(r.openTime, r.closeTime);
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -124,35 +129,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     } catch (_) {}
 
+    if (hub != null) {
+      hub = CuratedHubResponse(
+        context: hub.context,
+        top3QuickPicks: hub.top3QuickPicks.where(_isCurrentlyOpen).toList(),
+        nutritionPicks: hub.nutritionPicks.where(_isCurrentlyOpen).toList(),
+        criticPicks: hub.criticPicks.where(_isCurrentlyOpen).toList(),
+        budgetPicks: hub.budgetPicks.where(_isCurrentlyOpen).toList(),
+      );
+    }
+
     final isHubEmpty = hub == null ||
         (hub.top3QuickPicks.isEmpty &&
             hub.nutritionPicks.isEmpty &&
             hub.criticPicks.isEmpty &&
             hub.budgetPicks.isEmpty);
 
+    var closedFallback = false;
     if (isHubEmpty) {
       try {
         final list = await widget.api.getRestaurants(limit: 100);
-        hub = CuratedHubResponse(
-          context: hub?.context ??
-              RecommendationContext(
-                mealPeriod: 'Bữa ăn',
-                mealTimeRange: '',
-                weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
-                targetCaloriesDisplay: '',
-                disclaimer: '',
-              ),
-          top3QuickPicks: list.take(3).toList(),
-          nutritionPicks: list.skip(3).take(4).toList(),
-          criticPicks: list.skip(7).take(4).toList(),
-          budgetPicks: list.skip(11).take(4).toList(),
-        );
+        final openList = list.where(_isCurrentlyOpen).toList();
+        final source = List<Restaurant>.from(openList.isNotEmpty ? openList : list)
+          ..shuffle(math.Random());
+        closedFallback = openList.isEmpty && list.isNotEmpty;
+        if (source.isNotEmpty) {
+          hub = CuratedHubResponse(
+            context: hub?.context ??
+                RecommendationContext(
+                  mealPeriod: 'Bữa ăn',
+                  mealTimeRange: '',
+                  weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
+                  targetCaloriesDisplay: '',
+                  disclaimer: '',
+                ),
+            top3QuickPicks: source.take(3).toList(),
+            nutritionPicks: source.skip(3).take(4).toList(),
+            criticPicks: source.skip(7).take(4).toList(),
+            budgetPicks: source.skip(11).take(4).toList(),
+          );
+        }
       } catch (_) {}
     }
 
     if (mounted && gen == _loadGeneration) {
       setState(() {
         _curatedHub = hub;
+        _isClosedFallback = closedFallback;
         _loading = false;
       });
     }
@@ -294,6 +317,39 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           color: kBorderStrong,
                           borderRadius: BorderRadius.circular(4),
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (!_loading && _isClosedFallback)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: kAmberSoftBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: kAmberGold.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.schedule_rounded, size: 16, color: kPrimaryDark),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isVi
+                                  ? 'Hiện các quán quanh đây đã đóng cửa · Gợi ý tham khảo'
+                                  : 'Nearby restaurants are currently closed · Reference picks',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: kPrimaryDark,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -604,17 +660,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  MagazineCardData _featuredCardData(Restaurant r) {
-    final ratingVal = DisplayFormat.rating(r.rating);
-    return MagazineCardData(
-      title: r.displayName,
-      imageUrl: r.storeImageUrl,
-      semanticLabel: r.displayName,
-      fallbackIcon: Icons.storefront_outlined,
-      rating: ratingVal,
-      metaParts: const [],
-    );
-  }
+  MagazineCardData _featuredCardData(Restaurant r) => _curatedCardData(r);
 
   Widget _buildMagazineFeaturedCard(
     Restaurant r,
@@ -672,54 +718,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  /// Builds [MagazineCardData] for a curated Explore section item.
-  ///
-  /// For [BadgeSlot.exploreBudget] and [BadgeSlot.exploreNutrition], displays
-  /// the recommended dish (`featuredDish`) with its own image, name, price tag,
-  /// contextual badge (`kcal` for nutrition, `null` for budget), and bestseller
-  /// highlight — falling back to restaurant storefront info only when
-  /// `featuredDish` is absent or blank. Other curated slots (e.g.,
-  /// [BadgeSlot.exploreCritic]) render restaurant cards with rating, distance,
-  /// and section-specific badges.
-  MagazineCardData _curatedCardData(Restaurant r, BadgeSlot badgeSlot) {
-    final badge = ContextualBadgeResolver.resolve(
-      badgeSlot,
-      BadgeInput.fromRestaurant(r, selectedByServer: true),
-    );
-    if (badgeSlot == BadgeSlot.exploreBudget || badgeSlot == BadgeSlot.exploreNutrition) {
-      final dish = r.recommendation?.featuredDish;
-      final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
-      final title = hasDish ? dish.displayName : r.displayName;
-      final priceLabel =
-          (hasDish && dish.price > 0) ? DisplayFormat.priceShort(dish.price) : null;
-      return MagazineCardData(
-        title: title,
-        // Per REQ-126: dish cards use dish.imageUrl with ramen fallback; never mix storefront image.
-        imageUrl: hasDish ? dish.imageUrl : r.storeImageUrl,
-        semanticLabel: title,
-        fallbackIcon: hasDish ? Icons.ramen_dining_outlined : Icons.storefront_outlined,
-        priceText: priceLabel,
-        contextualBadge: badge,
-        isBestSeller: dish?.bestSeller ?? false,
-      );
-    }
+  /// Builds a unified [MagazineCardData] form across all 4 curated Explore sections:
+  /// storefront image, restaurant name, and star rating.
+  MagazineCardData _curatedCardData(Restaurant r, [BadgeSlot? badgeSlot]) {
     final ratingVal = DisplayFormat.rating(r.rating);
-    final distVal = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
-    final licenseBadges = badgeSlot == BadgeSlot.exploreCritic
-        ? r.displayLicenseBadges
-        : const <LicenseBadgeInfo>[];
-    final hideDuplicateLicenseBadge =
-        badge?.kind == BadgeKind.license && licenseBadges.isNotEmpty;
     return MagazineCardData(
       title: r.displayName,
       imageUrl: r.storeImageUrl,
       semanticLabel: r.displayName,
       fallbackIcon: Icons.storefront_outlined,
       rating: ratingVal,
-      metaParts: distVal.isNotEmpty ? [distVal] : const [],
-      contextualBadge:
-          (badge?.kind == BadgeKind.highScore || hideDuplicateLicenseBadge) ? null : badge,
-      licenseBadges: licenseBadges,
+      metaParts: const [],
     );
   }
 
@@ -1014,17 +1023,8 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
       if (res == null) {
         hasError = true;
       }
-    } catch (e) {
-      if (OfflineCacheService.isTransportError(e)) {
-        res = await OfflineCacheService.instance.pickOfflineLucky(
-          userId: widget.userId,
-          lat: widget.userLat,
-          lon: widget.userLon,
-        );
-        hasError = res == null;
-      } else {
-        hasError = true;
-      }
+    } catch (_) {
+      hasError = true;
     }
 
     final minSpinMs = _allowLoop ? 1200 : 0;

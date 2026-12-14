@@ -1321,10 +1321,6 @@ class AppStrings {
     // ----------------------------------------------------
     // OFFLINE MODE
     // ----------------------------------------------------
-    'offline_mode_banner': {
-      'vi': 'Đang ngoại tuyến · Đang xem dữ liệu đã lưu',
-      'en': 'Offline · Viewing saved data',
-    },
     'err_route_estimated_offline': {
       'vi': 'Đang ngoại tuyến — hiển thị đường ước tính thẳng.',
       'en': 'Offline — showing estimated straight-line route.',
