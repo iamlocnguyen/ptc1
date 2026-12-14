@@ -104,7 +104,7 @@ ptc1/
 │   ├── academic/           # Báo cáo đồ án & mô tả thuật toán (.md/.docx)
 │   └── media/              # Video Product Demo 3D (ptc1_product_demo_3d.mp4)
 ├── evn/                    # Thư mục môi trường hợp nhất (gitignored: python, venv, node, flutter, postgresql, pgdata, cache)
-├── CHAY_TAT_CA.bat         # File khởi chạy đồng thời toàn bộ hệ thống (PostgreSQL evn + 3 tab Windows Terminal)
+├── CHAY_TAT_CA.bat         # File khởi chạy đồng thời toàn bộ hệ thống (1 cửa sổ Windows Terminal gồm 4 Tab: DB, Backend, Web, Mobile)
 ├── DUNG_TAT_CA.bat         # File dừng toàn bộ tiến trình hệ thống (8001, 5174, 3000) và PostgreSQL evn
 └── README.md               # Tài liệu hướng dẫn dự án
 ```
@@ -182,10 +182,11 @@ cd ..
 
 ### 1-Click Launcher (Chạy / Dừng toàn bộ hệ thống)
 
-- **Khởi chạy:** Nhấp đúp vào file **`CHAY_TAT_CA.bat`** tại thư mục gốc. Hệ thống sẽ mở **1 cửa sổ Windows Terminal gồm 3 Tab** riêng biệt:
-  1. **Tab 1 - `Backend FastAPI (8001)`:** `http://localhost:8001`
-  2. **Tab 2 - `Web Client (5174)`:** `http://localhost:5174` (Vue 3 + Vite)
-  3. **Tab 3 - `Mobile App (3000)`:** `http://localhost:3000` (Flutter Web preview, bấm phím `r` để Hot Reload)
+- **Khởi chạy:** Nhấp đúp vào file **`CHAY_TAT_CA.bat`** tại thư mục gốc (hoặc chạy từ bên trong Windows Terminal để mở tab ngay trong cửa sổ đang dùng). Hệ thống sẽ mở **1 cửa sổ Windows Terminal duy nhất gồm 4 Tab**:
+  1. **Tab 1 - `PostgreSQL DB (54314)`:** Log PostgreSQL 14 + PostGIS (`127.0.0.1:54314`, `evn\pgdata`)
+  2. **Tab 2 - `Backend API (8001)`:** `http://localhost:8001` (FastAPI + Uvicorn)
+  3. **Tab 3 - `Web Client (5174)`:** `http://localhost:5174` (Vue 3 + Vite)
+  4. **Tab 4 - `Mobile App (Android Emu)`:** Máy ảo Android `ptc1_lite` + tự build/cài APK `--profile` (hỗ trợ `--dev` khi chạy thủ công `scripts/env/run_android_emu.cmd --dev`)
 - **Dừng toàn bộ:** Nhấp đúp vào file **`DUNG_TAT_CA.bat`** để tắt nhanh toàn bộ tiến trình đang chạy trên các cổng `8001`, `5174`, `3000` cùng các tiến trình Dart/Flutter liên quan.
 
 > 💡 **Cơ chế Tự Động Nạp Dữ Liệu (Auto-Seed):** Ngay khi Backend khởi động lần đầu, hệ thống tự động khởi tạo bảng, chạy migration schema idempotent (`init_db.py`) và nạp sẵn dữ liệu mẫu (quán ăn Gia Lâm, thực đơn món ăn, bể nguyên liệu & mùa, 5 mùa `seasons`, ma trận 16 luật ngữ cảnh `context_rules`, 96.000 mẫu thời tiết với 15 nhãn `weather.label` và các tài khoản mặc định).

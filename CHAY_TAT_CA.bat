@@ -81,17 +81,27 @@ if defined PTC1_WT_EXE goto :USE_WT
 goto :USE_LEGACY
 
 :USE_WT
-echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo 3 Tab trong cua so PTC1...
-echo     - PostgreSQL 14 + PostGIS dang chay nen tai 127.0.0.1:%PTC1_PG_PORT% (log: evn\logs\postgres.log)
-echo     - Tab 1: Backend FastAPI (Port 8001)
-echo     - Tab 2: Web Client Vue 3 (Port 5174 - goi thang Vite, bo npm wrapper)
-echo     - Tab 3: Flutter Mobile (Android Emulator - ptc1_lite)
+:: Neu dang chay ben trong cua so Windows Terminal san co (WT_SESSION), gan luon cac Tab vao cua so do (-w 0);
+:: neu mo tu Explorer / cmd / IDE ngoai WT thi mo 1 cua so Windows Terminal duy nhat (-w new) va focus Tab Backend.
+set "PTC1_WT_TARGET=-w new"
+set "PTC1_WT_FOCUS=; ft -t 1"
+if defined WT_SESSION (
+    set "PTC1_WT_TARGET=-w 0"
+    set "PTC1_WT_FOCUS="
+)
 
-:: Mo cua so Windows Terminal moi (-w new) gom 3 Tab (bo Tab PowerShell tail log tiet kiem ~50MB RAM - REQ-140)
-start "" "%PTC1_WT_EXE%" -w new ^
-    nt --title "Backend API (8001)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT% & title [PTC1] Backend API (Port 8001) & echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... & python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
-    nt --title "Web Client (5174)" -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul & call %PTC1_ROOT%\scripts\env\env.cmd & cd /d %PTC1_ROOT%\web & title [PTC1] Web Client (Port 5174) & echo [*] Dang chay Vite tai http://localhost:5174 ... & node node_modules\vite\bin\vite.js" ; ^
-    nt --title "Mobile App (Android Emu)" -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul & title [PTC1] Mobile Client (Android Emulator) & call %PTC1_ROOT%\scripts\env\run_android_emu.cmd"
+echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo 4 Tab trong 1 cua so duy nhat (%PTC1_WT_TARGET%)...
+echo     - Tab 1: PostgreSQL DB (127.0.0.1:%PTC1_PG_PORT% - log: evn\logs\postgres.log)
+echo     - Tab 2: Backend FastAPI (Port 8001)
+echo     - Tab 3: Web Client Vue 3 (Port 5174 - goi thang Vite, bo npm wrapper)
+echo     - Tab 4: Flutter Mobile (Android Emulator - ptc1_lite)
+
+:: Dung --suppressApplicationTitle de giu ten Tab sach se va dung tail_pg_log.py nhe RAM (~12 MB) thay PowerShell
+start "" "%PTC1_WT_EXE%" %PTC1_WT_TARGET% ^
+    nt --title "PostgreSQL DB (54314)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && echo [*] PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata] && python %PTC1_ROOT%\scripts\env\tail_pg_log.py %PTC1_ROOT%\evn\logs\postgres.log --tail 30" ; ^
+    nt --title "Backend API (8001)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT% && echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... && python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
+    nt --title "Web Client (5174)" --suppressApplicationTitle -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT%\web && echo [*] Dang chay Vite tai http://localhost:5174 ... && node node_modules\vite\bin\vite.js" ; ^
+    nt --title "Mobile App (Android Emu)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\run_android_emu.cmd" %PTC1_WT_FOCUS%
 
 :: Tu dong mo trinh duyet sau khi mo du 4 Tab
 start "" "http://localhost:8001/"
