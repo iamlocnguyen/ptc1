@@ -47,11 +47,22 @@ exit /b 1
 :START_NOW
 if not exist "%PTC1_EVN%\logs" mkdir "%PTC1_EVN%\logs" >nul 2>&1
 echo [PG] Starting PostgreSQL 14 in %PGDATA% on 127.0.0.1:%PTC1_PG_PORT%...
+set "PG_PY=%PTC1_EVN%\python\python.exe"
+if not exist "%PG_PY%" set "PG_PY=%PTC1_EVN%\venv\Scripts\python.exe"
+if not exist "%PG_PY%" goto :START_DIRECT
+if not exist "%~dp0launch_detached.py" goto :START_DIRECT
+"%PG_PY%" "%~dp0launch_detached.py" --mode detached --wait -- "%PG_BIN%\pg_ctl.exe" -D "%PGDATA%" -l "%PG_LOG%" -w -t 60 start
+goto :START_CHECK
+
+:START_DIRECT
 "%PG_BIN%\pg_ctl.exe" -D "%PGDATA%" -l "%PG_LOG%" -w -t 60 start
+
+:START_CHECK
 if errorlevel 1 (
     echo [PG] Error: Failed to start PostgreSQL. See %PG_LOG%
     exit /b 1
 )
+echo [PG] PostgreSQL started on 127.0.0.1:%PTC1_PG_PORT%.
 exit /b 0
 
 :DO_STOP

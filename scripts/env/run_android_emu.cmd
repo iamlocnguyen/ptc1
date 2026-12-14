@@ -65,29 +65,41 @@ for /f "tokens=1,2" %%A in ('"%ADB_EXE%" devices 2^>nul') do (
 
 if defined EMU_SERIAL (
     echo [*] Phat hien may ao dang chay san: !EMU_SERIAL! ^(khong mo them may ao trung^).
-) else (
-    echo [*] Dang khoi dong may ao Android sieu nhe '%AVD_NAME%' ^(%EMU_RAM_MB% MB RAM, GPU host, 480x854^)...
-    del /q "%ANDROID_AVD_HOME%\%AVD_NAME%.avd\*.lock" >nul 2>&1
-    rem Dung -gpu host -feature -Vulkan de tranh SwiftShader/llvmpipe ton RAM/CPU; -qemu -m de vuot san ep 2048MB cua Emulator 37
-    start "PTC1 Android Lite (%AVD_NAME%)" "%EMU_EXE%" -avd "%AVD_NAME%" -accel on -gpu host -feature -Vulkan -cores 2 -no-boot-anim -no-audio -no-snapshot -no-metrics -crash-report-mode never -qemu -m %EMU_RAM_MB%
-
-    rem Doi emulator xuat hien trang thai 'device' trong adb devices (toi da 120 giay)
-    set /a WAIT_SEC=0
-    :WAIT_EMU_ATTACH
-    for /f "tokens=1,2" %%A in ('"%ADB_EXE%" devices 2^>nul') do (
-        if "%%B"=="device" (
-            echo %%A | findstr /B /C:"emulator-" >nul && if not defined EMU_SERIAL set "EMU_SERIAL=%%A"
-        )
-    )
-    if defined EMU_SERIAL goto :WAIT_BOOT_COMPLETE
-    if !WAIT_SEC! GEQ 120 (
-        echo [X] Qua thoi gian cho ^(120s^) ma may ao chua ket noi ADB.
-        exit /b 2
-    )
-    ping -n 3 127.0.0.1 >nul
-    set /a WAIT_SEC+=2
-    goto :WAIT_EMU_ATTACH
+    goto :WAIT_BOOT_COMPLETE
 )
+
+echo [*] Dang khoi dong may ao Android sieu nhe '%AVD_NAME%' ^(%EMU_RAM_MB% MB RAM, GPU host, 480x854^)...
+del /q "%ANDROID_AVD_HOME%\%AVD_NAME%.avd\*.lock" >nul 2>&1
+if not exist "%PTC1_EVN%\logs" mkdir "%PTC1_EVN%\logs" >nul 2>&1
+rem Dung -gpu host -feature -Vulkan de tranh SwiftShader/llvmpipe ton RAM/CPU; -qemu -m de vuot san ep 2048MB cua Emulator 37.
+rem Khoi chay qua launch_detached.py (--mode no-window) de emulator.exe khong bat them cua so terminal thu 2.
+set "EMU_PY=%PTC1_EVN%\venv\Scripts\python.exe"
+if not exist "!EMU_PY!" set "EMU_PY=%PTC1_EVN%\python\python.exe"
+if not exist "!EMU_PY!" goto :LAUNCH_EMU_FALLBACK
+if not exist "%SCRIPT_DIR%launch_detached.py" goto :LAUNCH_EMU_FALLBACK
+"!EMU_PY!" "%SCRIPT_DIR%launch_detached.py" --mode no-window --log "%PTC1_EVN%\logs\emulator.log" -- "%EMU_EXE%" -avd "%AVD_NAME%" -accel on -gpu host -feature -Vulkan -cores 2 -no-boot-anim -no-audio -no-snapshot -no-metrics -crash-report-mode never -qemu -m %EMU_RAM_MB%
+goto :WAIT_EMU_START
+
+:LAUNCH_EMU_FALLBACK
+start "PTC1 Android Lite (%AVD_NAME%)" "%EMU_EXE%" -avd "%AVD_NAME%" -accel on -gpu host -feature -Vulkan -cores 2 -no-boot-anim -no-audio -no-snapshot -no-metrics -crash-report-mode never -qemu -m %EMU_RAM_MB%
+
+:WAIT_EMU_START
+rem Doi emulator xuat hien trang thai 'device' trong adb devices (toi da 120 giay)
+set /a WAIT_SEC=0
+:WAIT_EMU_ATTACH
+for /f "tokens=1,2" %%A in ('"%ADB_EXE%" devices 2^>nul') do (
+    if "%%B"=="device" (
+        echo %%A | findstr /B /C:"emulator-" >nul && if not defined EMU_SERIAL set "EMU_SERIAL=%%A"
+    )
+)
+if defined EMU_SERIAL goto :WAIT_BOOT_COMPLETE
+if !WAIT_SEC! GEQ 120 (
+    echo [X] Qua thoi gian cho ^(120s^) ma may ao chua ket noi ADB.
+    exit /b 2
+)
+ping -n 3 127.0.0.1 >nul
+set /a WAIT_SEC+=2
+goto :WAIT_EMU_ATTACH
 
 :WAIT_BOOT_COMPLETE
 echo [*] Dang cho Android hoan tat khoi dong tren !EMU_SERIAL!...
