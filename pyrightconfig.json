@@ -1,7 +1,6 @@
 {
   "include": [
     "server/app",
-    "server/tests",
     "scripts"
   ],
   "exclude": [

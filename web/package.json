@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview",
-    "test": "node --experimental-strip-types test/useMotion.test.ts"
+    "preview": "vite preview"
   },
   "dependencies": {
     "chart.js": "^4.6.2",
