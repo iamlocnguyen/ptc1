@@ -93,7 +93,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           text: TextSpan(
             children: [
               TextSpan(
-                text: tr('welcome_find'),
+                text: 'Tìm\n',
                 style: appFont(
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
@@ -102,7 +102,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
               ),
               TextSpan(
-                text: tr('welcome_places'),
+                text: 'Quán ăn',
                 style: appFont(
                   fontSize: 48,
                   fontWeight: FontWeight.w700,
@@ -129,7 +129,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             : 'Campus map discovery, nutrition goals\nand student-friendly budgets.';
       case 0:
       default:
-        return tr('welcome_tagline');
+        return 'Dễ dàng hơn,\nNgon hơn mỗi ngày! ♡';
     }
   }
 
@@ -281,7 +281,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                tr('btn_get_started'),
+                                'Bắt đầu ngay',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: appFont(
@@ -317,7 +317,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           ),
                         ),
                         child: Text(
-                          tr('btn_login'),
+                          'Đăng nhập',
                           style: appFont(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

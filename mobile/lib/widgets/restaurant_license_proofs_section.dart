@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -60,7 +59,7 @@ class RestaurantLicenseProofsSection extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      tr('license_proofs_section_title'),
+                      'Giấy phép & Chứng nhận',
                       style: appFont(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -133,7 +132,7 @@ class _LicenseProofCard extends StatelessWidget {
     return Semantics(
       button: true,
       image: true,
-      label: trArgs('license_proof_semantics_card', {'label': badge.label}),
+      label: 'Ảnh chứng chỉ ${badge.label}, chạm để phóng to',
       child: SizedBox(
         width: width,
         child: Material(
@@ -197,7 +196,7 @@ class _LicenseProofCard extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 6),
                                       Text(
-                                        tr('license_proof_load_failed'),
+                                        'Không tải được ảnh',
                                         textAlign: TextAlign.center,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,

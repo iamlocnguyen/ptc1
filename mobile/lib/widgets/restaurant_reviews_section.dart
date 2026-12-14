@@ -218,7 +218,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                     ),
                   ),
                   Text(
-                    tr('diner_reviews'),
+                    'Đánh giá thực khách',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: appFont(fontSize: 13, color: const Color(0xFF64748B)),
@@ -296,7 +296,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          tr('review_prompt'),
+                          'Hãy trải nghiệm món ngon và chia sẻ đánh giá thực tế của bạn về quán nhé!',
                           style: appFont(fontSize: 13, color: const Color(0xFF475569)),
                         ),
                       ),
@@ -309,7 +309,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
                         ),
                         onPressed: widget.onRequireLogin,
                         child: Text(
-                          tr('btn_login'),
+                          'Đăng nhập',
                           style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                       ),

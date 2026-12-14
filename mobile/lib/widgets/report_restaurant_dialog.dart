@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../theme/app_colors.dart';
@@ -8,12 +7,12 @@ import 'app_animations.dart';
 
 class ReportTypeOption {
   final String code;
-  final String labelKey;
+  final String label;
   final IconData icon;
 
   const ReportTypeOption({
     required this.code,
-    required this.labelKey,
+    required this.label,
     required this.icon,
   });
 }
@@ -21,32 +20,32 @@ class ReportTypeOption {
 const List<ReportTypeOption> kReportTypeOptions = [
   ReportTypeOption(
     code: 'CLOSED',
-    labelKey: 'report_type_closed',
+    label: 'Quán đã đóng cửa / Ngừng hoạt động',
     icon: Icons.storefront_outlined,
   ),
   ReportTypeOption(
     code: 'WRONG_INFO',
-    labelKey: 'report_type_wrong_info',
+    label: 'Sai thông tin (địa chỉ, giờ mở, giá, SĐT)',
     icon: Icons.edit_location_alt_outlined,
   ),
   ReportTypeOption(
     code: 'FOOD_SAFETY',
-    labelKey: 'report_type_food_safety',
+    label: 'Mất vệ sinh / An toàn thực phẩm',
     icon: Icons.health_and_safety_outlined,
   ),
   ReportTypeOption(
     code: 'PRICE_SCAM',
-    labelKey: 'report_type_price_scam',
+    label: 'Chặt chém / Thu phí sai niêm yết',
     icon: Icons.price_change_outlined,
   ),
   ReportTypeOption(
     code: 'INAPPROPRIATE',
-    labelKey: 'report_type_inappropriate',
+    label: 'Nội dung, ảnh không phù hợp / Quán ảo',
     icon: Icons.report_gmailerrorred_outlined,
   ),
   ReportTypeOption(
     code: 'OTHER',
-    labelKey: 'report_type_other',
+    label: 'Sai phạm khác',
     icon: Icons.more_horiz_rounded,
   ),
 ];
@@ -114,7 +113,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
     final trimmedNote = _noteCtrl.text.trim();
     if (_selectedType == 'OTHER' && trimmedNote.length < 5) {
       setState(() {
-        _errorText = tr('report_other_note_required');
+        _errorText = 'Vui lòng nhập mô tả tối thiểu 5 ký tự cho mục "Sai phạm khác".';
       });
       _shakeKey.currentState?.shake();
       return;
@@ -151,7 +150,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
 
     final isSuccess = res['success'] == true;
     final msg = res['message']?.toString() ??
-        (isSuccess ? tr('report_closed_success') : tr('report_failed_generic'));
+        (isSuccess ? 'Đã ghi nhận báo cáo. Cảm ơn bạn!' : 'Không thể gửi báo cáo');
 
     messenger
       ..clearSnackBars()
@@ -205,7 +204,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              tr('report_closed_title'),
+              'Báo cáo quán ăn',
               style: appFont(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -225,7 +224,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
               Text(
-                trArgs('report_closed_confirm_msg', {'name': widget.restaurant.name}),
+                'Chọn vấn đề bạn gặp phải với quán "${widget.restaurant.name}":',
                 style: appFont(
                   fontSize: 14,
                   color: kTextMuted,
@@ -272,7 +271,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              tr(opt.labelKey),
+                              opt.label,
                               style: appFont(
                                 fontSize: 13,
                                 fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
@@ -307,7 +306,9 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                 },
                 style: appFont(fontSize: 13, color: kTextDark),
                 decoration: InputDecoration(
-                  hintText: tr(isOther ? 'report_note_hint_required' : 'report_note_hint'),
+                  hintText: isOther
+                      ? 'Mô tả chi tiết sai phạm (bắt buộc, tối thiểu 5 ký tự)...'
+                      : 'Ghi chú thêm (ví dụ: dỡ biển, sai giờ mở cửa... tuỳ chọn)',
                   hintStyle: appFont(fontSize: 12, color: kTextSecondary),
                   errorText: _errorText,
                   errorMaxLines: 2,
@@ -339,7 +340,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
         TextButton(
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
           child: Text(
-            tr('report_btn_cancel'),
+            'Hủy',
             style: appFont(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -365,7 +366,7 @@ class _ReportRestaurantDialogState extends State<ReportRestaurantDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
                 : Text(
-                    tr('report_closed_submit'),
+                    'Gửi báo cáo',
                     style: appFont(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,

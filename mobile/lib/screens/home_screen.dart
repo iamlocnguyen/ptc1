@@ -423,20 +423,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             border: Border.all(color: kBorderColor, width: 1.0),
             boxShadow: kCardShadow,
           ),
-          child: Row(
+          child: const Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.search_rounded,
                 color: kPrimary,
                 size: 20,
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  tr('search_place_dish'),
+                  'Tìm quán ăn...',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: kTextSecondary,
@@ -844,7 +844,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                open ? tr('open_now') : tr('closed_now'),
+                                open ? 'Đang mở cửa' : 'Đã đóng cửa',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
@@ -887,7 +887,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    trArgs('opening_hours_prefix', {'hours': openingHoursText}),
+                                    'Mở cửa: $openingHoursText',
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,

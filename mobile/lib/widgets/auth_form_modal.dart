@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_typography.dart';
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../utils/helpers.dart';
@@ -72,7 +71,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
       if (!_nameFocusNode.hasFocus) {
         final name = _nameCtrl.text.trim();
         if (_isRegister && name.isEmpty) {
-          if (mounted) setState(() => _nameError = tr('err_fullname_empty'));
+          if (mounted) setState(() => _nameError = 'Vui lòng nhập họ và tên');
         }
       }
     });
@@ -81,7 +80,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
       if (!_emailFocusNode.hasFocus) {
         final email = _emailCtrl.text.trim();
         if (email.isNotEmpty && !_isEmailValid(email)) {
-          if (mounted) setState(() => _emailError = tr('err_email_invalid'));
+          if (mounted) setState(() => _emailError = 'Địa chỉ email không đúng định dạng\nVí dụ: ptc1@gmail.com');
         }
       }
     });
@@ -90,11 +89,11 @@ class _AuthFormModalState extends State<AuthFormModal> {
       if (!_phoneFocusNode.hasFocus) {
         final phone = _phoneCtrl.text.trim();
         if (_isRegister && phone.isEmpty) {
-          if (mounted) setState(() => _phoneError = tr('err_phone_empty'));
+          if (mounted) setState(() => _phoneError = 'Vui lòng nhập số điện thoại');
         } else if (phone.isNotEmpty) {
           final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
           if (!phoneRegex.hasMatch(phone)) {
-            if (mounted) setState(() => _phoneError = tr('err_phone_invalid'));
+            if (mounted) setState(() => _phoneError = 'Số điện thoại không hợp lệ (10 số, đầu 03, 05, 07, 08, 09)');
           }
         }
       }
@@ -128,16 +127,16 @@ class _AuthFormModalState extends State<AuthFormModal> {
     String? nameErr;
     String? emailErr;
     if (email.isEmpty) {
-      emailErr = tr('err_email_empty');
+      emailErr = 'Vui lòng nhập Email';
     } else if (!_isEmailValid(email)) {
-      emailErr = tr('err_email_invalid');
+      emailErr = 'Địa chỉ email không đúng định dạng\nVí dụ: ptc1@gmail.com';
     }
 
     String? pwdErr;
     if (pwd.isEmpty) {
-      pwdErr = tr('err_pwd_empty');
+      pwdErr = 'Vui lòng nhập mật khẩu';
     } else if (pwd.length < 6) {
-      pwdErr = tr('err_pwd_min');
+      pwdErr = 'Mật khẩu phải có tối thiểu 6 ký tự';
     }
 
     String? confirmPwdErr;
@@ -145,24 +144,24 @@ class _AuthFormModalState extends State<AuthFormModal> {
     if (_isRegister) {
       final name = _nameCtrl.text.trim();
       if (name.isEmpty) {
-        nameErr = tr('err_fullname_empty');
+        nameErr = 'Vui lòng nhập họ và tên';
       }
 
       final phone = _phoneCtrl.text.trim();
       if (phone.isEmpty) {
-        phoneErr = tr('err_phone_empty');
+        phoneErr = 'Vui lòng nhập số điện thoại';
       } else {
         final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
         if (!phoneRegex.hasMatch(phone)) {
-          phoneErr = tr('err_phone_invalid');
+          phoneErr = 'Số điện thoại không hợp lệ (10 số, đầu 03, 05, 07, 08, 09)';
         }
       }
 
       final confirmPwd = _confirmPasswordCtrl.text;
       if (confirmPwd.isEmpty) {
-        confirmPwdErr = tr('err_confirm_pwd_empty');
+        confirmPwdErr = 'Vui lòng xác nhận lại mật khẩu';
       } else if (confirmPwd != pwd) {
-        confirmPwdErr = tr('err_confirm_pwd_mismatch');
+        confirmPwdErr = 'Mật khẩu xác nhận không trùng khớp';
       }
     }
 
@@ -216,7 +215,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
             errStr.contains('tài khoản hoặc mật khẩu không chính xác') ||
             errStr.contains('unauthorized')) {
           setState(() {
-            _generalError = tr('err_login_credentials');
+            _generalError = 'Tài khoản hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại!';
           });
         } else {
           setState(() {
@@ -262,7 +261,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tr('forgot_pwd_title'),
+                'Quên mật khẩu',
                 style: appFont(
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
@@ -277,7 +276,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('forgot_pwd_desc'),
+              'Vui lòng liên hệ ban quản trị hệ thống \${AppConstants.brandName} hoặc gửi email hỗ trợ đến hotro@ptc1.vn để được hỗ trợ cấp lại mật khẩu an toàn.',
               style: appFont(
                 fontSize: 14,
                 height: 1.45,
@@ -309,15 +308,15 @@ class _AuthFormModalState extends State<AuthFormModal> {
                   IconButton(
                     key: const ValueKey('forgot_pwd_copy_email_btn'),
                     icon: const Icon(Icons.copy_rounded, size: 18, color: kPrimary),
-                    tooltip: tr('copy_email'),
+                    tooltip: 'Sao chép email',
                     constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                     padding: EdgeInsets.zero,
                     onPressed: () async {
                       await Clipboard.setData(const ClipboardData(text: supportEmail));
                       if (ctx.mounted) {
                         messenger?.showSnackBar(
-                          SnackBar(
-                            content: Text(tr('email_copied')),
+                          const SnackBar(
+                            content: Text('Đã sao chép email hỗ trợ'),
                             backgroundColor: kPrimary,
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -338,7 +337,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('close')),
+            child: const Text('Đóng'),
           ),
         ],
       ),
@@ -387,7 +386,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                 children: [
                   Center(
                     child: Text(
-                      !_isRegister ? tr('modal_login_title') : tr('modal_register_title'),
+                      !_isRegister ? 'Đăng nhập khách hàng' : 'Tạo tài khoản khách hàng',
                       style: appFont(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -405,7 +404,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                         onPressed: () => Navigator.of(context).pop(),
-                        tooltip: tr('close'),
+                        tooltip: 'Đóng',
                       ),
                     ),
                   ),
@@ -466,7 +465,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               ],
                               Flexible(
                                 child: Text(
-                                  tr('tab_btn_login'),
+                                  'Đăng nhập',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: appFont(
@@ -523,7 +522,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                               ],
                               Flexible(
                                 child: Text(
-                                  tr('tab_btn_register'),
+                                  'Đăng ký',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: appFont(
@@ -584,7 +583,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.assignment_ind_outlined, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
-                            tr('label_fullname'),
+                            'Họ và tên',
                             style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                           ),
                         ],
@@ -593,7 +592,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       _AuthInputField(
                         controller: _nameCtrl,
                         focusNode: _nameFocusNode,
-                        hintText: tr('sample_fullname_hint'),
+                        hintText: 'Nhập họ và tên',
                         prefixIcon: Icons.person_outline_rounded,
                         hasError: _nameError != null,
                         onChanged: (val) {
@@ -614,7 +613,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         const Text('@', style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(width: 6),
                         Text(
-                          tr('label_email'),
+                          'Email',
                           style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                         ),
                       ],
@@ -623,13 +622,13 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     _AuthInputField(
                       controller: _emailCtrl,
                       focusNode: _emailFocusNode,
-                      hintText: tr('hint_email'),
+                      hintText: 'Nhập email của bạn',
                       prefixIcon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.emailAddress,
                       hasError: _emailError != null,
                       onChanged: (val) {
                         final trimmed = val.trim();
-                        if (_isEmailValid(trimmed) || (trimmed.isNotEmpty && _emailError == tr('err_email_empty'))) {
+                        if (_isEmailValid(trimmed) || (trimmed.isNotEmpty && _emailError == 'Vui lòng nhập Email')) {
                           if (_emailError != null) setState(() => _emailError = null);
                         }
                         setState(() {});
@@ -651,7 +650,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.phone_outlined, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
-                            tr('label_phone'),
+                            'Số điện thoại',
                             style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
@@ -660,7 +659,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       _AuthInputField(
                         controller: _phoneCtrl,
                         focusNode: _phoneFocusNode,
-                        hintText: tr('hint_phone'),
+                        hintText: 'Nhập số điện thoại',
                         prefixIcon: Icons.phone_android_rounded,
                         keyboardType: TextInputType.phone,
                         hasError: _phoneError != null,
@@ -682,7 +681,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         const Icon(Icons.vpn_key_outlined, size: 15, color: kPrimary),
                         const SizedBox(width: 6),
                         Text(
-                          tr('label_password'),
+                          'Mật khẩu',
                           style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: kTextSecondary),
                         ),
                       ],
@@ -690,7 +689,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                     const SizedBox(height: 6),
                     _AuthInputField(
                       controller: _passwordCtrl,
-                      hintText: _isRegister ? tr('hint_password_register') : tr('hint_password'),
+                      hintText: _isRegister ? 'Ít nhất 6 ký tự' : 'Nhập mật khẩu',
                       prefixIcon: Icons.lock_outline_rounded,
                       obscureText: _obscurePassword,
                       hasError: _passwordError != null,
@@ -783,23 +782,23 @@ class _AuthFormModalState extends State<AuthFormModal> {
 
                           if (pwd.isEmpty) {
                             strengthColor = const Color(0xFF64748B);
-                            strengthText = tr('pwd_weak');
+                            strengthText = 'Mật khẩu yếu';
                             strengthIcon = Icons.shield_outlined;
                           } else if (score >= 5) {
                             strengthColor = const Color(0xFF15803D);
-                            strengthText = tr('pwd_very_strong');
+                            strengthText = 'Mật khẩu rất mạnh';
                             strengthIcon = Icons.shield_rounded;
                           } else if (score == 4) {
                             strengthColor = const Color(0xFF16A34A);
-                            strengthText = tr('pwd_good');
+                            strengthText = 'Mật khẩu tốt';
                             strengthIcon = Icons.shield_rounded;
                           } else if (score == 3) {
                             strengthColor = const Color(0xFFD97706);
-                            strengthText = tr('pwd_medium');
+                            strengthText = 'Mật khẩu trung bình';
                             strengthIcon = Icons.shield_outlined;
                           } else {
                             strengthColor = const Color(0xFFDC2626);
-                            strengthText = tr('pwd_weak');
+                            strengthText = 'Mật khẩu yếu';
                             strengthIcon = Icons.shield_outlined;
                           }
 
@@ -808,7 +807,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             spacing: 4,
                             runSpacing: 2,
                             children: [
-                              Text(tr('pwd_strength_label'), style: appFont(fontSize: 12, color: const Color(0xFF64748B))),
+                              Text('Độ mạnh mật khẩu: ', style: appFont(fontSize: 12, color: const Color(0xFF64748B))),
                               Icon(strengthIcon, size: 12.5, color: strengthColor),
                               Text(
                                 strengthText,
@@ -826,7 +825,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                           const Icon(Icons.history_rounded, size: 15, color: kPrimary),
                           const SizedBox(width: 6),
                           Text(
-                            tr('label_confirm_pwd_plain'),
+                            'Xác nhận mật khẩu',
                             style: appFont(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                           ),
                         ],
@@ -834,7 +833,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                       const SizedBox(height: 6),
                       _AuthInputField(
                         controller: _confirmPasswordCtrl,
-                        hintText: tr('hint_confirm_password'),
+                        hintText: 'Nhập lại mật khẩu',
                         prefixIcon: Icons.shield_outlined,
                         obscureText: _obscureConfirmPassword,
                         hasError: _confirmPasswordError != null,
@@ -897,7 +896,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
-                                        tr('remember_login'),
+                                        'Ghi nhớ đăng nhập',
                                         maxLines: 2,
                                         style: appFont(
                                           fontSize: 13,
@@ -930,10 +929,10 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                   decorationColor: kBorderStrong,
                                 ),
                               ),
-                              child: FittedBox(
+                              child: const FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  tr('forgot_pwd_link'),
+                                  'Quên mật khẩu?',
                                   maxLines: 1,
                                 ),
                               ),
@@ -964,7 +963,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                tr('agree_terms_text'),
+                                'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của PTC1.',
                                 style: appFont(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
                               ),
                             ),
@@ -1001,7 +1000,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                                   children: [
                                     Flexible(
                                       child: Text(
-                                        _isRegister ? tr('btn_submit_register') : tr('btn_submit_login'),
+                                        _isRegister ? 'Đăng ký ngay' : 'Đăng nhập',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),

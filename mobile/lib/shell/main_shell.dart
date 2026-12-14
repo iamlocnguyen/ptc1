@@ -251,7 +251,7 @@ class _MainShellState extends State<MainShell>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${tr('welcome_back')} ${userWithExpiry.fullName ?? userWithExpiry.email}!'),
+          content: Text('${'Chào mừng'} ${userWithExpiry.fullName ?? userWithExpiry.email}!'),
           backgroundColor: kPrimary,
         ),
       );
@@ -328,7 +328,7 @@ class _MainShellState extends State<MainShell>
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('logged_out'))),
+        const SnackBar(content: Text('Đã đăng xuất tài khoản.')),
       );
     }
   }
@@ -475,16 +475,16 @@ class _MainShellState extends State<MainShell>
                   width: double.infinity,
                   color: kAmberSoftBg,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  child: Row(
+                  child: const Row(
                     children: [
-                      const Icon(Icons.wifi_off_rounded, size: 15, color: kPrimaryDark),
-                      const SizedBox(width: 8),
+                      Icon(Icons.wifi_off_rounded, size: 15, color: kPrimaryDark),
+                      SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          tr('offline_mode_banner'),
+                          'Đang ngoại tuyến · Đang xem dữ liệu đã lưu',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: kPrimaryDark,
@@ -597,10 +597,10 @@ class _MainShellState extends State<MainShell>
                     Row(
                       children: [
                         for (final (idx, icon, activeIcon, label) in [
-                          (0, Icons.home_outlined, Icons.home_rounded, tr('tab_home')),
-                          (1, Icons.explore_outlined, Icons.explore_rounded, tr('tab_explore')),
-                          (2, Icons.map_outlined, Icons.map_rounded, tr('tab_map')),
-                          (3, Icons.person_outline_rounded, Icons.person_rounded, tr('tab_account')),
+                          (0, Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
+                          (1, Icons.explore_outlined, Icons.explore_rounded, 'Khám phá'),
+                          (2, Icons.map_outlined, Icons.map_rounded, 'Bản đồ'),
+                          (3, Icons.person_outline_rounded, Icons.person_rounded, 'Cá nhân'),
                         ])
                           Expanded(
                             child: InkWell(

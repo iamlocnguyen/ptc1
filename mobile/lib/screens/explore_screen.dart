@@ -136,7 +136,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         hub = CuratedHubResponse(
           context: hub?.context ??
               RecommendationContext(
-                mealPeriod: tr('meal.bua_an'),
+                mealPeriod: 'Bữa ăn',
                 mealTimeRange: '',
                 weatherDesc: DisplayFormat.weatherDescription(_currentWeather?.description),
                 targetCaloriesDisplay: '',
@@ -373,8 +373,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        EditorialSectionHeader(
-                          title: tr('critic_section_title'),
+                        const EditorialSectionHeader(
+                          title: 'Thẩm Định Viên Khuyên Thử',
                         ),
                         const SizedBox(height: 12),
                         hub.criticPicks.length == 1
@@ -405,15 +405,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        EditorialSectionHeader(
-                          title: tr('budget_section_title'),
+                        const EditorialSectionHeader(
+                          title: 'Bữa Ăn Tiết Kiệm',
                         ),
                         const SizedBox(height: 12),
                         if (widget.currentUser == null)
                           _buildGuestLockedBanner(
-                            title: tr('budget_locked_title'),
-                            desc: tr('budget_locked_desc'),
-                            buttonLabel: tr('budget_locked_btn'),
+                            title: 'Gợi ý theo mức chi',
+                            desc: 'Đăng nhập để chọn món hợp gu & đúng ngân sách',
+                            buttonLabel: 'Mở khóa ngay',
                             onTap: widget.onRequireLogin,
                           )
                         else if (hub!.budgetPicks.length == 1)
@@ -447,7 +447,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 SliverToBoxAdapter(
                   child: EditorialEmptyState(
                     icon: Icons.explore_outlined,
-                    title: tr('no_restaurant_found'),
+                    title: 'Không tìm thấy quán ăn phù hợp',
                     subtitle: isVi
                         ? 'Kéo xuống để tải lại danh sách gợi ý ẩm thực quanh Gia Lâm.'
                         : 'Pull down to refresh curated restaurants around Gia Lam.',
@@ -885,7 +885,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        buttonLabel ?? tr('btn_login'),
+                        buttonLabel ?? 'Đăng nhập',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1072,7 +1072,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            tr('gacha_title'),
+                            'Ăn Gì Cũng Được!',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: appFont(
@@ -1191,7 +1191,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           ),
           const SizedBox(height: 24),
           Text(
-            tr('gacha_spinning_title'),
+            'Đang chọn quán...',
             style: appFont(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -1200,7 +1200,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
           ),
           const SizedBox(height: 4),
           Text(
-            tr('gacha_spinning_sub'),
+            'Tìm quán phù hợp nhất quanh bạn',
             style: appFont(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1263,7 +1263,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                           const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 13),
                           const SizedBox(width: 4),
                           Text(
-                            tr('gacha_badge_for_you'),
+                            'Gợi ý cho bạn',
                             style: appFont(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -1354,7 +1354,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                       children: [
                         Expanded(
                           child: Text(
-                            _pickResponse?.quote ?? tr('gacha_quote_default'),
+                            _pickResponse?.quote ?? 'Quán ngon được chọn cho bạn!',
                             style: appFont(
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
@@ -1378,7 +1378,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      tr('btn_view_menu'),
+                                      'Xem menu',
                                       style: appFont(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
@@ -1412,7 +1412,7 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
               onPressed: _spinAndPick,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(
-                tr('btn_spin_again'),
+                'Lắc Quán Khác',
                 style: appFont(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -1437,14 +1437,14 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         const Icon(Icons.wifi_off_rounded, size: 48, color: kTerracotta),
         const SizedBox(height: 12),
         Text(
-          tr('map_system_error'),
+          'Lỗi hệ thống hoặc kết nối, vui lòng thử lại sau',
           textAlign: TextAlign.center,
           style: appFont(fontSize: 14, fontWeight: FontWeight.w700, color: kTextDark),
         ),
         const SizedBox(height: 16),
         ElevatedButton(
           onPressed: _spinAndPick,
-          child: Text(tr('retry')),
+          child: const Text('Thử lại'),
         ),
       ],
     );
@@ -1456,13 +1456,13 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         const Icon(Icons.search_off_rounded, size: 48, color: kTextMuted),
         const SizedBox(height: 12),
         Text(
-          tr('gacha_empty_msg'),
+          'Chưa tìm thấy quán phù hợp quanh đây!',
           style: appFont(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 16),
         ElevatedButton(
           onPressed: _spinAndPick,
-          child: Text(tr('retry')),
+          child: const Text('Thử lại'),
         ),
       ],
     );

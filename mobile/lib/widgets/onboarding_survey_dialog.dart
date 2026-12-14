@@ -405,11 +405,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _validateHeightField(String raw, {required bool requireIfEmpty}) {
     final text = raw.trim().replaceAll(',', '.');
     if (text.isEmpty) {
-      return requireIfEmpty ? tr('range_height_err') : null;
+      return requireIfEmpty ? 'Từ 50 - 260 cm' : null;
     }
     final h = double.tryParse(text);
     if (h == null || h < 50 || h > 260) {
-      return tr('range_height_err');
+      return 'Từ 50 - 260 cm';
     }
     return null;
   }
@@ -417,11 +417,11 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   String? _validateWeightField(String raw, {required bool requireIfEmpty}) {
     final text = raw.trim().replaceAll(',', '.');
     if (text.isEmpty) {
-      return requireIfEmpty ? tr('range_weight_err') : null;
+      return requireIfEmpty ? 'Từ 10 - 300 kg' : null;
     }
     final w = double.tryParse(text);
     if (w == null || w < 10 || w > 300) {
-      return tr('range_weight_err');
+      return 'Từ 10 - 300 kg';
     }
     return null;
   }
@@ -458,18 +458,18 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         by = int.tryParse(birthYearText);
         final currentYear = DateTime.now().year;
         if (by == null || by < 1920 || by > currentYear) {
-          birthYearErr = trArgs('range_birth_year_err', {'y': currentYear});
+          birthYearErr = 'Từ 1920 - $currentYear';
         }
       }
 
       String? err;
       if (heightErr != null) {
-        err = tr('msg_height_err');
+        err = 'Chiều cao phải là số từ 50 đến 260 cm.';
       } else if (weightErr != null) {
-        err = tr('msg_weight_err');
+        err = 'Cân nặng phải là số từ 10 đến 300 kg.';
       } else if (birthYearErr != null) {
         final currentYear = DateTime.now().year;
-        err = trArgs('msg_birth_year_err', {'y': currentYear});
+        err = 'Năm sinh phải từ 1920 đến $currentYear.';
       }
 
       setState(() {
@@ -650,7 +650,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tr('bmi_preview_empty'),
+                    'Nhập chiều cao & cân nặng để xem nhanh BMI',
                     style: appFont(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -669,16 +669,16 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
         final String statusLabel;
         final Color statusColor;
         if (bmi < 18.5) {
-          statusLabel = tr('bmi_skinny');
+          statusLabel = 'Gầy';
           statusColor = kAmberGold;
         } else if (bmi < 23.0) {
-          statusLabel = tr('bmi_normal_status');
+          statusLabel = 'Bình thường';
           statusColor = kBmiNormal;
         } else if (bmi < 25.0) {
-          statusLabel = tr('bmi_overweight');
+          statusLabel = 'Thừa cân';
           statusColor = kAmberGold;
         } else {
-          statusLabel = tr('bmi_obese');
+          statusLabel = 'Béo phì';
           statusColor = kBadgeRed;
         }
 
@@ -916,7 +916,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('survey_title').replaceAll('\n', ' '),
+                            'Chọn món hợp gu'.replaceAll('\n', ' '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: appFont(
@@ -928,7 +928,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            tr('survey_subtitle_plain'),
+                            'Chọn sở thích của bạn',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: appFont(
@@ -955,7 +955,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                       icon: const Icon(Icons.close_rounded, size: 22, color: kTextMuted),
                       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                       padding: EdgeInsets.zero,
-                      tooltip: tr('close'),
+                      tooltip: 'Đóng',
                     ),
                   ],
                 ),
@@ -970,7 +970,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      tr('onboarding_optional_hint'),
+                      'Có thể bỏ qua, chỉnh sau.',
                       style: appFont(
                         color: kTextMuted,
                         fontSize: 12,
@@ -990,21 +990,21 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                   children: [
                     _buildStepTab(
                       index: 0,
-                      label: tr('step_category'),
+                      label: 'Thể loại',
                       testLabel: '1. Thể Loại',
                       isFilled: _isTab1Filled,
                     ),
                     const SizedBox(width: 4),
                     _buildStepTab(
                       index: 1,
-                      label: tr('step_body'),
+                      label: 'Thể chất',
                       testLabel: '2. Thể Chất',
                       isFilled: _isTab2Filled,
                     ),
                     const SizedBox(width: 4),
                     _buildStepTab(
                       index: 2,
-                      label: tr('step_taste'),
+                      label: 'Khẩu vị',
                       testLabel: '3. Khẩu Vị',
                       isFilled: _isTab3Filled,
                     ),
@@ -1065,7 +1065,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tr('tab_food_question'),
+                              'Bạn thích loại món nào?',
                               style: appFont(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -1074,7 +1074,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              tr('tab_food_multi_hint'),
+                              'Chọn được nhiều loại',
                               style: appFont(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -1250,7 +1250,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   ),
                                 ),
                                 Text(
-                                  tr('body_metrics_title'),
+                                  'Chỉ số cơ thể',
                                   style: appFont(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -1270,7 +1270,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_height_cm'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
+                                      Text('Chiều cao (cm)', style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1329,7 +1329,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_weight_kg'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
+                                      Text('Cân nặng (kg)', style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1398,7 +1398,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_birth_year'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
+                                      Text('Năm sinh', style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1440,7 +1440,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(tr('survey_gender_plain'), style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
+                                      Text('Giới tính', style: appFont(fontSize: 13, fontWeight: FontWeight.w600, color: kTextSecondary, height: 1.2)),
                                       const SizedBox(height: 6),
                                       Container(
                                         decoration: BoxDecoration(
@@ -1456,10 +1456,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                             dropdownColor: kSurfaceWhite,
                                             icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kTextSecondary),
                                             style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
-                                            items: [
-                                              DropdownMenuItem(value: 'male', child: Text(tr('gender_male'))),
-                                              DropdownMenuItem(value: 'female', child: Text(tr('gender_female'))),
-                                              DropdownMenuItem(value: 'other', child: Text(tr('gender_other'))),
+                                            items: const [
+                                              DropdownMenuItem(value: 'male', child: Text('Nam')),
+                                              DropdownMenuItem(value: 'female', child: Text('Nữ')),
+                                              DropdownMenuItem(value: 'other', child: Text('Khác')),
                                             ],
                                             onChanged: (val) => setState(() => _gender = val),
                                           ),
@@ -1480,7 +1480,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tr('survey_nutrition_goal'),
+                              'Mục tiêu dinh dưỡng',
                               style: appFont(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -1490,14 +1490,14 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                             const SizedBox(height: 10),
                             _buildChoiceGrid([
-                                _buildGoalPill(tr('goal_maintain'), 'maintain'),
-                                _buildGoalPill(tr('goal_lose_weight_burn'), 'lose_weight'),
-                                _buildGoalPill(tr('goal_gain_muscle_weight'), 'gain_muscle'),
-                                _buildGoalPill(tr('goal_healthy'), 'eat_healthy'),
+                                _buildGoalPill('Duy trì vóc dáng', 'maintain'),
+                                _buildGoalPill('Giảm cân / Đốt mỡ', 'lose_weight'),
+                                _buildGoalPill('Tăng cân / Tăng cơ', 'gain_muscle'),
+                                _buildGoalPill('Ăn lành mạnh', 'eat_healthy'),
                               ]),
                             const SizedBox(height: 12),
                             Text(
-                              tr('label_body_status'),
+                              'Thể trạng',
                               style: appFont(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -1507,10 +1507,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                             const SizedBox(height: 10),
                             _buildChoiceGrid([
-                                _buildBodyStatusPill(tr('bmi_skinny'), 'underweight'),
-                                _buildBodyStatusPill(tr('bmi_normal_status'), 'normal'),
-                                _buildBodyStatusPill(tr('bmi_overweight'), 'overweight'),
-                                _buildBodyStatusPill(tr('bmi_obese'), 'obese'),
+                                _buildBodyStatusPill('Gầy', 'underweight'),
+                                _buildBodyStatusPill('Bình thường', 'normal'),
+                                _buildBodyStatusPill('Thừa cân', 'overweight'),
+                                _buildBodyStatusPill('Béo phì', 'obese'),
                               ]),
                           ],
                         ),
@@ -1518,7 +1518,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
                       const SizedBox(height: 14),
                       Text(
-                        tr('privacy_note_survey'),
+                        'Thông tin chỉ dùng để gợi ý món phù hợp. Bạn có thể thay đổi bất kỳ lúc nào trong mục Cá nhân.',
                         style: appFont(
                           fontSize: 12,
                           color: kTextMuted,
@@ -1546,7 +1546,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: SizedBox(height: 0, child: Text('Mức độ ăn cay:')),
                                 ),
                                 Text(
-                                  tr('survey_spicy_level'),
+                                  'Mức độ cay',
                                   style: appFont(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -1557,10 +1557,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                             const SizedBox(height: 10),
                             _buildChoiceGrid([
-                                _buildSpicyPill(tr('spicy.none'), 'none'),
-                                _buildSpicyPill(tr('spicy.mild'), 'mild'),
-                                _buildSpicyPill(tr('spicy.medium'), 'medium'),
-                                _buildSpicyPill(tr('spicy.hot'), 'hot'),
+                                _buildSpicyPill('Không cay', 'none'),
+                                _buildSpicyPill('Cay nhẹ', 'mild'),
+                                _buildSpicyPill('Cay vừa', 'medium'),
+                                _buildSpicyPill('Rất cay', 'hot'),
                               ]),
                           ],
                         ),
@@ -1578,7 +1578,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                   child: SizedBox(height: 0, child: Text('Dị ứng thực phẩm (nếu có):')),
                                 ),
                                 Text(
-                                  tr('allergy_section_title'),
+                                  'Dị ứng thực phẩm (nếu có)',
                                   style: appFont(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -1618,10 +1618,8 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                                       child: Text(
                                         _showAllAllergies
-                                            ? tr('collapse')
-                                            : trArgs('see_more_allergies', {
-                                                'n': _allergyOptions.length - _displayedAllergies.length,
-                                              }),
+                                            ? 'Thu gọn'
+                                            : 'Xem thêm ${_allergyOptions.length - _displayedAllergies.length} dị ứng khác',
                                         style: appFont(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -1676,7 +1674,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                 child: CircularProgressIndicator(color: kBtnPrimaryFg, strokeWidth: 2),
                               )
                             : Text(
-                                tr('btn_save_complete'),
+                                'Lưu & Hoàn tất',
                                 style: appFont(
                                   color: kBtnPrimaryFg,
                                   fontWeight: FontWeight.w700,
@@ -1699,7 +1697,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             foregroundColor: kTextSecondary,
                           ),
                           child: Text(
-                            tr('maybe_later'),
+                            'Để sau',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: appFont(
@@ -1736,7 +1734,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               iconAlignment: IconAlignment.end,
                               icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                               label: Text(
-                                tr('btn_next_step'),
+                                'Tiếp tục',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: appFont(

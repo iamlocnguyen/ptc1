@@ -157,9 +157,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('dish_removed_fav')),
-            duration: const Duration(seconds: 2),
+          const SnackBar(
+            content: Text('Đã xóa khỏi danh sách yêu thích.'),
+            duration: Duration(seconds: 2),
           ),
         );
       }
@@ -183,9 +183,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          SnackBar(
-            content: Text(tr('removed_place_fav')),
-            duration: const Duration(seconds: 2),
+          const SnackBar(
+            content: Text('Đã xóa quán khỏi danh sách yêu thích'),
+            duration: Duration(seconds: 2),
           ),
         );
     }
@@ -249,9 +249,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          tr('my_favourites'),
-                          style: const TextStyle(
+                        const Text(
+                          'Yêu thích',
+                          style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w700,
                             color: kTextDark,
@@ -328,18 +328,18 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     if (widget.currentUser == null)
                       EditorialEmptyState(
                         icon: Icons.favorite_border_rounded,
-                        title: tr('login_to_view_fav'),
-                        subtitle: tr('login_to_view_fav_desc'),
-                        actionLabel: tr('btn_login_now'),
+                        title: 'Đăng nhập để xem món yêu thích',
+                        subtitle: 'Lưu giữ và đồng bộ các món ngon bạn tâm đắc nhất.',
+                        actionLabel: 'Đăng nhập ngay',
                         onAction: widget.onRequireLogin,
                       )
                     else if (_selectedTabIndex == 1) ...[
                       if (_favRestaurants.isEmpty)
                         EditorialEmptyState(
                           icon: Icons.storefront_outlined,
-                          title: tr('empty_fav_restaurants'),
-                          subtitle: tr('empty_fav_restaurants_desc'),
-                          actionLabel: tr('explore_places_now'),
+                          title: 'Chưa có quán ăn yêu thích',
+                          subtitle: 'Khám phá các quán ăn quanh bạn và nhấn lưu để dễ dàng tìm lại nhé!',
+                          actionLabel: 'Khám phá quán ngay',
                           onAction: widget.onExplore,
                         )
                       else
@@ -357,9 +357,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       if (_favourites.isEmpty)
                         EditorialEmptyState(
                           icon: Icons.restaurant_menu_outlined,
-                          title: tr('empty_favourites'),
-                          subtitle: tr('empty_favourites_desc'),
-                          actionLabel: tr('explore_dishes_now'),
+                          title: 'Chưa có món yêu thích nào',
+                          subtitle: 'Khám phá thực đơn đa dạng và bấm ❤️ trên món bạn thích nhé!',
+                          actionLabel: 'Khám phá món ngon',
                           onAction: widget.onExplore,
                         )
                       else
@@ -368,9 +368,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       if (_favRestaurants.isEmpty && _favourites.isEmpty)
                         EditorialEmptyState(
                           icon: Icons.bookmark_border_rounded,
-                          title: tr('empty_fav_restaurants'),
-                          subtitle: tr('empty_fav_restaurants_desc'),
-                          actionLabel: tr('explore_places_now'),
+                          title: 'Chưa có quán ăn yêu thích',
+                          subtitle: 'Khám phá các quán ăn quanh bạn và nhấn lưu để dễ dàng tìm lại nhé!',
+                          actionLabel: 'Khám phá quán ngay',
                           onAction: widget.onExplore,
                         )
                       else ...[

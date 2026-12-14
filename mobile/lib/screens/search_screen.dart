@@ -557,7 +557,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 color: kTextDark,
                               ),
                               decoration: InputDecoration(
-                                hintText: tr('search_place_dish'),
+                                hintText: 'Tìm quán ăn...',
                                 hintStyle: appFont(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
@@ -604,7 +604,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         foregroundColor: kPrimary,
                       ),
                       child: Text(
-                        tr('btn_search'),
+                        'Tìm',
                         style: appFont(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -705,7 +705,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          tr('search_history'),
+                          'Lịch sử tìm kiếm',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: appFont(
@@ -730,7 +730,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                       child: Text(
-                        tr('clear_all'),
+                        'Xoá tất cả',
                         style: appFont(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -813,7 +813,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      tr('search_load_error'),
+                      'Không thể tải danh sách quán gợi ý',
                       style: appFont(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -830,7 +830,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       foregroundColor: kPrimary,
                     ),
                     child: Text(
-                      tr('search_retry'),
+                      'Thử lại',
                       style: appFont(fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -847,7 +847,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  tr('step_category'),
+                  'Thể loại',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: appFont(
@@ -956,7 +956,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                tr('search_no_results'),
+                'Không tìm thấy kết quả phù hợp',
                 style: appFont(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -965,7 +965,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                tr('search_try_another'),
+                'Hãy thử tìm kiếm với từ khóa khác (ví dụ: Phở, Bún, Cơm, Trà sữa...)',
                 textAlign: TextAlign.center,
                 style: appFont(
                   fontSize: 14,
@@ -1018,7 +1018,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       icon: const Icon(Icons.close_rounded, size: 15),
                       label: Text(
-                        tr('clear_all'),
+                        'Xoá tất cả',
                         style: appFont(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -1026,8 +1026,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 )
               : Text(
             _filteredRestaurants.length == 1
-                ? trArgs('search_found_one', {'n': 1})
-                : trArgs('search_found_other', {'n': _filteredRestaurants.length}),
+                ? 'Tìm thấy ${1} kết quả phù hợp'
+                : 'Tìm thấy ${_filteredRestaurants.length} kết quả phù hợp',
             style: appFont(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -1205,7 +1205,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          open ? tr('status_open') : tr('status_closed'),
+                          open ? 'Đang mở' : 'Đã đóng',
                           style: appFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

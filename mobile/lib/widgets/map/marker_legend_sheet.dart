@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_typography.dart';
-import '../../l10n/app_language.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/display_format.dart';
 import '../app_animations.dart';
@@ -17,14 +16,14 @@ void showMarkerLegendBottomSheet(BuildContext context) {
         isSelected: false,
       ),
     (
-      label: tr('legend_sponsor_place'),
+      label: 'Quán nổi bật (Tài trợ)',
       kind: CuisineKind.general,
       color: GoogleMapsPinWidget.kSponsorPinColor,
       isSponsor: true,
       isSelected: false,
     ),
     (
-      label: tr('legend_selected_place'),
+      label: 'Địa điểm đang chọn',
       kind: CuisineKind.general,
       color: GoogleMapsPinWidget.kSelectedPinColor,
       isSponsor: false,
@@ -55,7 +54,7 @@ void showMarkerLegendBottomSheet(BuildContext context) {
                         const Icon(Icons.map_outlined, color: kTextDark, size: 22),
                         const SizedBox(width: 8),
                         Text(
-                          tr('legend_modal_title'),
+                          'Chú thích biểu tượng bản đồ',
                           style: appFont(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

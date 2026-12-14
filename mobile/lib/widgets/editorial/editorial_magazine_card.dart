@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../../l10n/app_language.dart';
 import '../../models/models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
@@ -416,7 +415,7 @@ class EditorialMagazineCard extends StatelessWidget {
             ? data.contextualBadge!.semanticsLabel
             : data.contextualBadge!.label);
     final secondaryParts = <String>[
-      if (data.isBestSeller) tr('badge_bestseller'),
+      if (data.isBestSeller) 'Bán chạy',
       if (badgeSemantics != null && badgeSemantics.trim().isNotEmpty) badgeSemantics.trim(),
       if (data.rating != null && data.rating!.trim().isNotEmpty) data.rating!.trim(),
       if (data.priceText != null && data.priceText!.trim().isNotEmpty) data.priceText!.trim(),

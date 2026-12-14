@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/app_illustrations.dart';
 import '../services/api_service.dart';
@@ -164,7 +163,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                     child: Column(
                       children: [
                         Text(
-                          tr('survey_title'),
+                          'Chọn món hợp gu',
                           textAlign: TextAlign.center,
                           style: appFont(
                             fontSize: 22,
@@ -175,7 +174,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          tr('survey_subtitle_heart'),
+                          'Cùng chúng tôi tìm hiểu một chút nhé ♡',
                           textAlign: TextAlign.center,
                           style: appFont(
                             fontSize: 14,
@@ -199,34 +198,34 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 16),
 
                   // 1. THÔNG TIN CƠ BẢN (4 Ô CARD)
-                  _buildSectionHeader(tr('survey_basic_info')),
+                  _buildSectionHeader('Thông tin cơ bản'),
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.straighten_rounded,
-                          title: tr('survey_height_multiline'),
+                          title: 'Chiều cao\n(cm)',
                           value: '$_height',
-                          onTap: () => _editNumber(tr('survey_height_cm'), _height, (v) => setState(() => _height = v), min: 50, max: 260),
+                          onTap: () => _editNumber('Chiều cao (cm)', _height, (v) => setState(() => _height = v), min: 50, max: 260),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.scale_rounded,
-                          title: tr('survey_weight_multiline'),
+                          title: 'Cân nặng\n(kg)',
                           value: '$_weight',
-                          onTap: () => _editNumber(tr('survey_weight_kg'), _weight, (v) => setState(() => _weight = v), min: 10, max: 300),
+                          onTap: () => _editNumber('Cân nặng (kg)', _weight, (v) => setState(() => _weight = v), min: 10, max: 300),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _buildMetricCard(
                           icon: Icons.cake_outlined,
-                          title: tr('survey_age_multiline'),
+                          title: 'Tuổi\n ',
                           value: '$_age',
-                          onTap: () => _editNumber(tr('survey_age'), _age, (v) => setState(() => _age = v), min: 5, max: 120),
+                          onTap: () => _editNumber('Tuổi', _age, (v) => setState(() => _age = v), min: 5, max: 120),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -238,7 +237,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 2. MỤC TIÊU DINH DƯỠNG
-                  _buildSectionHeader(tr('survey_nutrition_goal')),
+                  _buildSectionHeader('Mục tiêu dinh dưỡng'),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -277,7 +276,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 3. KHẨU VỊ CAY
-                  _buildSectionHeader(tr('survey_spicy_taste')),
+                  _buildSectionHeader('Khẩu vị cay'),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -314,15 +313,15 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 18),
 
                   // 4. NGÂN SÁCH
-                  _buildSectionHeader(tr('survey_budget')),
+                  _buildSectionHeader('Ngân sách'),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _buildBudgetChip('budget', tr('budget_saving_short'), '🪙')),
+                      Expanded(child: _buildBudgetChip('budget', 'Tiết kiệm', '🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('moderate', tr('budget_tier_moderate_title'), '🪙🪙')),
+                      Expanded(child: _buildBudgetChip('moderate', 'Tầm trung', '🪙🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('premium', tr('budget_tier_premium_title'), '🪙🪙🪙')),
+                      Expanded(child: _buildBudgetChip('premium', 'Cao cấp', '🪙🪙🪙')),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -353,7 +352,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            tr('btn_continue'),
+                            'Tiếp tục',
                             style: appFont(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -445,7 +444,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
           const Icon(Icons.wc_rounded, size: 18, color: kTextSecondary),
           const SizedBox(height: 4),
           Text(
-            tr('survey_gender'),
+            'Giới tính\n ',
             textAlign: TextAlign.center,
             style: appFont(
               fontSize: 12,
@@ -560,11 +559,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(trArgs('survey_saved_body', {
-            'h': _height,
-            'w': _weight,
-            'goal': DisplayFormat.goalLabel(_selectedGoal),
-          })),
+          content: Text('Đã lưu thể trạng: $_height cm, $_weight kg, ${DisplayFormat.goalLabel(_selectedGoal)}'),
           backgroundColor: kPrimaryTeal,
         ),
       );
@@ -580,13 +575,13 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(trArgs('enter_prefix', {'title': title}), style: appFont(fontSize: 18, fontWeight: FontWeight.bold)),
+          title: Text('Nhập $title', style: appFont(fontSize: 18, fontWeight: FontWeight.bold)),
           content: TextField(
             controller: ctrl,
             keyboardType: TextInputType.number,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: trArgs('enter_prefix', {'title': title}),
+              hintText: 'Nhập $title',
               errorText: errorMsg,
             ),
             onChanged: (raw) {
@@ -594,7 +589,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               final val = int.tryParse(trimmed);
               setDialogState(() {
                 if (trimmed.isEmpty || val == null || val < min || val > max) {
-                  errorMsg = trArgs('invalid_value_range', {'min': '$min', 'max': '$max'});
+                  errorMsg = 'Vui lòng nhập từ $min đến $max';
                 } else {
                   errorMsg = null;
                 }
@@ -604,7 +599,7 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('cancel')),
+              child: const Text('Hủy'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kPrimaryTeal),
@@ -612,14 +607,14 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                 final val = int.tryParse(ctrl.text.trim());
                 if (val == null || val < min || val > max) {
                   setDialogState(() {
-                    errorMsg = trArgs('invalid_value_range', {'min': '$min', 'max': '$max'});
+                    errorMsg = 'Vui lòng nhập từ $min đến $max';
                   });
                   return;
                 }
                 onSaved(val);
                 Navigator.pop(ctx);
               },
-              child: Text(tr('save_btn')),
+              child: const Text('Lưu'),
             ),
           ],
         ),

@@ -423,8 +423,8 @@ class _AccountScreenState extends State<AccountScreen> {
     setState(() => _profile = updated);
     _syncUserFromProfile(updated);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(tr('profile_updated_ok')),
+      const SnackBar(
+        content: Text('Đã cập nhật thông tin cá nhân'),
         backgroundColor: kPrimary,
       ),
     );
@@ -464,22 +464,22 @@ class _AccountScreenState extends State<AccountScreen> {
     if (cat != null) {
       switch (cat.toLowerCase()) {
         case 'underweight':
-          return tr('bmi_skinny_range');
+          return 'Gầy (< 18.5)';
         case 'normal':
-          return tr('bmi_normal_status');
+          return 'Bình thường';
         case 'overweight':
-          return tr('bmi_overweight');
+          return 'Thừa cân';
         case 'obese':
-          return tr('bmi_obese');
+          return 'Béo phì';
       }
     }
     if (bmi != null) {
-      if (bmi < 18.5) return tr('bmi_skinny');
-      if (bmi <= 22.9) return tr('bmi_normal_status');
-      if (bmi <= 27.5) return tr('bmi_overweight');
-      return tr('bmi_obese');
+      if (bmi < 18.5) return 'Gầy';
+      if (bmi <= 22.9) return 'Bình thường';
+      if (bmi <= 27.5) return 'Thừa cân';
+      return 'Béo phì';
     }
-    return tr('bmi_overweight');
+    return 'Thừa cân';
   }
 
   // ============================================================================
@@ -530,17 +530,17 @@ class _AccountScreenState extends State<AccountScreen> {
           side: const BorderSide(color: kBorderColor),
         ),
         title: Text(
-          tr('confirm_logout_title'),
+          'Xác nhận đăng xuất',
           style: appFont(fontSize: 18, fontWeight: FontWeight.w700, color: kTextDark),
         ),
         content: Text(
-          tr('confirm_logout_desc'),
+          'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?',
           style: appFont(fontSize: 14, color: kTextSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tr('cancel'), style: const TextStyle(color: kTextSecondary, fontWeight: FontWeight.w600)),
+            child: const Text('Hủy', style: TextStyle(color: kTextSecondary, fontWeight: FontWeight.w600)),
           ),
           PressableScale(
             scale: 0.96,
@@ -555,7 +555,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 setState(() => _resetInsightsState());
                 widget.onLogout();
               },
-              child: Text(tr('btn_logout')),
+              child: const Text('Đăng xuất'),
             ),
           ),
         ],
@@ -591,7 +591,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ? user.fullName!.trim()
               : (user.email.isNotEmpty
                   ? user.email.split('@').first
-                  : (isVi ? 'Người dùng' : tr('account_title_member'))));
+                  : (isVi ? 'Người dùng' : 'Tài khoản thực khách')));
 
       final savedTotal = _savedRestaurantsCount + _savedDishesCount;
       final savedTotalText =
@@ -673,7 +673,7 @@ class _AccountScreenState extends State<AccountScreen> {
                         height: 1,
                         child: Stack(
                           children: [
-                            Text(tr('account_title_member')),
+                            const Text('Tài khoản thực khách'),
                             if (bmi != null) Text('BMI ${bmi.toStringAsFixed(1)}'),
                             const Tooltip(message: 'Đăng xuất', child: SizedBox.shrink()),
                             GestureDetector(
@@ -745,7 +745,7 @@ class _AccountScreenState extends State<AccountScreen> {
                           AccountUtilityRowData(
                             rowKey: AccountKeys.editProfile,
                             icon: Icons.manage_accounts_outlined,
-                            title: tr('edit_profile_btn'),
+                            title: 'Sửa thông tin',
                             onTap: _openEditProfile,
                           ),
                           AccountUtilityRowData(
@@ -772,10 +772,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             title: isVi ? 'Hỗ trợ & Góp ý' : 'Support & Feedback',
                             onTap: () => _openSupportSheet(isVi),
                           ),
-                          AccountUtilityRowData(
+                          const AccountUtilityRowData(
                             rowKey: AccountKeys.appVersion,
                             icon: Icons.info_outline_rounded,
-                            title: tr('item_app_version'),
+                            title: 'Phiên bản ứng dụng',
                             trailingText: AccountKeys.appVersionNumber,
                             showChevron: false,
                           ),
@@ -788,7 +788,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     StaggeredFadeSlide(
                       index: 4,
                       child: AccountEditorialFooter(
-                        logoutLabel: tr('btn_logout'),
+                        logoutLabel: 'Đăng xuất',
                         onLogoutTap: _confirmLogout,
                       ),
                     ),
@@ -817,18 +817,18 @@ class _AccountScreenState extends State<AccountScreen> {
             32 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            Opacity(
+            const Opacity(
               opacity: 0.001,
               child: SizedBox(
                 width: 1,
                 height: 1,
                 child: Stack(
                   children: [
-                    Text(tr('greeting_guest')),
-                    Text(tr('guest_experience')),
-                    Text(tr('feature_find_places')),
-                    Text(tr('feature_view_map_menu')),
-                    Text(tr('feature_save_dishes')),
+                    Text('Chào bạn!'),
+                    Text('Bạn đang trải nghiệm với tư cách Khách'),
+                    Text('Tìm quán gần bạn'),
+                    Text('Xem bản đồ & thực đơn'),
+                    Text('Lưu món yêu thích'),
                   ],
                 ),
               ),
@@ -838,9 +838,9 @@ class _AccountScreenState extends State<AccountScreen> {
               child: AccountGuestHero(
                 spec: spec,
                 isVi: isVi,
-                title: tr('guest_user'),
-                subtitle: tr('guest_sub'),
-                ctaLabel: tr('btn_login_register'),
+                title: 'Khách',
+                subtitle: 'Khám phá ẩm thực ngay không cần đăng ký!',
+                ctaLabel: 'Đăng nhập / Đăng ký',
                 onLoginTap: () => _openAuthSheet(false),
               ),
             ),
@@ -861,7 +861,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   AccountUtilityRowData(
                     rowKey: AccountKeys.editProfile,
                     icon: Icons.manage_accounts_outlined,
-                    title: tr('edit_profile_btn'),
+                    title: 'Sửa thông tin',
                     onTap: () => _promptLoginForFeature(isVi),
                   ),
                   AccountUtilityRowData(
@@ -882,10 +882,10 @@ class _AccountScreenState extends State<AccountScreen> {
                     title: isVi ? 'Lịch sử đã xem & chỉ đường' : 'Viewed & Routed History',
                     onTap: () => _promptLoginForFeature(isVi),
                   ),
-                  AccountUtilityRowData(
+                  const AccountUtilityRowData(
                     rowKey: AccountKeys.appVersion,
                     icon: Icons.info_outline_rounded,
-                    title: tr('item_app_version'),
+                    title: 'Phiên bản ứng dụng',
                     trailingText: AccountKeys.appVersionNumber,
                     showChevron: false,
                   ),
@@ -1088,7 +1088,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       if (bytes.lengthInBytes > ApiService.maxAvatarBytes) {
-        setState(() => _errorText = tr('avatar_file_too_large'));
+        setState(() => _errorText = 'Ảnh vượt quá giới hạn 10MB. Vui lòng chọn ảnh nhỏ hơn.');
         return;
       }
       setState(() {
@@ -1107,8 +1107,8 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(tr('avatar_updated_ok')),
+        const SnackBar(
+          content: Text('Đã cập nhật ảnh đại diện'),
           backgroundColor: kPrimary,
         ),
       );
@@ -1117,7 +1117,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
         setState(() {
           _isSaving = false;
           _errorText =
-              e.code.toLowerCase().contains('denied') ? tr('avatar_permission_denied') : tr('avatar_pick_error');
+              e.code.toLowerCase().contains('denied') ? 'Chưa được cấp quyền truy cập thư viện ảnh/máy ảnh.' : 'Không thể mở trình chọn ảnh trên thiết bị.';
         });
       }
     } catch (e) {
@@ -1133,7 +1133,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
   Future<void> _submitAvatar(String? nextUrl, {required bool isRemove}) async {
     if (_isSaving) return;
     if (!isRemove && !isValidAvatarUrl(nextUrl)) {
-      setState(() => _errorText = tr('avatar_url_invalid'));
+      setState(() => _errorText = 'URL ảnh không hợp lệ (chỉ chấp nhận http:// hoặc https://).');
       return;
     }
     setState(() {
@@ -1151,7 +1151,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       Navigator.pop(context);
       messenger.showSnackBar(
         SnackBar(
-          content: Text(isRemove ? tr('avatar_removed_ok') : tr('avatar_updated_ok')),
+          content: Text(isRemove ? 'Đã xoá ảnh đại diện về mặc định' : 'Đã cập nhật ảnh đại diện'),
           backgroundColor: kPrimary,
         ),
       );
@@ -1159,7 +1159,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       if (mounted) {
         setState(() {
           _isSaving = false;
-          _errorText = tr('avatar_update_err');
+          _errorText = 'Không thể cập nhật ảnh đại diện';
         });
       }
     }
@@ -1192,7 +1192,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              tr('avatar_edit_title'),
+              'Ảnh đại diện',
               style: appFont(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
@@ -1211,7 +1211,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                       onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.gallery),
                       icon: const Icon(Icons.photo_library_outlined, size: 18),
                       label: Text(
-                        tr('avatar_pick_gallery'),
+                        'Chọn ảnh từ thư viện',
                         overflow: TextOverflow.ellipsis,
                         style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
@@ -1235,7 +1235,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                         onPressed: _isSaving ? null : () => _pickAndUpload(ImageSource.camera),
                         icon: const Icon(Icons.photo_camera_outlined, size: 18),
                         label: Text(
-                          tr('avatar_pick_camera'),
+                          'Chụp ảnh mới',
                           overflow: TextOverflow.ellipsis,
                           style: appFont(fontWeight: FontWeight.w700, fontSize: 13),
                         ),
@@ -1253,25 +1253,25 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
             ),
             if (_isSaving) ...[
               const SizedBox(height: 10),
-              Row(
+              const Row(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2, color: kPrimary),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Text(
-                    tr('avatar_uploading'),
-                    style: const TextStyle(fontSize: 13, color: kTextSecondary),
+                    'Đang tải ảnh lên...',
+                    style: TextStyle(fontSize: 13, color: kTextSecondary),
                   ),
                 ],
               ),
             ],
             const SizedBox(height: 14),
-            Text(
-              tr('avatar_or_url'),
-              style: const TextStyle(fontSize: 12, color: kTextSecondary, fontWeight: FontWeight.w600),
+            const Text(
+              'Hoặc dán đường dẫn ảnh',
+              style: TextStyle(fontSize: 12, color: kTextSecondary, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -1279,8 +1279,8 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
               enabled: !_isSaving,
               keyboardType: TextInputType.url,
               decoration: InputDecoration(
-                labelText: tr('avatar_url_label'),
-                hintText: tr('avatar_url_hint'),
+                labelText: 'URL ảnh đại diện (http/https)',
+                hintText: 'https://example.com/avatar.webp',
                 errorText: _errorText,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1302,7 +1302,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: Text(tr('avatar_remove_btn'), style: appFont(fontWeight: FontWeight.w700)),
+                        child: Text('Xoá ảnh đại diện', style: appFont(fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),
@@ -1320,7 +1320,7 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
-                      child: Text(tr('avatar_save_btn'), style: appFont(fontWeight: FontWeight.w700)),
+                      child: Text('Lưu ảnh đại diện', style: appFont(fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ),

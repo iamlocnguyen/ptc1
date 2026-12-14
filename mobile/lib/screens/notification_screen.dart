@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
-import '../l10n/app_language.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
@@ -50,8 +49,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
       final dt = DateTime.parse(isoString).toLocal();
       final now = DateTime.now();
       final diff = now.difference(dt);
-      if (diff.inMinutes < 1) return tr('time_just_now');
-      if (diff.inHours < 1) return trArgs('time_mins_ago', {'mins': '${diff.inMinutes}'});
+      if (diff.inMinutes < 1) return 'Vừa xong';
+      if (diff.inHours < 1) return '${diff.inMinutes} phút trước';
       if (diff.inDays < 1 && now.day == dt.day) {
         return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
       }
@@ -77,7 +76,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          tr('notifications_title'),
+          'Thông báo',
           style: appFont(
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -97,15 +96,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     await _service.markAllAsRead();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(tr('all_notifications_read')),
-                          duration: const Duration(seconds: 1),
+                        const SnackBar(
+                          content: Text('Đã đánh dấu đọc tất cả'),
+                          duration: Duration(seconds: 1),
                         ),
                       );
                     }
                   },
                   child: Text(
-                    tr('mark_all_read'),
+                    'Đọc tất cả',
                     style: appFont(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -181,7 +180,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            tr('no_notifications'),
+                            'Chưa có thông báo nào',
                             style: appFont(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -192,7 +191,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 40),
                             child: Text(
-                              tr('no_notifications_desc'),
+                              'Các thông báo và cập nhật mới từ hệ thống sẽ xuất hiện tại đây.',
                               textAlign: TextAlign.center,
                               style: appFont(
                                 fontSize: 13,

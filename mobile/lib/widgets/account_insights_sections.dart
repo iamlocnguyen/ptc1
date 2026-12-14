@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -189,22 +188,20 @@ class AccountInsightsHelper {
     if (normalized.isEmpty) return notSet;
 
     const allowed = {
-      'none': 'spicy.none',
-      'khong_cay': 'spicy.none',
-      'không cay': 'spicy.none',
-      'mild': 'spicy.mild',
-      'cay_nhe': 'spicy.mild',
-      'cay nhẹ': 'spicy.mild',
-      'medium': 'spicy.medium',
-      'cay_vua': 'spicy.medium',
-      'cay vừa': 'spicy.medium',
-      'hot': 'spicy.hot',
-      'rat_cay': 'spicy.hot',
-      'rất cay': 'spicy.hot',
+      'none': 'Không cay',
+      'khong_cay': 'Không cay',
+      'không cay': 'Không cay',
+      'mild': 'Cay nhẹ',
+      'cay_nhe': 'Cay nhẹ',
+      'cay nhẹ': 'Cay nhẹ',
+      'medium': 'Cay vừa',
+      'cay_vua': 'Cay vừa',
+      'cay vừa': 'Cay vừa',
+      'hot': 'Rất cay',
+      'rat_cay': 'Rất cay',
+      'rất cay': 'Rất cay',
     };
-    final key = allowed[normalized];
-    if (key == null) return notSet;
-    return tr(key);
+    return allowed[normalized] ?? notSet;
   }
 
   /// Chuẩn hóa bán kính tìm kiếm trong khoảng `[0.2, 50.0]` km.
@@ -250,21 +247,21 @@ class AccountInsightsHelper {
     switch (raw.toLowerCase()) {
       case 'clean_eating':
       case 'eat_clean':
-        return tr('diet_eat_clean');
+        return 'Ăn sạch';
       case 'low_carb':
-        return tr('diet_low_carb');
+        return 'Ăn ít tinh bột ';
       case 'keto':
-        return tr('diet_keto');
+        return 'Keto';
       case 'vegetarian':
-        return tr('diet_vegetarian');
+        return 'Ăn chay';
       case 'halal':
-        return tr('diet_halal');
+        return 'Halal';
       case 'high_protein':
-        return tr('diet_high_protein');
+        return 'Giàu đạm';
       case 'low_fat':
-        return tr('diet_low_fat');
+        return 'Ít béo';
       case 'gluten_free':
-        return tr('diet_gluten_free');
+        return 'Không gluten';
       default:
         return raw;
     }

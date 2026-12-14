@@ -72,7 +72,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     _res = widget.restaurant ??
         Restaurant(
           id: 1,
-          name: tr('restaurant_default'),
+          name: 'Quán ăn',
           latitude: 21.0285,
           longitude: 105.8542,
           isSponsor: true,
@@ -188,23 +188,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
+          title: const Row(
             children: [
-              const Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
-              const SizedBox(width: 8),
+              Icon(Icons.lock_outline_rounded, color: kPrimaryGreen),
+              SizedBox(width: 8),
               Expanded(
-                child: Text(tr('login_required'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                child: Text('Yêu cầu đăng nhập', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
               ),
             ],
           ),
-          content: Text(
-            tr('login_required_restaurant_desc'),
-            style: const TextStyle(fontSize: 14, height: 1.4),
+          content: const Text(
+            'Bạn cần đăng nhập tài khoản Thực khách để lưu quán ăn này vào danh sách yêu thích.',
+            style: TextStyle(fontSize: 14, height: 1.4),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('maybe_later'), style: const TextStyle(color: Colors.grey)),
+              child: const Text('Để sau', style: TextStyle(color: Colors.grey)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -216,7 +216,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                 Navigator.pop(context);
                 widget.onRequireLogin?.call();
               },
-              child: Text(tr('btn_login_now')),
+              child: const Text('Đăng nhập ngay'),
             ),
           ],
         ),
@@ -230,7 +230,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     );
     if (!mounted) return;
     setState(() => _isSaved = isAdded);
-    _showTopSafeToast(_isSaved ? tr('saved_restaurant_fav') : tr('removed_place_fav'));
+    _showTopSafeToast(_isSaved ? 'Đã thêm quán vào danh sách yêu thích' : 'Đã xóa quán khỏi danh sách yêu thích');
   }
 
   void _showTopSafeToast(String message) {
@@ -269,7 +269,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         _favDishIds.remove(dish.id);
       }
     });
-    _showTopSafeToast(isAdded ? tr('dish_added_fav') : tr('dish_removed_fav'));
+    _showTopSafeToast(isAdded ? 'Đã thêm vào danh sách yêu thích!' : 'Đã xóa khỏi danh sách yêu thích.');
     return isAdded;
   }
 
@@ -305,7 +305,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(trArgs('phone_copied_msg', {'phone': phone})),
+          content: Text('Đã sao chép số hotline: $phone'),
           backgroundColor: kPrimaryTeal,
           duration: const Duration(seconds: 2),
         ),
@@ -319,7 +319,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(trArgs('address_copied_msg', {'addr': address})),
+          content: Text('Đã sao chép địa chỉ quán: $address'),
           backgroundColor: kPrimaryTeal,
           duration: const Duration(seconds: 2),
         ),
@@ -384,7 +384,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
                       child: Center(
                         child: Tooltip(
-                          message: tr('report_place_tooltip'),
+                          message: 'Báo cáo',
                           child: GestureDetector(
                             key: const ValueKey('detail_report_btn'),
                             onTap: () => showReportRestaurantDialog(
@@ -470,18 +470,18 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         // Thông tin chi tiết: Giờ mở cửa, Điện thoại, Địa chỉ
                         _buildInfoRow(
                           Icons.access_time_rounded,
-                          trArgs('opening_hours_prefix', {'hours': res.openingHours ?? tr('opening_now_fallback')}),
+                          'Mở cửa: ${res.openingHours ?? 'Đang mở cửa'}',
                         ),
                         const SizedBox(height: 6),
                         _buildInfoRow(
                           Icons.phone_outlined,
-                          res.phone ?? tr('phone_not_updated_long'),
+                          res.phone ?? 'Chưa cập nhật số điện thoại',
                           onTap: res.phone != null && res.phone!.isNotEmpty ? () => _onPhoneTap(res.phone) : null,
                         ),
                         const SizedBox(height: 6),
                         _buildInfoRow(
                           Icons.location_on_outlined,
-                          res.displayAddress ?? tr('hanoi_default'),
+                          res.displayAddress ?? 'Hà Nội',
                           onTap: res.displayAddress != null ? () => _onAddressTap(res.displayAddress) : null,
                         ),
                         if (res.displayDescription != null && res.displayDescription!.isNotEmpty) ...[
@@ -513,9 +513,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                       unselectedLabelColor: kTextSecondary,
                       labelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w700),
                       unselectedLabelStyle: appFont(fontSize: 15, fontWeight: FontWeight.w600),
-                      tabs: [
-                        Tab(text: tr('menu_tab')),
-                        Tab(text: tr('reviews_tab')),
+                      tabs: const [
+                        Tab(text: 'Thực đơn'),
+                        Tab(text: 'Đánh giá'),
                       ],
                     ),
                   ),
@@ -621,7 +621,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      _isSaved ? tr('saved_place') : tr('save_place'),
+                                      _isSaved ? 'Đã thích' : 'Yêu thích',
                                       style: appFont(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
@@ -662,7 +662,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                               } else {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(trArgs('directions_to_place', {'name': _res.name})),
+                                    content: Text('Chỉ đường tới ${_res.name}'),
                                     backgroundColor: kPrimaryTeal,
                                   ),
                                 );
@@ -695,7 +695,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                     const Icon(Icons.directions_rounded, size: 19, color: Colors.white),
                                     const SizedBox(width: 6),
                                     Text(
-                                      tr('directions_to'),
+                                      'Chỉ đường',
                                       style: appFont(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
@@ -769,12 +769,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         if (_loading)
           _buildMenuLoadingSkeleton()
         else if (_dishes.isEmpty)
-          Padding(
-            key: const ValueKey('detail_menu_empty'),
-            padding: const EdgeInsets.symmetric(vertical: 16),
+          const Padding(
+            key: ValueKey('detail_menu_empty'),
+            padding: EdgeInsets.symmetric(vertical: 16),
             child: EditorialEmptyState(
               icon: Icons.restaurant_menu_rounded,
-              title: tr('no_menu_updated'),
+              title: 'Quán chưa cập nhật thực đơn món ăn',
               subtitle: '',
             ),
           )
@@ -911,7 +911,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     if (res.isSponsor) {
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.star_rounded,
-        label: tr('badge_sponsor_label'),
+        label: 'Nhà tài trợ',
         color: kAmberGold,
         bgColor: kAmberSoftBg,
       ));
@@ -1345,7 +1345,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                '${tr("allergy_warning")}: ${dish.allergens.map(DisplayFormat.allergyItemLabel).join(", ")}',
+                                '${'Cảnh báo dị ứng thực phẩm'}: ${dish.allergens.map(DisplayFormat.allergyItemLabel).join(", ")}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: appFont(

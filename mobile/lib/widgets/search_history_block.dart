@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../l10n/app_language.dart';
 import '../utils/display_format.dart';
 import 'app_animations.dart';
 
@@ -140,7 +139,7 @@ class SearchHistoryBlock extends StatelessWidget {
                     const Icon(Icons.history_rounded, size: 16, color: Color(0xFF64748B)),
                     const SizedBox(width: 6),
                     Text(
-                      tr('search_history'),
+                      'Lịch sử tìm kiếm',
                       style: appFont(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -155,7 +154,7 @@ class SearchHistoryBlock extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
-                      tr('clear_history'),
+                      'Xoá lịch sử',
                       style: appFont(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

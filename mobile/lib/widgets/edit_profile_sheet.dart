@@ -164,7 +164,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _submitError = tr('profile_update_err');
+        _submitError = 'Không thể cập nhật thông tin';
       });
     }
   }
@@ -238,7 +238,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       key: const ValueKey('edit_profile_gender_field'),
       initialValue: _gender,
       dropdownColor: kSurfaceWhite,
-      decoration: _inputDeco(tr('profile_gender')),
+      decoration: _inputDeco('Giới tính'),
       items: [
         DropdownMenuItem<String?>(
           value: null,
@@ -267,13 +267,13 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       scrollPadding: const EdgeInsets.only(bottom: 100),
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.next,
-      decoration: _inputDeco(tr('profile_birth_year'), hint: '1998'),
+      decoration: _inputDeco('Năm sinh', hint: '1998'),
       validator: (val) {
         final v = val?.trim() ?? '';
         if (v.isEmpty) return null;
         final yr = int.tryParse(v);
         if (yr == null || yr < 1920 || yr > currentYear) {
-          return tr('profile_birth_year_err');
+          return 'Năm sinh hợp lệ từ 1920 đến năm hiện tại.';
         }
         return null;
       },
@@ -317,7 +317,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            tr('edit_profile_title'),
+                            'Chỉnh sửa thông tin cá nhân',
                             style: appFont(
                               fontWeight: FontWeight.w700,
                               fontSize: 18,
@@ -326,7 +326,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            tr('edit_profile_subtitle'),
+                            'Cập nhật hồ sơ để gợi ý món ăn và theo dõi sức khoẻ chính xác hơn.',
                             style: appFont(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -352,13 +352,13 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _buildSectionCard(
-                              sectionTitle: tr('profile_section_personal'),
+                              sectionTitle: 'THÔNG TIN CÁ NHÂN',
                               children: [
                                 TextFormField(
                                   initialValue: widget.user.email,
                                   readOnly: true,
                                   enabled: false,
-                                  decoration: _inputDeco(tr('profile_email_readonly')),
+                                  decoration: _inputDeco('Email (không thể đổi)'),
                                 ),
                                 const SizedBox(height: 12),
                                 TextFormField(
@@ -368,13 +368,13 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                   scrollPadding: const EdgeInsets.only(bottom: 100),
                                   textInputAction: TextInputAction.next,
                                   decoration: _inputDeco(
-                                    tr('profile_full_name'),
-                                    hint: tr('profile_full_name_hint'),
+                                    'Họ và tên',
+                                    hint: 'Nhập họ và tên của bạn',
                                   ),
                                   validator: (val) {
                                     final v = val?.trim() ?? '';
                                     if (v.isEmpty || v.length > 255) {
-                                      return tr('profile_full_name_err');
+                                      return 'Họ tên không được để trống (tối đa 255 ký tự).';
                                     }
                                     return null;
                                   },
@@ -388,14 +388,14 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                   keyboardType: TextInputType.phone,
                                   textInputAction: TextInputAction.next,
                                   decoration: _inputDeco(
-                                    tr('profile_phone'),
-                                    hint: tr('profile_phone_hint'),
+                                    'Số điện thoại',
+                                    hint: 'Ví dụ: 0912345678',
                                   ),
                                   validator: (val) {
                                     final v = val?.trim() ?? '';
                                     if (v.isEmpty) return null;
                                     if (v.length > 50 || !_phoneRegex.hasMatch(v)) {
-                                      return tr('profile_phone_err');
+                                      return 'Số điện thoại không hợp lệ (8–20 chữ số).';
                                     }
                                     return null;
                                   },
@@ -427,7 +427,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                             const SizedBox(height: 12),
 
                             _buildSectionCard(
-                              sectionTitle: tr('profile_section_body'),
+                              sectionTitle: 'CHỈ SỐ CƠ THỂ',
                               children: [
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +441,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                         textInputAction: TextInputAction.next,
                                         decoration: _inputDeco(
-                                          tr('profile_height_cm'),
+                                          'Chiều cao (cm)',
                                           hint: '170',
                                           suffixText: 'cm',
                                         ),
@@ -450,7 +450,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                           if (raw.isEmpty) return null;
                                           final h = _parseNormalizedDouble(raw);
                                           if (h == null || h < 50 || h > 260) {
-                                            return tr('profile_height_err');
+                                            return 'Chiều cao hợp lệ từ 50 đến 260 cm.';
                                           }
                                           return null;
                                         },
@@ -466,7 +466,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                         textInputAction: TextInputAction.done,
                                         decoration: _inputDeco(
-                                          tr('profile_weight_kg'),
+                                          'Cân nặng (kg)',
                                           hint: '65',
                                           suffixText: 'kg',
                                         ),
@@ -475,7 +475,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                                           if (raw.isEmpty) return null;
                                           final w = _parseNormalizedDouble(raw);
                                           if (w == null || w < 10 || w > 500) {
-                                            return tr('profile_weight_err');
+                                            return 'Cân nặng hợp lệ từ 10 đến 500 kg.';
                                           }
                                           return null;
                                         },
@@ -534,7 +534,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
                               ),
                             )
                           : Text(
-                              tr('profile_save_btn'),
+                              'Lưu thay đổi',
                               style: appFont(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,

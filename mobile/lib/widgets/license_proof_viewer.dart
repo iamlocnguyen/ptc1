@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -115,10 +114,7 @@ class _LicenseProofViewerState extends State<LicenseProofViewer> {
                           ),
                           if (hasMultiple)
                             Text(
-                              trArgs('license_proof_page_counter', {
-                                'current': '${_currentIndex + 1}',
-                                'total': '${widget.proofs.length}',
-                              }),
+                              '${_currentIndex + 1} / ${widget.proofs.length}',
                               style: appFont(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
@@ -131,7 +127,7 @@ class _LicenseProofViewerState extends State<LicenseProofViewer> {
                   ),
                   IconButton(
                     key: const ValueKey('license_proof_viewer_close'),
-                    tooltip: tr('license_proof_close'),
+                    tooltip: 'Đóng',
                     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     icon: const Icon(Icons.close_rounded, color: kSurfaceWhite, size: 26),
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -309,7 +305,7 @@ class _ZoomableProofPageState extends State<_ZoomableProofPage> {
               const Icon(Icons.broken_image_outlined, color: kBorderStrong, size: 42),
               const SizedBox(height: 10),
               Text(
-                tr('license_proof_load_failed'),
+                'Không tải được ảnh',
                 style: appFont(fontSize: 14, color: kSurfaceWhite),
               ),
               const SizedBox(height: 12),
@@ -321,7 +317,7 @@ class _ZoomableProofPageState extends State<_ZoomableProofPage> {
                   side: const BorderSide(color: kBorderStrong),
                 ),
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(tr('license_proof_retry')),
+                label: const Text('Thử lại'),
               ),
             ],
           ),
