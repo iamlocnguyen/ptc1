@@ -38,9 +38,7 @@ server/
 │   ├── schemas/                 # Schemas Pydantic v2 (Request validation & Response serialization)
 │   ├── services/                # Nghiệp vụ backend (Admin, User, Map, Restaurant, Dish, Weather, Recommendation)
 │   └── api/
-│       └── v1/
-│           ├── router.py        # Router tổng hợp v1
-│           └── endpoints/       # Các API endpoints theo module
+│       └── router.py            # Router tổng hợp API v1
 ├── tests/                       # 104 Unit & Integration tests trên PostgreSQL test database
 ├── requirements.txt             # Danh sách dependencies
 └── README.md                    # Tài liệu hướng dẫn

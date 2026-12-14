@@ -49,7 +49,7 @@ Hệ sinh thái **PTC1** vận hành theo mô hình Client-Server đa tầng (RE
 ptc1/
 ├── server/                 # Mã nguồn Backend FastAPI
 │   ├── app/
-│   │   ├── api/v1/         # Router tổng hợp API v1
+│   │   ├── api/            # Router tổng hợp API v1 (router.py)
 │   │   ├── controllers/    # Các Controller xử lý endpoint (auth, restaurants, dishes, opinions, reports,...)
 │   │   ├── core/           # Cấu hình hệ thống, bảo mật, encoder thời tiết, luật thời tiết & mùa nguyên liệu
 │   │   ├── db/             # Kết nối Database, Session, script Auto-Seed & Migration idempotent (init_db.py)

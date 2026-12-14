@@ -15,7 +15,7 @@ from server.app.db.init_db import init_database
 from server.app.db.session import SessionLocal
 from server.app.services.map_service import map_service
 from server.app.services.user_history_service import UserHistoryService
-from server.app.api.v1.router import api_router
+from server.app.api.router import api_router
 
 logger = logging.getLogger(__name__)
 

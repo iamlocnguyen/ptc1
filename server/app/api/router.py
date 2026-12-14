@@ -1,31 +1,34 @@
+"""Router tổng hợp cho toàn bộ API v1 của hệ thống PTC1."""
 from typing import List
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from server.app.db.session import get_db
-from server.app.services.ingredient_service import IngredientService
+
 from server.app.controllers import (
-    auth_user,
-    auth_admin,
     admin,
-    map,
-    restaurants,
+    auth_admin,
+    auth_user,
     categories,
     context_rules,
     dishes,
-    meal_types,
-    weather,
-    opinion,
-    user_profiles,
-    recommendations,
-    seasons,
-    ingredients,
-    ingredient_groups,
-    notifications,
-    restaurant_reports,
     favourite_restaurants,
+    ingredient_groups,
+    ingredients,
+    map,
+    meal_types,
+    notifications,
+    opinion,
+    recommendations,
+    restaurant_reports,
+    restaurants,
     reviews,
+    seasons,
     user_history,
+    user_profiles,
+    weather,
 )
+from server.app.db.session import get_db
+from server.app.services.ingredient_service import IngredientService
 
 api_router = APIRouter()
 
@@ -146,6 +149,7 @@ api_router.include_router(
     tags=["Context Rules"],
 )
 
+
 # [POSTMAN GUIDE]
 # GET http://localhost:8001/api/v1/allergens
 # Headers: (Không bắt buộc)
@@ -162,5 +166,14 @@ api_router.include_router(
 def get_allergens(
     canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
     db: Session = Depends(get_db),
-):
+) -> List[str]:
+    """Trả về danh sách tên dị ứng thực phẩm (alias tương thích ngược của `/ingredients/allergens`).
+
+    Args:
+        canonical_only: Nếu `True`, chỉ lấy tên dị ứng chuẩn và loại bỏ alias trùng lặp.
+        db: Phiên làm việc SQLAlchemy dùng để truy vấn danh mục nguyên liệu gây dị ứng.
+
+    Returns:
+        Danh sách chuỗi tên dị ứng đang có trong hệ thống; trả danh sách rỗng nếu chưa có dữ liệu.
+    """
     return IngredientService.get_allergen_options(db=db, canonical_only=canonical_only)
