@@ -1216,7 +1216,6 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
   Widget _buildRevealedRestaurantCard(Restaurant r) {
     final dish = r.recommendation?.featuredDish;
     final hasDish = dish != null && dish.displayName.trim().isNotEmpty;
-    final dist = DisplayFormat.distanceDisplay(r.distanceKm, distanceMeters: r.distanceMeters);
 
     return Column(
       children: [
@@ -1304,96 +1303,61 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (dish != null && dish.price > 0)
-                          Text(
-                            DisplayFormat.priceShort(dish.price),
-                            style: appFont(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: kPrimary,
-                            ),
-                          ),
-                        if (dist.isNotEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.location_on_rounded, size: 14, color: kPrimary),
-                              const SizedBox(width: 2),
-                              Text(
-                                dist,
-                                style: appFont(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: kTextBody,
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (dish?.calories != null)
-                          Text(
-                            '🔥 ${dish!.calories} kcal',
-                            style: appFont(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: kAmberGold,
-                            ),
-                          ),
-                      ],
+                    if (dish != null && dish.price > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        DisplayFormat.priceShort(dish.price),
+                        style: appFont(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: kPrimary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Text(
+                      _pickResponse?.quote ?? 'Quán ngon được chọn cho bạn!',
+                      style: appFont(
+                        fontSize: 12.5,
+                        fontStyle: FontStyle.italic,
+                        color: kTextSecondary,
+                        height: 1.35,
+                      ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Nút xem thực đơn ở góc dưới bên phải card
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _pickResponse?.quote ?? 'Quán ngon được chọn cho bạn!',
-                            style: appFont(
-                              fontSize: 12,
-                              fontStyle: FontStyle.italic,
-                              color: kTextSecondary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        PressableScale(
-                          scale: 0.95,
-                          child: Material(
-                            color: kBtnPrimaryBg,
+                    // Nút xem thực đơn tách dòng riêng để không che/cắt chữ quote
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: PressableScale(
+                        scale: 0.95,
+                        child: Material(
+                          color: kBtnPrimaryBg,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            onTap: () => widget.onViewMenu(r),
                             borderRadius: BorderRadius.circular(10),
-                            child: InkWell(
-                              onTap: () => widget.onViewMenu(r),
-                              borderRadius: BorderRadius.circular(10),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Xem menu',
-                                      style: appFont(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: kBtnPrimaryFg,
-                                      ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Xem menu',
+                                    style: appFont(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: kBtnPrimaryFg,
                                     ),
-                                    const SizedBox(width: 3),
-                                    const Icon(Icons.arrow_forward_rounded, size: 12, color: kBtnPrimaryFg),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.arrow_forward_rounded, size: 13, color: kBtnPrimaryFg),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
