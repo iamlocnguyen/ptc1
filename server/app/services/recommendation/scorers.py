@@ -385,14 +385,43 @@ class WeatherScorer:
                 for k, v in raw_rules.items()
                 if isinstance(v, Sequence) and not isinstance(v, (str, bytes))
             }
+        dish_target: Dict[str, object] = candidate if isinstance(candidate, dict) else dict(candidate)
         return compute_weather_score(
-            dict(candidate),
+            dish_target,
             w_cats,
             active_tags,
             norm_tags,
             category_blend_pct=blend_pct,
             tag_keyword_rules=rules,
         )
+
+
+class PersonalScorer:
+    """Chiến lược chấm điểm sở thích cá nhân (thả tim, danh mục yêu thích/học ngầm, thẻ ăn)."""
+
+    name = "personal"
+
+    def __init__(self, weight: float = 0.15) -> None:
+        if weight < 0:
+            raise ValueError("weight must be >= 0")
+        self.weight = weight
+
+    def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
+        """Tính điểm cá nhân hóa cho ứng viên món ăn."""
+        raw_fav = context.get("favourite_dish_ids")
+        fav_ids: Set[int] = {x for x in raw_fav if isinstance(x, int)} if isinstance(raw_fav, Set) else set()
+        raw_exp = context.get("explicit_category_ids")
+        exp_ids: Set[int] = {x for x in raw_exp if isinstance(x, int)} if isinstance(raw_exp, Set) else set()
+        raw_imp = context.get("implicit_category_ids")
+        imp_ids: Set[int] = {x for x in raw_imp if isinstance(x, int)} if isinstance(raw_imp, Set) else set()
+        raw_diet = context.get("user_dietary")
+        user_dietary: List[str] = (
+            [str(p) for p in raw_diet]
+            if isinstance(raw_diet, Sequence) and not isinstance(raw_diet, (str, bytes))
+            else []
+        )
+        pts, _, _, _ = compute_personal_score(dict(candidate), fav_ids, exp_ids, imp_ids, user_dietary)
+        return pts
 
 
 class CompositeScorer:
