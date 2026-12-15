@@ -1273,6 +1273,7 @@ class _MapScreenState extends State<MapScreen> {
   Marker _buildRestaurantMarker(Restaurant r, {required bool isSelected, required bool showLabel}) {
     final style = getCuisineStyle(r.name, r.description);
     final ratingText = MarkerRating.format(r.rating);
+    final isOpen = isOpenNow(r.openTime, r.closeTime);
     final g = MarkerGeometry.compute(
       isSelected: isSelected,
       isSponsor: r.isSponsor,
@@ -1280,6 +1281,7 @@ class _MapScreenState extends State<MapScreen> {
       hasRating: ratingText != null,
     );
     final dimUnselected = !isSelected && _selectedRestaurant != null;
+    final markerOpacity = dimUnselected ? 0.55 : (isOpen || isSelected ? 1.0 : 0.65);
 
     return Marker(
       point: LatLng(r.latitude, r.longitude),
@@ -1287,7 +1289,7 @@ class _MapScreenState extends State<MapScreen> {
       height: g.totalH,
       alignment: Alignment(0.0, g.alignY),
       child: Semantics(
-        label: ratingText == null ? r.name : '${r.name}, $ratingText sao',
+        label: '${r.name}, ${isOpen ? 'đang mở cửa' : 'đang đóng cửa'}${ratingText == null ? '' : ', $ratingText sao'}',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
@@ -1309,7 +1311,7 @@ class _MapScreenState extends State<MapScreen> {
             }
           },
           child: Opacity(
-            opacity: dimUnselected ? 0.55 : 1.0,
+            opacity: markerOpacity,
             child: SizedBox(
               width: g.totalW,
               height: g.totalH,
@@ -1334,6 +1336,7 @@ class _MapScreenState extends State<MapScreen> {
                           icon: style.icon,
                           isSelected: isSelected,
                           isSponsor: r.isSponsor,
+                          isOpen: isOpen,
                           width: g.pinW,
                           height: g.pinH,
                         ),

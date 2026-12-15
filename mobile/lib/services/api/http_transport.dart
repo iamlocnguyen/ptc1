@@ -34,32 +34,34 @@ class DefaultHttpTransport implements HttpTransport {
     Future<http.Response> Function(String baseUrl, http.Client client) makeRequest,
   ) async {
     http.Response res;
+    final primaryPort = Env.activePort;
+    final primaryUrl = Env.baseUrlForPort(primaryPort);
     try {
       final attemptTimeout = NetworkStatus.instance.isOffline.value
-          ? const Duration(seconds: 2)
-          : const Duration(seconds: 4);
-      res = await makeRequest(Env.baseUrl, _client).timeout(attemptTimeout);
+          ? const Duration(seconds: 4)
+          : const Duration(seconds: 8);
+      res = await makeRequest(primaryUrl, _client).timeout(attemptTimeout);
     } catch (e) {
-      if (NetworkStatus.isTransportError(e)) {
-        // Nếu đã xác định ngoại tuyến ở request trước thì không chờ thử cổng dự phòng nữa.
-        if (NetworkStatus.instance.isOffline.value) {
-          rethrow;
+      if (!NetworkStatus.isTransportError(e)) {
+        rethrow;
+      }
+      if (Env.hasOverride) {
+        if (NetworkStatus.isConnectionFailure(e)) {
+          NetworkStatus.instance.markOffline();
         }
-        final originalPort = Env.activePort;
-        Env.switchPort();
-        try {
-          res = await makeRequest(Env.baseUrl, _client).timeout(const Duration(seconds: 2));
-          if (res.statusCode >= 400) {
-            Env.activePort = originalPort;
-          }
-        } catch (fallbackErr) {
-          Env.activePort = originalPort;
-          if (NetworkStatus.isTransportError(fallbackErr)) {
-            NetworkStatus.instance.markOffline();
-          }
-          rethrow;
+        rethrow;
+      }
+      final fallbackPort = Env.alternatePort(primaryPort);
+      final fallbackUrl = Env.baseUrlForPort(fallbackPort);
+      try {
+        res = await makeRequest(fallbackUrl, _client).timeout(const Duration(seconds: 4));
+        if (res.statusCode < 400) {
+          Env.activePort = fallbackPort;
         }
-      } else {
+      } catch (fallbackErr) {
+        if (NetworkStatus.isConnectionFailure(fallbackErr)) {
+          NetworkStatus.instance.markOffline();
+        }
         rethrow;
       }
     }

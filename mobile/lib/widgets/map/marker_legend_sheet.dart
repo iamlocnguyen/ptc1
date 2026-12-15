@@ -6,7 +6,7 @@ import '../app_animations.dart';
 import 'google_maps_pin.dart';
 
 void showMarkerLegendBottomSheet(BuildContext context) {
-  final legends = <({String label, CuisineKind kind, Color color, bool isSponsor, bool isSelected})>[
+  final legends = <({String label, CuisineKind kind, Color color, bool isSponsor, bool isSelected, bool isOpen})>[
     for (final kind in kCuisineLegendOrder)
       (
         label: DisplayFormat.categoryLabel(kCuisineSpecs[kind]!.label),
@@ -14,6 +14,7 @@ void showMarkerLegendBottomSheet(BuildContext context) {
         color: kCuisineSpecs[kind]!.color,
         isSponsor: false,
         isSelected: false,
+        isOpen: true,
       ),
     (
       label: 'Quán nổi bật (Tài trợ)',
@@ -21,6 +22,15 @@ void showMarkerLegendBottomSheet(BuildContext context) {
       color: GoogleMapsPinWidget.kSponsorPinColor,
       isSponsor: true,
       isSelected: false,
+      isOpen: true,
+    ),
+    (
+      label: 'Quán đang đóng cửa',
+      kind: CuisineKind.general,
+      color: GoogleMapsPinWidget.kClosedPinColor,
+      isSponsor: false,
+      isSelected: false,
+      isOpen: false,
     ),
     (
       label: 'Địa điểm đang chọn',
@@ -28,6 +38,7 @@ void showMarkerLegendBottomSheet(BuildContext context) {
       color: GoogleMapsPinWidget.kSelectedPinColor,
       isSponsor: false,
       isSelected: true,
+      isOpen: true,
     ),
   ];
 
@@ -90,6 +101,7 @@ void showMarkerLegendBottomSheet(BuildContext context) {
                             kind: item.kind,
                             isSelected: item.isSelected,
                             isSponsor: item.isSponsor,
+                            isOpen: item.isOpen,
                             width: item.isSelected ? 28 : 24,
                             height: item.isSelected ? 35 : 30,
                           ),

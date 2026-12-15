@@ -4,16 +4,22 @@ class Env {
   static const String _override = String.fromEnvironment('API_BASE_URL');
   static int activePort = 8001;
 
-  static String get baseUrl {
+  static bool get hasOverride => _override.isNotEmpty;
+
+  static String get baseUrl => baseUrlForPort(activePort);
+
+  static String baseUrlForPort(int port) {
     if (_override.isNotEmpty) return _override;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:$activePort/api/v1'; // Android Emulator loopback
+      return 'http://10.0.2.2:$port/api/v1'; // Android Emulator loopback
     }
-    return 'http://localhost:$activePort/api/v1'; // Windows Desktop / Web / iOS Simulator
+    return 'http://localhost:$port/api/v1'; // Windows Desktop / Web / iOS Simulator
   }
 
+  static int alternatePort(int port) => (port == 8001) ? 8000 : 8001;
+
   static void switchPort() {
-    activePort = (activePort == 8001) ? 8000 : 8001;
+    activePort = alternatePort(activePort);
   }
 
   /// Chuẩn hoá URL ảnh media từ Backend thành URL `http`/`https` tuyệt đối an toàn.

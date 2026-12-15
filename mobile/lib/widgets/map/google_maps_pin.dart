@@ -190,11 +190,13 @@ class GoogleMapsPinWidget extends StatelessWidget {
   final IconData? icon;
   final bool isSelected;
   final bool isSponsor;
+  final bool isOpen;
   final double width;
   final double height;
 
   static const Color kSelectedPinColor = Color(0xFFEA4335);
   static const Color kSponsorPinColor = Color(0xFFF9AB00);
+  static const Color kClosedPinColor = Color(0xFF94A3B8);
 
   const GoogleMapsPinWidget({
     super.key,
@@ -203,6 +205,7 @@ class GoogleMapsPinWidget extends StatelessWidget {
     this.icon,
     this.isSelected = false,
     this.isSponsor = false,
+    this.isOpen = true,
     this.width = 28,
     this.height = 35,
   });
@@ -212,7 +215,9 @@ class GoogleMapsPinWidget extends StatelessWidget {
     final headDiameter = width;
     final effectivePinColor = isSelected
         ? kSelectedPinColor
-        : (isSponsor ? kSponsorPinColor : pinColor);
+        : (!isOpen
+            ? kClosedPinColor
+            : (isSponsor ? kSponsorPinColor : pinColor));
     final effectiveIcon = icon ?? iconForCuisineKind(kind);
     final iconSize = (headDiameter * (isSelected ? 0.56 : 0.54)).clamp(11.0, 24.0);
 

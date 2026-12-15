@@ -19,9 +19,12 @@ class NetworkStatus {
   }
 
   static bool isTransportError(Object error) {
-    if (error is SocketException ||
-        error is TimeoutException ||
-        error is http.ClientException) {
+    return error is TimeoutException || isConnectionFailure(error);
+  }
+
+  /// True only for actual socket/connection failures (not a single slow request timing out).
+  static bool isConnectionFailure(Object error) {
+    if (error is SocketException || error is http.ClientException) {
       return true;
     }
     final msg = error.toString().toLowerCase();
@@ -29,6 +32,6 @@ class NetworkStatus {
         msg.contains('connection refused') ||
         msg.contains('failed host lookup') ||
         msg.contains('network is unreachable') ||
-        msg.contains('timed out');
+        msg.contains('connection reset');
   }
 }
