@@ -2,6 +2,11 @@ from typing import List
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.favourite_restaurant import (
     FavouriteRestaurantResponse,
@@ -35,7 +40,9 @@ def get_user_favourite_restaurants(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     return FavouriteRestaurantService.get_user_favourite_restaurants(
         db=db, user_id=user_id, skip=skip, limit=limit
     )
@@ -64,7 +71,9 @@ def sync_favourite_restaurants(
     data: FavouriteRestaurantSyncRequest,
     user_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     favourites, skipped_ids = FavouriteRestaurantService.sync_favourite_restaurants(
         db=db, user_id=user_id, restaurant_ids=data.restaurant_ids
     )
@@ -93,7 +102,9 @@ def add_favourite_restaurant(
     user_id: int = Path(..., ge=1),
     restaurant_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     return FavouriteRestaurantService.add_favourite_restaurant(
         db=db, user_id=user_id, restaurant_id=restaurant_id
     )
@@ -117,7 +128,9 @@ def remove_favourite_restaurant(
     user_id: int = Path(..., ge=1),
     restaurant_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     return FavouriteRestaurantService.remove_favourite_restaurant(
         db=db, user_id=user_id, restaurant_id=restaurant_id
     )

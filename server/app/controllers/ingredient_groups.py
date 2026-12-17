@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, Query, Path, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import require_admin
 from server.app.db.session import get_db
 from server.app.schemas.ingredient_group import (
     IngredientGroupCreate,
@@ -10,7 +11,7 @@ from server.app.schemas.ingredient_group import (
 )
 from server.app.services.ingredient_group_service import IngredientGroupService
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 # [POSTMAN GUIDE]

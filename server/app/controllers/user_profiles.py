@@ -1,5 +1,10 @@
 from fastapi import APIRouter, Depends, File, Request, UploadFile, status
 from sqlalchemy.orm import Session
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.user_profile import UserProfileUpdate, UserProfileResponse
 from server.app.services.image_upload_service import ImageUploadService
@@ -26,7 +31,9 @@ router = APIRouter()
 def get_user_profile(
     user_id: int,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    ensure_owner_or_admin(principal, user_id)
     # Gọi service lấy hồ sơ hoặc tạo mặc định nếu người dùng mới
     return UserProfileService.get_or_create_profile(db=db, user_id=user_id)
 
@@ -63,7 +70,9 @@ def update_user_profile(
     user_id: int,
     data: UserProfileUpdate,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    ensure_owner_or_admin(principal, user_id)
     # Cập nhật thông tin qua service
     return UserProfileService.update_profile(db=db, user_id=user_id, data=data)
 
@@ -93,7 +102,9 @@ async def upload_user_avatar(
     request: Request,
     file: UploadFile = File(..., description="Tệp ảnh đại diện (JPG, JPEG, PNG, WEBP, tối đa 10MB)"),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    ensure_owner_or_admin(principal, user_id)
     # 1. Fail-fast: kiểm tra user tồn tại trước khi đọc/upload file
     UserProfileService.get_user_profile(db=db, user_id=user_id)
 

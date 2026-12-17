@@ -1,6 +1,6 @@
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
+from server.app.core.auth import create_auth_session
 from server.app.db.session import get_db
 from server.app.schemas.admin import AdminLogin
 from server.app.schemas.common import RoleLoginResponse
@@ -53,11 +53,12 @@ def login_admin(
         "is_active": admin.is_active,
         "created_at": admin.created_at.isoformat(),
     }
-    # 4. Trả về phản hồi đăng nhập thành công kèm session ID ngẫu nhiên
+    # 4. Persist session token in auth_sessions and return it to client
+    session_token = create_auth_session(db=db, actor_type="admin", actor_id=int(admin.id or 0))
     return RoleLoginResponse(
         message="Admin login successful",
         role="admin",
-        session_id=uuid.uuid4().hex,
+        session_id=session_token,
         id=admin.id,
         email=admin.email,
         full_name=admin.full_name,

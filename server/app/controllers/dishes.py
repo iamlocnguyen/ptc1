@@ -2,6 +2,12 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Path, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
 from server.app.services.dish_service import DishService
@@ -47,6 +53,7 @@ def create_dish(
     restaurant_id: int = Path(..., description="ID của quán ăn"),
     dish_in: DishCreate = ...,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # 1. Gọi service để kiểm tra dữ liệu và thêm món ăn vào CSDL
     dish = DishService.create_dish(
@@ -204,6 +211,7 @@ def update_dish(
     dish_id: int = Path(..., description="ID món ăn cần sửa"),
     dish_in: DishUpdate = ...,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # 1. Gọi service cập nhật các trường mới của món ăn
     dish = DishService.update_dish(
@@ -230,6 +238,7 @@ def update_dish(
 def delete_dish(
     dish_id: int = Path(..., description="ID món ăn cần xoá"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # 1. Xoá món ăn khỏi cơ sở dữ liệu
     DishService.delete_dish(db=db, dish_id=dish_id)
@@ -260,7 +269,9 @@ def add_dish_to_favourites(
     user_id: int = Path(..., description="ID người dùng"),
     dish_id: int = Path(..., description="ID món ăn yêu thích"),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     # 1. Thêm bản ghi vào bảng favourite_dishes (đảm bảo tính idempotent)
     fav = DishService.add_to_favourites(db=db, user_id=user_id, dish_id=dish_id)
     # 2. Đóng gói kết quả phản hồi kèm thông tin món ăn
@@ -290,7 +301,9 @@ def remove_dish_from_favourites(
     user_id: int = Path(..., description="ID người dùng"),
     dish_id: int = Path(..., description="ID món ăn cần bỏ yêu thích"),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     # 1. Xoá bản ghi món yêu thích của người dùng
     DishService.remove_from_favourites(db=db, user_id=user_id, dish_id=dish_id)
     # 2. Trả về thông báo phản hồi
@@ -318,7 +331,9 @@ def get_user_favourite_dishes(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     # 1. Truy vấn các món yêu thích của người dùng theo phân trang
     favs = DishService.get_user_favourites(db=db, user_id=user_id, skip=skip, limit=limit)
     # 2. Map dữ liệu sang danh sách FavouriteDishResponse
@@ -350,6 +365,7 @@ def get_user_favourite_dishes(
 async def upload_dish_image(
     request: Request,
     file: UploadFile = File(..., description="Tập tin ảnh món ăn tải lên từ thiết bị"),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> ImageUploadResultDict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
 

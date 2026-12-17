@@ -34,6 +34,8 @@ export const api = {
   // --- AUTH ---
 
   loginAdmin: authApi.loginAdmin,
+  logoutSession: authApi.logoutSession,
+  getSessionMe: authApi.getSessionMe,
   // --- ADMIN OPERATIONS ---
 
   getAdminStats: adminStatsApi.getAdminStats,

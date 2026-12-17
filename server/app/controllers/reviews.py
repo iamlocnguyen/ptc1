@@ -2,6 +2,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.review import (
     AdminReviewsResponse,
@@ -69,7 +75,9 @@ def upsert_restaurant_review(
     data: ReviewCreate,
     restaurant_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, data.user_id)
     review_resp, avg_rating, count = ReviewService.upsert_review(
         db=db, restaurant_id=restaurant_id, data=data
     )
@@ -101,7 +109,9 @@ def delete_user_restaurant_review(
     restaurant_id: int = Path(..., ge=1),
     user_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ):
+    ensure_owner_or_admin(principal, user_id)
     avg_rating, count = ReviewService.delete_user_review(
         db=db, restaurant_id=restaurant_id, user_id=user_id
     )
@@ -125,6 +135,7 @@ def admin_list_reviews(
     search: Optional[str] = Query(default=None),
     rating: Optional[int] = Query(default=None, ge=1, le=5),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> AdminReviewsResponse:
     result = ReviewService.list_all_reviews_for_admin(
         db=db, skip=skip, limit=limit, search=search, rating=rating
@@ -150,6 +161,7 @@ def admin_list_reviews(
 def admin_delete_review(
     review_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     restaurant_id, avg_rating, count = ReviewService.admin_delete_review(
         db=db, review_id=review_id

@@ -2,6 +2,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, Path, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.ingredient import (
     IngredientCreate,
@@ -41,6 +42,7 @@ def get_ingredients(
     allergen_group: Optional[str] = Query(None, description="Lọc theo nhóm dị ứng (Hải sản, Sữa, Trứng...)"),
     is_active_only: bool = Query(False, description="Chỉ lấy các nguyên liệu đang hoạt động"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return IngredientService.get_ingredients(
         db=db,
@@ -78,6 +80,7 @@ def get_ingredients(
 def create_ingredient(
     ingredient_in: IngredientCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return IngredientService.create_ingredient(
         db=db,
@@ -119,6 +122,7 @@ def get_allergen_options(
 def get_ingredient_detail(
     id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return IngredientService.get_ingredient_by_id(
         db=db,
@@ -154,6 +158,7 @@ def update_ingredient(
     ingredient_in: IngredientUpdate,
     id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return IngredientService.update_ingredient(
         db=db,
@@ -183,6 +188,7 @@ def delete_ingredient(
     id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
     force: bool = Query(False, description="Bắt buộc xóa ngay cả khi đang có món ăn sử dụng"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     IngredientService.delete_ingredient(
         db=db,

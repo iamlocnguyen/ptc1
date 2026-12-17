@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Path, status, Response
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.restaurant import (
     RestaurantCreate,
@@ -53,6 +54,7 @@ router = APIRouter()
 def create_restaurant(
     payload: RestaurantCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> RestaurantResponse:
     # Chuyển payload sang tầng service để xác thực và lưu vào cơ sở dữ liệu
     return RestaurantService.create_restaurant(db=db, data=payload)
@@ -84,6 +86,7 @@ def update_restaurant(
     restaurant_id: int = Path(..., description="ID quán ăn"),
     payload: RestaurantUpdate = ...,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> RestaurantResponse:
     # Gọi service cập nhật các trường thông tin thay đổi
     return RestaurantService.update_restaurant(
@@ -108,6 +111,7 @@ def update_restaurant(
 def delete_restaurant(
     restaurant_id: int = Path(..., description="ID quán ăn"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> dict:
     # 1. Gọi service để xoá bản ghi quán ăn và cascade xoá món ăn liên quan
     RestaurantService.delete_restaurant(

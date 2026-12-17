@@ -1,8 +1,16 @@
 """Router tổng hợp cho toàn bộ API v1 của hệ thống PTC1."""
-from typing import List
+from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+
+from server.app.core.auth import (
+    AuthPrincipal,
+    bearer_scheme,
+    require_authenticated,
+    revoke_session_by_token,
+)
 
 from server.app.controllers import (
     admin,
@@ -148,6 +156,42 @@ api_router.include_router(
     prefix="/context-rules",
     tags=["Context Rules"],
 )
+
+
+@api_router.post(
+    "/auth/logout",
+    status_code=status.HTTP_200_OK,
+    tags=["Authentication"],
+    summary="Đăng xuất và thu hồi phiên đăng nhập hiện tại",
+)
+def logout_session(
+    creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> Dict[str, object]:
+    """Revoke the bearer session token if supplied; idempotent."""
+    revoked = False
+    if creds is not None and creds.scheme.lower() == "bearer" and creds.credentials.strip():
+        revoked = revoke_session_by_token(db, creds.credentials.strip())
+    return {"message": "Đã đăng xuất phiên làm việc.", "revoked": revoked}
+
+
+@api_router.get(
+    "/auth/me",
+    status_code=status.HTTP_200_OK,
+    tags=["Authentication"],
+    summary="Kiểm tra phiên đăng nhập hiện tại",
+)
+def get_current_session_info(
+    principal: AuthPrincipal = Depends(require_authenticated),
+) -> Dict[str, object]:
+    """Return metadata of the active authenticated Admin or User session."""
+    return {
+        "role": principal.actor_type,
+        "id": principal.actor_id,
+        "email": principal.email,
+        "full_name": principal.full_name,
+        "expires_at": principal.expires_at.isoformat(),
+    }
 
 
 # [POSTMAN GUIDE]

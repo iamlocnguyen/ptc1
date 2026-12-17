@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from server.app.core.auth import require_admin
 from server.app.db.session import get_db
 from server.app.models.context_rule import ContextRule
 from server.app.schemas.context_rule import (
@@ -11,7 +12,7 @@ from server.app.schemas.context_rule import (
     ContextRuleResponse,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 def _normalize_tags(tags: Optional[List[str]]) -> List[str]:

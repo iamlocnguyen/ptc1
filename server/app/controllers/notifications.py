@@ -1,7 +1,8 @@
-from typing import List
-from fastapi import APIRouter, Depends, Query, Path, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, get_optional_principal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.notification import (
     NotificationCreate,
@@ -34,7 +35,21 @@ def get_notifications(
     limit: int = Query(50, ge=1, le=100, description="Số lượng bản ghi tối đa"),
     is_active_only: bool = Query(True, description="Chỉ lấy thông báo đang kích hoạt"),
     db: Session = Depends(get_db),
+    principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> List[NotificationResponse]:
+    # Only authenticated admins may view hidden/inactive notifications.
+    if not is_active_only:
+        if principal is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Vui lòng đăng nhập quản trị để xem toàn bộ thông báo.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if principal.actor_type != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ quản trị viên mới có quyền xem thông báo đang ẩn.",
+            )
     return NotificationService.get_notifications(
         db=db, skip=skip, limit=limit, is_active_only=is_active_only
     )
@@ -87,6 +102,7 @@ def get_notification(
 def create_notification(
     data: NotificationCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> NotificationResponse:
     return NotificationService.create_notification(db=db, data=data)
 
@@ -117,6 +133,7 @@ def update_notification(
     data: NotificationUpdate,
     notification_id: int = Path(..., ge=1, description="ID của thông báo"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> NotificationResponse:
     return NotificationService.update_notification(
         db=db, notification_id=notification_id, data=data
@@ -140,6 +157,7 @@ def update_notification(
 def delete_notification(
     notification_id: int = Path(..., ge=1, description="ID của thông báo cần xóa"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ) -> dict:
     NotificationService.delete_notification(db=db, notification_id=notification_id)
     return {"message": "Đã xóa thông báo thành công.", "id": notification_id}

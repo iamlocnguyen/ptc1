@@ -1,7 +1,12 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    get_optional_principal,
+)
 from server.app.db.session import get_db
 from server.app.schemas.recommendation import (
     ContextualRecommendationResponse,
@@ -11,6 +16,22 @@ from server.app.schemas.recommendation import (
 from server.app.services.recommendation_service import RecommendationService
 
 router = APIRouter()
+
+
+def _authorize_personalized_user_id(
+    user_id: Optional[int],
+    principal: Optional[AuthPrincipal],
+) -> None:
+    """Require matching authenticated session whenever user_id is supplied."""
+    if user_id is None:
+        return
+    if principal is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Vui lòng đăng nhập để sử dụng gợi ý cá nhân hoá theo tài khoản.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    ensure_owner_or_admin(principal, user_id)
 
 
 # [POSTMAN GUIDE]
@@ -52,7 +73,9 @@ def get_contextual_recommendations(
     weather_label: Optional[int] = Query(None, ge=0, le=14, description="Mã nhãn thời tiết số (0..14) từ /weather/current"),
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên phục vụ kiểm thử đơn vị"),
     db: Session = Depends(get_db),
+    principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> ContextualRecommendationResponse:
+    _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_contextual_recommendations(
         db=db,
         lat=lat,
@@ -104,7 +127,9 @@ def get_lucky_pick(
     seed: Optional[int] = Query(None, description="Seed ngẫu nhiên"),
     exclude_restaurant_id: Optional[int] = Query(None, gt=0, description="ID quán vừa bốc để tránh lặp khi lắc lại"),
     db: Session = Depends(get_db),
+    principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> LuckyPickResponse:
+    _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_lucky_pick(
         db=db,
         lat=lat,
@@ -160,7 +185,9 @@ def get_curated_hub(
         description="Trần giá tối đa (VNĐ) riêng cho cụm Bữa ăn tiết kiệm (bỏ trống = dùng budget_range)",
     ),
     db: Session = Depends(get_db),
+    principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> CuratedHubResponse:
+    _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_curated_hub(
         db=db,
         lat=lat,

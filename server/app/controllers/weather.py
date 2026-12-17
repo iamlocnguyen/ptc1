@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.weather import (
     WeatherResponse,
@@ -62,6 +63,7 @@ def list_weathers(
     limit: Optional[int] = Query(None, ge=1, le=100000, description="Giới hạn số lượng bản ghi (để trống để lấy tất cả)"),
     offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # 1. Khởi tạo dữ liệu seed nếu chưa có
     WeatherService.seed_weather_patterns(db)
@@ -82,7 +84,10 @@ def list_weathers(
     summary="Thống kê 15 nhãn ngữ cảnh thời tiết (0..14)",
     description="Trả về 15 nhãn thời tiết tổng hợp kèm số lượng mẫu thực tế và danh mục món ăn gợi ý cho Admin.",
 )
-def list_weather_labels(db: Session = Depends(get_db)):
+def list_weather_labels(
+    db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
+):
     WeatherService.seed_weather_patterns(db)
     return WeatherService.get_weather_labels_summary(db)
 
@@ -92,7 +97,12 @@ def list_weather_labels(db: Session = Depends(get_db)):
     response_model=List[int],
     summary="Gắn nhóm món ăn vào một nhãn thời tiết (0..14)",
 )
-def link_label_category(label: int, category_id: int, db: Session = Depends(get_db)):
+def link_label_category(
+    label: int,
+    category_id: int,
+    db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
+):
     return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=True)
 
 
@@ -101,7 +111,12 @@ def link_label_category(label: int, category_id: int, db: Session = Depends(get_
     response_model=List[int],
     summary="Gỡ nhóm món ăn khỏi một nhãn thời tiết (0..14)",
 )
-def unlink_label_category(label: int, category_id: int, db: Session = Depends(get_db)):
+def unlink_label_category(
+    label: int,
+    category_id: int,
+    db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
+):
     return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=False)
 
 
@@ -120,6 +135,7 @@ def list_weathers_paged(
     limit: int = Query(20, ge=1, le=100, description="Số bản ghi mỗi trang"),
     offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     WeatherService.seed_weather_patterns(db)
     return WeatherService.get_weathers_paged(
@@ -150,6 +166,7 @@ def list_weathers_paged(
 def get_weather(
     weather_id: int,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # Tìm kiếm kiểu thời tiết theo ID
     return WeatherService.get_weather_by_id(db, weather_id)
@@ -181,6 +198,7 @@ def get_weather(
 def create_weather(
     data: WeatherCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # Tạo bản ghi thời tiết mới
     return WeatherService.create_weather(db, data)
@@ -212,6 +230,7 @@ def update_weather(
     weather_id: int,
     data: WeatherUpdate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return WeatherService.update_weather(db, weather_id, data)
 
@@ -231,6 +250,7 @@ def update_weather(
 def delete_weather(
     weather_id: int,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     WeatherService.delete_weather(db, weather_id)
     return {"message": f"Đã xoá trạng thái thời tiết ID {weather_id} thành công."}

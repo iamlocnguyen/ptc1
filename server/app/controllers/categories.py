@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Path, status, Response
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.category import CategoryCreate, CategoryUpdate, CategoryResponse
 from server.app.services.category_service import CategoryService
@@ -37,6 +38,7 @@ router = APIRouter()
 def create_category(
     category_in: CategoryCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # Gọi service thêm danh mục toàn cục vào cơ sở dữ liệu
     return CategoryService.create_category(
@@ -152,6 +154,7 @@ def update_category(
     category_id: int = Path(..., description="ID danh mục cần cập nhật"),
     category_in: CategoryUpdate = ...,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # Cập nhật thông tin danh mục qua service
     return CategoryService.update_category(
@@ -176,6 +179,7 @@ def update_category(
 def delete_category(
     category_id: int = Path(..., description="ID danh mục cần xoá"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # 1. Gọi service xoá danh mục và gán category_id = None cho các món liên quan
     CategoryService.delete_category(

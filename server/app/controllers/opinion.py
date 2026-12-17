@@ -1,6 +1,11 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.opinion import (
     OpinionCreate,
@@ -23,7 +28,9 @@ def get_user_opinions(
     user_id: int,
     hide: Optional[bool] = Query(None, description="Lọc theo trạng thái ẩn (true/false)"),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> List[OpinionResponse]:
+    ensure_owner_or_admin(principal, user_id)
     return OpinionService.get_user_opinions(db=db, user_id=user_id, hide=hide)
 
 
@@ -38,7 +45,9 @@ def create_user_opinion(
     user_id: int,
     data: OpinionCreate,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> OpinionResponse:
+    ensure_owner_or_admin(principal, user_id)
     return OpinionService.create_or_update_opinion(db=db, user_id=user_id, data=data)
 
 
@@ -53,7 +62,9 @@ def increment_user_opinion(
     user_id: int,
     data: OpinionIncrementRequest,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> OpinionResponse:
+    ensure_owner_or_admin(principal, user_id)
     return OpinionService.increment_score(
         db=db,
         user_id=user_id,
@@ -73,5 +84,7 @@ def delete_user_opinion(
     user_id: int,
     opinion_id: int,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> None:
+    ensure_owner_or_admin(principal, user_id)
     OpinionService.delete_user_opinion(db=db, user_id=user_id, opinion_id=opinion_id)

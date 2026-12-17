@@ -2,6 +2,11 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    require_authenticated,
+)
 from server.app.db.session import get_db
 from server.app.schemas.user_history import (
     UserHistoryCreate,
@@ -22,7 +27,9 @@ router = APIRouter()
 def record_user_history(
     data: UserHistoryCreate,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserHistoryItem:
+    ensure_owner_or_admin(principal, data.user_id)
     return UserHistoryService.record_history(db=db, data=data)
 
 
@@ -39,7 +46,9 @@ def get_my_history(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserHistoryListResponse:
+    ensure_owner_or_admin(principal, user_id)
     result = UserHistoryService.list_user_history(
         db=db,
         user_id=user_id,

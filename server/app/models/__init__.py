@@ -2,6 +2,7 @@
 # Nạp toàn bộ các model SQLModel để khởi tạo quan hệ và metadata CSDL
 from server.app.models.user import User
 from server.app.models.admin import Admin
+from server.app.models.auth_session import AuthSession
 from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
 from server.app.models.dish import Dish
@@ -27,6 +28,7 @@ from server.app.models.service_license_type import ServiceLicenseType
 __all__ = [
     "User",
     "Admin",
+    "AuthSession",
     "Restaurant",
     "RestaurantReport",
     "Category",

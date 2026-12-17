@@ -141,7 +141,7 @@ class _MainShellState extends State<MainShell>
     if (!mounted) return;
     final hadActiveUser = _currentUser != null;
     if (!hadActiveUser) return;
-    _onLogout();
+    _onLogout(notifyServer: false);
     Navigator.of(context).popUntil((route) => route.isFirst);
     _openAuthModal();
   }
@@ -168,17 +168,23 @@ class _MainShellState extends State<MainShell>
         final refreshedUser = user.copyWith(
           expiresAt: DateTime.now().add(const Duration(days: 7)),
         );
+        // Verify restored session against backend before committing active user state.
+        final isStillValid = await widget.apiService.verifySession(token: refreshedUser.sessionId);
+        if (!isStillValid) {
+          await _secureStorage.delete(key: _secureStorageKey);
+          return;
+        }
         _secureStorage.write(
           key: _secureStorageKey,
           value: jsonEncode(refreshedUser.toJson()),
         ).ignore();
 
+        ApiService.currentUserNotifier.value = refreshedUser;
         if (mounted) {
           setState(() {
             _currentUser = refreshedUser;
           });
         }
-        ApiService.currentUserNotifier.value = refreshedUser;
         PreferenceTracker.instance.switchUser(refreshedUser.id).ignore();
         NotificationService().switchUser(refreshedUser.id).ignore();
         SearchHistoryManager.switchUser(refreshedUser.id).ignore();
@@ -257,10 +263,10 @@ class _MainShellState extends State<MainShell>
     final userWithExpiry = user.copyWith(
       expiresAt: user.expiresAt ?? DateTime.now().add(const Duration(days: 7)),
     );
+    ApiService.currentUserNotifier.value = userWithExpiry;
     setState(() {
       _currentUser = userWithExpiry;
     });
-    ApiService.currentUserNotifier.value = userWithExpiry;
     PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
     NotificationService().switchUser(userWithExpiry.id).ignore();
     SearchHistoryManager.switchUser(userWithExpiry.id).ignore();
@@ -326,7 +332,11 @@ class _MainShellState extends State<MainShell>
     }
   }
 
-  Future<void> _onLogout() async {
+  Future<void> _onLogout({bool notifyServer = true}) async {
+    final activeToken = _currentUser?.sessionId;
+    if (notifyServer && activeToken != null && activeToken.isNotEmpty) {
+      unawaited(widget.apiService.logoutSession(token: activeToken));
+    }
     // Dọn sạch RAM cache yêu thích & chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
     FavoriteRestaurantsService().clearCache();
     FavoriteDishesService().clearCache();

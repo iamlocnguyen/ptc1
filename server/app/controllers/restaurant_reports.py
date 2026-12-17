@@ -1,8 +1,14 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 
+from server.app.core.auth import (
+    AuthPrincipal,
+    ensure_owner_or_admin,
+    get_optional_principal,
+    require_admin,
+)
 from server.app.db.session import get_db
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.restaurant import Restaurant
@@ -49,6 +55,7 @@ def submit_closure_report(
     payload: RestaurantReportCreate = None,
     request: Request = None,
     db: Session = Depends(get_db),
+    principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ):
     """
     Người dùng gửi báo cáo quán đóng cửa.
@@ -63,6 +70,16 @@ def submit_closure_report(
         client_ip = request.client.host
 
     user_id = payload.user_id if payload else None
+    if user_id is not None:
+        if principal is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Vui lòng đăng nhập để gửi báo cáo dưới danh nghĩa tài khoản.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        ensure_owner_or_admin(principal, user_id)
+    elif principal is not None and principal.actor_type == "user":
+        user_id = principal.actor_id
 
     return RestaurantReportService.submit_report(
         db=db,
@@ -100,6 +117,7 @@ def list_reports_for_admin(
     skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
     limit: int = Query(50, ge=1, le=200, description="Số lượng bản ghi tối đa"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     status_filter: Optional[str] = None
     if status:
@@ -127,7 +145,10 @@ def list_reports_for_admin(
     summary="Lấy số lượng báo cáo chờ xử lý phục vụ hiển thị badge trên menu sidebar",
     tags=["Restaurant Reports (Admin)"],
 )
-def get_reports_stats(db: Session = Depends(get_db)):
+def get_reports_stats(
+    db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
+):
     pending_count = db.scalar(
         select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")
     ) or 0
@@ -167,13 +188,14 @@ def resolve_restaurant_reports(
     restaurant_id: int = Path(..., description="ID quán ăn"),
     payload: RestaurantReportResolveRequest = None,
     db: Session = Depends(get_db),
+    admin: AuthPrincipal = Depends(require_admin),
 ):
     action = payload.action if payload else "APPROVE"
     return RestaurantReportService.resolve_reports(
         db=db,
         restaurant_id=restaurant_id,
         action=action,
-        admin_id=None,
+        admin_id=admin.actor_id,
     )
 
 
@@ -194,6 +216,7 @@ def resolve_restaurant_reports(
 def delete_restaurant_report_history(
     restaurant_id: int = Path(..., description="ID quán ăn"),
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return RestaurantReportService.delete_report_history(
         db=db,
@@ -214,6 +237,7 @@ def delete_restaurant_report_history(
 )
 def delete_all_report_history(
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     return RestaurantReportService.delete_report_history(
         db=db,

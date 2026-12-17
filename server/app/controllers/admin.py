@@ -2,6 +2,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.admin import (
     SystemStatsResponse,
@@ -32,7 +33,7 @@ from server.app.services.restaurant_service import RestaurantService
 from server.app.services.service_license_service import ServiceLicenseService
 from server.app.services.image_upload_service import ImageUploadService
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 # [POSTMAN GUIDE]

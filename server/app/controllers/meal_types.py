@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, status, Response
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.meal_type import MealTypeResponse, MealTypeCreate
 from server.app.services.meal_type_service import MealTypeService
@@ -82,6 +83,7 @@ def get_meal_type(
 def create_meal_type(
     data: MealTypeCreate,
     db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
 ):
     # Tạo bản ghi loại bữa ăn mới
     return MealTypeService.create_meal_type(db, data)

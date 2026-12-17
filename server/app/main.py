@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
+from server.app.core.auth import purge_expired_sessions
 from server.app.core.config import settings
 from server.app.db.init_db import init_database
 from server.app.db.session import SessionLocal
@@ -117,6 +118,9 @@ async def _history_cleanup_loop(interval_seconds: int = 86400, retention_days: i
                 deleted = UserHistoryService.purge_expired_history(db, retention_days=retention_days)
                 if deleted > 0:
                     logger.info("Đã dọn %d bản ghi user_history cũ hơn %d ngày.", deleted, retention_days)
+                purged_sessions = purge_expired_sessions(db)
+                if purged_sessions > 0:
+                    logger.info("Purged %d expired auth_sessions.", purged_sessions)
         except Exception as exc:
             logger.warning("Lỗi dọn định kỳ user_history: %s", exc)
         await asyncio.sleep(interval_seconds)

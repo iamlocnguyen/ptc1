@@ -58,7 +58,21 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   RestaurantApiPort get restaurantApi => _restaurantApi;
   WeatherApiPort get weatherApi => _weatherApi;
 
-  Map<String, String> _headers([String? token]) => _transport.buildHeaders(token);
+  String? get _activeToken {
+    final sid = currentUserNotifier.value?.sessionId.trim();
+    return (sid != null && sid.isNotEmpty) ? sid : null;
+  }
+
+  Map<String, String> _headers([String? token]) =>
+      _transport.buildHeaders(token ?? _activeToken);
+
+  Map<String, String> _authHeaders([String? token]) {
+    final effective = token ?? _activeToken;
+    if (effective == null || effective.isEmpty) {
+      return const {};
+    }
+    return {'Authorization': 'Bearer $effective'};
+  }
 
   // ============================================================================
   // NHÓM 1: CƠ CHẾ HTTP CLIENT & FALLBACK PORT (CORE HTTP & FALLBACK)
@@ -84,7 +98,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final response = await _requestWithFallback(
         (base) => _client
-            .get(Uri.parse('$base/restaurants/$restaurantId'))
+            .get(Uri.parse('$base/restaurants/$restaurantId'), headers: _authHeaders())
             .timeout(const Duration(seconds: 10)),
       );
       if (response.statusCode == 200) {
@@ -121,7 +135,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     final res = await _requestWithFallback((base) {
       final q = hub != null ? '?hub=$hub&limit=$limit' : '?limit=$limit';
       final uri = Uri.parse('$base/restaurants/presets$q');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
 
     if (res.statusCode == 200) {
@@ -141,7 +155,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       final uri = Uri.parse(
         '$base/restaurants/$restaurantId/route?user_lat=$userLat&user_lon=$userLon&mode=$mode',
       );
-      return _client.get(uri).timeout(const Duration(seconds: 10));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
 
     if (res.statusCode == 200) {
@@ -185,7 +199,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
 
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/recommendations/contextual?$queryString');
-      return _client.get(uri).timeout(const Duration(seconds: 5));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 5));
     });
 
     if (res.statusCode == 200) {
@@ -225,7 +239,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     final queryString = Uri(queryParameters: queryParams).query;
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/recommendations/lucky-pick?$queryString');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
 
     if (res.statusCode == 200) {
@@ -277,7 +291,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     final queryString = Uri(queryParameters: queryParams).query;
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/recommendations/curated-hub?$queryString');
-      return _client.get(uri).timeout(const Duration(seconds: 5));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 5));
     });
 
     if (res.statusCode == 200) {
@@ -308,7 +322,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       final uri = Uri.parse('$base/auth/user/login');
       return _client.post(
         uri,
-        headers: _headers(),
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({'email': email, 'password': password}),
       );
     });
@@ -324,7 +338,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       final uri = Uri.parse('$base/auth/user/register');
       return _client.post(
         uri,
-        headers: _headers(),
+        headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
           'email': email,
           'password': password,
@@ -341,6 +355,41 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     _throwError(res);
   }
 
+  /// Revoke the current session token on the backend during logout.
+  Future<void> logoutSession({String? token}) async {
+    final effective = token ?? _activeToken;
+    if (effective == null || effective.isEmpty) return;
+    try {
+      await _requestWithFallback((base) {
+        final uri = Uri.parse('$base/auth/logout');
+        return _client
+            .post(uri, headers: _authHeaders(effective))
+            .timeout(const Duration(seconds: 5));
+      });
+    } catch (_) {}
+  }
+
+  /// Verify whether a restored session token is still valid on the server.
+  /// Returns true if valid or offline/unreachable; returns false on 401/403.
+  Future<bool> verifySession({String? token}) async {
+    final effective = token ?? _activeToken;
+    if (effective == null || effective.isEmpty) return false;
+    try {
+      final res = await _requestWithFallback((base) {
+        final uri = Uri.parse('$base/auth/me');
+        return _client
+            .get(uri, headers: _authHeaders(effective))
+            .timeout(const Duration(seconds: 5));
+      });
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   // --- MAP GEOCODING ---
   // ============================================================================
   // NHÓM 5: APIS THỜI TIẾT & BẢN ĐỒ / GEOCODING (WEATHER & GEOCODING)
@@ -348,7 +397,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<List<GeocodePlace>> searchMap(String query) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/map/search?q=${Uri.encodeComponent(query)}&limit=5');
-      return _client.get(uri).timeout(const Duration(seconds: 8));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 8));
     });
 
     if (res.statusCode == 200) {
@@ -363,7 +412,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/map/reverse?lat=$lat&lon=$lon');
-        return _client.get(uri).timeout(const Duration(seconds: 8));
+        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 8));
       });
 
       if (res.statusCode == 200) {
@@ -403,7 +452,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/weather/current$qStr');
-        return _client.get(uri).timeout(const Duration(seconds: 8));
+        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 8));
       });
 
       if (res.statusCode == 200) {
@@ -431,7 +480,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<List<Category>> getRestaurantCategories(int restaurantId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/restaurants/$restaurantId/categories?is_active_only=true');
-      return _client.get(uri);
+      return _client.get(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -450,7 +499,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
 
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/categories?is_active_only=$isActiveOnly');
-      return _client.get(uri);
+      return _client.get(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -470,7 +519,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         if (categoryId != null) {
           url += '?category_id=$categoryId';
         }
-        return _client.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+        return _client.get(Uri.parse(url), headers: _authHeaders()).timeout(const Duration(seconds: 10));
       });
       if (res.statusCode == 200) {
         final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -489,7 +538,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<List<FavouriteDish>> getUserFavourites(int userId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourites');
-      return _client.get(uri);
+      return _client.get(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -501,7 +550,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<void> addFavouriteDish(int userId, int dishId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourites/$dishId');
-      return _client.post(uri);
+      return _client.post(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200 || res.statusCode == 201) return;
     _throwError(res);
@@ -510,7 +559,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<void> removeFavouriteDish(int userId, int dishId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourites/$dishId');
-      return _client.delete(uri);
+      return _client.delete(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200) return;
     _throwError(res);
@@ -519,12 +568,12 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<void> removeFavourite(int userId, int favId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourites/by-id/$favId');
-      return _client.delete(uri);
+      return _client.delete(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200 || res.statusCode == 204) return;
     final res2 = await _requestWithFallback((base) {
       final fallbackUri = Uri.parse('$base/users/$userId/favourites/$favId');
-      return _client.delete(fallbackUri);
+      return _client.delete(fallbackUri, headers: _authHeaders());
     });
     if (res2.statusCode == 200 || res2.statusCode == 204) return;
     _throwError(res);
@@ -540,7 +589,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       if (hide != null) {
         url += '?hide=$hide';
       }
-      return _client.get(Uri.parse(url));
+      return _client.get(Uri.parse(url), headers: _authHeaders());
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -559,7 +608,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       final uri = Uri.parse('$base/users/$userId/opinions/increment');
       return _client.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: _headers(),
         body: jsonEncode({
           'category_id': categoryId,
           'delta': delta,
@@ -619,7 +668,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<UserProfile> getUserProfile(int userId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/profile');
-      return _client.get(uri);
+      return _client.get(uri, headers: _authHeaders());
     });
     if (res.statusCode == 200) {
       return UserProfile.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
@@ -632,7 +681,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       final uri = Uri.parse('$base/users/$userId/profile');
       return _client.put(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: _headers(),
         body: jsonEncode(data),
       );
     });
@@ -685,8 +734,9 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     final res = await _requestWithFallback((base) async {
       final uri = Uri.parse('$base/users/$userId/avatar');
       final req = http.MultipartRequest('POST', uri);
-      if (token != null && token.isNotEmpty) {
-        req.headers['Authorization'] = 'Bearer $token';
+      final effectiveToken = token ?? _activeToken;
+      if (effectiveToken != null && effectiveToken.isNotEmpty) {
+        req.headers['Authorization'] = 'Bearer $effectiveToken';
       }
       req.files.add(
         http.MultipartFile.fromBytes(
@@ -721,7 +771,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     ]) {
       try {
         final res = await _requestWithFallback((base) {
-          return _client.get(Uri.parse('$base$path')).timeout(const Duration(seconds: 5));
+          return _client.get(Uri.parse('$base$path'), headers: _authHeaders()).timeout(const Duration(seconds: 5));
         });
         if (res.statusCode == 200) {
           final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
@@ -747,7 +797,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/dishes/tags');
-        return _client.get(uri).timeout(const Duration(seconds: 5));
+        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 5));
       });
       if (res.statusCode == 200) {
         final Map<String, dynamic> data =
@@ -783,7 +833,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/notifications?skip=$skip&limit=$limit');
-        return _client.get(uri).timeout(const Duration(seconds: 10));
+        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
       });
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
@@ -812,7 +862,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         final uri = Uri.parse('$base/restaurants/$restaurantId/reports');
         return _client.post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: _headers(),
           body: jsonEncode({
             'report_type': reportType,
             if (note != null) 'note': note,
@@ -858,7 +908,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<List<Restaurant>> getUserFavouriteRestaurants(int userId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourite-restaurants?limit=200');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
     if (res.statusCode == 200) {
       final List list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
@@ -876,7 +926,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<void> addFavouriteRestaurant(int userId, int restaurantId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourite-restaurants/$restaurantId');
-      return _client.post(uri).timeout(const Duration(seconds: 10));
+      return _client.post(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
     if (res.statusCode == 200 || res.statusCode == 201) return;
     _throwError(res);
@@ -885,7 +935,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   Future<void> removeFavouriteRestaurant(int userId, int restaurantId) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/users/$userId/favourite-restaurants/$restaurantId');
-      return _client.delete(uri).timeout(const Duration(seconds: 10));
+      return _client.delete(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
     if (res.statusCode == 200 || res.statusCode == 204) return;
     _throwError(res);
@@ -924,7 +974,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   }) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/restaurants/$restaurantId/reviews?skip=$skip&limit=$limit');
-      return _client.get(uri).timeout(const Duration(seconds: 10));
+      return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
     if (res.statusCode == 200) {
       final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -963,7 +1013,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   }) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/restaurants/$restaurantId/reviews/user/$userId');
-      return _client.delete(uri).timeout(const Duration(seconds: 10));
+      return _client.delete(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
     });
     if (res.statusCode == 200) {
       return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -1013,7 +1063,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     try {
       final res = await _requestWithFallback((base) {
         final uri = Uri.parse('$base/users/me/history').replace(queryParameters: query);
-        return _client.get(uri).timeout(const Duration(seconds: 10));
+        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
       });
       if (res.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;

@@ -1,6 +1,6 @@
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
+from server.app.core.auth import create_auth_session
 from server.app.db.session import get_db
 from server.app.schemas.user import UserRegister, UserLogin, UserResponse
 from server.app.schemas.common import RoleLoginResponse
@@ -49,7 +49,7 @@ def register_user(
         )
     # 2. Tạo tài khoản người dùng mới
     user = UserService.create_user(db=db, user_in=user_in)
-    session_id = uuid.uuid4().hex
+    session_id = create_auth_session(db=db, actor_type="user", actor_id=int(user.id or 0))
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -113,11 +113,12 @@ def login_user(
         "avatar_url": user.avatar_url,
         "created_at": user.created_at.isoformat(),
     }
-    # 4. Trả về thông tin đăng nhập thành công
+    # 4. Persist session token in auth_sessions and return login payload
+    session_token = create_auth_session(db=db, actor_type="user", actor_id=int(user.id or 0))
     return RoleLoginResponse(
         message="User login successful",
         role="user",
-        session_id=uuid.uuid4().hex,
+        session_id=session_token,
         id=user.id,
         email=user.email,
         full_name=user.full_name,

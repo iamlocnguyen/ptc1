@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
+from server.app.core.auth import revoke_actor_sessions
 from server.app.core.security import hash_password, verify_password
 from server.app.models.admin import Admin
 from server.app.models.user import User
@@ -218,6 +219,7 @@ class AdminService:
         user = db.get(User, user_id)
         if not user:
             return False
+        revoke_actor_sessions(db, "user", user_id)
         db.delete(user)
         db.commit()
         return True
@@ -231,6 +233,8 @@ class AdminService:
         user.status = status_val
         db.commit()
         db.refresh(user)
+        if status_val == "banned":
+            revoke_actor_sessions(db, "user", user_id)
         return user
 
     # Bật hoặc tắt trạng thái kích hoạt của quán ăn theo quyền quản trị viên

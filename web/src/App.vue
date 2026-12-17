@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { BRAND_NAME } from './constants/app';
 import type { RoleLoginResponse } from './types';
+import { api } from './services/api';
+import { ADMIN_AUTH_STORAGE_KEY, ADMIN_UNAUTHORIZED_EVENT, isApiStatus } from './services/api/http';
 import AdminDashboard from './components/AdminDashboard.vue';
 import AdminLogin from './components/AdminLogin.vue';
 
 const currentUser = ref<RoleLoginResponse | null>(null);
-const STORAGE_KEY = 'ptc1_admin_auth_session';
+const STORAGE_KEY = ADMIN_AUTH_STORAGE_KEY;
 // Thời hạn phiên Admin: 8 tiếng (milliseconds)
 const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
@@ -21,8 +23,18 @@ function restoreSession() {
         currentUser.value = null;
         return;
       }
-      if (user?.role === 'admin') {
+      if (user?.role === 'admin' && user?.session_id) {
         currentUser.value = user;
+        // Verify persisted session against backend so stale/revoked tokens are cleared immediately.
+        void api.getSessionMe().then((me) => {
+          if (me.role !== 'admin') {
+            clearLocalSession();
+          }
+        }).catch((err: unknown) => {
+          if (isApiStatus(err, 401) || isApiStatus(err, 403)) {
+            clearLocalSession();
+          }
+        });
       } else {
         localStorage.removeItem(STORAGE_KEY);
       }
@@ -41,13 +53,28 @@ function handleLoginSuccess(user: RoleLoginResponse) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionWithExpiry));
 }
 
-function handleLogout() {
+function clearLocalSession() {
   currentUser.value = null;
   localStorage.removeItem(STORAGE_KEY);
 }
 
+async function handleLogout() {
+  try {
+    await api.logoutSession();
+  } catch {
+    // Ignore network/401 errors when revoking an already expired session.
+  } finally {
+    clearLocalSession();
+  }
+}
+
 onMounted(() => {
   restoreSession();
+  window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, clearLocalSession);
+});
+
+onUnmounted(() => {
+  window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, clearLocalSession);
 });
 </script>
 
