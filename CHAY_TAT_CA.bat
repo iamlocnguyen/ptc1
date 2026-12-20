@@ -10,20 +10,10 @@ echo.
 cd /d "%~dp0"
 
 :: 0. Tim Windows Terminal (wt.exe) truoc khi env.cmd co lap PATH
-set "PTC1_IN_WT=0"
-if /I "%~1"=="--in-wt" set "PTC1_IN_WT=1"
-
 set "PTC1_WT_EXE="
 for /f "delims=" %%W in ('where wt.exe 2^>nul') do if not defined PTC1_WT_EXE set "PTC1_WT_EXE=%%W"
 if not defined PTC1_WT_EXE if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe" (
     set "PTC1_WT_EXE=%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"
-)
-
-:: Neu mo tu Explorer / cmd ngoai Windows Terminal thi chuyen ngay vao 1 cua so WT duy nhat
-:: (tranh hien song song 2 cua so: cua so CHAY_TAT_CA.bat + cua so Windows Terminal 4 tab).
-if defined PTC1_WT_EXE if not defined WT_SESSION if "%PTC1_IN_WT%"=="0" (
-    start "" "%PTC1_WT_EXE%" -w new --title "PTC1 Launcher" --suppressApplicationTitle -d "%~dp0." cmd /c "CHAY_TAT_CA.bat --in-wt"
-    exit /b 0
 )
 
 :: 0.5. Tu dong cai dat moi truong evn\ neu may moi chua co (REQ-139)
@@ -91,35 +81,27 @@ if defined PTC1_WT_EXE goto :USE_WT
 goto :USE_LEGACY
 
 :USE_WT
-:: Neu dang chay ben trong cua so Windows Terminal san co (WT_SESSION hoac --in-wt), gan luon cac Tab vao cua so do (-w 0);
-:: khong mo them cua so thu 2. Tab tam PTC1 Launcher (cmd /c) se tu dong dong khi mo xong 4 Tab.
-set "PTC1_WT_TARGET=-w new"
-set "PTC1_WT_FOCUS=; ft -t 1"
-if defined WT_SESSION (
-    set "PTC1_WT_TARGET=-w 0"
-    set "PTC1_WT_FOCUS="
-)
-if "%PTC1_IN_WT%"=="1" (
-    set "PTC1_WT_TARGET=-w 0"
-    set "PTC1_WT_FOCUS=; ft -t 2"
-)
-
-echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo 4 Tab trong 1 cua so duy nhat (%PTC1_WT_TARGET%)...
-echo     - Tab 1: PostgreSQL DB (127.0.0.1:%PTC1_PG_PORT% - log: evn\logs\postgres.log)
+:: Giu Tab hien tai lam Tab 1 (PostgreSQL DB) va gan 3 Tab con lai vao cung cua so (-w 0),
+:: tranh dong tab launcher giua luc wt.exe dang tao ConPTY gay do/den man hinh.
+echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo them 3 Tab trong cung cua so...
+echo     - Tab 1 (hien tai): PostgreSQL DB (127.0.0.1:%PTC1_PG_PORT% - log: evn\logs\postgres.log)
 echo     - Tab 2: Backend FastAPI (Port 8001)
 echo     - Tab 3: Web Client Vue 3 (Port 5174 - goi thang Vite, bo npm wrapper)
 echo     - Tab 4: Flutter Mobile (Android Emulator - ptc1_lite)
 
-:: Dung --suppressApplicationTitle de giu ten Tab sach se va dung tail_pg_log.py nhe RAM (~12 MB) thay PowerShell
-start "" "%PTC1_WT_EXE%" %PTC1_WT_TARGET% ^
-    nt --title "PostgreSQL DB (54314)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && echo [*] PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata] && python %PTC1_ROOT%\scripts\env\tail_pg_log.py %PTC1_ROOT%\evn\logs\postgres.log --tail 30" ; ^
+:: Gian nhip Tab 4 (Emulator/Gradle) 2s de 3 Tab dau khoi tao ConPTY muot ma
+start "" "%PTC1_WT_EXE%" -w 0 ^
     nt --title "Backend API (8001)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT% && echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... && python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
     nt --title "Web Client (5174)" --suppressApplicationTitle -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT%\web && echo [*] Dang chay Vite tai http://localhost:5174 ... && node node_modules\vite\bin\vite.js" ; ^
-    nt --title "Mobile App (Android Emu)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\run_android_emu.cmd" %PTC1_WT_FOCUS%
+    nt --title "Mobile App (Android Emu)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && ping -n 3 127.0.0.1 >nul && call %PTC1_ROOT%\scripts\env\run_android_emu.cmd"
 
-:: Tu dong mo trinh duyet sau khi mo du 4 Tab
+:: Cho Backend/Web kip nghe cong truoc khi mo trinh duyet, sau do giu Tab 1 de stream log PostgreSQL
+ping -n 4 127.0.0.1 >nul
 start "" "http://localhost:8001/"
 start "" "http://localhost:5174"
+echo.
+echo [*] PostgreSQL 14 + PostGIS (127.0.0.1:%PTC1_PG_PORT%) [evn\pgdata]
+python "%PTC1_ROOT%\scripts\env\tail_pg_log.py" "%PTC1_ROOT%\evn\logs\postgres.log" --tail 30
 exit /b 0
 
 :USE_LEGACY
