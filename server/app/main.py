@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from server.app.core.auth import purge_expired_sessions
 from server.app.core.config import settings
+from server.app.core.exceptions import AppException
 from server.app.db.init_db import init_database
 from server.app.db.session import SessionLocal
 from server.app.services.map_service import map_service
@@ -161,11 +162,6 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
-        description="""
-# Hệ thống PTC1 API Platform
-Backend FastAPI chuẩn hoá phục vụ ứng dụng tìm kiếm quán ăn, thực đơn món ăn đa chiều,
-dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không gian PostGIS.
-        """,
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -195,6 +191,18 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
 
     # Đăng ký tập hợp các endpoint API phiên bản 1 (v1) với tiền tố /api/v1
     app.include_router(api_router, prefix="/api/v1")
+
+    # Xử lý ngoại lệ nghiệp vụ dùng chung (tương đương @RestControllerAdvice trong Java/Spring)
+    @app.exception_handler(AppException)
+    async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+        """Chuyển đổi AppException thành JSON chuẩn {detail, code} với HTTP status code tương ứng."""
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "detail": exc.detail,
+                "code": exc.code,
+            },
+        )
 
     # Xử lý ngoại lệ validate dữ liệu đầu vào: Loại bỏ JSON lồng phức tạp, trả về thông báo trực quan
     @app.exception_handler(RequestValidationError)
@@ -240,7 +248,7 @@ dịch vụ bản đồ địa lý OpenStreetMap Geocoding và truy vấn không
     # Đầu vào: Không có
     # Status Code gợi ý:
     #   - 200 OK: Trả về trạng thái hoạt động của hệ thống
-    @app.get("/", tags=["Health Check"])
+    @app.get("/")
     def root():
         return {
             "app": settings.APP_NAME,

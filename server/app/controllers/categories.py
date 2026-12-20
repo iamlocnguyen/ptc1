@@ -33,7 +33,6 @@ router = APIRouter()
     "/categories",
     response_model=CategoryResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo danh mục món ăn mới toàn cục",
 )
 def create_category(
     category_in: CategoryCreate,
@@ -58,12 +57,11 @@ def create_category(
 @router.get(
     "/categories",
     response_model=List[CategoryResponse],
-    summary="Lấy danh sách các nhóm danh mục món ăn toàn cục",
 )
 def get_categories(
     response: Response,
-    is_active_only: bool = Query(False, description="Chỉ lấy danh mục đang hoạt động"),
-    restaurant_id: Optional[int] = Query(None, description="Lọc danh mục có món thuộc quán ăn này"),
+    is_active_only: bool = Query(False),
+    restaurant_id: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     # Thiết lập cache header cho master categories
@@ -93,11 +91,10 @@ def get_categories(
 @router.get(
     "/restaurants/{restaurant_id}/categories",
     response_model=List[CategoryResponse],
-    summary="Lấy danh sách các nhóm danh mục của quán ăn",
 )
 def get_restaurant_categories(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
-    is_active_only: bool = Query(False, description="Chỉ lấy danh mục đang hoạt động"),
+    restaurant_id: int = Path(...),
+    is_active_only: bool = Query(False),
     db: Session = Depends(get_db),
 ):
     # Lấy danh sách danh mục theo quán ăn cụ thể
@@ -119,10 +116,9 @@ def get_restaurant_categories(
 @router.get(
     "/categories/{category_id}",
     response_model=CategoryResponse,
-    summary="Chi tiết một danh mục món ăn",
 )
 def get_category_detail(
-    category_id: int = Path(..., description="ID danh mục"),
+    category_id: int = Path(...),
     db: Session = Depends(get_db),
 ):
     # Truy vấn chi tiết danh mục theo ID
@@ -148,10 +144,9 @@ def get_category_detail(
 @router.put(
     "/categories/{category_id}",
     response_model=CategoryResponse,
-    summary="Cập nhật danh mục món ăn",
 )
 def update_category(
-    category_id: int = Path(..., description="ID danh mục cần cập nhật"),
+    category_id: int = Path(...),
     category_in: CategoryUpdate = ...,
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
@@ -174,10 +169,9 @@ def update_category(
 #   - 404 Not Found: Không tìm thấy danh mục món ăn cần xoá
 @router.delete(
     "/categories/{category_id}",
-    summary="Xoá danh mục món ăn",
 )
 def delete_category(
-    category_id: int = Path(..., description="ID danh mục cần xoá"),
+    category_id: int = Path(...),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):

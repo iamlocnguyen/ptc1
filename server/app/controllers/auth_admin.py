@@ -27,8 +27,6 @@ router = APIRouter()
     "/login",
     response_model=RoleLoginResponse,
     status_code=status.HTTP_200_OK,
-    summary="Đăng nhập tài khoản Admin",
-    description="Kiểm tra email và mật khẩu trong bảng admins.",
 )
 def login_admin(
     request: Request,

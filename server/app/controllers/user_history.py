@@ -22,7 +22,6 @@ router = APIRouter()
     "/history",
     response_model=UserHistoryItem,
     status_code=status.HTTP_201_CREATED,
-    summary="Ghi nhận lịch sử tương tác của người dùng (view, click_route, check_in)",
 )
 def record_user_history(
     data: UserHistoryCreate,
@@ -36,12 +35,11 @@ def record_user_history(
 @router.get(
     "/users/me/history",
     response_model=UserHistoryListResponse,
-    summary="Lấy lịch sử tương tác của người dùng hiện tại",
 )
 def get_my_history(
-    user_id: int = Query(..., ge=1, description="ID người dùng hiện tại"),
+    user_id: int = Query(..., ge=1),
     action_type: Optional[Literal["view", "click_route", "check_in"]] = Query(
-        default=None, description="Lọc theo loại tương tác"
+        default=None
     ),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),

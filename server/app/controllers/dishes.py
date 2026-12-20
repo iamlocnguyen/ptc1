@@ -47,10 +47,9 @@ router = APIRouter()
     "/restaurants/{restaurant_id}/dishes",
     response_model=DishResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo món ăn mới cho quán",
 )
 def create_dish(
-    restaurant_id: int = Path(..., description="ID của quán ăn"),
+    restaurant_id: int = Path(...),
     dish_in: DishCreate = ...,
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
@@ -87,19 +86,18 @@ def create_dish(
 @router.get(
     "/restaurants/{restaurant_id}/dishes",
     response_model=List[DishResponse],
-    summary="Lấy thực đơn của quán ăn (Có bộ lọc category_id, category, spicy_level, dietary_tag, meal_type, allergen, ingredient)",
 )
 def get_restaurant_dishes(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
-    category_id: Optional[int] = Query(None, description="Lọc theo ID nhóm danh mục"),
-    category: Optional[str] = Query(None, description="Lọc theo tên nhóm món (vd: Món chính, Đồ uống)"),
-    spicy_level: Optional[int] = Query(None, ge=0, le=3, description="Lọc theo độ cay (0 đến 3)"),
-    dietary_tag: Optional[str] = Query(None, description="Lọc món theo chế độ ăn (vegetarian, vegan, halal...)"),
-    meal_type: Optional[str] = Query(None, description="Lọc theo bữa ăn (breakfast, lunch, dinner, snack, all_day)"),
-    allergen: Optional[str] = Query(None, description="Loại trừ món có thành phần gây dị ứng này"),
-    ingredient: Optional[str] = Query(None, description="Lọc theo nguyên liệu món ăn (vd: Thịt bò, Nấm)"),
-    best_seller_only: Optional[bool] = Query(None, description="Lọc món bán chạy (true: chỉ lấy best seller, false: loại trừ best seller)"),
-    available_only: bool = Query(True, description="Chỉ lấy món đang còn phục vụ"),
+    restaurant_id: int = Path(...),
+    category_id: Optional[int] = Query(None),
+    category: Optional[str] = Query(None),
+    spicy_level: Optional[int] = Query(None, ge=0, le=3),
+    dietary_tag: Optional[str] = Query(None),
+    meal_type: Optional[str] = Query(None),
+    allergen: Optional[str] = Query(None),
+    ingredient: Optional[str] = Query(None),
+    best_seller_only: Optional[bool] = Query(None),
+    available_only: bool = Query(True),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -135,10 +133,9 @@ def get_restaurant_dishes(
 @router.get(
     "/restaurants/{restaurant_id}/dish-categories",
     response_model=List[str],
-    summary="Lấy danh sách nhóm món (category) của quán ăn",
 )
 def get_dish_categories(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     db: Session = Depends(get_db),
 ):
     # Lấy danh sách chuỗi category duy nhất
@@ -155,7 +152,6 @@ def get_dish_categories(
 #   - 200 OK: Lấy danh sách thẻ đặc tính (tags) gợi ý gồm context_tags và custom_tags
 @router.get(
     "/dishes/tags",
-    summary="Lấy danh sách thẻ đặc tính (tags) gợi ý gồm Context Tags (CARS) và Custom Tags",
 )
 def get_all_dish_tags(
     db: Session = Depends(get_db),
@@ -174,10 +170,9 @@ def get_all_dish_tags(
 @router.get(
     "/dishes/{dish_id}",
     response_model=DishResponse,
-    summary="Lấy thông tin chi tiết của món ăn theo ID",
 )
 def get_dish_detail(
-    dish_id: int = Path(..., description="ID món ăn"),
+    dish_id: int = Path(...),
     db: Session = Depends(get_db),
 ):
     # 1. Tìm kiếm món ăn theo ID
@@ -205,10 +200,9 @@ def get_dish_detail(
 @router.put(
     "/dishes/{dish_id}",
     response_model=DishResponse,
-    summary="Cập nhật món ăn",
 )
 def update_dish(
-    dish_id: int = Path(..., description="ID món ăn cần sửa"),
+    dish_id: int = Path(...),
     dish_in: DishUpdate = ...,
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
@@ -233,10 +227,9 @@ def update_dish(
 #   - 404 Not Found: Món ăn không tồn tại
 @router.delete(
     "/dishes/{dish_id}",
-    summary="Xoá món ăn",
 )
 def delete_dish(
-    dish_id: int = Path(..., description="ID món ăn cần xoá"),
+    dish_id: int = Path(...),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -263,11 +256,10 @@ def delete_dish(
     "/users/{user_id}/favourites/{dish_id}",
     response_model=FavouriteDishResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Thực khách lưu món ăn vào danh sách yêu thích",
 )
 def add_dish_to_favourites(
-    user_id: int = Path(..., description="ID người dùng"),
-    dish_id: int = Path(..., description="ID món ăn yêu thích"),
+    user_id: int = Path(...),
+    dish_id: int = Path(...),
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ):
@@ -295,11 +287,10 @@ def add_dish_to_favourites(
 #   - 404 Not Found: Bản ghi yêu thích không tồn tại
 @router.delete(
     "/users/{user_id}/favourites/{dish_id}",
-    summary="Thực khách bỏ lưu món ăn khỏi danh sách yêu thích",
 )
 def remove_dish_from_favourites(
-    user_id: int = Path(..., description="ID người dùng"),
-    dish_id: int = Path(..., description="ID món ăn cần bỏ yêu thích"),
+    user_id: int = Path(...),
+    dish_id: int = Path(...),
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ):
@@ -324,10 +315,9 @@ def remove_dish_from_favourites(
 @router.get(
     "/users/{user_id}/favourites",
     response_model=List[FavouriteDishResponse],
-    summary="Lấy danh sách món ăn yêu thích của thực khách",
 )
 def get_user_favourite_dishes(
-    user_id: int = Path(..., description="ID người dùng"),
+    user_id: int = Path(...),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -360,11 +350,10 @@ def get_user_favourite_dishes(
 #   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
 @router.post(
     "/dishes/upload-image",
-    summary="Tải ảnh món ăn từ thiết bị lên hệ thống (Cloudinary CDN / Local Fallback)",
 )
 async def upload_dish_image(
     request: Request,
-    file: UploadFile = File(..., description="Tập tin ảnh món ăn tải lên từ thiết bị"),
+    file: UploadFile = File(...),
     _admin: AuthPrincipal = Depends(require_admin),
 ) -> ImageUploadResultDict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")

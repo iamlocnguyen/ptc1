@@ -29,12 +29,10 @@ router = APIRouter()
 @router.get(
     "/current",
     response_model=CurrentWeatherResponse,
-    summary="Lấy thời tiết thực tế hiện tại & danh mục món ăn phù hợp (OpenWeatherMap)",
-    description="Truy vấn dữ liệu thời tiết thời gian thực theo tọa độ (mặc định Học viện Nông nghiệp Việt Nam - HVNN), tự động chuẩn hóa và trả về các danh mục món ăn phù hợp.",
 )
 async def get_current_weather(
-    lat: Optional[float] = Query(None, ge=-90.0, le=90.0, description="Vĩ độ (mặc định: toạ độ HVNN 21.0046)"),
-    lon: Optional[float] = Query(None, ge=-180.0, le=180.0, description="Kinh độ (mặc định: toạ độ HVNN 105.9387)"),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
     db: Session = Depends(get_db),
 ) -> CurrentWeatherResponse:
     # 1. Đảm bảo dữ liệu thời tiết mặc định đã được khởi tạo trong CSDL
@@ -53,15 +51,13 @@ async def get_current_weather(
 @router.get(
     "",
     response_model=List[WeatherResponse],
-    summary="Lấy danh sách trạng thái thời tiết",
-    description="Truy vấn danh sách các điều kiện thời tiết chuẩn bị cho tính năng gợi ý món ăn theo thời tiết.",
 )
 def list_weathers(
     active_only: bool = True,
-    pattern_code: Optional[str] = Query(None, description="Lọc theo mã mẫu (vd: SPRING_PATTERN_0001)"),
-    hour: Optional[int] = Query(None, ge=0, le=23, description="Lọc theo khung giờ (0-23)"),
-    limit: Optional[int] = Query(None, ge=1, le=100000, description="Giới hạn số lượng bản ghi (để trống để lấy tất cả)"),
-    offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
+    pattern_code: Optional[str] = Query(None),
+    hour: Optional[int] = Query(None, ge=0, le=23),
+    limit: Optional[int] = Query(None, ge=1, le=100000),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -81,8 +77,6 @@ def list_weathers(
 @router.get(
     "/labels",
     response_model=List[WeatherLabelSummary],
-    summary="Thống kê 15 nhãn ngữ cảnh thời tiết (0..14)",
-    description="Trả về 15 nhãn thời tiết tổng hợp kèm số lượng mẫu thực tế và danh mục món ăn gợi ý cho Admin.",
 )
 def list_weather_labels(
     db: Session = Depends(get_db),
@@ -95,7 +89,6 @@ def list_weather_labels(
 @router.post(
     "/labels/{label}/categories/{category_id}",
     response_model=List[int],
-    summary="Gắn nhóm món ăn vào một nhãn thời tiết (0..14)",
 )
 def link_label_category(
     label: int,
@@ -109,7 +102,6 @@ def link_label_category(
 @router.delete(
     "/labels/{label}/categories/{category_id}",
     response_model=List[int],
-    summary="Gỡ nhóm món ăn khỏi một nhãn thời tiết (0..14)",
 )
 def unlink_label_category(
     label: int,
@@ -123,17 +115,15 @@ def unlink_label_category(
 @router.get(
     "/paged",
     response_model=WeatherPagedResponse,
-    summary="Tra cứu danh sách thời tiết phân trang từ server",
-    description="Phân trang và lọc theo mùa, nhãn (0..14), giờ hoặc từ khóa để tránh tải toàn bộ 96,000 bản ghi.",
 )
 def list_weathers_paged(
     active_only: bool = False,
-    season: Optional[str] = Query(None, description="Lọc theo mùa (spring, summer, autumn, winter)"),
-    label: Optional[int] = Query(None, ge=0, le=14, description="Lọc theo nhãn ngữ cảnh (0..14)"),
-    hour: Optional[int] = Query(None, ge=0, le=23, description="Lọc theo khung giờ (0..23)"),
-    search: Optional[str] = Query(None, description="Tìm kiếm theo code, pattern_code, tên, condition"),
-    limit: int = Query(20, ge=1, le=100, description="Số bản ghi mỗi trang"),
-    offset: int = Query(0, ge=0, description="Vị trí bắt đầu"),
+    season: Optional[str] = Query(None),
+    label: Optional[int] = Query(None, ge=0, le=14),
+    hour: Optional[int] = Query(None, ge=0, le=23),
+    search: Optional[str] = Query(None),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -161,7 +151,6 @@ def list_weathers_paged(
 @router.get(
     "/{weather_id}",
     response_model=WeatherResponse,
-    summary="Chi tiết một trạng thái thời tiết",
 )
 def get_weather(
     weather_id: int,
@@ -193,7 +182,6 @@ def get_weather(
     "",
     response_model=WeatherResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo mới trạng thái thời tiết",
 )
 def create_weather(
     data: WeatherCreate,
@@ -224,7 +212,6 @@ def create_weather(
 @router.put(
     "/{weather_id}",
     response_model=WeatherResponse,
-    summary="Cập nhật trạng thái thời tiết",
 )
 def update_weather(
     weather_id: int,
@@ -245,7 +232,6 @@ def update_weather(
 #   - 404 Not Found: Trạng thái thời tiết không tồn tại
 @router.delete(
     "/{weather_id}",
-    summary="Xoá trạng thái thời tiết",
 )
 def delete_weather(
     weather_id: int,

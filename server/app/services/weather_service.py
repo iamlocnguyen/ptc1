@@ -143,8 +143,9 @@ class WeatherService:
             return 0
 
         # Nạp theo lô 2000 bản ghi bằng Bulk Upsert PostgreSQL ON CONFLICT (code) DO UPDATE (tránh quá 65535 params)
+        from server.app.repositories.season_repository import SeasonRepository
         from server.app.services.season_service import SeasonService
-        SeasonService.seed_default_seasons(db)
+        SeasonService(SeasonRepository(db)).seed_default_seasons()
 
         upserted_count = 0
         batch_size = 2000

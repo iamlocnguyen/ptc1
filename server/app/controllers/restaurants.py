@@ -48,8 +48,6 @@ router = APIRouter()
     "/restaurants",
     response_model=RestaurantResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo quán ăn mới",
-    tags=["Restaurants Management"],
 )
 def create_restaurant(
     payload: RestaurantCreate,
@@ -79,11 +77,9 @@ def create_restaurant(
 @router.put(
     "/restaurants/{restaurant_id}",
     response_model=RestaurantResponse,
-    summary="Cập nhật thông tin quán ăn",
-    tags=["Restaurants Management"],
 )
 def update_restaurant(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     payload: RestaurantUpdate = ...,
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
@@ -105,11 +101,9 @@ def update_restaurant(
 @router.delete(
     "/restaurants/{restaurant_id}",
     status_code=status.HTTP_200_OK,
-    summary="Xoá quán ăn",
-    tags=["Restaurants Management"],
 )
 def delete_restaurant(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ) -> dict:
@@ -138,14 +132,12 @@ def delete_restaurant(
 @router.get(
     "/restaurants/nearby",
     response_model=List[NearbyRestaurantResponse],
-    summary="Khách hàng tìm kiếm các quán ăn xung quanh theo bán kính (PostGIS)",
-    tags=["Restaurants (Public)"],
 )
 def find_nearby_restaurants(
-    lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ hiện tại của khách hàng"),
-    lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ hiện tại của khách hàng"),
-    radius: float = Query(2.0, gt=0, description="Bán kính tìm kiếm (mặc định 2.0 km hoặc 2000 mét)"),
-    auto_expand: bool = Query(True, description="Tự động mở rộng bán kính khi có ít quán ăn (Hybrid Fallback)"),
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+    radius: float = Query(2.0, gt=0),
+    auto_expand: bool = Query(True),
     response: Response = None,
     db: Session = Depends(get_db),
 ) -> List[NearbyRestaurantResponse]:
@@ -177,12 +169,10 @@ def find_nearby_restaurants(
 @router.get(
     "/restaurants/presets",
     response_model=List[NearbyRestaurantResponse],
-    summary="Lấy danh sách các quán ăn tính sẵn theo cự ly đi bộ <= 5km quanh trung tâm Giảng đường Nguyễn Đăng (HVNN)",
-    tags=["Restaurants (Public)"],
 )
 def get_preset_hub_restaurants(
-    hub: Optional[str] = Query(None, description="Mã trung tâm: HVNN (Giảng đường Nguyễn Đăng, để trống nếu lấy tất cả)"),
-    limit: int = Query(100, ge=1, le=200, description="Số lượng quán tối đa (mặc định: 100)"),
+    hub: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=200),
     response: Response = None,
     db: Session = Depends(get_db),
 ) -> List[NearbyRestaurantResponse]:
@@ -202,12 +192,10 @@ def get_preset_hub_restaurants(
 @router.get(
     "/restaurants",
     response_model=List[RestaurantResponse],
-    summary="Khách hàng xem danh sách tất cả quán ăn",
-    tags=["Restaurants (Public)"],
 )
 def list_public_restaurants(
-    skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: int = Query(50, ge=1, le=500, description="Số lượng bản ghi tối đa (mặc định: 50, tối đa: 500)"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:
     # Lấy danh sách tất cả quán có cờ is_active = True
@@ -232,14 +220,12 @@ def list_public_restaurants(
 @router.get(
     "/restaurants/{restaurant_id}/route",
     response_model=RestaurantRouteResponse,
-    summary="Khách hàng tìm đường đi bộ ngắn nhất đến quán ăn (OSRM Foot Routing)",
-    tags=["Restaurants (Public)"],
 )
 async def get_walking_route_to_restaurant(
-    restaurant_id: int = Path(..., gt=0, description="ID quán ăn"),
-    user_lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ xuất phát của người dùng"),
-    user_lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ xuất phát của người dùng"),
-    mode: str = Query("walk", pattern="^(walk|motorbike|car)$", description="Phương tiện di chuyển: walk, motorbike, car"),
+    restaurant_id: int = Path(..., gt=0),
+    user_lat: float = Query(..., ge=-90.0, le=90.0),
+    user_lon: float = Query(..., ge=-180.0, le=180.0),
+    mode: str = Query("walk", pattern="^(walk|motorbike|car)$"),
     db: Session = Depends(get_db),
 ) -> RestaurantRouteResponse:
     # 1. Truy vấn thông tin quán ăn từ cơ sở dữ liệu
@@ -292,13 +278,11 @@ async def get_walking_route_to_restaurant(
 @router.get(
     "/restaurants/{restaurant_id}/distance",
     response_model=DistanceResponse,
-    summary="Khách hàng tính khoảng cách từ vị trí của mình đến quán ăn (PostGIS)",
-    tags=["Restaurants (Public)"],
 )
 def get_distance_to_restaurant(
     restaurant_id: int,
-    lat: float = Query(..., ge=-90.0, le=90.0, description="Vĩ độ hiện tại của khách hàng"),
-    lon: float = Query(..., ge=-180.0, le=180.0, description="Kinh độ hiện tại của khách hàng"),
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
     db: Session = Depends(get_db),
 ) -> DistanceResponse:
     # Gọi hàm tính khoảng cách PostGIS từ RestaurantService
@@ -318,12 +302,10 @@ def get_distance_to_restaurant(
 @router.get(
     "/restaurants/{restaurant_id}",
     response_model=RestaurantDetailResponse,
-    summary="Khách hàng xem chi tiết quán ăn kèm danh sách món ăn",
-    tags=["Restaurants (Public)"],
 )
 def get_public_restaurant_detail(
     restaurant_id: int,
-    include_dishes: bool = Query(True, description="Kèm danh sách món ăn của quán"),
+    include_dishes: bool = Query(True),
     db: Session = Depends(get_db),
 ) -> RestaurantDetailResponse:
     # Trả về thông tin đầy đủ của quán ăn theo ID, kèm thực đơn nếu include_dishes=True

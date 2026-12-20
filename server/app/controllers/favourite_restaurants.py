@@ -33,7 +33,6 @@ router = APIRouter()
 @router.get(
     "/users/{user_id}/favourite-restaurants",
     response_model=List[FavouriteRestaurantResponse],
-    summary="Lấy danh sách quán ăn yêu thích của người dùng",
 )
 def get_user_favourite_restaurants(
     user_id: int = Path(..., ge=1),
@@ -65,7 +64,6 @@ def get_user_favourite_restaurants(
 @router.post(
     "/users/{user_id}/favourite-restaurants/sync",
     response_model=FavouriteRestaurantSyncResponse,
-    summary="Đồng bộ hợp nhất (union) danh sách quán yêu thích từ thiết bị lên server",
 )
 def sync_favourite_restaurants(
     data: FavouriteRestaurantSyncRequest,
@@ -96,7 +94,6 @@ def sync_favourite_restaurants(
     "/users/{user_id}/favourite-restaurants/{restaurant_id}",
     response_model=FavouriteRestaurantResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Lưu quán ăn vào danh sách yêu thích (idempotent)",
 )
 def add_favourite_restaurant(
     user_id: int = Path(..., ge=1),
@@ -122,7 +119,6 @@ def add_favourite_restaurant(
 #   - 422 Unprocessable Content: ID không hợp lệ
 @router.delete(
     "/users/{user_id}/favourite-restaurants/{restaurant_id}",
-    summary="Xóa quán ăn khỏi danh sách yêu thích (idempotent)",
 )
 def remove_favourite_restaurant(
     user_id: int = Path(..., ge=1),

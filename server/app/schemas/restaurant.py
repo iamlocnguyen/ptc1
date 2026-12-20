@@ -29,25 +29,25 @@ HHMMTime = Annotated[
 
 
 class RestaurantBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255, description="Tên quán ăn")
-    address: str = Field(..., min_length=1, max_length=500, description="Địa chỉ cụ thể của quán ăn")
-    latitude: float = Field(..., ge=-90.0, le=90.0, description="Vĩ độ (-90 đến 90)")
-    longitude: float = Field(..., ge=-180.0, le=180.0, description="Kinh độ (-180 đến 180)")
-    phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại quán")
-    description: Optional[str] = Field(None, max_length=1000, description="Mô tả quán ăn")
-    image_url: Optional[str] = Field(None, max_length=1000, description="Đường dẫn ảnh đại diện quán")
-    open_time: Optional[HHMMTime] = Field(None, description="Thời gian mở cửa (HH:MM)")
-    close_time: Optional[HHMMTime] = Field(None, description="Thời gian đóng cửa (HH:MM)")
-    service_licenses: List[str] = Field(default_factory=list, description="Danh sách giấy phép dịch vụ của quán (ATTP, PCCC, GPKD...)")
-    is_sponsor: bool = Field(False, description="Đánh dấu quán ăn là nhà tài trợ")
-    rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá chất lượng quán ăn (0.0 đến 5.0)")
-    admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá thẩm định của Quản trị viên (0.0 đến 5.0)")
-    maps_url: Optional[str] = Field(None, description="Đường dẫn Google Maps của quán ăn")
-    coords_source: Optional[str] = Field(None, max_length=50, description="Nguồn dữ liệu tọa độ")
-    reviews_count: int = Field(0, ge=0, description="Số lượng lượt đánh giá trên Google Maps")
-    is_open: Optional[bool] = Field(None, description="Trạng thái mở cửa hiện thời")
-    open_status: Optional[str] = Field(None, max_length=100, description="Mô tả trạng thái mở cửa")
-    open_status_raw: Optional[str] = Field(None, description="Chuỗi trạng thái mở cửa gốc")
+    name: str = Field(..., min_length=1, max_length=255)
+    address: str = Field(..., min_length=1, max_length=500)
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    phone: Optional[str] = Field(None, max_length=50)
+    description: Optional[str] = Field(None, max_length=1000)
+    image_url: Optional[str] = Field(None, max_length=1000)
+    open_time: Optional[HHMMTime] = Field(None)
+    close_time: Optional[HHMMTime] = Field(None)
+    service_licenses: List[str] = Field(default_factory=list)
+    is_sponsor: bool = Field(False)
+    rating: Optional[float] = Field(None, ge=0.0, le=5.0)
+    admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0)
+    maps_url: Optional[str] = Field(None)
+    coords_source: Optional[str] = Field(None, max_length=50)
+    reviews_count: int = Field(0, ge=0)
+    is_open: Optional[bool] = Field(None)
+    open_status: Optional[str] = Field(None, max_length=100)
+    open_status_raw: Optional[str] = Field(None)
 
     @field_validator("name")
     @classmethod
@@ -98,26 +98,26 @@ class RestaurantCreate(RestaurantBase):
 
 
 class RestaurantUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=255, description="Tên quán ăn")
-    address: Optional[str] = Field(None, min_length=1, max_length=500, description="Địa chỉ quán ăn")
-    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0, description="Vĩ độ (-90 đến 90)")
-    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0, description="Kinh độ (-180 đến 180)")
-    phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại quán")
-    description: Optional[str] = Field(None, max_length=1000, description="Mô tả quán ăn")
-    image_url: Optional[str] = Field(None, max_length=1000, description="Đường dẫn ảnh đại diện quán")
-    open_time: Optional[HHMMTime] = Field(None, description="Thời gian mở cửa (HH:MM)")
-    close_time: Optional[HHMMTime] = Field(None, description="Thời gian đóng cửa (HH:MM)")
-    service_licenses: Optional[List[str]] = Field(None, description="Danh sách giấy phép dịch vụ của quán")
-    is_sponsor: Optional[bool] = Field(None, description="Đánh dấu quán ăn là nhà tài trợ")
-    rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá chất lượng quán ăn (0.0 đến 5.0)")
-    admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0, description="Điểm đánh giá thẩm định của Quản trị viên (0.0 đến 5.0)")
-    maps_url: Optional[str] = Field(None, description="Đường dẫn Google Maps của quán ăn")
-    coords_source: Optional[str] = Field(None, max_length=50, description="Nguồn dữ liệu tọa độ")
-    reviews_count: Optional[int] = Field(None, ge=0, description="Số lượng lượt đánh giá trên Google Maps")
-    is_open: Optional[bool] = Field(None, description="Trạng thái mở cửa hiện thời")
-    open_status: Optional[str] = Field(None, max_length=100, description="Mô tả trạng thái mở cửa")
-    open_status_raw: Optional[str] = Field(None, description="Chuỗi trạng thái mở cửa gốc")
-    is_active: Optional[bool] = Field(None, description="Trạng thái hoạt động")
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    address: Optional[str] = Field(None, min_length=1, max_length=500)
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    phone: Optional[str] = Field(None, max_length=50)
+    description: Optional[str] = Field(None, max_length=1000)
+    image_url: Optional[str] = Field(None, max_length=1000)
+    open_time: Optional[HHMMTime] = Field(None)
+    close_time: Optional[HHMMTime] = Field(None)
+    service_licenses: Optional[List[str]] = Field(None)
+    is_sponsor: Optional[bool] = Field(None)
+    rating: Optional[float] = Field(None, ge=0.0, le=5.0)
+    admin_rating: Optional[float] = Field(None, ge=0.0, le=5.0)
+    maps_url: Optional[str] = Field(None)
+    coords_source: Optional[str] = Field(None, max_length=50)
+    reviews_count: Optional[int] = Field(None, ge=0)
+    is_open: Optional[bool] = Field(None)
+    open_status: Optional[str] = Field(None, max_length=100)
+    open_status_raw: Optional[str] = Field(None)
+    is_active: Optional[bool] = Field(None)
 
     @field_validator("image_url", mode="before")
     @classmethod
@@ -174,14 +174,13 @@ class RestaurantUpdate(BaseModel):
 class RestaurantResponse(RestaurantBase):
     id: int
     is_active: bool
-    closure_reports_count: int = Field(0, description="Số lượt báo cáo quán đã đóng cửa")
-    is_closure_highlighted: bool = Field(False, description="Đánh dấu quán có 10+ lượt báo cáo đóng cửa (Cần kiểm duyệt ngay)")
-    dish_count: int = Field(0, description="Số lượng món ăn của quán")
+    closure_reports_count: int = Field(0)
+    is_closure_highlighted: bool = Field(False)
+    dish_count: int = Field(0)
     service_license_images: Dict[str, str] = Field(
         default_factory=dict,
-        description="Bản đồ mã chứng chỉ -> URL ảnh minh chứng riêng của quán",
     )
-    license_badges: List[LicenseBadge] = Field(default_factory=list, description="Danh sách nhãn chứng nhận đang kích hoạt (kèm tên hiển thị, ảnh biểu tượng và ảnh minh chứng riêng)")
+    license_badges: List[LicenseBadge] = Field(default_factory=list)
     created_at: datetime
 
     @field_validator("image_url", mode="before")
@@ -193,33 +192,33 @@ class RestaurantResponse(RestaurantBase):
 
 
 class RestaurantDetailResponse(RestaurantResponse):
-    dishes: List[DishResponse] = Field(default_factory=list, description="Danh sách món ăn của quán")
+    dishes: List[DishResponse] = Field(default_factory=list)
 
 
 class NearbyRestaurantResponse(RestaurantResponse):
-    distance_km: float = Field(..., description="Khoảng cách từ người dùng đến quán (km)")
-    distance_meters: float = Field(..., description="Khoảng cách từ người dùng đến quán (mét)")
-    applied_radius_km: Optional[float] = Field(None, description="Bán kính thực tế áp dụng (km)")
-    is_fallback: Optional[bool] = Field(False, description="Đã kích hoạt tự động mở rộng bán kính khi ít quán hay chưa")
-    hub_code: Optional[str] = Field(None, description="Mã trung tâm (HVNN - Giảng đường Nguyễn Đăng)")
-    hub_name: Optional[str] = Field(None, description="Tên trung tâm")
-    walking_duration_s: Optional[float] = Field(None, description="Thời gian đi bộ ước tính từ trung tâm (giây)")
+    distance_km: float = Field(...)
+    distance_meters: float = Field(...)
+    applied_radius_km: Optional[float] = Field(None)
+    is_fallback: Optional[bool] = Field(False)
+    hub_code: Optional[str] = Field(None)
+    hub_name: Optional[str] = Field(None)
+    walking_duration_s: Optional[float] = Field(None)
 
 
 class DistanceResponse(BaseModel):
     restaurant_id: int
     restaurant_name: str
-    distance_km: float = Field(..., description="Khoảng cách (km)")
-    distance_meters: float = Field(..., description="Khoảng cách (mét)")
+    distance_km: float = Field(...)
+    distance_meters: float = Field(...)
 
 
 class RestaurantRouteResponse(BaseModel):
     restaurant_id: int
     restaurant_name: str
-    distance_meters: float = Field(..., description="Quãng đường đi bộ thực tế (mét)")
-    duration_seconds: float = Field(..., description="Thời gian đi bộ ước tính (giây)")
-    coordinates: List[List[float]] = Field(..., description="Mảng toạ độ tuyến đường [[lon, lat], ...]")
-    is_fallback: bool = Field(False, description="Đánh dấu nếu đang dùng tuyến ước lượng đường chim bay")
+    distance_meters: float = Field(...)
+    duration_seconds: float = Field(...)
+    coordinates: List[List[float]] = Field(...)
+    is_fallback: bool = Field(False)
 
 
 VALID_REPORT_TYPES = (
@@ -233,11 +232,11 @@ VALID_REPORT_TYPES = (
 
 
 class RestaurantReportCreate(BaseModel):
-    report_type: str = Field("CLOSED", description="Loại báo cáo: CLOSED, WRONG_INFO, FOOD_SAFETY, PRICE_SCAM, INAPPROPRIATE, OTHER")
-    note: Optional[str] = Field(None, max_length=1000, description="Ghi chú chi tiết lý do báo cáo")
-    device_id: Optional[str] = Field(None, max_length=100, description="Mã thiết bị / UUID client (nếu có)")
-    user_id: Optional[int] = Field(None, description="ID người dùng đã đăng nhập (nếu có)")
-    user_name: Optional[str] = Field(None, description="Tên hiển thị người dùng (nếu có)")
+    report_type: str = Field("CLOSED")
+    note: Optional[str] = Field(None, max_length=1000)
+    device_id: Optional[str] = Field(None, max_length=100)
+    user_id: Optional[int] = Field(None)
+    user_name: Optional[str] = Field(None)
 
     @field_validator("report_type", mode="before")
     @classmethod
@@ -305,6 +304,5 @@ class RestaurantReportAdminListResponse(BaseModel):
 class RestaurantReportResolveRequest(BaseModel):
     action: str = Field(
         ...,
-        description="APPROVE (xác nhận & ẩn quán), RESOLVE_KEEP (đánh dấu đã xử lý & giữ quán hiển thị) hoặc REJECT (bác bỏ báo cáo)",
     )
 

@@ -4,13 +4,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MealTypeBase(BaseModel):
-    code: str = Field(..., min_length=1, max_length=30, description="Mã bữa ăn (breakfast, lunch, dinner, snack, all_day...)")
-    name: str = Field(..., min_length=1, max_length=100, description="Tên bữa ăn (Bữa sáng, Bữa trưa...)")
-    description: Optional[str] = Field(None, max_length=500, description="Mô tả bữa ăn")
-    start_time: Optional[time] = Field(None, description="Giờ bắt đầu gợi ý (HH:MM:SS)")
-    end_time: Optional[time] = Field(None, description="Giờ kết thúc gợi ý (HH:MM:SS)")
-    sort_order: int = Field(0, ge=0, description="Thứ tự hiển thị")
-    is_active: bool = Field(True, description="Trạng thái kích hoạt")
+    code: str = Field(..., min_length=1, max_length=30)
+    name: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    start_time: Optional[time] = Field(None)
+    end_time: Optional[time] = Field(None)
+    sort_order: int = Field(0, ge=0)
+    is_active: bool = Field(True)
 
     @field_validator("code")
     @classmethod

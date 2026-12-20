@@ -38,6 +38,7 @@ from server.app.services.recommendation_constants import (
     LEGACY_WEATHER_SNAPSHOTS,
     SPICY_TOLERANCE_MAP,
 )
+from server.app.repositories.season_repository import SeasonRepository
 from server.app.services.season_service import SeasonService
 from server.app.typedefs.common import AllergenRuleInput
 from server.app.typedefs.recommendation import (
@@ -195,7 +196,9 @@ def resolve_weather_and_season_context(
 
     current_season = None
     try:
-        current_season = SeasonService.get_season_by_date(db, now_local.month, now_local.day)
+        current_season = SeasonService(SeasonRepository(db)).get_season_by_date(
+            now_local.month, now_local.day
+        )
     except Exception:
         current_season = None
     season_name = current_season.name if current_season else None

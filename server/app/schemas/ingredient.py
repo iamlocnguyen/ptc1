@@ -4,14 +4,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class IngredientBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=100, description="Tên nguyên liệu")
-    description: Optional[str] = Field(None, max_length=500, description="Mô tả hoặc ghi chú nguyên liệu")
-    group_id: Optional[int] = Field(None, description="ID nhóm nguyên liệu (vd: Hải sản, Thịt gia súc...)")
-    weather_season_id: Optional[int] = Field(None, ge=1, le=5, description="ID mùa phù hợp (1..4 theo mùa, 5=Quanh năm)")
+    name: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    group_id: Optional[int] = Field(None)
+    weather_season_id: Optional[int] = Field(None, ge=1, le=5)
     allergen_group: Optional[str] = Field(
-        None, max_length=100, description="Nhóm dị ứng thực phẩm (vd: Hải sản, Sữa, Trứng, Đậu phộng, Gluten...)"
+        None, max_length=100
     )
-    is_active: bool = Field(True, description="Trạng thái kích hoạt")
+    is_active: bool = Field(True)
 
     @field_validator("name")
     @classmethod
@@ -35,12 +35,12 @@ class IngredientCreate(IngredientBase):
 
 
 class IngredientUpdate(BaseModel):
-    name: Optional[str] = Field(None, min_length=1, max_length=100, description="Tên nguyên liệu")
-    description: Optional[str] = Field(None, max_length=500, description="Mô tả nguyên liệu")
-    group_id: Optional[int] = Field(None, description="ID nhóm nguyên liệu")
-    weather_season_id: Optional[int] = Field(None, ge=1, le=5, description="ID mùa phù hợp (1..4 theo mùa, 5=Quanh năm)")
-    allergen_group: Optional[str] = Field(None, max_length=100, description="Nhóm dị ứng thực phẩm")
-    is_active: Optional[bool] = Field(None, description="Trạng thái kích hoạt")
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    group_id: Optional[int] = Field(None)
+    weather_season_id: Optional[int] = Field(None, ge=1, le=5)
+    allergen_group: Optional[str] = Field(None, max_length=100)
+    is_active: Optional[bool] = Field(None)
 
     @field_validator("name")
     @classmethod
@@ -80,13 +80,13 @@ class IngredientResponse(BaseModel):
     allergen_group: Optional[str] = None
     is_active: bool
     created_at: datetime
-    dish_count: int = Field(0, description="Số lượng món ăn đang sử dụng nguyên liệu này")
+    dish_count: int = Field(0)
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class IngredientDetailResponse(IngredientResponse):
-    dishes: List[DishSimpleResponse] = Field(default_factory=list, description="Danh sách món ăn sử dụng")
+    dishes: List[DishSimpleResponse] = Field(default_factory=list)
 
 
 class IngredientListResponse(BaseModel):

@@ -35,7 +35,6 @@ router = APIRouter()
 @router.get(
     "/restaurants/{restaurant_id}/reviews",
     response_model=RestaurantReviewsResponse,
-    summary="Lấy danh sách đánh giá cộng đồng của một quán ăn",
 )
 def get_restaurant_reviews(
     restaurant_id: int = Path(..., ge=1),
@@ -69,7 +68,6 @@ def get_restaurant_reviews(
     "/restaurants/{restaurant_id}/reviews",
     response_model=ReviewMutationResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Gửi hoặc cập nhật đánh giá cho quán ăn",
 )
 def upsert_restaurant_review(
     data: ReviewCreate,
@@ -103,7 +101,6 @@ def upsert_restaurant_review(
 @router.delete(
     "/restaurants/{restaurant_id}/reviews/user/{user_id}",
     response_model=ReviewMutationResponse,
-    summary="Xóa đánh giá của người dùng tại một quán ăn",
 )
 def delete_user_restaurant_review(
     restaurant_id: int = Path(..., ge=1),
@@ -127,7 +124,6 @@ def delete_user_restaurant_review(
 @router.get(
     "/admin/reviews",
     response_model=AdminReviewsResponse,
-    summary="Admin lấy danh sách bình luận mới nhất toàn hệ thống",
 )
 def admin_list_reviews(
     skip: int = Query(0, ge=0),
@@ -156,7 +152,6 @@ def admin_list_reviews(
 @router.delete(
     "/admin/reviews/{review_id}",
     response_model=ReviewMutationResponse,
-    summary="Admin xóa một đánh giá vi phạm",
 )
 def admin_delete_review(
     review_id: int = Path(..., ge=1),

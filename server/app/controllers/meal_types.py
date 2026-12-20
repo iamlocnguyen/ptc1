@@ -1,11 +1,10 @@
 from typing import List
-from fastapi import APIRouter, Depends, status, Response
-from sqlalchemy.orm import Session
+
+from fastapi import APIRouter, Depends, Response, status
 
 from server.app.core.auth import AuthPrincipal, require_admin
-from server.app.db.session import get_db
-from server.app.schemas.meal_type import MealTypeResponse, MealTypeCreate
-from server.app.services.meal_type_service import MealTypeService
+from server.app.schemas.meal_type import MealTypeCreate, MealTypeResponse
+from server.app.services.meal_type_service import MealTypeService, get_meal_type_service
 
 router = APIRouter()
 
@@ -20,19 +19,17 @@ router = APIRouter()
 @router.get(
     "",
     response_model=List[MealTypeResponse],
-    summary="Lấy danh sách các loại bữa ăn",
-    description="Truy vấn danh sách bữa ăn (Sáng, Trưa, Tối, Ăn vặt, Cả ngày) kèm khung giờ gợi ý.",
 )
 def list_meal_types(
     response: Response,
     active_only: bool = True,
-    db: Session = Depends(get_db),
-):
+    service: MealTypeService = Depends(get_meal_type_service),
+) -> List[MealTypeResponse]:
     response.headers["Cache-Control"] = "public, max-age=1800"
     # 1. Khởi tạo các loại bữa ăn mặc định nếu chưa tồn tại
-    MealTypeService.seed_default_meal_types(db)
+    service.seed_default_meal_types()
     # 2. Truy vấn danh sách từ cơ sở dữ liệu
-    return MealTypeService.get_all_meal_types(db, active_only=active_only)
+    return service.get_all_meal_types(active_only=active_only)
 
 
 # [POSTMAN GUIDE]
@@ -46,14 +43,13 @@ def list_meal_types(
 @router.get(
     "/{meal_type_id}",
     response_model=MealTypeResponse,
-    summary="Chi tiết một loại bữa ăn",
 )
 def get_meal_type(
     meal_type_id: int,
-    db: Session = Depends(get_db),
-):
+    service: MealTypeService = Depends(get_meal_type_service),
+) -> MealTypeResponse:
     # Truy vấn loại bữa ăn theo ID
-    return MealTypeService.get_meal_type_by_id(db, meal_type_id)
+    return service.get_meal_type_by_id(meal_type_id)
 
 
 # [POSTMAN GUIDE]
@@ -78,12 +74,11 @@ def get_meal_type(
     "",
     response_model=MealTypeResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo mới loại bữa ăn",
 )
 def create_meal_type(
     data: MealTypeCreate,
-    db: Session = Depends(get_db),
+    service: MealTypeService = Depends(get_meal_type_service),
     _admin: AuthPrincipal = Depends(require_admin),
-):
+) -> MealTypeResponse:
     # Tạo bản ghi loại bữa ăn mới
-    return MealTypeService.create_meal_type(db, data)
+    return service.create_meal_type(data)

@@ -9,15 +9,11 @@ class AdminLogin(BaseModel):
         ...,
         min_length=3,
         max_length=255,
-        description="Email đăng nhập quản trị viên",
-        examples=["admin@example.com"],
     )
     password: str = Field(
         ...,
         min_length=6,
         max_length=72,
-        description="Mật khẩu",
-        examples=["AdminPass123"],
     )
 
     @field_validator("email")
@@ -31,28 +27,28 @@ class AdminLogin(BaseModel):
 
 
 class AdminResponse(BaseModel):
-    id: int = Field(..., description="ID của quản trị viên", examples=[1])
-    email: str = Field(..., description="Địa chỉ email", examples=["admin@example.com"])
-    full_name: Optional[str] = Field(None, description="Họ và tên")
-    is_active: bool = Field(True, description="Trạng thái kích hoạt")
-    created_at: datetime = Field(..., description="Thời gian tạo tài khoản")
+    id: int = Field(..., )
+    email: str = Field(..., )
+    full_name: Optional[str] = Field(None)
+    is_active: bool = Field(True)
+    created_at: datetime = Field(...)
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class SystemStatsResponse(BaseModel):
-    total_restaurants: int = Field(..., description="Tổng số quán ăn")
-    active_restaurants: int = Field(..., description="Số quán ăn đang hoạt động")
-    inactive_restaurants: int = Field(..., description="Số quán ăn tạm dừng")
-    total_dishes: int = Field(..., description="Tổng số món ăn")
-    total_categories: int = Field(..., description="Tổng số nhóm danh mục")
-    total_users: int = Field(..., description="Tổng số tài khoản thực khách")
-    pending_reports_count: int = Field(0, description="Số lượng báo cáo quán đóng cửa/sai phạm đang chờ duyệt")
-    flagged_restaurants_count: int = Field(0, description="Số lượng quán ăn bị gắn cờ cảnh báo (>= 10 báo cáo)")
-    total_ingredients: int = Field(0, description="Tổng số nguyên liệu trong hệ thống")
-    total_reviews: int = Field(0, description="Tổng số lượt đánh giá trên hệ thống")
-    total_route_clicks: int = Field(0, description="Tổng lượt bấm chỉ đường")
-    average_rating: float = Field(0.0, description="Điểm đánh giá trung bình toàn hệ thống")
+    total_restaurants: int = Field(...)
+    active_restaurants: int = Field(...)
+    inactive_restaurants: int = Field(...)
+    total_dishes: int = Field(...)
+    total_categories: int = Field(...)
+    total_users: int = Field(...)
+    pending_reports_count: int = Field(0)
+    flagged_restaurants_count: int = Field(0)
+    total_ingredients: int = Field(0)
+    total_reviews: int = Field(0)
+    total_route_clicks: int = Field(0)
+    average_rating: float = Field(0.0)
 
 
 class TopRestaurantStatItem(BaseModel):
@@ -100,17 +96,17 @@ class AdminUserItem(BaseModel):
 
 
 class RestaurantStatusUpdate(BaseModel):
-    is_active: bool = Field(..., description="Trạng thái hoạt động mới")
+    is_active: bool = Field(...)
 
 
 class UserStatusUpdate(BaseModel):
-    status: Literal["active", "banned"] = Field(..., description="Trạng thái tài khoản (active | banned)")
+    status: Literal["active", "banned"] = Field(...)
 
 
 class AdminActionResponse(BaseModel):
-    message: str = Field(..., description="Thông báo kết quả thao tác")
-    user_id: Optional[int] = Field(None, description="ID người dùng đã thao tác")
-    restaurant_id: Optional[int] = Field(None, description="ID quán ăn đã thao tác")
+    message: str = Field(...)
+    user_id: Optional[int] = Field(None)
+    restaurant_id: Optional[int] = Field(None)
 
 
 def _clean_tag_text(raw: str) -> str:

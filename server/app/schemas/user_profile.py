@@ -11,54 +11,53 @@ BudgetRange = Literal["budget", "moderate", "premium"]
 
 
 class UserProfileBase(BaseModel):
-    full_name: Optional[str] = Field(None, description="Họ và tên")
-    phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại liên hệ")
-    avatar_url: Optional[str] = Field(None, max_length=1000, description="URL ảnh đại diện người dùng")
-    height_cm: Optional[float] = Field(None, ge=50.0, le=260.0, description="Chiều cao tính bằng cm")
-    weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0, description="Cân nặng tính bằng kg")
-    gender: Optional[Gender] = Field(None, description="Giới tính (male, female, other)")
-    birth_year: Optional[int] = Field(None, ge=1920, le=2026, description="Năm sinh")
+    full_name: Optional[str] = Field(None)
+    phone: Optional[str] = Field(None, max_length=50)
+    avatar_url: Optional[str] = Field(None, max_length=1000)
+    height_cm: Optional[float] = Field(None, ge=50.0, le=260.0)
+    weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0)
+    gender: Optional[Gender] = Field(None)
+    birth_year: Optional[int] = Field(None, ge=1920, le=2026)
     activity_level: Optional[ActivityLevel] = Field(
-        None, description="Mức độ vận động (sedentary, light, moderate, active, very_active)"
+        None
     )
     target_goal: Optional[TargetGoal] = Field(
-        None, description="Mục tiêu sức khỏe (maintain, lose_weight, gain_muscle, eat_healthy)"
+        None
     )
     favorite_category_ids: List[int] = Field(
-        default_factory=list, description="Danh sách ID các nhóm danh mục món ăn yêu thích"
+        default_factory=list
     )
     dietary_preferences: List[str] = Field(
         default_factory=list,
-        description="Sở thích & chế độ ăn uống (vegetarian, vegan, low_carb, keto, healthy...)",
     )
     spicy_tolerance: Optional[SpicyTolerance] = Field(
-        None, description="Mức độ ăn cay (none, mild, medium, hot)"
+        None
     )
     allergies: List[str] = Field(
-        default_factory=list, description="Danh sách thành phần dị ứng (seafood, peanut, dairy...)"
+        default_factory=list
     )
     budget_range: Optional[BudgetRange] = Field(
-        None, description="Mức chi tiêu/ngân sách (budget, moderate, premium)"
+        None
     )
 
 
 class UserProfileUpdate(BaseModel):
-    full_name: Optional[str] = Field(None, description="Họ và tên")
-    phone: Optional[str] = Field(None, max_length=50, description="Số điện thoại liên hệ")
-    avatar_url: Optional[str] = Field(None, description="URL ảnh đại diện người dùng (gửi null hoặc chuỗi rỗng để xoá)")
-    height_cm: Optional[float] = Field(None, ge=50.0, le=260.0, description="Chiều cao (cm)")
-    weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0, description="Cân nặng (kg)")
-    gender: Optional[Gender] = Field(None, description="Giới tính")
-    birth_year: Optional[int] = Field(None, ge=1920, le=2026, description="Năm sinh")
-    activity_level: Optional[ActivityLevel] = Field(None, description="Mức độ vận động")
-    target_goal: Optional[TargetGoal] = Field(None, description="Mục tiêu dinh dưỡng")
-    favorite_category_ids: Optional[List[int]] = Field(None, description="ID các danh mục yêu thích")
-    dietary_preferences: Optional[List[str]] = Field(None, description="Chế độ ăn")
-    spicy_tolerance: Optional[SpicyTolerance] = Field(None, description="Khẩu vị ăn cay")
-    allergies: Optional[List[str]] = Field(None, description="Thành phần dị ứng")
-    budget_range: Optional[BudgetRange] = Field(None, description="Khung ngân sách")
+    full_name: Optional[str] = Field(None)
+    phone: Optional[str] = Field(None, max_length=50)
+    avatar_url: Optional[str] = Field(None)
+    height_cm: Optional[float] = Field(None, ge=50.0, le=260.0)
+    weight_kg: Optional[float] = Field(None, ge=10.0, le=500.0)
+    gender: Optional[Gender] = Field(None)
+    birth_year: Optional[int] = Field(None, ge=1920, le=2026)
+    activity_level: Optional[ActivityLevel] = Field(None)
+    target_goal: Optional[TargetGoal] = Field(None)
+    favorite_category_ids: Optional[List[int]] = Field(None)
+    dietary_preferences: Optional[List[str]] = Field(None)
+    spicy_tolerance: Optional[SpicyTolerance] = Field(None)
+    allergies: Optional[List[str]] = Field(None)
+    budget_range: Optional[BudgetRange] = Field(None)
     complete_onboarding: bool = Field(
-        False, description="Đánh dấu hoàn thành khảo sát Onboarding lần đầu"
+        False
     )
 
     @field_validator("avatar_url", mode="before")
@@ -70,7 +69,7 @@ class UserProfileUpdate(BaseModel):
 class UserProfileResponse(UserProfileBase):
     id: int
     user_id: int
-    is_onboarded: bool = Field(False, description="Trạng thái đã hoàn thành khảo sát ban đầu")
+    is_onboarded: bool = Field(False)
     onboarded_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime

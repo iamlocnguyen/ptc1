@@ -49,12 +49,11 @@ router = APIRouter(dependencies=[Depends(require_admin)])
 @router.get(
     "/restaurants",
     response_model=List[RestaurantResponse],
-    summary="Lấy danh sách toàn bộ Quán ăn dành cho Admin (bao gồm cả quán tạm dừng)",
 )
 def get_all_restaurants_for_admin(
-    skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: Optional[int] = Query(None, description="Số lượng bản ghi tối đa (mặc định: None - lấy tất cả cho Admin)"),
-    active_only: bool = Query(False, description="Chỉ lấy quán đang hoạt động"),
+    skip: int = Query(0, ge=0),
+    limit: Optional[int] = Query(None),
+    active_only: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:
     # Truy vấn danh sách toàn bộ quán từ cơ sở dữ liệu
@@ -86,7 +85,6 @@ def get_all_restaurants_for_admin(
     "/restaurants",
     response_model=RestaurantResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Admin tạo quán ăn mới",
 )
 def create_restaurant_as_admin(
     payload: RestaurantCreate,
@@ -105,7 +103,6 @@ def create_restaurant_as_admin(
 @router.get(
     "/stats",
     response_model=SystemStatsResponse,
-    summary="Thống kê tổng quan toàn hệ thống (Dành cho Admin Dashboard)",
 )
 def get_system_stats(db: Session = Depends(get_db)) -> SystemStatsResponse:
     # 1. Thu thập số liệu thống kê qua AdminService
@@ -117,7 +114,6 @@ def get_system_stats(db: Session = Depends(get_db)) -> SystemStatsResponse:
 @router.get(
     "/statistics/overview",
     response_model=SystemStatsResponse,
-    summary="API Thống kê tổng quan toàn hệ thống",
 )
 def get_statistics_overview(db: Session = Depends(get_db)) -> SystemStatsResponse:
     stats = AdminService.get_system_stats(db=db)
@@ -127,7 +123,6 @@ def get_statistics_overview(db: Session = Depends(get_db)) -> SystemStatsRespons
 @router.get(
     "/statistics/behavior",
     response_model=BehaviorStatisticsResponse,
-    summary="API Phân tích hành vi người dùng từ bảng user_history",
 )
 def get_statistics_behavior(db: Session = Depends(get_db)) -> BehaviorStatisticsResponse:
     behavior = AdminService.get_behavior_statistics(db=db)
@@ -148,11 +143,10 @@ def get_statistics_behavior(db: Session = Depends(get_db)) -> BehaviorStatistics
 @router.get(
     "/users",
     response_model=List[AdminUserItem],
-    summary="Lấy danh sách toàn bộ người dùng / Thực khách (Dành cho Admin)",
 )
 def get_all_users(
-    skip: int = Query(0, ge=0, description="Số lượng bản ghi bỏ qua"),
-    limit: int = Query(100, ge=1, le=1000, description="Số lượng bản ghi tối đa (mặc định: 100, tối đa: 1000)"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
 ) -> List[AdminUserItem]:
     # Truy vấn danh sách người dùng có phân trang
@@ -172,10 +166,9 @@ def get_all_users(
     "/users/{user_id}",
     response_model=AdminActionResponse,
     status_code=status.HTTP_200_OK,
-    summary="Xóa Người dùng theo quyền Admin",
 )
 def delete_user_as_admin(
-    user_id: int = Path(..., description="ID người dùng"),
+    user_id: int = Path(...),
     db: Session = Depends(get_db),
 ) -> AdminActionResponse:
     success = AdminService.delete_user_as_admin(db=db, user_id=user_id)
@@ -191,10 +184,9 @@ def delete_user_as_admin(
     "/users/{user_id}/status",
     response_model=AdminUserItem,
     status_code=status.HTTP_200_OK,
-    summary="Khóa hoặc mở khóa tài khoản người dùng (active | banned)",
 )
 def update_user_status(
-    user_id: int = Path(..., description="ID người dùng"),
+    user_id: int = Path(...),
     status_in: UserStatusUpdate = ...,
     db: Session = Depends(get_db),
 ) -> AdminUserItem:
@@ -224,10 +216,9 @@ def update_user_status(
 @router.patch(
     "/restaurants/{restaurant_id}/status",
     response_model=RestaurantResponse,
-    summary="Bật / Tắt trạng thái hoạt động của Quán ăn theo quyền Admin",
 )
 def toggle_restaurant_status(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     status_in: RestaurantStatusUpdate = ...,
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
@@ -266,10 +257,9 @@ def toggle_restaurant_status(
 @router.put(
     "/restaurants/{restaurant_id}",
     response_model=RestaurantResponse,
-    summary="Cập nhật thông tin Quán ăn theo quyền Admin",
 )
 def update_restaurant_as_admin(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     payload: RestaurantUpdate = ...,
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
@@ -282,13 +272,11 @@ def update_restaurant_as_admin(
     "/restaurants/{restaurant_id}/image",
     response_model=RestaurantResponse,
     status_code=status.HTTP_200_OK,
-    summary="Tải lên và cập nhật ảnh đại diện quán ăn",
-    description="Tải ảnh cửa hàng (JPEG/PNG/WEBP, tối đa 10MB), nén WebP giữ tỷ lệ cạnh dài <= 1024px (xoá EXIF), lưu Cloudinary hoặc /uploads/restaurants và cập nhật restaurants.image_url.",
 )
 async def upload_restaurant_image_as_admin(
     request: Request,
-    restaurant_id: int = Path(..., description="ID quán ăn"),
-    file: UploadFile = File(..., description="Tệp ảnh cửa hàng (JPG, JPEG, PNG, WEBP, tối đa 10MB)"),
+    restaurant_id: int = Path(...),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
     # 1. Fail-fast: kiểm tra quán tồn tại trước khi đọc/upload file
@@ -326,10 +314,9 @@ async def upload_restaurant_image_as_admin(
     "/restaurants/{restaurant_id}",
     response_model=AdminActionResponse,
     status_code=status.HTTP_200_OK,
-    summary="Xoá Quán ăn theo quyền Admin",
 )
 def delete_restaurant_as_admin(
-    restaurant_id: int = Path(..., description="ID quán ăn"),
+    restaurant_id: int = Path(...),
     db: Session = Depends(get_db),
 ) -> AdminActionResponse:
     # 1. Gọi service xoá cơ sở quán ăn
@@ -355,11 +342,10 @@ def delete_restaurant_as_admin(
 #   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
 @router.post(
     "/upload-image",
-    summary="Tải ảnh từ thiết bị lên hệ thống (Cloudinary CDN / Local Fallback)",
 )
 async def upload_image_as_admin(
     request: Request,
-    file: UploadFile = File(..., description="Tập tin ảnh cần tải lên từ thiết bị"),
+    file: UploadFile = File(...),
 ) -> ImageUploadResultDict:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
 
@@ -368,7 +354,6 @@ async def upload_image_as_admin(
     "/algorithm-config",
     response_model=AlgorithmConfigResponse,
     status_code=status.HTTP_200_OK,
-    summary="Lấy cấu hình trọng số, ngân sách và điểm thưởng của thuật toán CARS",
 )
 def get_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
     return AlgorithmConfigService.get_active_config(db)
@@ -378,7 +363,6 @@ def get_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigRespon
     "/algorithm-config",
     response_model=AlgorithmConfigResponse,
     status_code=status.HTTP_200_OK,
-    summary="Cập nhật cấu hình trọng số và ngưỡng chấm điểm CARS",
 )
 def update_algorithm_config(
     payload: AlgorithmConfigPayload,
@@ -391,7 +375,6 @@ def update_algorithm_config(
     "/algorithm-config/reset",
     response_model=AlgorithmConfigResponse,
     status_code=status.HTTP_200_OK,
-    summary="Khôi phục cấu hình thuật toán CARS về giá trị mặc định",
 )
 def reset_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
     return AlgorithmConfigService.reset_config(db)
@@ -401,7 +384,6 @@ def reset_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResp
     "/tags",
     response_model=List[AdminTagItem],
     status_code=status.HTTP_200_OK,
-    summary="Liệt kê toàn bộ Tag động kèm số món, số luật CARS và từ khóa nhận diện",
 )
 def list_admin_tags(db: Session = Depends(get_db)) -> List[AdminTagItem]:
     return [AdminTagItem(**item) for item in AdminService.list_tags(db)]
@@ -411,7 +393,6 @@ def list_admin_tags(db: Session = Depends(get_db)) -> List[AdminTagItem]:
     "/tags",
     response_model=AdminTagItem,
     status_code=status.HTTP_201_CREATED,
-    summary="Thêm Tag mới và từ khóa nhận diện món",
 )
 def create_admin_tag(
     payload: AdminTagCreate,
@@ -424,7 +405,6 @@ def create_admin_tag(
     "/tags",
     response_model=AdminTagActionResponse,
     status_code=status.HTTP_200_OK,
-    summary="Đổi tên, gộp Tag và cập nhật từ khóa đồng loạt trên món ăn & luật CARS",
 )
 def update_admin_tag(
     payload: AdminTagUpdate,
@@ -444,10 +424,9 @@ def update_admin_tag(
     "/tags",
     response_model=AdminTagActionResponse,
     status_code=status.HTTP_200_OK,
-    summary="Xoá hẳn một Tag khỏi món ăn, luật CARS và cấu hình",
 )
 def delete_admin_tag(
-    name: str = Query(..., min_length=1, description="Tên tag cần xoá"),
+    name: str = Query(..., min_length=1),
     db: Session = Depends(get_db),
 ) -> AdminTagActionResponse:
     res = AdminService.delete_tag(db, name)
@@ -468,10 +447,9 @@ def delete_admin_tag(
     "/service-licenses",
     response_model=List[ServiceLicenseTypeResponse],
     status_code=status.HTTP_200_OK,
-    summary="Liệt kê danh mục nhãn chứng nhận / giấy phép quán ăn",
 )
 def list_service_licenses(
-    include_inactive: bool = Query(True, description="Bao gồm cả nhãn đang tạm ẩn"),
+    include_inactive: bool = Query(True),
     db: Session = Depends(get_db),
 ) -> List[ServiceLicenseTypeResponse]:
     """Trả về toàn bộ danh mục nhãn chứng nhận kèm số quán đang sử dụng."""
@@ -482,7 +460,6 @@ def list_service_licenses(
     "/service-licenses",
     response_model=ServiceLicenseTypeResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo mới một nhãn chứng nhận / giấy phép quán ăn",
 )
 def create_service_license(
     payload: ServiceLicenseTypeCreate,
@@ -496,10 +473,9 @@ def create_service_license(
     "/service-licenses/{license_id}",
     response_model=ServiceLicenseTypeResponse,
     status_code=status.HTTP_200_OK,
-    summary="Cập nhật tên hiển thị, ảnh, thứ tự hoặc trạng thái nhãn chứng nhận",
 )
 def update_service_license(
-    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    license_id: int = Path(..., ge=1),
     payload: ServiceLicenseTypeUpdate = ...,
     db: Session = Depends(get_db),
 ) -> ServiceLicenseTypeResponse:
@@ -511,12 +487,11 @@ def update_service_license(
     "/service-licenses/{license_id}/image",
     response_model=ServiceLicenseTypeResponse,
     status_code=status.HTTP_200_OK,
-    summary="Tải ảnh biểu tượng từ thiết bị cho nhãn chứng nhận",
 )
 async def upload_service_license_image(
     request: Request,
-    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
-    file: UploadFile = File(..., description="Tập tin ảnh JPG/PNG/WEBP từ thiết bị"),
+    license_id: int = Path(..., ge=1),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> ServiceLicenseTypeResponse:
     """Xác thực, nén WebP tối đa 256px và gắn ảnh biểu tượng cho nhãn chứng nhận."""
@@ -541,10 +516,9 @@ async def upload_service_license_image(
     "/service-licenses/{license_id}/image",
     response_model=ServiceLicenseTypeResponse,
     status_code=status.HTTP_200_OK,
-    summary="Gỡ ảnh biểu tượng khỏi nhãn chứng nhận",
 )
 def remove_service_license_image(
-    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
+    license_id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
 ) -> ServiceLicenseTypeResponse:
     """Xoá URL ảnh biểu tượng của nhãn chứng nhận và dọn tệp cũ nếu do hệ thống quản lý."""
@@ -555,11 +529,10 @@ def remove_service_license_image(
     "/service-licenses/{license_id}",
     response_model=ServiceLicenseDeleteResponse,
     status_code=status.HTTP_200_OK,
-    summary="Ẩn mềm hoặc xoá vĩnh viễn một nhãn chứng nhận",
 )
 def delete_service_license(
-    license_id: int = Path(..., ge=1, description="ID nhãn chứng nhận"),
-    hard: bool = Query(False, description="true = xoá vĩnh viễn và gỡ khỏi mọi quán; false = tạm ẩn"),
+    license_id: int = Path(..., ge=1),
+    hard: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> ServiceLicenseDeleteResponse:
     """Ẩn mềm (mặc định) hoặc xoá vĩnh viễn nhãn chứng nhận khỏi danh mục."""
@@ -570,13 +543,12 @@ def delete_service_license(
     "/restaurants/{restaurant_id}/licenses/{license_code}/image",
     response_model=RestaurantResponse,
     status_code=status.HTTP_200_OK,
-    summary="Tải ảnh minh chứng giấy phép (ATTP, PCCC...) riêng cho từng quán ăn",
 )
 async def upload_restaurant_license_proof(
     request: Request,
-    restaurant_id: int = Path(..., ge=1, description="ID quán ăn"),
-    license_code: str = Path(..., min_length=1, max_length=40, description="Mã chứng chỉ đã gắn cho quán"),
-    file: UploadFile = File(..., description="Tập tin ảnh JPG/PNG/WEBP từ thiết bị (tối đa 10MB)"),
+    restaurant_id: int = Path(..., ge=1),
+    license_code: str = Path(..., min_length=1, max_length=40),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
     """Xác thực quán + chứng chỉ đang gắn, nén WebP tối đa 1280px và lưu ảnh minh chứng riêng của quán."""
@@ -606,11 +578,10 @@ async def upload_restaurant_license_proof(
     "/restaurants/{restaurant_id}/licenses/{license_code}/image",
     response_model=RestaurantResponse,
     status_code=status.HTTP_200_OK,
-    summary="Gỡ ảnh minh chứng giấy phép khỏi quán ăn",
 )
 def remove_restaurant_license_proof(
-    restaurant_id: int = Path(..., ge=1, description="ID quán ăn"),
-    license_code: str = Path(..., min_length=1, max_length=40, description="Mã chứng chỉ cần gỡ ảnh minh chứng"),
+    restaurant_id: int = Path(..., ge=1),
+    license_code: str = Path(..., min_length=1, max_length=40),
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
     """Xoá URL ảnh minh chứng khỏi quán ăn và dọn tệp lưu trữ cũ nếu do hệ thống quản lý."""

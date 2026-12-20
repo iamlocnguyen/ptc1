@@ -18,7 +18,6 @@ class FavouriteRestaurantSyncRequest(BaseModel):
     restaurant_ids: List[int] = Field(
         default_factory=list,
         max_length=500,
-        description="Danh sách restaurant_id cần hợp nhất từ local lên server (tối đa 500)",
     )
 
 

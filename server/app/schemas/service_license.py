@@ -46,10 +46,10 @@ def validate_license_label(raw: str) -> str:
 class LicenseBadge(BaseModel):
     """Dữ liệu nhãn chứng nhận đã ánh xạ từ danh mục để trả ra API cho Mobile/Web."""
 
-    code: str = Field(..., description="Mã bất biến của nhãn (VD: ATTP, PCCC, QUAN_SACH)")
-    label: str = Field(..., description="Tên hiển thị của nhãn")
-    image_url: Optional[str] = Field(None, description="URL ảnh biểu tượng/nhãn dùng chung (nếu có)")
-    proof_image_url: Optional[str] = Field(None, description="URL ảnh minh chứng giấy phép riêng của từng quán (nếu có)")
+    code: str = Field(...)
+    label: str = Field(...)
+    image_url: Optional[str] = Field(None)
+    proof_image_url: Optional[str] = Field(None)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -57,9 +57,9 @@ class LicenseBadge(BaseModel):
 class ServiceLicenseTypeCreate(BaseModel):
     """Payload tạo mới một loại giấy phép / nhãn chứng nhận."""
 
-    label: str = Field(..., min_length=MIN_LICENSE_LABEL_LEN, max_length=MAX_LICENSE_LABEL_LEN, description="Tên hiển thị của nhãn")
-    image_url: Optional[str] = Field(None, max_length=1000, description="URL ảnh nhãn (tuỳ chọn)")
-    sort_order: int = Field(100, ge=0, le=9999, description="Thứ tự ưu tiên hiển thị")
+    label: str = Field(..., min_length=MIN_LICENSE_LABEL_LEN, max_length=MAX_LICENSE_LABEL_LEN)
+    image_url: Optional[str] = Field(None, max_length=1000)
+    sort_order: int = Field(100, ge=0, le=9999)
 
     @field_validator("label")
     @classmethod

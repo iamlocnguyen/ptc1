@@ -31,10 +31,9 @@ def _normalize_tags(tags: Optional[List[str]]) -> List[str]:
 @router.get(
     "",
     response_model=List[ContextRuleResponse],
-    summary="Danh sách luật ngữ cảnh (context_rules)",
 )
 def list_context_rules(
-    active_only: Optional[bool] = Query(None, description="Lọc theo trạng thái hoạt động"),
+    active_only: Optional[bool] = Query(None),
     db: Session = Depends(get_db),
 ):
     stmt = (
@@ -51,7 +50,6 @@ def list_context_rules(
     "",
     response_model=ContextRuleResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo luật ngữ cảnh mới",
 )
 def create_context_rule(
     data: ContextRuleCreate,
@@ -90,7 +88,6 @@ def create_context_rule(
 @router.put(
     "/{rule_id}",
     response_model=ContextRuleResponse,
-    summary="Cập nhật luật ngữ cảnh",
 )
 def update_context_rule(
     rule_id: int,
@@ -149,7 +146,6 @@ def update_context_rule(
 
 @router.delete(
     "/{rule_id}",
-    summary="Xoá luật ngữ cảnh",
 )
 def delete_context_rule(
     rule_id: int,

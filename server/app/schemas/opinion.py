@@ -3,18 +3,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class OpinionBase(BaseModel):
-    category_id: int = Field(..., gt=0, description="ID danh mục món ăn")
-    hide: bool = Field(False, description="Trạng thái ẩn (true: ẩn, false: hiển thị)")
+    category_id: int = Field(..., gt=0)
+    hide: bool = Field(False)
 
 
 class OpinionCreate(OpinionBase):
-    hide: bool = Field(True, description="Trạng thái ẩn (true: ẩn, false: hiển thị)")
+    hide: bool = Field(True)
 
 
 class OpinionIncrementRequest(BaseModel):
-    category_id: int = Field(..., gt=0, description="ID danh mục cần cộng điểm")
-    delta: int = Field(default=1, ge=1, le=10, description="Số điểm cộng thêm mỗi lần (mặc định 1)")
-    hide: bool = Field(default=False, description="Trạng thái ẩn mặc định nếu tạo bản ghi mới")
+    category_id: int = Field(..., gt=0)
+    delta: int = Field(default=1, ge=1, le=10)
+    hide: bool = Field(default=False)
 
 
 class OpinionResponse(BaseModel):

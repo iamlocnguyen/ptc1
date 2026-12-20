@@ -25,8 +25,6 @@ router = APIRouter()
     "/{user_id}/profile",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
-    summary="Lấy hồ sơ sức khỏe và sở thích ẩm thực của người dùng",
-    description="Lấy thông tin chi tiết hồ sơ người dùng (chiều cao, cân nặng, BMI, mục tiêu, sở thích ẩm thực, khẩu vị cay, dị ứng, ngân sách và trạng thái khảo sát onboarding). Tự động tạo hồ sơ mặc định nếu người dùng chưa có.",
 )
 def get_user_profile(
     user_id: int,
@@ -63,8 +61,6 @@ def get_user_profile(
     "/{user_id}/profile",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
-    summary="Cập nhật hồ sơ sức khỏe và sở thích ẩm thực (kèm hoàn thành khảo sát)",
-    description="Cập nhật từng phần hoặc toàn phần hồ sơ cá nhân. Gửi kèm complete_onboarding: true khi người dùng hoàn thành khảo sát lần đầu.",
 )
 def update_user_profile(
     user_id: int,
@@ -94,13 +90,11 @@ def update_user_profile(
     "/{user_id}/avatar",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
-    summary="Tải lên và cập nhật ảnh đại diện người dùng",
-    description="Tải ảnh đại diện (JPEG/PNG/WEBP, tối đa 10MB), nén tối ưu sang WebP 512x512 (xoá EXIF), lưu Cloudinary hoặc /uploads/avatars và cập nhật users.avatar_url.",
 )
 async def upload_user_avatar(
     user_id: int,
     request: Request,
-    file: UploadFile = File(..., description="Tệp ảnh đại diện (JPG, JPEG, PNG, WEBP, tối đa 10MB)"),
+    file: UploadFile = File(...),
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:

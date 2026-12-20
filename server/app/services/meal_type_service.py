@@ -1,10 +1,13 @@
 from datetime import time
 from typing import List
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
 
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from server.app.core.exceptions import ConflictError, NotFoundError
+from server.app.db.session import get_db
 from server.app.models.meal_type import MealType
+from server.app.repositories.meal_type_repository import MealTypeRepository
 from server.app.schemas.meal_type import MealTypeCreate
 
 
@@ -53,62 +56,88 @@ DEFAULT_MEAL_TYPES = [
 
 
 class MealTypeService:
-    @staticmethod
-    def seed_default_meal_types(db: Session) -> List[MealType]:
-        """Tự động seed các loại bữa ăn cơ bản nếu chưa tồn tại."""
-        results = []
+    """Dịch vụ nghiệp vụ quản lý các loại bữa ăn (theo mô hình DI giống `@Service` trong Spring).
+
+    Args:
+        repo: `MealTypeRepository` chịu trách nhiệm thao tác SQLAlchemy với bảng `meal_types`.
+    """
+
+    def __init__(self, repo: MealTypeRepository) -> None:
+        self.repo = repo
+
+    def seed_default_meal_types(self) -> List[MealType]:
+        """Tự động seed các loại bữa ăn cơ bản nếu chưa tồn tại.
+
+        Returns:
+            Danh sách các thực thể `MealType` mặc định (cả bản ghi cũ lẫn mới tạo).
+        """
+        results: List[MealType] = []
         for item in DEFAULT_MEAL_TYPES:
-            stmt = select(MealType).where(MealType.code == item["code"])
-            existing = db.scalar(stmt)
-            if not existing:
-                mt = MealType(
-                    code=item["code"],
-                    name=item["name"],
-                    description=item["description"],
-                    start_time=item["start_time"],
-                    end_time=item["end_time"],
-                    sort_order=item["sort_order"],
-                    is_active=True,
-                )
-                db.add(mt)
-                results.append(mt)
-            else:
+            existing = self.repo.find_by_code(item["code"])
+            if existing is not None:
                 results.append(existing)
-        db.commit()
+                continue
+
+            meal_type = MealType(
+                code=item["code"],
+                name=item["name"],
+                description=item["description"],
+                start_time=item["start_time"],
+                end_time=item["end_time"],
+                sort_order=item["sort_order"],
+                is_active=True,
+            )
+            self.repo.add(meal_type)
+            results.append(meal_type)
+
+        self.repo.commit()
         return results
 
-    @staticmethod
-    def get_all_meal_types(db: Session, active_only: bool = True) -> List[MealType]:
-        """Lấy danh sách các loại bữa ăn sắp xếp theo sort_order."""
-        stmt = select(MealType)
-        if active_only:
-            stmt = stmt.where(MealType.is_active.is_(True))
-        stmt = stmt.order_by(MealType.sort_order.asc(), MealType.id.asc())
-        return list(db.scalars(stmt).all())
+    def get_all_meal_types(self, active_only: bool = True) -> List[MealType]:
+        """Lấy danh sách các loại bữa ăn sắp xếp theo `sort_order`.
 
-    @staticmethod
-    def get_meal_type_by_id(db: Session, meal_type_id: int) -> MealType:
-        """Lấy chi tiết một loại bữa ăn."""
-        mt = db.get(MealType, meal_type_id)
-        if not mt:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Không tìm thấy loại bữa ăn với ID {meal_type_id}.",
-            )
-        return mt
+        Args:
+            active_only: Nếu `True`, chỉ lấy các loại bữa ăn đang hoạt động.
 
-    @staticmethod
-    def create_meal_type(db: Session, data: MealTypeCreate) -> MealType:
-        """Tạo mới một loại bữa ăn."""
+        Returns:
+            Danh sách thực thể `MealType`.
+        """
+        return self.repo.find_all(active_only=active_only)
+
+    def get_meal_type_by_id(self, meal_type_id: int) -> MealType:
+        """Lấy chi tiết một loại bữa ăn.
+
+        Args:
+            meal_type_id: Mã định danh loại bữa ăn.
+
+        Returns:
+            Thực thể `MealType` tương ứng.
+
+        Raises:
+            NotFoundError: Khi không tồn tại loại bữa ăn có `meal_type_id`.
+        """
+        meal_type = self.repo.find_by_id(meal_type_id)
+        if meal_type is None:
+            raise NotFoundError(f"Không tìm thấy loại bữa ăn với ID {meal_type_id}.")
+        return meal_type
+
+    def create_meal_type(self, data: MealTypeCreate) -> MealType:
+        """Tạo mới một loại bữa ăn.
+
+        Args:
+            data: Dữ liệu tạo loại bữa ăn đã được Pydantic validate.
+
+        Returns:
+            Thực thể `MealType` vừa được lưu vào cơ sở dữ liệu.
+
+        Raises:
+            ConflictError: Khi `code` (sau khi chuẩn hóa chữ thường) đã tồn tại.
+        """
         code_clean = data.code.strip().lower()
-        stmt = select(MealType).where(MealType.code == code_clean)
-        if db.scalar(stmt):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Mã bữa ăn '{code_clean}' đã tồn tại trong hệ thống.",
-            )
+        if self.repo.find_by_code(code_clean) is not None:
+            raise ConflictError(f"Mã bữa ăn '{code_clean}' đã tồn tại trong hệ thống.")
 
-        mt = MealType(
+        meal_type = MealType(
             code=code_clean,
             name=data.name.strip(),
             description=data.description.strip() if data.description else None,
@@ -117,7 +146,9 @@ class MealTypeService:
             sort_order=data.sort_order,
             is_active=data.is_active,
         )
-        db.add(mt)
-        db.commit()
-        db.refresh(mt)
-        return mt
+        return self.repo.save(meal_type)
+
+
+def get_meal_type_service(db: Session = Depends(get_db)) -> MealTypeService:
+    """Dependency cung cấp `MealTypeService` đã gắn `MealTypeRepository` cho FastAPI."""
+    return MealTypeService(MealTypeRepository(db))

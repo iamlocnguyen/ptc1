@@ -4,13 +4,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class UserHistoryCreate(BaseModel):
-    user_id: int = Field(..., ge=1, description="ID người dùng")
-    restaurant_id: int = Field(..., ge=1, description="ID quán ăn")
+    user_id: int = Field(..., ge=1)
+    restaurant_id: int = Field(..., ge=1)
     action_type: Literal["view", "click_route", "check_in"] = Field(
-        ..., description="Loại tương tác: view, click_route, check_in"
+        ...
     )
     weather_label: Optional[str] = Field(
-        default=None, max_length=100, description="Nhãn thời tiết tại thời điểm tương tác"
+        default=None, max_length=100
     )
 
 

@@ -24,10 +24,9 @@ router = APIRouter(dependencies=[Depends(require_admin)])
 @router.get(
     "",
     response_model=List[IngredientGroupResponse],
-    summary="Lấy danh sách các nhóm nguyên liệu (Ingredient Groups)",
 )
 def get_ingredient_groups(
-    is_active_only: bool = Query(False, description="Chỉ lấy các nhóm đang kích hoạt"),
+    is_active_only: bool = Query(False),
     db: Session = Depends(get_db),
 ):
     return IngredientGroupService.get_groups(
@@ -55,7 +54,6 @@ def get_ingredient_groups(
     "",
     response_model=IngredientGroupResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo mới một nhóm nguyên liệu",
 )
 def create_ingredient_group(
     group_in: IngredientGroupCreate,
@@ -79,10 +77,9 @@ def create_ingredient_group(
 @router.get(
     "/{id}",
     response_model=IngredientGroupResponse,
-    summary="Xem chi tiết một nhóm nguyên liệu",
 )
 def get_ingredient_group(
-    id: int = Path(..., description="ID nhóm nguyên liệu", ge=1),
+    id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
 ):
     return IngredientGroupService.get_group_by_id(
@@ -112,11 +109,10 @@ def get_ingredient_group(
 @router.put(
     "/{id}",
     response_model=IngredientGroupResponse,
-    summary="Cập nhật thông tin nhóm nguyên liệu",
 )
 def update_ingredient_group(
     group_in: IngredientGroupUpdate,
-    id: int = Path(..., description="ID nhóm nguyên liệu", ge=1),
+    id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
 ):
     return IngredientGroupService.update_group(
@@ -141,11 +137,10 @@ def update_ingredient_group(
 @router.delete(
     "/{id}",
     status_code=status.HTTP_200_OK,
-    summary="Xóa một nhóm nguyên liệu",
 )
 def delete_ingredient_group(
-    id: int = Path(..., description="ID nhóm nguyên liệu", ge=1),
-    force: bool = Query(False, description="Bắt buộc xóa và gỡ liên kết nguyên liệu về null"),
+    id: int = Path(..., ge=1),
+    force: bool = Query(False),
     db: Session = Depends(get_db),
 ):
     IngredientGroupService.delete_group(

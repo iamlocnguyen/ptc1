@@ -8,6 +8,7 @@ from server.app.db.session import engine, SessionLocal
 from server.app.models.context_rule import ContextRule
 from server.app.services.admin_service import AdminService
 from server.app.services.user_service import UserService
+from server.app.repositories.meal_type_repository import MealTypeRepository
 from server.app.services.meal_type_service import MealTypeService
 from server.app.services.weather_service import WeatherService
 from server.app.services.category_service import CategoryService
@@ -1143,7 +1144,7 @@ def build_default_init_steps() -> list:
         with db:
             AdminService.seed_default_admin(db)
             UserService.seed_default_user(db)
-            MealTypeService.seed_default_meal_types(db)
+            MealTypeService(MealTypeRepository(db)).seed_default_meal_types()
             WeatherService.seed_weather_labels(db)
             CategoryService.seed_default_categories(db)
             WeatherService.seed_weather_patterns(db)

@@ -42,25 +42,21 @@ api_router = APIRouter()
 api_router.include_router(
     admin.router,
     prefix="/admin",
-    tags=["Admin Operations"],
 )
 
 api_router.include_router(
     auth_user.router,
     prefix="/auth/user",
-    tags=["User Authentication"],
 )
 
 api_router.include_router(
     auth_admin.router,
     prefix="/auth/admin",
-    tags=["Admin Authentication"],
 )
 
 api_router.include_router(
     map.router,
     prefix="/map",
-    tags=["Map (OpenStreetMap)"],
 )
 
 api_router.include_router(
@@ -69,60 +65,50 @@ api_router.include_router(
 
 api_router.include_router(
     categories.router,
-    tags=["Categories"],
 )
 
 api_router.include_router(
     dishes.router,
-    tags=["Dishes & Favourites"],
 )
 
 api_router.include_router(
     meal_types.router,
     prefix="/meal-types",
-    tags=["Meal Types"],
 )
 
 api_router.include_router(
     weather.router,
     prefix="/weather",
-    tags=["Weather"],
 )
 
 api_router.include_router(
     opinion.router,
     prefix="/users",
-    tags=["User Opinions"],
 )
 
 api_router.include_router(
     user_profiles.router,
     prefix="/users",
-    tags=["User Profiles & Onboarding"],
 )
 
 api_router.include_router(
     seasons.router,
     prefix="/seasons",
-    tags=["Seasons"],
 )
 
 api_router.include_router(
     recommendations.router,
     prefix="/recommendations",
-    tags=["Contextual Recommendations (CARS)"],
 )
 
 api_router.include_router(
     ingredients.router,
     prefix="/ingredients",
-    tags=["Ingredients Management"],
 )
 
 api_router.include_router(
     ingredient_groups.router,
     prefix="/ingredient-groups",
-    tags=["Ingredient Groups Management"],
 )
 
 api_router.include_router(
@@ -131,31 +117,25 @@ api_router.include_router(
 
 api_router.include_router(
     favourite_restaurants.router,
-    tags=["Favourite Restaurants"],
 )
 
 api_router.include_router(
     reviews.router,
-    tags=["Restaurant Reviews"],
 )
 
 api_router.include_router(
     user_history.router,
-    tags=["User History"],
 )
 
 api_router.include_router(
     context_rules.router,
     prefix="/context-rules",
-    tags=["Context Rules"],
 )
 
 
 @api_router.post(
     "/auth/logout",
     status_code=status.HTTP_200_OK,
-    tags=["Authentication"],
-    summary="Đăng xuất và thu hồi phiên đăng nhập hiện tại",
 )
 def logout_session(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
@@ -171,8 +151,6 @@ def logout_session(
 @api_router.get(
     "/auth/me",
     status_code=status.HTTP_200_OK,
-    tags=["Authentication"],
-    summary="Kiểm tra phiên đăng nhập hiện tại",
 )
 def get_current_session_info(
     principal: AuthPrincipal = Depends(require_authenticated),
@@ -195,13 +173,11 @@ def get_current_session_info(
 @api_router.get(
     "/allergens",
     response_model=List[str],
-    tags=["Allergens"],
-    summary="Alias cũ của /ingredients/allergens",
     deprecated=True,
     include_in_schema=False,
 )
 def get_allergens(
-    canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
+    canonical_only: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> List[str]:
     """Trả về danh sách tên dị ứng thực phẩm (alias tương thích ngược của `/ingredients/allergens`).

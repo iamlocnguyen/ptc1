@@ -32,15 +32,14 @@ router = APIRouter()
 @router.get(
     "",
     response_model=IngredientListResponse,
-    summary="Lấy danh sách nguyên liệu toàn cục (Master Ingredients)",
 )
 def get_ingredients(
-    skip: int = Query(0, ge=0, description="Vị trí bắt đầu lấy dữ liệu"),
-    limit: int = Query(100, ge=1, le=500, description="Số lượng bản ghi tối đa trả về"),
-    search: Optional[str] = Query(None, description="Từ khóa tìm kiếm theo tên hoặc mô tả"),
-    group_id: Optional[int] = Query(None, description="Lọc theo ID nhóm nguyên liệu"),
-    allergen_group: Optional[str] = Query(None, description="Lọc theo nhóm dị ứng (Hải sản, Sữa, Trứng...)"),
-    is_active_only: bool = Query(False, description="Chỉ lấy các nguyên liệu đang hoạt động"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    search: Optional[str] = Query(None),
+    group_id: Optional[int] = Query(None),
+    allergen_group: Optional[str] = Query(None),
+    is_active_only: bool = Query(False),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -75,7 +74,6 @@ def get_ingredients(
     "",
     response_model=IngredientResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Tạo mới một nguyên liệu toàn cục",
 )
 def create_ingredient(
     ingredient_in: IngredientCreate,
@@ -96,10 +94,9 @@ def create_ingredient(
 @router.get(
     "/allergens",
     response_model=List[str],
-    summary="Lấy danh sách các dị ứng thực phẩm có trong hệ thống",
 )
 def get_allergen_options(
-    canonical_only: bool = Query(False, description="Chỉ lấy tên chuẩn (tránh lặp alias)"),
+    canonical_only: bool = Query(False),
     db: Session = Depends(get_db),
 ):
     return IngredientService.get_allergen_options(db=db, canonical_only=canonical_only)
@@ -117,10 +114,9 @@ def get_allergen_options(
 @router.get(
     "/{id}",
     response_model=IngredientDetailResponse,
-    summary="Xem thông tin chi tiết một nguyên liệu và danh sách món ăn sử dụng",
 )
 def get_ingredient_detail(
-    id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
+    id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -152,11 +148,10 @@ def get_ingredient_detail(
 @router.put(
     "/{id}",
     response_model=IngredientResponse,
-    summary="Cập nhật thông tin nguyên liệu",
 )
 def update_ingredient(
     ingredient_in: IngredientUpdate,
-    id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
+    id: int = Path(..., ge=1),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
@@ -182,11 +177,10 @@ def update_ingredient(
 @router.delete(
     "/{id}",
     status_code=status.HTTP_200_OK,
-    summary="Xóa nguyên liệu khỏi hệ thống",
 )
 def delete_ingredient(
-    id: int = Path(..., description="Mã định danh của nguyên liệu", ge=1),
-    force: bool = Query(False, description="Bắt buộc xóa ngay cả khi đang có món ăn sử dụng"),
+    id: int = Path(..., ge=1),
+    force: bool = Query(False),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):

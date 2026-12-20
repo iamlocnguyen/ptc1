@@ -30,8 +30,6 @@ router = APIRouter()
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Đăng ký tài khoản User",
-    description="Nhận thông tin đăng ký người dùng thông thường và lưu vào bảng users.",
 )
 def register_user(
     request: Request,
@@ -81,8 +79,6 @@ def register_user(
     "/login",
     response_model=RoleLoginResponse,
     status_code=status.HTTP_200_OK,
-    summary="Đăng nhập tài khoản User",
-    description="Kiểm tra email và mật khẩu trong bảng users.",
 )
 def login_user(
     request: Request,

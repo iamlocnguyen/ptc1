@@ -4,10 +4,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ReviewCreate(BaseModel):
-    user_id: int = Field(..., ge=1, description="ID người dùng gửi đánh giá")
-    rating: int = Field(..., ge=1, le=5, description="Số sao đánh giá (1 đến 5)")
+    user_id: int = Field(..., ge=1)
+    rating: int = Field(..., ge=1, le=5)
     comment: Optional[str] = Field(
-        default=None, max_length=1000, description="Nội dung nhận xét (tối đa 1000 ký tự)"
+        default=None, max_length=1000
     )
 
     @field_validator("comment")
