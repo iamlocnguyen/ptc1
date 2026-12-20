@@ -45,7 +45,6 @@ SCHEMA_TS_MAPPINGS: Tuple[SchemaPairMapping, ...] = (
     {"openapi_schema": "UserProfileResponse", "ts_interface": "UserProfile"},
     {"openapi_schema": "IngredientGroupResponse", "ts_interface": "IngredientGroup"},
     {"openapi_schema": "IngredientResponse", "ts_interface": "Ingredient"},
-    {"openapi_schema": "NotificationResponse", "ts_interface": "NotificationItem"},
 )
 
 _INTERFACE_HEAD_RE = re.compile(

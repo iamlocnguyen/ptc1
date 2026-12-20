@@ -50,7 +50,6 @@ class SystemStatsResponse(BaseModel):
     pending_reports_count: int = Field(0, description="Số lượng báo cáo quán đóng cửa/sai phạm đang chờ duyệt")
     flagged_restaurants_count: int = Field(0, description="Số lượng quán ăn bị gắn cờ cảnh báo (>= 10 báo cáo)")
     total_ingredients: int = Field(0, description="Tổng số nguyên liệu trong hệ thống")
-    total_notifications: int = Field(0, description="Tổng số thông báo hệ thống")
     total_reviews: int = Field(0, description="Tổng số lượt đánh giá trên hệ thống")
     total_route_clicks: int = Field(0, description="Tổng lượt bấm chỉ đường")
     average_rating: float = Field(0.0, description="Điểm đánh giá trung bình toàn hệ thống")

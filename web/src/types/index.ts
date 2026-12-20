@@ -329,7 +329,6 @@ export interface SystemStats {
   pending_reports_count?: number;
   flagged_restaurants_count?: number;
   total_ingredients?: number;
-  total_notifications?: number;
   total_reviews?: number;
   total_route_clicks?: number;
   average_rating?: number;
@@ -512,12 +511,4 @@ export interface IngredientDetail extends Ingredient {
     restaurant_id: number;
     is_available: boolean;
   }[];
-}
-
-export interface NotificationItem {
-  id: number;
-  title: string;
-  message: string;
-  is_active: boolean;
-  created_at: string;
 }

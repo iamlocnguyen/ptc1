@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
 import '../constants/app_constants.dart';
 import '../models/models.dart';
-import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import 'app_animations.dart';
 
@@ -92,139 +91,41 @@ class AppUserAvatar extends StatelessWidget {
 }
 
 // ============================================================================
-// NHÓM 2: APP NOTIFICATION BELL WIDGET
+// NHÓM 2: APP HEADER ACTIONS (AVATAR)
 // ============================================================================
-/// Nút Chuông thông báo dùng chung toàn app:
-/// Cùng kích thước và hiệu ứng với Avatar
-class AppNotificationBell extends StatelessWidget {
-  final VoidCallback? onTap;
-  final bool? hasNotification;
-  final double size;
-
-  const AppNotificationBell({
-    super.key,
-    this.onTap,
-    this.hasNotification,
-    this.size = 38,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: NotificationService(),
-      builder: (context, _) {
-        final bool showBadge = hasNotification ?? (NotificationService().unreadCount > 0);
-        return PressableScale(
-          scale: 0.93,
-          enabled: onTap != null,
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.9),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 20),
-                  if (showBadge)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: PulseBadge(
-                        active: showBadge,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEA580C),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ============================================================================
-// NHÓM 3: APP HEADER ACTIONS (AVATAR & NOTIFICATION ROW)
-// ============================================================================
-/// Cụm Action Buttons góc phải Header: Avatar (chuông thông báo ẩn mặc định)
+/// Cụm Action Buttons góc phải Header: Avatar người dùng
 class AppHeaderActions extends StatelessWidget {
   final RoleLoginResponse? currentUser;
-  final VoidCallback? onNotificationTap;
   final VoidCallback? onAvatarTap;
-  final bool hasNotification;
-  final bool showNotification;
 
   const AppHeaderActions({
     super.key,
     this.currentUser,
-    this.onNotificationTap,
     this.onAvatarTap,
-    this.hasNotification = true,
-    this.showNotification = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (!showNotification) {
-      return AppUserAvatar(
-        currentUser: currentUser,
-        onTap: onAvatarTap,
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppNotificationBell(
-          onTap: onNotificationTap,
-          hasNotification: hasNotification,
-        ),
-        const SizedBox(width: 8),
-        AppUserAvatar(
-          currentUser: currentUser,
-          onTap: onAvatarTap,
-        ),
-      ],
+    return AppUserAvatar(
+      currentUser: currentUser,
+      onTap: onAvatarTap,
     );
   }
 }
 
 // ============================================================================
-// NHÓM 4: APP HEADER MAIN BAR
+// NHÓM 3: APP HEADER MAIN BAR
 // ============================================================================
 /// Component AppHeader chuẩn dùng chung:
 /// - Logo Brand + Tiêu đề
 /// - Hoặc custom leading / title
-/// - Cụm chuông (tùy chọn) + avatar đồng bộ góc phải
+/// - Avatar người dùng góc phải
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
   final Widget? titleWidget;
   final Widget? leading;
   final RoleLoginResponse? currentUser;
-  final VoidCallback? onNotificationTap;
   final VoidCallback? onAvatarTap;
-  final bool hasNotification;
-  final bool showNotification;
   final Color backgroundColor;
 
   const AppHeader({
@@ -233,10 +134,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     this.titleWidget,
     this.leading,
     this.currentUser,
-    this.onNotificationTap,
     this.onAvatarTap,
-    this.hasNotification = true,
-    this.showNotification = false,
     this.backgroundColor = Colors.white,
   });
 
@@ -304,10 +202,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             const SizedBox(width: 8),
             AppHeaderActions(
               currentUser: currentUser,
-              onNotificationTap: onNotificationTap,
               onAvatarTap: onAvatarTap,
-              hasNotification: hasNotification,
-              showNotification: showNotification,
             ),
           ],
         ),

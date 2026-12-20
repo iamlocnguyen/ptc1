@@ -16,7 +16,6 @@ class SystemStatsDict(TypedDict):
     pending_reports_count: int
     flagged_restaurants_count: int
     total_ingredients: int
-    total_notifications: int
     total_reviews: int
     total_route_clicks: int
     average_rating: float

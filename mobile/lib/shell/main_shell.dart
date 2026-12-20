@@ -10,13 +10,10 @@ import '../screens/favourites_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
 import '../services/api_service.dart';
-import '../services/background_notification_sync.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/network_status.dart';
 import '../services/preference_tracker.dart';
-import '../services/notification_service.dart';
-import '../services/system_notification_service.dart';
 import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
 import '../widgets/account_insights_sections.dart';
@@ -40,7 +37,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with SingleTickerProviderStateMixin {
   static const int _kMapTab = 2;
 
   // ============================================================================
@@ -98,23 +95,9 @@ class _MainShellState extends State<MainShell>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _currentIndex = widget.initialIndex.clamp(0, 3);
     ApiService.onUnauthorized = _handleSessionExpired;
     _restoreSavedSession();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      SystemNotificationService.instance.flushPendingLaunchIfAny();
-      unawaited(SystemNotificationService.instance.requestPermissionIfNeeded());
-      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed || state == AppLifecycleState.paused) {
-      unawaited(BackgroundNotificationSync.syncForeground(widget.apiService));
-    }
   }
 
   Future<void> _retryNetworkConnection() async {
@@ -186,7 +169,6 @@ class _MainShellState extends State<MainShell>
           });
         }
         PreferenceTracker.instance.switchUser(refreshedUser.id).ignore();
-        NotificationService().switchUser(refreshedUser.id).ignore();
         SearchHistoryManager.switchUser(refreshedUser.id).ignore();
       }
     } catch (e) {
@@ -211,7 +193,6 @@ class _MainShellState extends State<MainShell>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _tabFadeController.dispose();
     _homeScrollController.dispose();
     _exploreScrollController.dispose();
@@ -268,7 +249,6 @@ class _MainShellState extends State<MainShell>
       _currentUser = userWithExpiry;
     });
     PreferenceTracker.instance.switchUser(userWithExpiry.id).ignore();
-    NotificationService().switchUser(userWithExpiry.id).ignore();
     SearchHistoryManager.switchUser(userWithExpiry.id).ignore();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -345,7 +325,6 @@ class _MainShellState extends State<MainShell>
     });
     ApiService.currentUserNotifier.value = null;
     PreferenceTracker.instance.switchUser(null).ignore();
-    NotificationService().switchUser(null).ignore();
     SearchHistoryManager.switchUser(null).ignore();
     try {
       await _secureStorage.delete(key: _secureStorageKey);

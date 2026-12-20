@@ -24,7 +24,6 @@ from server.app.controllers import (
     ingredients,
     map,
     meal_types,
-    notifications,
     opinion,
     recommendations,
     restaurant_reports,
@@ -124,12 +123,6 @@ api_router.include_router(
     ingredient_groups.router,
     prefix="/ingredient-groups",
     tags=["Ingredient Groups Management"],
-)
-
-api_router.include_router(
-    notifications.router,
-    prefix="/notifications",
-    tags=["Notifications"],
 )
 
 api_router.include_router(

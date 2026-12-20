@@ -825,27 +825,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     return _cachedDishTags ?? [];
   }
 
-  // --- NOTIFICATIONS ---
-  // ============================================================================
-  // NHÓM 9: APIS THÔNG BÁO HỆ THỐNG (NOTIFICATIONS)
-  // ============================================================================
-  Future<List<AppNotification>> getNotifications({int skip = 0, int limit = 50}) async {
-    try {
-      final res = await _requestWithFallback((base) {
-        final uri = Uri.parse('$base/notifications?skip=$skip&limit=$limit');
-        return _client.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 10));
-      });
-      if (res.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
-        return data.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
-      }
-      return [];
-    } catch (_) {
-      rethrow;
-    }
-  }
-
-  // ============================================================================
   // ============================================================================
   // NHÓM 10: BÁO CÁO QUÁN ĐÓNG CỬA / SAI PHẠM (RESTAURANT REPORTS)
   // ============================================================================

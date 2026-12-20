@@ -5,21 +5,17 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../painters/weather_card_painters.dart';
 import '../services/api_service.dart';
-import '../services/background_notification_sync.dart';
 import '../services/location_service.dart';
-import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../utils/helpers.dart';
 import '../utils/location_guard.dart';
 import '../widgets/app_animations.dart';
-import '../widgets/app_header.dart';
 import '../widgets/hero_tags.dart';
 import '../widgets/editorial/editorial_empty_state.dart';
 import '../widgets/editorial/editorial_image.dart';
 import '../widgets/editorial/editorial_magazine_card.dart';
 import '../widgets/editorial/editorial_surface.dart';
-import 'notification_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'search_screen.dart';
 
@@ -176,7 +172,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ============================================================================
   Future<void> _loadData() async {
     try {
-      NotificationService().fetchNotifications(widget.api).ignore();
       final list = await widget.api.getRestaurants(limit: 100);
 
       if (mounted) {
@@ -234,7 +229,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         deviceLon: _userLon,
         isVietnamese: AppLanguage.instance.isVietnamese,
       );
-      unawaited(BackgroundNotificationSync.persistCoordinates(anchor.lat, anchor.lon));
       final w = await widget.api.getCurrentWeather(
         lat: anchor.lat,
         lon: anchor.lon,
@@ -284,14 +278,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           initialRestaurants: _restaurants,
           initialQuery: query,
         ),
-      ),
-    );
-  }
-
-  void _openNotifications() {
-    Navigator.of(context).push(
-      AppPageRoutes.fadeSlide(
-        NotificationScreen(api: widget.api),
       ),
     );
   }
@@ -397,10 +383,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ],
           ),
-        ),
-        const SizedBox(width: 10),
-        AppNotificationBell(
-          onTap: _openNotifications,
         ),
       ],
     );

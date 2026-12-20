@@ -23,7 +23,6 @@ import IngredientsTab from './admin/IngredientsTab.vue';
 import TagsTab from './admin/TagsTab.vue';
 import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
 import ReviewsTab from './admin/ReviewsTab.vue';
-import NotificationsTab from './admin/NotificationsTab.vue';
 import { useToast } from '../composables/useToast';
 
 const props = defineProps<{
@@ -35,13 +34,12 @@ const emit = defineEmits<{
 }>();
 
 // --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'tags' | 'accounts' | 'weather_rules' | 'reports' | 'reviews' | 'notifications';
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'tags' | 'accounts' | 'weather_rules' | 'reports' | 'reviews';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
 const tagCount = ref<number | undefined>(undefined);
 const reportCount = ref<number>(0);
 const flaggedReportCount = ref<number>(0);
-const notificationCount = ref<number | undefined>(undefined);
 
 async function loadReportStats() {
   try {
@@ -279,9 +277,6 @@ async function loadStats() {
       if (s.flagged_restaurants_count !== undefined) {
         flaggedReportCount.value = s.flagged_restaurants_count;
       }
-      if (s.total_notifications !== undefined) {
-        notificationCount.value = s.total_notifications;
-      }
     }
   } catch (err: unknown) {
     showError(getErrorMessage(err, 'Không thể nạp chỉ số thống kê hệ thống'));
@@ -383,7 +378,6 @@ onMounted(() => {
     :weather-count="weatherLabels.length || 15"
     :report-count="reportCount"
     :flagged-report-count="flaggedReportCount"
-    :notification-count="notificationCount"
     @update:current-tab="handleTabChange($event as TabKey)"
     @logout="emit('logout')"
   >
@@ -497,14 +491,6 @@ onMounted(() => {
       <!-- TAB: KIỂM DUYỆT ĐÁNH GIÁ (REVIEWS)            -->
       <!-- ============================================== -->
       <ReviewsTab v-else-if="currentTab === 'reviews'" />
-
-      <!-- ============================================== -->
-      <!-- TAB 7: QUẢN LÝ THÔNG BÁO TOÀN HỆ THỐNG         -->
-      <!-- ============================================== -->
-      <NotificationsTab
-        v-else-if="currentTab === 'notifications'"
-        @count-changed="(c: number) => notificationCount = c"
-      />
     </Transition>
 
   </AppLayout>

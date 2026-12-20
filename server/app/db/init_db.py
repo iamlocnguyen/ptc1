@@ -598,30 +598,6 @@ def apply_schema_patches(conn) -> None:
         END $$;
     """))
 
-    # --- TASK-044: Bảng notifications chung toàn hệ thống ---
-    conn.execute(text("""
-        CREATE TABLE IF NOT EXISTS notifications (
-            id SERIAL PRIMARY KEY,
-            title VARCHAR(200) NOT NULL,
-            message TEXT NOT NULL,
-            is_active BOOLEAN NOT NULL DEFAULT TRUE,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE INDEX IF NOT EXISTS ix_notifications_created_at ON notifications (created_at DESC);
-    """))
-
-    conn.execute(text("""
-        DO $$
-        BEGIN
-            IF NOT EXISTS (SELECT 1 FROM notifications LIMIT 1) THEN
-                INSERT INTO notifications (title, message, is_active, created_at)
-                VALUES 
-                ('Chào mừng bạn đến với PTC1!', 'Khám phá thế giới ẩm thực thông minh theo thời tiết và vị trí GPS của bạn.', TRUE, NOW()),
-                ('Cập nhật mới: Yêu thích offline', 'Hệ thống đã hỗ trợ lưu quán ăn và món ăn yêu thích offline trên thiết bị.', TRUE, NOW());
-            END IF;
-        END $$;
-    """))
-
     # --- TASK-047/REQ-070: Chuẩn hóa cột bảng restaurants (loại bỏ song ngữ, giữ image_url) ---
     conn.execute(text("ALTER TABLE IF EXISTS restaurants ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000) DEFAULT NULL;"))
     apply_restaurant_image_url_constraint(conn)

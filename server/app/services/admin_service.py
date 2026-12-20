@@ -15,7 +15,6 @@ from server.app.models.dish import Dish
 from server.app.models.context_rule import ContextRule
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.ingredient import Ingredient
-from server.app.models.notification import Notification
 from server.app.models.review import Review
 from server.app.models.user_history import UserHistory
 from server.app.typedefs.admin import (
@@ -87,7 +86,7 @@ class AdminService:
         total_categories = db.scalar(select(func.count(Category.id))) or 0
         total_users = db.scalar(select(func.count(User.id))) or 0
 
-        # 4. Đếm số báo cáo chờ duyệt, quán bị cắm cờ, nguyên liệu và thông báo
+        # 4. Đếm số báo cáo chờ duyệt, quán bị cắm cờ và nguyên liệu
         pending_reports = db.scalar(
             select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")
         ) or 0
@@ -98,7 +97,6 @@ class AdminService:
             )
         ) or 0
         total_ingredients = db.scalar(select(func.count(Ingredient.id))) or 0
-        total_notifications = db.scalar(select(func.count(Notification.id))) or 0
         total_reviews = db.scalar(select(func.count(Review.id))) or 0
         total_route_clicks = db.scalar(
             select(func.count(UserHistory.id)).where(UserHistory.action_type == "click_route")
@@ -117,7 +115,6 @@ class AdminService:
             "pending_reports_count": pending_reports,
             "flagged_restaurants_count": flagged_restaurants,
             "total_ingredients": total_ingredients,
-            "total_notifications": total_notifications,
             "total_reviews": total_reviews,
             "total_route_clicks": total_route_clicks,
             "average_rating": average_rating,

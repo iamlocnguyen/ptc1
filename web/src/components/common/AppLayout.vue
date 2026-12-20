@@ -12,7 +12,6 @@ import {
   CloudSun,
   AlertTriangle,
   MessageSquare,
-  Bell,
   LogOut,
 } from 'lucide-vue-next';
 import ToastNotification from './ToastNotification.vue';
@@ -29,7 +28,6 @@ withDefaults(
     weatherCount?: number;
     reportCount?: number;
     flaggedReportCount?: number;
-    notificationCount?: number;
   }>(),
   {
     admin: null,
@@ -40,7 +38,6 @@ withDefaults(
     weatherCount: undefined,
     reportCount: undefined,
     flaggedReportCount: undefined,
-    notificationCount: undefined,
   }
 );
 
@@ -168,17 +165,6 @@ function onTabClick(tab: string) {
         >
           <MessageSquare class="nav-icon" />
           <span>Đánh giá</span>
-        </button>
-
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ on: currentTab === 'notifications' }"
-          @click="onTabClick('notifications')"
-        >
-          <Bell class="nav-icon" />
-          <span>Thông báo App</span>
-          <em v-if="notificationCount != null && notificationCount > 0">{{ notificationCount }}</em>
         </button>
       </nav>
 

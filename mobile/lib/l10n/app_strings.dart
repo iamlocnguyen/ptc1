@@ -1194,18 +1194,6 @@ class AppStrings {
     'wx.suong_mu': {'vi': 'Sương mù', 'en': 'Foggy'},
 
     // ----------------------------------------------------
-    // NOTIFICATIONS
-    // ----------------------------------------------------
-    'notifications_title': {'vi': 'Thông báo', 'en': 'Notifications'},
-    'mark_all_read': {'vi': 'Đọc tất cả', 'en': 'Mark all as read'},
-    'no_notifications': {'vi': 'Chưa có thông báo nào', 'en': 'No notifications yet'},
-    'no_notifications_desc': {
-      'vi': 'Các thông báo và cập nhật mới từ hệ thống sẽ xuất hiện tại đây.',
-      'en': 'New system updates and messages will appear here.',
-    },
-    'all_notifications_read': {'vi': 'Đã đánh dấu đọc tất cả', 'en': 'All notifications marked as read'},
-
-    // ----------------------------------------------------
     // USER AVATAR
     // ----------------------------------------------------
     'avatar_edit_title': {'vi': 'Ảnh đại diện', 'en': 'Profile Avatar'},
