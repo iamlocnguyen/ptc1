@@ -10,10 +10,20 @@ echo.
 cd /d "%~dp0"
 
 :: 0. Tim Windows Terminal (wt.exe) truoc khi env.cmd co lap PATH
+set "PTC1_IN_WT=0"
+if /I "%~1"=="--in-wt" set "PTC1_IN_WT=1"
+
 set "PTC1_WT_EXE="
 for /f "delims=" %%W in ('where wt.exe 2^>nul') do if not defined PTC1_WT_EXE set "PTC1_WT_EXE=%%W"
 if not defined PTC1_WT_EXE if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe" (
     set "PTC1_WT_EXE=%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"
+)
+
+:: Neu mo tu Explorer / cmd ngoai Windows Terminal thi chuyen ngay vao 1 cua so WT duy nhat
+:: (tranh hien song song 2 cua so: cua so CHAY_TAT_CA.bat + cua so Windows Terminal 4 tab).
+if defined PTC1_WT_EXE if not defined WT_SESSION if "%PTC1_IN_WT%"=="0" (
+    start "" "%PTC1_WT_EXE%" -w new --title "PTC1 Launcher" --suppressApplicationTitle -d "%~dp0." cmd /c "CHAY_TAT_CA.bat --in-wt"
+    exit /b 0
 )
 
 :: 0.5. Tu dong cai dat moi truong evn\ neu may moi chua co (REQ-139)
@@ -81,13 +91,17 @@ if defined PTC1_WT_EXE goto :USE_WT
 goto :USE_LEGACY
 
 :USE_WT
-:: Neu dang chay ben trong cua so Windows Terminal san co (WT_SESSION), gan luon cac Tab vao cua so do (-w 0);
-:: neu mo tu Explorer / cmd / IDE ngoai WT thi mo 1 cua so Windows Terminal duy nhat (-w new) va focus Tab Backend.
+:: Neu dang chay ben trong cua so Windows Terminal san co (WT_SESSION hoac --in-wt), gan luon cac Tab vao cua so do (-w 0);
+:: khong mo them cua so thu 2. Tab tam PTC1 Launcher (cmd /c) se tu dong dong khi mo xong 4 Tab.
 set "PTC1_WT_TARGET=-w new"
 set "PTC1_WT_FOCUS=; ft -t 1"
 if defined WT_SESSION (
     set "PTC1_WT_TARGET=-w 0"
     set "PTC1_WT_FOCUS="
+)
+if "%PTC1_IN_WT%"=="1" (
+    set "PTC1_WT_TARGET=-w 0"
+    set "PTC1_WT_FOCUS=; ft -t 2"
 )
 
 echo [*] Phat hien Windows Terminal (%PTC1_WT_EXE%): Dang mo 4 Tab trong 1 cua so duy nhat (%PTC1_WT_TARGET%)...
