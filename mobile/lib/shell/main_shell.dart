@@ -13,7 +13,9 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/network_status.dart';
+import '../services/offline_viewed_cache_service.dart';
 import '../services/preference_tracker.dart';
+import '../widgets/offline_content_view.dart';
 import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
 import '../widgets/account_insights_sections.dart';
@@ -317,9 +319,10 @@ class _MainShellState extends State<MainShell>
     if (notifyServer && activeToken != null && activeToken.isNotEmpty) {
       unawaited(widget.apiService.logoutSession(token: activeToken));
     }
-    // Dọn sạch RAM cache yêu thích & chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
+    // Dọn sạch RAM cache yêu thích & quán đã xem, chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
     FavoriteRestaurantsService().clearCache();
     FavoriteDishesService().clearCache();
+    OfflineViewedCacheService.instance.clearMemoryCache();
     setState(() {
       _currentUser = null;
     });
@@ -471,77 +474,13 @@ class _MainShellState extends State<MainShell>
         valueListenable: NetworkStatus.instance.isOffline,
         builder: (context, offline, _) {
           if (offline) {
-            final isVi = AppLanguage.instance.isVietnamese;
-            return SafeArea(
-              child: Center(
-                key: const ValueKey('main_offline_required'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: const BoxDecoration(
-                          color: kAmberSoftBg,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.wifi_off_rounded,
-                          size: 36,
-                          color: kPrimaryDark,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        isVi ? 'Cần kết nối mạng' : 'Internet connection required',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: kTextDark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isVi
-                            ? 'Vui lòng bật Wi-Fi hoặc dữ liệu di động để xem quán ăn đang mở cửa.'
-                            : 'Please turn on Wi-Fi or mobile data to view open restaurants.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.45,
-                          color: kTextSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      ElevatedButton.icon(
-                        onPressed: _retryingNetwork ? null : _retryNetworkConnection,
-                        icon: _retryingNetwork
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 18),
-                        label: Text(isVi ? 'Thử lại' : 'Retry'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: kPrimary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            return OfflineContentView(
+              api: widget.apiService,
+              currentUser: _currentUser,
+              retrying: _retryingNetwork,
+              onRetry: _retryNetworkConnection,
+              onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
+              onNavigateToMap: _onNavigateToMap,
             );
           }
 

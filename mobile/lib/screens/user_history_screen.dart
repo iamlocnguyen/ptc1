@@ -3,6 +3,8 @@ import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/network_status.dart';
+import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
@@ -27,6 +29,7 @@ class UserHistoryScreen extends StatefulWidget {
 class _UserHistoryScreenState extends State<UserHistoryScreen> {
   List<UserHistoryItem> _items = [];
   bool _loading = true;
+  bool _isOfflineFallback = false;
   String? _error;
   String? _filterAction; // null = all, 'view', 'click_route'
 
@@ -36,11 +39,51 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
     _loadHistory();
   }
 
+  /// Loads cached viewed restaurants formatted as [UserHistoryItem] when offline or API fails.
+  Future<List<UserHistoryItem>> _loadCachedHistoryFallback() async {
+    if (_filterAction == 'click_route') return const [];
+    final recent = await OfflineViewedCacheService.instance.getRecentRestaurants(
+      userId: widget.currentUser.id,
+    );
+    final timestamps = await OfflineViewedCacheService.instance.getViewedTimestamps(
+      userId: widget.currentUser.id,
+    );
+    return recent
+        .map(
+          (r) => UserHistoryItem(
+            id: -r.id,
+            userId: widget.currentUser.id,
+            restaurantId: r.id,
+            actionType: 'view',
+            createdAt: timestamps[r.id] ?? '',
+            restaurantName: r.name,
+            restaurantAddress: r.address ?? '',
+            restaurantImageUrl: r.rawImageUrl,
+            restaurantRating: r.rating,
+            restaurantReviewsCount: r.reviewsCount,
+            latitude: r.latitude,
+            longitude: r.longitude,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Future<void> _loadHistory() async {
     setState(() {
       _loading = true;
       _error = null;
+      _isOfflineFallback = false;
     });
+    if (NetworkStatus.instance.isOffline.value) {
+      final cached = await _loadCachedHistoryFallback();
+      if (!mounted) return;
+      setState(() {
+        _items = cached;
+        _isOfflineFallback = cached.isNotEmpty;
+        _loading = false;
+      });
+      return;
+    }
     try {
       final list = await widget.api.getUserHistory(
         userId: widget.currentUser.id,
@@ -49,10 +92,20 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
       if (!mounted) return;
       setState(() {
         _items = list;
+        _isOfflineFallback = false;
         _loading = false;
       });
     } catch (e) {
+      final cached = await _loadCachedHistoryFallback();
       if (!mounted) return;
+      if (cached.isNotEmpty) {
+        setState(() {
+          _items = cached;
+          _isOfflineFallback = true;
+          _loading = false;
+        });
+        return;
+      }
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
         _loading = false;
@@ -87,6 +140,26 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
       ),
       body: Column(
         children: [
+          if (_isOfflineFallback)
+            Container(
+              width: double.infinity,
+              color: kAmberSoftBg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.wifi_off_rounded, size: 16, color: kPrimaryDark),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isVi
+                          ? 'Đang hiển thị lịch sử đã xem lưu ngoại tuyến.'
+                          : 'Showing cached viewed history offline.',
+                      style: appFont(fontSize: 12, fontWeight: FontWeight.w600, color: kTextDark),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Container(
             color: Colors.white,
             width: double.infinity,

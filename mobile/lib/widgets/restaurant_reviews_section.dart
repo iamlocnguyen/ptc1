@@ -4,6 +4,9 @@ import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/favorite_restaurants_service.dart';
+import '../services/network_status.dart';
+import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import 'app_animations.dart';
@@ -34,6 +37,7 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
   bool _loading = true;
   bool _submitting = false;
   bool _isEditing = false;
+  bool _offlineNoCache = false;
   int _selectedRating = 5;
   final TextEditingController _commentController = TextEditingController();
   RestaurantReview? _myReview;
@@ -59,38 +63,72 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
     super.dispose();
   }
 
+  void _applyReviewsData(RestaurantReviewsData data, int? userId) {
+    RestaurantReview? mine;
+    if (userId != null) {
+      for (final r in data.reviews) {
+        if (r.userId == userId) {
+          mine = r;
+          break;
+        }
+      }
+    }
+    setState(() {
+      _data = data;
+      _myReview = mine;
+      _offlineNoCache = false;
+      if (mine != null) {
+        _selectedRating = mine.rating;
+        _commentController.text = mine.comment ?? '';
+      } else {
+        _selectedRating = 5;
+        _commentController.clear();
+        _isEditing = false;
+      }
+      _loading = false;
+    });
+  }
+
   Future<void> _loadReviews() async {
     final restaurantId = widget.restaurant.id;
     final userId = widget.currentUser?.id;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _offlineNoCache = false;
+    });
+    final cached = await OfflineViewedCacheService.instance.getReviews(restaurantId);
+    if (!mounted || restaurantId != widget.restaurant.id || userId != widget.currentUser?.id) {
+      return;
+    }
+    if (cached != null) {
+      _applyReviewsData(cached, userId);
+    }
+    if (NetworkStatus.instance.isOffline.value) {
+      setState(() {
+        _loading = false;
+        _offlineNoCache = cached == null;
+      });
+      return;
+    }
     try {
       final data = await widget.api.getRestaurantReviews(restaurantId);
       if (!mounted) return;
       if (restaurantId != widget.restaurant.id || userId != widget.currentUser?.id) return;
-      RestaurantReview? mine;
-      if (userId != null) {
-        for (final r in data.reviews) {
-          if (r.userId == userId) {
-            mine = r;
-            break;
-          }
-        }
-      }
-      setState(() {
-        _data = data;
-        _myReview = mine;
-        if (mine != null) {
-          _selectedRating = mine.rating;
-          _commentController.text = mine.comment ?? '';
-        } else {
-          _selectedRating = 5;
-          _commentController.clear();
-          _isEditing = false;
-        }
-        _loading = false;
-      });
+      _applyReviewsData(data, userId);
+      OfflineViewedCacheService.instance
+          .saveReviews(
+            restaurantId,
+            data,
+            pinnedIds: FavoriteRestaurantsService().cachedIdsFor(userId),
+          )
+          .ignore();
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _offlineNoCache = cached == null;
+        });
+      }
     }
   }
 
@@ -469,9 +507,13 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                isVi
-                    ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
-                    : 'No written reviews yet. Be the first to share your experience!',
+                _offlineNoCache
+                    ? (isVi
+                        ? 'Không có kết nối mạng để tải đánh giá quán ăn.'
+                        : 'No internet connection to load restaurant reviews.')
+                    : (isVi
+                        ? 'Chưa có bình luận chi tiết nào. Hãy là người đầu tiên chia sẻ trải nghiệm!'
+                        : 'No written reviews yet. Be the first to share your experience!'),
                 style: appFont(fontSize: 13, color: const Color(0xFF64748B)),
               ),
             ),

@@ -8,6 +8,8 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/favorite_dishes_service.dart';
+import '../services/network_status.dart';
+import '../services/offline_viewed_cache_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
@@ -53,6 +55,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   List<Dish> _dishes = [];
   Set<int> _favDishIds = {};
   bool _loading = false;
+  bool _menuOfflineNoCache = false;
   bool _isSaved = false;
   int _licenseRefreshGen = 0;
 
@@ -79,20 +82,47 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
           rating: 4.7,
         );
     if (_currentUser != null) {
+      final onlineApi = NetworkStatus.instance.isOffline.value ? null : widget.api;
       FavoriteRestaurantsService()
-          .isFavorite(_currentUser!.id, _res.id, api: widget.api)
+          .isFavorite(_currentUser!.id, _res.id, api: onlineApi)
           .then((val) {
         if (mounted) setState(() => _isSaved = val);
       });
       _loadFavDishes();
-      widget.api.recordUserHistory(
-        userId: _currentUser!.id,
-        restaurantId: _res.id,
-        actionType: 'view',
-      );
+      if (onlineApi != null) {
+        widget.api.recordUserHistory(
+          userId: _currentUser!.id,
+          restaurantId: _res.id,
+          actionType: 'view',
+        );
+      }
     }
+    _hydrateAndRecordRestaurant();
     _loadDishes();
     _refreshRestaurantLicenses();
+  }
+
+  /// Hydrates missing metadata from local cache and records this restaurant as viewed.
+  Future<void> _hydrateAndRecordRestaurant() async {
+    final userId = _currentUser?.id;
+    final cached = await OfflineViewedCacheService.instance.getRestaurant(
+      _res.id,
+      userId: userId,
+    );
+    await OfflineViewedCacheService.instance.recordViewedRestaurant(
+      _res,
+      userId: userId,
+      preserveExistingDetails: true,
+    );
+    if (!mounted || cached == null) return;
+    final updated = await OfflineViewedCacheService.instance.getRestaurant(
+      _res.id,
+      userId: userId,
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _res = updated;
+    });
   }
 
   void _syncUserState(RoleLoginResponse? nextUser) {
@@ -146,6 +176,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   /// Chỉ hợp nhất `serviceLicenses`, `licenseBadges` và `serviceLicenseImages` để giữ nguyên
   /// khoảng cách và món nổi bật được truyền từ danh sách gợi ý; chống race bằng [_licenseRefreshGen].
   Future<void> _refreshRestaurantLicenses() async {
+    if (NetworkStatus.instance.isOffline.value) return;
     final gen = ++_licenseRefreshGen;
     final fresh = await widget.api.getRestaurantById(_res.id);
     if (!mounted || gen != _licenseRefreshGen || fresh == null) return;
@@ -156,13 +187,16 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         serviceLicenseImages: fresh.serviceLicenseImages,
       );
     });
+    OfflineViewedCacheService.instance
+        .saveRestaurantDetails(_res, userId: _currentUser?.id)
+        .ignore();
   }
 
   Future<void> _loadFavDishes() async {
     if (_currentUser == null) return;
     final favs = await FavoriteDishesService().getFavorites(
       _currentUser!.id,
-      api: widget.api,
+      api: NetworkStatus.instance.isOffline.value ? null : widget.api,
     );
     if (mounted) {
       setState(() {
@@ -274,19 +308,54 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
   }
 
   Future<void> _loadDishes() async {
-    setState(() => _loading = true);
-    try {
-      final list = await widget.api.getRestaurantDishes(_res.id);
+    setState(() {
+      _loading = true;
+      _menuOfflineNoCache = false;
+    });
+    final cached = await OfflineViewedCacheService.instance.getDishes(_res.id);
+    if (!mounted) return;
+    if (cached != null) {
+      setState(() {
+        _dishes = cached;
+        _menuOfflineNoCache = false;
+        _loading = false;
+      });
+    }
+    if (NetworkStatus.instance.isOffline.value) {
       if (mounted) {
         setState(() {
-          _dishes = list;
+          _menuOfflineNoCache = cached == null;
           _loading = false;
         });
+      }
+      return;
+    }
+    try {
+      final list = await widget.api.getRestaurantDishes(_res.id);
+      if (!mounted) return;
+      if (list.isNotEmpty || cached == null || cached.isEmpty) {
+        setState(() {
+          _dishes = list;
+          _menuOfflineNoCache = false;
+          _loading = false;
+        });
+        OfflineViewedCacheService.instance
+            .saveDishes(
+              _res.id,
+              list,
+              pinnedIds: FavoriteRestaurantsService().cachedIdsFor(_currentUser?.id),
+            )
+            .ignore();
+      } else {
+        setState(() => _loading = false);
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _dishes = [];
+          if (cached == null) {
+            _dishes = [];
+            _menuOfflineNoCache = true;
+          }
           _loading = false;
         });
       }
@@ -544,6 +613,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                       reviewsCount: newCount,
                                     );
                                   });
+                                  OfflineViewedCacheService.instance
+                                      .saveRestaurantDetails(_res, userId: _currentUser?.id)
+                                      .ignore();
                                 }
                               },
                             ),
@@ -769,13 +841,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         if (_loading)
           _buildMenuLoadingSkeleton()
         else if (_dishes.isEmpty)
-          const Padding(
-            key: ValueKey('detail_menu_empty'),
-            padding: EdgeInsets.symmetric(vertical: 16),
+          Padding(
+            key: const ValueKey('detail_menu_empty'),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: EditorialEmptyState(
-              icon: Icons.restaurant_menu_rounded,
-              title: 'Quán chưa cập nhật thực đơn món ăn',
-              subtitle: '',
+              icon: _menuOfflineNoCache ? Icons.wifi_off_rounded : Icons.restaurant_menu_rounded,
+              title: _menuOfflineNoCache
+                  ? 'Chưa lưu thực đơn để xem ngoại tuyến'
+                  : 'Quán chưa cập nhật thực đơn món ăn',
+              subtitle: _menuOfflineNoCache
+                  ? 'Hãy kết nối mạng và mở lại quán để lưu thực đơn vào máy.'
+                  : '',
             ),
           )
         else

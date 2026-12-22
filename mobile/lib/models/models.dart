@@ -773,6 +773,7 @@ class Dish {
     'is_available': isAvailable,
     'best_seller': bestSeller,
     if (rating != null) 'rating': rating,
+    if (macroEstimate != null) 'macro_estimate': macroEstimate!.toJson(),
   };
 }
 
@@ -1224,6 +1225,17 @@ class MacroEstimate {
       source: json['source'] as String? ?? 'ingredients',
     );
   }
+
+  /// Serializes this macro estimate for persistent offline dish caching.
+  Map<String, dynamic> toJson() => {
+        'protein_g': proteinG,
+        'carbs_g': carbsG,
+        'fat_g': fatG,
+        'protein_pct': proteinPct,
+        'carbs_pct': carbsPct,
+        'fat_pct': fatPct,
+        'source': source,
+      };
 }
 
 class RestaurantReview {
@@ -1259,6 +1271,18 @@ class RestaurantReview {
       updatedAt: json['updated_at'] as String? ?? '',
     );
   }
+
+  /// Serializes this review for persistent offline caching.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_id': userId,
+        'user_name': userName,
+        'restaurant_id': restaurantId,
+        'rating': rating,
+        if (comment != null) 'comment': comment,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+      };
 }
 
 class RestaurantReviewsData {
@@ -1289,6 +1313,15 @@ class RestaurantReviewsData {
           .toList(),
     );
   }
+
+  /// Serializes reviews data for persistent offline caching, capping stored items to [maxReviews].
+  Map<String, dynamic> toJson({int maxReviews = 20}) => {
+        'restaurant_id': restaurantId,
+        'average_rating': averageRating,
+        'reviews_count': reviewsCount,
+        'user_reviews_count': userReviewsCount,
+        'reviews': reviews.take(maxReviews).map((r) => r.toJson()).toList(),
+      };
 }
 
 class UserHistoryItem {

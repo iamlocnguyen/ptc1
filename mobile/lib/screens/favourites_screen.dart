@@ -4,6 +4,8 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
+import '../services/network_status.dart';
+import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
@@ -94,7 +96,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     if (widget.currentUser == null) return;
     final resList = await FavoriteRestaurantsService().getFavorites(
       widget.currentUser!.id,
-      api: widget.api,
+      api: NetworkStatus.instance.isOffline.value ? null : widget.api,
     );
     if (mounted) {
       setState(() => _favRestaurants = resList);
@@ -119,10 +121,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       }
       return;
     }
+    final onlineApi = NetworkStatus.instance.isOffline.value ? null : widget.api;
     try {
       final list = await FavoriteDishesService().getFavorites(
         widget.currentUser!.id,
-        api: widget.api,
+        api: onlineApi,
       );
       if (mounted) {
         setState(() => _favourites = list);
@@ -131,7 +134,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       try {
         resList = await FavoriteRestaurantsService().getFavorites(
           widget.currentUser!.id,
-          api: widget.api,
+          api: onlineApi,
         );
       } catch (e2) {
         debugPrint('Error getting favorite restaurants: $e2');
@@ -712,6 +715,29 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         _openRestaurantDetail(r);
         return;
       }
+    }
+    final cached = await OfflineViewedCacheService.instance.getRestaurant(
+      restaurantId,
+      userId: widget.currentUser?.id,
+    );
+    if (cached != null) {
+      if (mounted) _openRestaurantDetail(cached);
+      return;
+    }
+    if (NetworkStatus.instance.isOffline.value) {
+      if (mounted) {
+        final isVi = AppLanguage.instance.isVietnamese;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isVi
+                  ? 'Chưa lưu thông tin quán này để xem ngoại tuyến.'
+                  : 'This restaurant has not been cached for offline viewing.',
+            ),
+          ),
+        );
+      }
+      return;
     }
     try {
       final list = await widget.api.getRestaurants(limit: 500);
