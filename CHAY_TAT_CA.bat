@@ -10,10 +10,19 @@ echo.
 cd /d "%~dp0"
 
 :: 0. Tim Windows Terminal (wt.exe) truoc khi env.cmd co lap PATH
+set "PTC1_IN_WT=0"
+if /I "%~1"=="--in-wt" set "PTC1_IN_WT=1"
+
 set "PTC1_WT_EXE="
 for /f "delims=" %%W in ('where wt.exe 2^>nul') do if not defined PTC1_WT_EXE set "PTC1_WT_EXE=%%W"
 if not defined PTC1_WT_EXE if exist "%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe" (
     set "PTC1_WT_EXE=%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe"
+)
+
+:: Neu mo tu Explorer / cmd ngoai WT thi chuyen ngay vao 1 cua so WT duy nhat co ten PTC1_STACK (giu lam Tab 1, khong dong tab giua chung)
+if defined PTC1_WT_EXE if not defined WT_SESSION if "%PTC1_IN_WT%"=="0" (
+    start "" "%PTC1_WT_EXE%" -w PTC1_STACK --title "PostgreSQL DB (54314)" --suppressApplicationTitle -d "%~dp0." cmd /k "call CHAY_TAT_CA.bat --in-wt"
+    exit /b 0
 )
 
 :: 0.5. Tu dong cai dat moi truong evn\ neu may moi chua co (REQ-139)
@@ -89,8 +98,11 @@ echo     - Tab 2: Backend FastAPI (Port 8001)
 echo     - Tab 3: Web Client Vue 3 (Port 5174 - goi thang Vite, bo npm wrapper)
 echo     - Tab 4: Flutter Mobile (Android Emulator - ptc1_lite)
 
-:: Gian nhip Tab 4 (Emulator/Gradle) 2s de 3 Tab dau khoi tao ConPTY muot ma
-start "" "%PTC1_WT_EXE%" -w 0 ^
+:: Gian nhip Tab 4 (Emulator/Gradle) 2s de 3 Tab dau khoi tao ConPTY muot ma.
+:: Dung -w PTC1_STACK khi da chuyen tu Explorer de ca 4 Tab LUON nam cung 1 cua so (tranh -w 0 dinh nham cua so WT/cmd khac).
+set "PTC1_WT_TARGET=-w 0"
+if "%PTC1_IN_WT%"=="1" set "PTC1_WT_TARGET=-w PTC1_STACK"
+start "" "%PTC1_WT_EXE%" %PTC1_WT_TARGET% ^
     nt --title "Backend API (8001)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT% && echo [*] Dang chay Backend FastAPI tai http://localhost:8001 ... && python -m uvicorn server.app.main:app --reload --host 0.0.0.0 --port 8001" ; ^
     nt --title "Web Client (5174)" --suppressApplicationTitle -d "%PTC1_ROOT%\web" cmd /k "chcp 65001 >nul && call %PTC1_ROOT%\scripts\env\env.cmd && cd /d %PTC1_ROOT%\web && echo [*] Dang chay Vite tai http://localhost:5174 ... && node node_modules\vite\bin\vite.js" ; ^
     nt --title "Mobile App (Android Emu)" --suppressApplicationTitle -d "%PTC1_ROOT%" cmd /k "chcp 65001 >nul && ping -n 3 127.0.0.1 >nul && call %PTC1_ROOT%\scripts\env\run_android_emu.cmd"
