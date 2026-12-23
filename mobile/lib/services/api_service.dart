@@ -170,23 +170,28 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   // ============================================================================
   // NHÓM 3: APIS ĐỀ XUẤT ẨM THỰC & GACHA (RECOMMENDATIONS & HUB)
   // ============================================================================
-  Future<ContextualRecommendation?> getContextualRecommendations({
+  Map<String, String> _buildRecommendationQueryParams({
     required double lat,
     required double lon,
     int? userId,
     double? temp,
     String? weatherCode,
-    int? humidity,
+    num? humidity,
     double? precipitation,
     String? condition,
-  }) async {
+    int? weatherLabel,
+    int? seed,
+    int? excludeRestaurantId,
+  }) {
     final queryParams = <String, String>{
       'lat': lat.toString(),
       'lon': lon.toString(),
     };
     if (userId != null) queryParams['user_id'] = userId.toString();
     if (temp != null) queryParams['temp'] = temp.toString();
-    if (weatherCode != null) queryParams['weather_code'] = weatherCode;
+    if (weatherCode != null && weatherCode.trim().isNotEmpty) {
+      queryParams['weather_code'] = weatherCode.trim();
+    }
     if (humidity != null) queryParams['humidity'] = humidity.toString();
     if (precipitation != null) {
       queryParams['precipitation'] = precipitation.toString();
@@ -194,6 +199,40 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     if (condition != null && condition.trim().isNotEmpty) {
       queryParams['condition'] = condition.trim();
     }
+    if (weatherLabel != null) {
+      queryParams['weather_label'] = weatherLabel.toString();
+    }
+    if (seed != null) queryParams['seed'] = seed.toString();
+    if (excludeRestaurantId != null) {
+      queryParams['exclude_restaurant_id'] = excludeRestaurantId.toString();
+    }
+    return queryParams;
+  }
+
+  Future<ContextualRecommendation?> getContextualRecommendations({
+    required double lat,
+    required double lon,
+    int? userId,
+    double? temp,
+    String? weatherCode,
+    num? humidity,
+    double? precipitation,
+    String? condition,
+    int? weatherLabel,
+    int? seed,
+  }) async {
+    final queryParams = _buildRecommendationQueryParams(
+      lat: lat,
+      lon: lon,
+      userId: userId,
+      temp: temp,
+      weatherCode: weatherCode,
+      humidity: humidity,
+      precipitation: precipitation,
+      condition: condition,
+      weatherLabel: weatherLabel,
+      seed: seed,
+    );
 
     final queryString = Uri(queryParameters: queryParams).query;
 
@@ -215,26 +254,26 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     int? userId,
     double? temp,
     String? weatherCode,
-    int? humidity,
+    num? humidity,
     double? precipitation,
     String? condition,
+    int? weatherLabel,
     int? seed,
+    int? excludeRestaurantId,
   }) async {
-    final queryParams = <String, String>{
-      'lat': lat.toString(),
-      'lon': lon.toString(),
-    };
-    if (userId != null) queryParams['user_id'] = userId.toString();
-    if (temp != null) queryParams['temp'] = temp.toString();
-    if (weatherCode != null) queryParams['weather_code'] = weatherCode;
-    if (humidity != null) queryParams['humidity'] = humidity.toString();
-    if (precipitation != null) {
-      queryParams['precipitation'] = precipitation.toString();
-    }
-    if (condition != null && condition.trim().isNotEmpty) {
-      queryParams['condition'] = condition.trim();
-    }
-    if (seed != null) queryParams['seed'] = seed.toString();
+    final queryParams = _buildRecommendationQueryParams(
+      lat: lat,
+      lon: lon,
+      userId: userId,
+      temp: temp,
+      weatherCode: weatherCode,
+      humidity: humidity,
+      precipitation: precipitation,
+      condition: condition,
+      weatherLabel: weatherLabel,
+      seed: seed,
+      excludeRestaurantId: excludeRestaurantId,
+    );
 
     final queryString = Uri(queryParameters: queryParams).query;
     final res = await _requestWithFallback((base) {
@@ -255,26 +294,24 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     int? userId,
     double? temp,
     String? weatherCode,
-    int? humidity,
+    num? humidity,
     double? precipitation,
     String? condition,
+    int? weatherLabel,
     int? seed,
   }) async {
-    final queryParams = <String, String>{
-      'lat': lat.toString(),
-      'lon': lon.toString(),
-    };
-    if (userId != null) queryParams['user_id'] = userId.toString();
-    if (temp != null) queryParams['temp'] = temp.toString();
-    if (weatherCode != null) queryParams['weather_code'] = weatherCode;
-    if (humidity != null) queryParams['humidity'] = humidity.toString();
-    if (precipitation != null) {
-      queryParams['precipitation'] = precipitation.toString();
-    }
-    if (condition != null && condition.trim().isNotEmpty) {
-      queryParams['condition'] = condition.trim();
-    }
-    if (seed != null) queryParams['seed'] = seed.toString();
+    final queryParams = _buildRecommendationQueryParams(
+      lat: lat,
+      lon: lon,
+      userId: userId,
+      temp: temp,
+      weatherCode: weatherCode,
+      humidity: humidity,
+      precipitation: precipitation,
+      condition: condition,
+      weatherLabel: weatherLabel,
+      seed: seed,
+    );
 
     // Đọc trần giá Bữa ăn tiết kiệm đã lưu (nếu có) để giữ nguyên signature tương thích ngược.
     try {

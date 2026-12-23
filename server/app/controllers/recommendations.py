@@ -117,6 +117,7 @@ def get_lucky_pick(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0),
     condition: Optional[str] = Query(None, max_length=100),
+    weather_label: Optional[int] = Query(None, ge=0, le=14),
     seed: Optional[int] = Query(None),
     exclude_restaurant_id: Optional[int] = Query(None, gt=0),
     db: Session = Depends(get_db),
@@ -133,6 +134,7 @@ def get_lucky_pick(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
+        weather_label=weather_label,
         seed=seed,
         exclude_restaurant_id=exclude_restaurant_id,
     )
@@ -168,6 +170,7 @@ def get_curated_hub(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0),
     condition: Optional[str] = Query(None, max_length=100),
+    weather_label: Optional[int] = Query(None, ge=0, le=14),
     seed: Optional[int] = Query(None),
     budget_meal_max: Optional[int] = Query(
         None,
@@ -188,6 +191,7 @@ def get_curated_hub(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
+        weather_label=weather_label,
         seed=seed,
         budget_meal_max=budget_meal_max,
     )
