@@ -31,6 +31,7 @@ class HomeScreen extends StatefulWidget {
   final ScrollController? scrollController;
   final DateTime Function()? clock;
   final int profileVersion;
+  final VoidCallback? onInitialLoadComplete;
 
   const HomeScreen({
     super.key,
@@ -43,6 +44,7 @@ class HomeScreen extends StatefulWidget {
     this.scrollController,
     this.clock,
     this.profileVersion = 0,
+    this.onInitialLoadComplete,
   });
 
   @override
@@ -126,8 +128,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         (_) => _refreshDayNightIfNeeded(),
       );
     }
-    _loadData();
-    _loadWeatherAndLocation();
+    _loadInitialAll();
   }
 
   @override
@@ -170,6 +171,78 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ============================================================================
   // NHÓM 3: TẢI DỮ LIỆU & ĐỊNH VỊ (DATA & LOCATION)
   // ============================================================================
+  Future<void> _loadInitialAll() async {
+    try {
+      Map<String, double>? loc;
+      List<Restaurant> list = const [];
+      await Future.wait([
+        LocationService.getDeviceLocation()
+            .timeout(const Duration(seconds: 3), onTimeout: () => null)
+            .then((v) => loc = v)
+            .catchError((_) => null),
+        widget.api
+            .getRestaurants(limit: 100)
+            .then((v) => list = v)
+            .catchError((_) => <Restaurant>[]),
+      ]);
+
+      final lat = loc?['lat'];
+      final lon = loc?['lon'];
+      final anchor = LocationGuard.resolveQueryAnchor(
+        deviceLat: lat,
+        deviceLon: lon,
+        isVietnamese: AppLanguage.instance.isVietnamese,
+      );
+
+      CurrentWeather? weather;
+      try {
+        weather = await widget.api.getCurrentWeather(
+          lat: anchor.lat,
+          lon: anchor.lon,
+        );
+      } catch (_) {}
+
+      ContextualRecommendation? rec;
+      try {
+        rec = await widget.api.getContextualRecommendations(
+          lat: anchor.lat,
+          lon: anchor.lon,
+          userId: widget.currentUser?.id,
+          temp: weather?.temperature,
+          humidity: weather?.humidity,
+          condition: weather?.condition,
+        );
+      } catch (_) {}
+
+      if (mounted) {
+        setState(() {
+          if (lat != null && lon != null) {
+            _userLat = lat;
+            _userLon = lon;
+          }
+          _restaurants = _applyDistances(list, _userLat, _userLon);
+          if (weather != null) {
+            _currentWeather = weather;
+            _weatherFetchedAt = _now();
+          }
+          if (rec != null) {
+            _contextualRec = rec;
+          }
+          _isLoading = false;
+        });
+        _loadPriceRanges(list.take(8));
+        if (rec != null) {
+          _loadPriceRanges(<Restaurant>[
+            if (rec.heroRestaurant != null) rec.heroRestaurant!,
+            ...rec.recommendedRestaurants,
+          ]);
+        }
+      }
+    } finally {
+      widget.onInitialLoadComplete?.call();
+    }
+  }
+
   Future<void> _loadData() async {
     try {
       final list = await widget.api.getRestaurants(limit: 100);
@@ -435,7 +508,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildWeatherContextBanner(bool isVi) {
     final w = _currentWeather;
-    final tempText = '${(w?.temperature ?? 24).round()}°C';
+    final tempText = w != null ? '${w.temperature.round()}°C' : '--°C';
 
     final WeatherCardType effectiveType = resolveWeatherCardType(
       w?.condition,

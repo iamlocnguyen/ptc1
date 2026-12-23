@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../constants/app_constants.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../screens/account_screen.dart';
@@ -51,6 +52,8 @@ class _MainShellState extends State<MainShell>
   int _profileVersion = 0;
   bool _retryingNetwork = false;
   int _networkRetryVersion = 0;
+  bool _isInitialBootLoading = true;
+  Timer? _bootTimeoutTimer;
 
   late final AnimationController _tabFadeController = AnimationController(
     vsync: this,
@@ -99,14 +102,32 @@ class _MainShellState extends State<MainShell>
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, 3);
     ApiService.onUnauthorized = _handleSessionExpired;
+    _bootTimeoutTimer = Timer(const Duration(seconds: 8), _finishInitialBootLoading);
+    NetworkStatus.instance.isOffline.addListener(_onNetworkStatusChangedForBoot);
     _restoreSavedSession();
+  }
+
+  void _onNetworkStatusChangedForBoot() {
+    if (NetworkStatus.instance.isOffline.value) {
+      _finishInitialBootLoading();
+    }
+  }
+
+  void _finishInitialBootLoading() {
+    _bootTimeoutTimer?.cancel();
+    _bootTimeoutTimer = null;
+    if (!_isInitialBootLoading || !mounted) return;
+    setState(() => _isInitialBootLoading = false);
   }
 
   Future<void> _retryNetworkConnection() async {
     if (_retryingNetwork) return;
     setState(() => _retryingNetwork = true);
+    final startedAt = DateTime.now();
+    var connected = false;
     try {
       await widget.apiService.getRestaurants(limit: 1);
+      connected = true;
       NetworkStatus.instance.markOnline();
       if (mounted) {
         setState(() => _networkRetryVersion++);
@@ -114,6 +135,12 @@ class _MainShellState extends State<MainShell>
     } catch (_) {
       // Vẫn mất mạng -> giữ màn hình thông báo kết nối
     } finally {
+      if (!connected) {
+        final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
+        if (elapsedMs < 400) {
+          await Future.delayed(Duration(milliseconds: 400 - elapsedMs));
+        }
+      }
       if (mounted) {
         setState(() => _retryingNetwork = false);
       }
@@ -195,6 +222,8 @@ class _MainShellState extends State<MainShell>
 
   @override
   void dispose() {
+    _bootTimeoutTimer?.cancel();
+    NetworkStatus.instance.isOffline.removeListener(_onNetworkStatusChangedForBoot);
     _tabFadeController.dispose();
     _homeScrollController.dispose();
     _exploreScrollController.dispose();
@@ -405,6 +434,7 @@ class _MainShellState extends State<MainShell>
         currentUser: _currentUser,
         profileVersion: _profileVersion,
         scrollController: _homeScrollController,
+        onInitialLoadComplete: _finishInitialBootLoading,
         onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
         onNavigateToExplore: () => setState(() => _currentIndex = 1),
         onNavigateToMap: _onNavigateToMap,
@@ -469,50 +499,42 @@ class _MainShellState extends State<MainShell>
       ),
     ];
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: ValueListenableBuilder<bool>(
         valueListenable: NetworkStatus.instance.isOffline,
         builder: (context, offline, _) {
-          if (offline) {
-            return OfflineContentView(
-              api: widget.apiService,
-              currentUser: _currentUser,
-              retrying: _retryingNetwork,
-              onRetry: _retryNetworkConnection,
-              onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
-              onNavigateToMap: _onNavigateToMap,
-            );
-          }
-
           return Stack(
             children: [
-              IndexedStack(
-                key: ValueKey('main_tabs_$_networkRetryVersion'),
-                index: _currentIndex,
-                children: [
-                  for (int i = 0; i < tabs.length; i++)
-                    Builder(
-                      builder: (_) {
-                        final active = i == _currentIndex;
-                        final animateTab = active && i != _kMapTab;
-                        return HeroMode(
-                          enabled: active,
-                          child: TickerMode(
+              Offstage(
+                offstage: offline,
+                child: IndexedStack(
+                  key: ValueKey('main_tabs_$_networkRetryVersion'),
+                  index: _currentIndex,
+                  children: [
+                    for (int i = 0; i < tabs.length; i++)
+                      Builder(
+                        builder: (_) {
+                          final active = i == _currentIndex;
+                          final animateTab = active && i != _kMapTab;
+                          return HeroMode(
                             enabled: active,
-                            child: FadeTransition(
-                              opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
-                              child: SlideTransition(
-                                position: animateTab
-                                    ? _tabSlide
-                                    : const AlwaysStoppedAnimation<Offset>(Offset.zero),
-                                child: tabs[i],
+                            child: TickerMode(
+                              enabled: active,
+                              child: FadeTransition(
+                                opacity: animateTab ? _tabOpacity : kAlwaysCompleteAnimation,
+                                child: SlideTransition(
+                                  position: animateTab
+                                      ? _tabSlide
+                                      : const AlwaysStoppedAnimation<Offset>(Offset.zero),
+                                  child: tabs[i],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                ],
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
               Opacity(
                 opacity: 0.0,
@@ -528,6 +550,21 @@ class _MainShellState extends State<MainShell>
                   ),
                 ),
               ),
+              if (offline)
+                SizedBox.expand(
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: OfflineContentView(
+                      tabIndex: _currentIndex,
+                      api: widget.apiService,
+                      currentUser: _currentUser,
+                      retrying: _retryingNetwork,
+                      onRetry: _retryNetworkConnection,
+                      onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
+                      onNavigateToMap: _onNavigateToMap,
+                    ),
+                  ),
+                ),
             ],
           );
         },
@@ -631,6 +668,76 @@ class _MainShellState extends State<MainShell>
           ),
         ),
       ),
+    );
+
+    if (!_isInitialBootLoading) {
+      return scaffold;
+    }
+
+    return Stack(
+      children: [
+        scaffold,
+        Positioned.fill(
+          child: Material(
+            color: kScaffoldBg,
+            child: SafeArea(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: kAmberSoftBg,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: kAmberGold.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.restaurant_menu_rounded,
+                        size: 34,
+                        color: kPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      AppConstants.brandName,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: kTextDark,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: kPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppLanguage.instance.isVietnamese
+                          ? 'Đang tải dữ liệu, vui lòng chờ chút...'
+                          : 'Loading data, please wait...',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: kTextSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -19,6 +19,7 @@ import 'editorial/editorial_surface.dart';
 /// Gives users read-only access to cached favorite restaurants/dishes (logged-in users)
 /// and recently viewed restaurants (both logged-in users and guests), along with a retry action.
 class OfflineContentView extends StatefulWidget {
+  final int tabIndex;
   final ApiService api;
   final RoleLoginResponse? currentUser;
   final bool retrying;
@@ -28,6 +29,7 @@ class OfflineContentView extends StatefulWidget {
 
   const OfflineContentView({
     super.key,
+    this.tabIndex = 0,
     required this.api,
     required this.currentUser,
     required this.retrying,
@@ -41,7 +43,8 @@ class OfflineContentView extends StatefulWidget {
 }
 
 class _OfflineContentViewState extends State<OfflineContentView> {
-  int _selectedTab = 0; // 0: Favourites, 1: Recently Viewed
+  final TextEditingController _exploreQueryController = TextEditingController();
+  String _exploreQuery = '';
   List<Restaurant> _favRestaurants = const [];
   List<FavouriteDish> _favDishes = const [];
   List<Restaurant> _recentRestaurants = const [];
@@ -50,7 +53,6 @@ class _OfflineContentViewState extends State<OfflineContentView> {
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.currentUser != null ? 0 : 1;
     FavoriteRestaurantsService().addListener(_onLocalCacheChanged);
     FavoriteDishesService().addListener(_onLocalCacheChanged);
     OfflineViewedCacheService.instance.addListener(_onLocalCacheChanged);
@@ -61,13 +63,13 @@ class _OfflineContentViewState extends State<OfflineContentView> {
   void didUpdateWidget(covariant OfflineContentView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentUser?.id != widget.currentUser?.id) {
-      _selectedTab = widget.currentUser != null ? 0 : 1;
       _loadCachedData();
     }
   }
 
   @override
   void dispose() {
+    _exploreQueryController.dispose();
     FavoriteRestaurantsService().removeListener(_onLocalCacheChanged);
     FavoriteDishesService().removeListener(_onLocalCacheChanged);
     OfflineViewedCacheService.instance.removeListener(_onLocalCacheChanged);
@@ -298,32 +300,184 @@ class _OfflineContentViewState extends State<OfflineContentView> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isVi = AppLanguage.instance.isVietnamese;
-    return SafeArea(
-      child: Column(
-        key: const ValueKey('main_offline_required'),
-        children: [
-          // Top offline status banner with Retry button.
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: kAmberSoftBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: kAmberGold.withValues(alpha: 0.35)),
+  String _bannerLabel(bool isVi) {
+    switch (widget.tabIndex) {
+      case 1:
+        return isVi
+            ? 'Ngoại tuyến · Tìm trong quán đã lưu'
+            : 'Offline · Search cached places';
+      case 2:
+        return isVi
+            ? 'Ngoại tuyến · Bản đồ cần kết nối mạng'
+            : 'Offline · Map requires internet';
+      case 3:
+        return isVi
+            ? 'Ngoại tuyến · Dữ liệu lưu cục bộ'
+            : 'Offline · Local cached data';
+      default:
+        return isVi
+            ? 'Ngoại tuyến · Hiển thị quán đã xem'
+            : 'Offline · Showing recently viewed';
+    }
+  }
+
+  Widget _buildTabBody(bool isVi) {
+    switch (widget.tabIndex) {
+      case 1:
+        return _buildExploreOfflineTab(isVi);
+      case 2:
+        return _buildMapOfflineTab(isVi);
+      case 3:
+        return _buildAccountOfflineTab(isVi);
+      default:
+        return _buildRecentTab(isVi);
+    }
+  }
+
+  List<Restaurant> _allCachedRestaurants() {
+    final seen = <int>{};
+    final result = <Restaurant>[];
+    for (final r in [..._favRestaurants, ..._recentRestaurants]) {
+      if (seen.add(r.id)) result.add(r);
+    }
+    return result;
+  }
+
+  Widget _buildExploreOfflineTab(bool isVi) {
+    final all = _allCachedRestaurants();
+    final q = _exploreQuery.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? all
+        : all.where((r) {
+            final name = r.displayName.toLowerCase();
+            final addr = (r.displayAddress ?? '').toLowerCase();
+            return name.contains(q) || addr.contains(q);
+          }).toList();
+
+    return Column(
+      key: const ValueKey('offline_tab_explore_view'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(
+            controller: _exploreQueryController,
+            onChanged: (v) => setState(() => _exploreQuery = v),
+            decoration: InputDecoration(
+              hintText: isVi ? 'Tìm trong quán đã lưu...' : 'Search cached places...',
+              prefixIcon: const Icon(Icons.search_rounded, size: 20, color: kTextSecondary),
+              suffixIcon: _exploreQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () {
+                        _exploreQueryController.clear();
+                        setState(() => _exploreQuery = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: kBorderColor),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: kBorderColor),
+              ),
             ),
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: EditorialEmptyState(
+                      icon: Icons.explore_off_rounded,
+                      title: all.isEmpty
+                          ? (isVi ? 'Chưa có dữ liệu khám phá ngoại tuyến' : 'No cached places to explore')
+                          : (isVi ? 'Không tìm thấy quán phù hợp' : 'No matching cached places'),
+                      subtitle: all.isEmpty
+                          ? (isVi
+                              ? 'Các quán bạn mở xem hoặc yêu thích khi có mạng sẽ hiển thị để tìm nhanh tại đây.'
+                              : 'Places you view or favourite online will appear here.')
+                          : (isVi ? 'Thử từ khóa khác ngắn gọn hơn.' : 'Try a different keyword.'),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, index) => _buildRestaurantCard(filtered[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMapOfflineTab(bool isVi) {
+    final all = _allCachedRestaurants();
+    return ListView(
+      key: const ValueKey('offline_tab_map_view'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: [
+        EditorialSurface(
+          borderRadius: 16,
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            children: [
+              const Icon(Icons.map_outlined, size: 42, color: kPrimary),
+              const SizedBox(height: 10),
+              Text(
+                isVi ? 'Bản đồ cần kết nối mạng' : 'Map requires internet',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kTextDark),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isVi
+                    ? 'Không thể tải bản đồ và chỉ đường khi ngoại tuyến. Bạn vẫn có thể xem địa chỉ các quán đã lưu bên dưới.'
+                    : 'Map tiles and routing are unavailable offline. Saved restaurant addresses are listed below.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: kTextSecondary, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+        if (all.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          EditorialSectionHeader(title: isVi ? 'Địa chỉ quán đã lưu' : 'Saved Addresses'),
+          const SizedBox(height: 10),
+          for (int i = 0; i < all.length; i++) ...[
+            _buildRestaurantCard(all[i]),
+            if (i < all.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAccountOfflineTab(bool isVi) {
+    final user = widget.currentUser;
+    return Column(
+      key: const ValueKey('offline_tab_account_view'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+          child: EditorialSurface(
+            borderRadius: 16,
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    shape: BoxShape.circle,
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: kAmberSoftBg,
+                  child: Icon(
+                    user != null ? Icons.person_rounded : Icons.person_outline_rounded,
+                    color: kPrimaryDark,
                   ),
-                  child: const Icon(Icons.wifi_off_rounded, size: 20, color: kPrimaryDark),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -331,117 +485,119 @@ class _OfflineContentViewState extends State<OfflineContentView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isVi ? 'Đang ngoại tuyến' : 'You are offline',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: kTextDark,
-                        ),
+                        user != null
+                            ? ((user.fullName?.trim().isNotEmpty ?? false)
+                                ? user.fullName!.trim()
+                                : user.email)
+                            : (isVi ? 'Chế độ Khách (ngoại tuyến)' : 'Guest mode (offline)'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isVi
-                            ? 'Hiển thị quán đã xem & mục yêu thích đã lưu.'
-                            : 'Showing cached viewed places & favourites.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: kTextSecondary,
-                          height: 1.3,
-                        ),
+                        user != null
+                            ? user.email
+                            : (isVi ? 'Kết nối mạng để đăng nhập & đồng bộ' : 'Connect to sign in & sync'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: kTextSecondary),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  key: const ValueKey('offline_retry_btn'),
-                  onPressed: widget.retrying ? null : widget.onRetry,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kPrimary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: widget.retrying
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : Text(
-                          isVi ? 'Thử lại' : 'Retry',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                ),
               ],
-            ),
-          ),
-
-          // Underline tab selector: Favourites | Recently Viewed
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: kBorderColor, width: 1.2)),
-            ),
-            child: Row(
-              children: [
-                _buildTabButton(
-                  key: const ValueKey('offline_tab_favourites'),
-                  index: 0,
-                  label: isVi ? 'Yêu thích' : 'Favourites',
-                ),
-                _buildTabButton(
-                  key: const ValueKey('offline_tab_recent'),
-                  index: 1,
-                  label: isVi ? 'Đã xem gần đây' : 'Recently viewed',
-                ),
-              ],
-            ),
-          ),
-
-          // Tab body
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: kPrimary))
-                : (_selectedTab == 0 ? _buildFavouritesTab(isVi) : _buildRecentTab(isVi)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabButton({required Key key, required int index, required String label}) {
-    final active = _selectedTab == index;
-    return Expanded(
-      child: GestureDetector(
-        key: key,
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _selectedTab = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: active ? kPrimary : Colors.transparent,
-                width: 2.2,
-              ),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? kTextDark : kTextSecondary,
-              ),
             ),
           ),
         ),
+        Expanded(child: _buildFavouritesTab(isVi)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isVi = AppLanguage.instance.isVietnamese;
+    return SafeArea(
+      child: Column(
+        key: const ValueKey('main_offline_required'),
+        children: [
+          // Slim 1-line offline status bar (YouTube/Spotify style) with inline Retry.
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: const Color(0xFF18181B),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.wifi_off_rounded, size: 16, color: Colors.white70),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    _bannerLabel(isVi),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  key: const ValueKey('offline_retry_btn'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.retrying ? null : widget.onRetry,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: widget.retrying
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(
+                                width: 13,
+                                height: 13,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kAmberGold,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isVi ? 'Đang thử...' : 'Retrying...',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: kAmberGold,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            isVi ? 'Thử lại' : 'Retry',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: kAmberGold,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Tab-specific offline body
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: kPrimary))
+                : _buildTabBody(isVi),
+          ),
+        ],
       ),
     );
   }
@@ -514,11 +670,16 @@ class _OfflineContentViewState extends State<OfflineContentView> {
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      itemCount: _recentRestaurants.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, index) => _buildRestaurantCard(_recentRestaurants[index]),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        EditorialSectionHeader(title: isVi ? 'Quán đã xem gần đây' : 'Recently Viewed'),
+        const SizedBox(height: 10),
+        for (int i = 0; i < _recentRestaurants.length; i++) ...[
+          _buildRestaurantCard(_recentRestaurants[i]),
+          if (i < _recentRestaurants.length - 1) const SizedBox(height: 10),
+        ],
+      ],
     );
   }
 
