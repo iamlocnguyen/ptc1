@@ -110,6 +110,12 @@ class _MainShellState extends State<MainShell>
   void _onNetworkStatusChangedForBoot() {
     if (NetworkStatus.instance.isOffline.value) {
       _finishInitialBootLoading();
+      return;
+    }
+    final user = _currentUser;
+    if (user != null) {
+      unawaited(FavoriteRestaurantsService().syncPending(user.id, widget.apiService));
+      unawaited(FavoriteDishesService().syncPending(user.id, widget.apiService));
     }
   }
 

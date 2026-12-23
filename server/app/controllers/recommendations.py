@@ -22,7 +22,7 @@ def _authorize_personalized_user_id(
     user_id: Optional[int],
     principal: Optional[AuthPrincipal],
 ) -> None:
-    """Require matching authenticated session whenever user_id is supplied."""
+    """Kiểm tra quyền: nếu truyền `user_id` thì phải đăng nhập đúng chủ tài khoản hoặc Admin."""
     if user_id is None:
         return
     if principal is None:
@@ -70,6 +70,7 @@ def get_contextual_recommendations(
     db: Session = Depends(get_db),
     principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> ContextualRecommendationResponse:
+    """Lấy danh sách quán ăn gợi ý theo ngữ cảnh (vị trí, thời tiết, mùa và hồ sơ người dùng)."""
     _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_contextual_recommendations(
         db=db,
@@ -123,6 +124,7 @@ def get_lucky_pick(
     db: Session = Depends(get_db),
     principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> LuckyPickResponse:
+    """Bốc thăm ngẫu nhiên 1 quán ăn phù hợp và an toàn trong bán kính gần người dùng."""
     _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_lucky_pick(
         db=db,
@@ -180,6 +182,7 @@ def get_curated_hub(
     db: Session = Depends(get_db),
     principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> CuratedHubResponse:
+    """Lấy 4 cụm đề xuất ẩm thực cá nhân hóa hiển thị trên Trang chủ (Smart Decision Hub)."""
     _authorize_personalized_user_id(user_id, principal)
     return RecommendationService.get_curated_hub(
         db=db,

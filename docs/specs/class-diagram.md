@@ -609,7 +609,7 @@ classDiagram
 - **`RecommendationService`:** Bộ não gợi ý đa tầng CARS (`get_contextual_recommendations`, `get_curated_hub`, `get_lucky_pick`) kết hợp PostGIS, thời tiết 15 nhãn, `context_rules`, `algorithm_configs`, dinh dưỡng & phòng vệ dị ứng 3 lớp.
 - **`HubPrecomputeService`:** Tiền tính toán cự ly đi bộ OSRM quanh trung tâm (`sync_hub_presets`, `get_preset_restaurants`).
 - **`MapService`:** Tìm kiếm địa điểm (`search`), tra cứu địa chỉ ngược (`reverse`) qua OpenStreetMap Nominatim và tính tuyến đường đi bộ OSRM (`get_walking_route_to_restaurant`).
-- **`WeatherService`:** Tích hợp OpenWeatherMap API (`fetch_current_weather` cache 20 phút), ánh xạ điều kiện khí hậu và quản lý kho mẫu thời tiết (`get_all_weathers`, `get_weathers_paged`).
+- **`WeatherService`:** Tích hợp Open-Meteo API (dự phòng OpenWeatherMap, `fetch_current_weather` cache 20 phút), ánh xạ điều kiện khí hậu và quản lý kho mẫu thời tiết (`get_all_weathers`, `get_weathers_paged`).
 
 ---
 

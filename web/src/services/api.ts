@@ -353,6 +353,10 @@ export const api = {
   getIngredientDetail: (id: number) =>
     request<import("../types").IngredientDetail>(`/ingredients/${id}`),
   getAllergenOptions: () => request<string[]>("/ingredients/allergens?canonical_only=true"),
+  getSeasons: (activeOnly: boolean = true) =>
+    request<Array<{ id: number; code: string; name: string; is_active: boolean }>>(
+      `/seasons?active_only=${activeOnly}`,
+    ),
   createIngredient: (data: {
     name: string;
     description?: string;

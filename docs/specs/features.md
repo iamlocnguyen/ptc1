@@ -27,7 +27,7 @@ Tài liệu này tổng hợp chi tiết toàn bộ các tính năng đã đư�
 
 ### 1.3. Khám phá Ẩm thực & Gợi ý theo Thời tiết (ExploreScreen - Tab 1)
 - **Banner Thời tiết thực tế (Live Weather Recommendation):**
-  - Hiển thị nhiệt độ hiện tại, trạng thái khí hậu (Nắng, Mưa, Mát mẻ, Lạnh...) và mùa trong năm (`season`: xuân, hạ, thu, đông, mùa khô, mùa mưa) qua OpenWeatherMap API hoặc fallback thông minh.
+  - Hiển thị nhiệt độ hiện tại, trạng thái khí hậu (Nắng, Mưa, Mát mẻ, Lạnh...) và mùa trong năm (`season`: xuân, hạ, thu, đông, mùa khô, mùa mưa) qua Open-Meteo API (dự phòng OpenWeatherMap) hoặc fallback thông minh.
   - Tự động gợi ý các danh mục món ăn tương thích với thời tiết (vd: Ngày mưa/lạnh gợi ý Lẩu, Nướng, Món nước nóng; Ngày nắng gợi ý Đồ uống mát, Chè, Salad).
 - **Tìm kiếm đa năng:** Thanh tìm kiếm thời gian thực theo tên quán ăn, địa chỉ hoặc từ khóa món ăn.
 - **Danh sách Quán ăn nổi bật (Restaurant Cards):**

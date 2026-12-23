@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r server/requirements.txt
 
 COPY server ./server
 COPY uploads ./uploads
+COPY scripts/quan_an_Gia_Lam_Ha_Noi_full.json ./scripts/quan_an_Gia_Lam_Ha_Noi_full.json
 
 EXPOSE 8001
 

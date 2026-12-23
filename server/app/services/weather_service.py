@@ -129,9 +129,18 @@ class WeatherService:
         seed_key = "weather_96000_flat_patterns_v1"
         existing_meta = db.get(SeedMeta, seed_key)
         pattern_count = db.scalar(select(func.count(Weather.id)).where(Weather.code.like("%_PATTERN_%"))) or 0
+        labeled_count = (
+            db.scalar(
+                select(func.count(Weather.id)).where(
+                    Weather.code.like("%_PATTERN_%"),
+                    Weather.label.is_not(None),
+                )
+            )
+            or 0
+        )
 
-        # Nếu đã có đủ 96000 mẫu và đã ghi nhận seed_key thì bỏ qua trừ khi force
-        if not force and existing_meta and pattern_count == 96000:
+        # Nếu đã có đủ 96000 mẫu có label và đã ghi nhận seed_key thì bỏ qua trừ khi force
+        if not force and existing_meta and pattern_count == 96000 and labeled_count == 96000:
             db.commit()
             return 0
 
@@ -143,6 +152,7 @@ class WeatherService:
             return 0
 
         # Nạp theo lô 2000 bản ghi bằng Bulk Upsert PostgreSQL ON CONFLICT (code) DO UPDATE (tránh quá 65535 params)
+        from server.app.core.weather_encoder import compute_weather_label
         from server.app.repositories.season_repository import SeasonRepository
         from server.app.services.season_service import SeasonService
         SeasonService(SeasonRepository(db)).seed_default_seasons()
@@ -173,6 +183,23 @@ class WeatherService:
                 else:
                     c_code = item.get("code") or pat_code
 
+                precip_val = float(item.get("precipitation") or 0.0)
+                w_code_val = int(item.get("weather_code") or 0)
+                raw_lbl = item.get("label")
+                lbl_val = (
+                    int(raw_lbl)
+                    if raw_lbl is not None
+                    else compute_weather_label(
+                        temperature=item.get("temperature"),
+                        humidity=item.get("humidity"),
+                        precipitation=precip_val,
+                        condition=item.get("condition"),
+                        season=item.get("season"),
+                        hour=h,
+                        weather_code=w_code_val,
+                    )
+                )
+
                 clean_batch.append({
                     "id": item.get("id"),
                     "code": c_code,
@@ -182,11 +209,12 @@ class WeatherService:
                     "description": item.get("description"),
                     "temperature": item.get("temperature"),
                     "humidity": item.get("humidity"),
-                    "precipitation": float(item.get("precipitation") or 0.0),
-                    "weather_code": int(item.get("weather_code") or 0),
+                    "precipitation": precip_val,
+                    "weather_code": w_code_val,
                     "condition": item.get("condition"),
                     "icon": item.get("icon"),
                     "season_id": {"spring": 1, "summer": 2, "autumn": 3, "winter": 4}.get((item.get("season") or "").lower(), 1),
+                    "label": lbl_val,
                     "sort_order": item.get("sort_order", 0),
                     "is_active": item.get("is_active", True),
                     "created_at": c_at,
@@ -207,6 +235,7 @@ class WeatherService:
                     "condition": stmt.excluded.condition,
                     "icon": stmt.excluded.icon,
                     "season_id": stmt.excluded.season_id,
+                    "label": stmt.excluded.label,
                     "sort_order": stmt.excluded.sort_order,
                     "is_active": stmt.excluded.is_active,
                 },

@@ -89,7 +89,6 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
-        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         budget_meal_max: Optional[float] = None,
     ) -> CuratedHubResponse:
@@ -104,7 +103,6 @@ class RecommendationService:
             humidity=humidity,
             precipitation=precipitation,
             condition=condition,
-            weather_label=weather_label,
             seed=seed,
         )
         return build_curated_hub(bundle, seed=seed, budget_meal_max=budget_meal_max)
@@ -120,7 +118,6 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
-        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         exclude_restaurant_id: Optional[int] = None,
     ) -> LuckyPickResponse:
@@ -135,13 +132,12 @@ class RecommendationService:
             humidity=humidity,
             precipitation=precipitation,
             condition=condition,
-            weather_label=weather_label,
             seed=seed,
         )
         return build_lucky_pick(rec, seed=seed, exclude_restaurant_id=exclude_restaurant_id)
 
     @staticmethod
-    def _compute_contextual_bundle(
+        def _compute_contextual_bundle(
         db: Session,
         lat: float,
         lon: float,

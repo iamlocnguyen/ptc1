@@ -82,16 +82,17 @@ const formSaving = ref(false);
 const formError = ref<string | null>(null);
 const groupFormError = ref<string | null>(null);
 
-const SEASON_OPTIONS = [
+const FALLBACK_SEASON_OPTIONS = [
   { id: 1, label: 'Mùa Xuân' },
   { id: 2, label: 'Mùa Hạ' },
   { id: 3, label: 'Mùa Thu' },
   { id: 4, label: 'Mùa Đông' },
   { id: 5, label: 'Quanh năm' },
 ];
+const seasonOptions = ref<Array<{ id: number; label: string }>>(FALLBACK_SEASON_OPTIONS);
 
 function getSeasonName(id?: number | null): string {
-  return SEASON_OPTIONS.find((s) => s.id === id)?.label || '';
+  return seasonOptions.value.find((s) => s.id === id)?.label || '';
 }
 
 // Modal Xem danh sách món ăn đang sử dụng
@@ -182,7 +183,18 @@ watch([searchQuery, statusFilter, usageFilter, selectedGroupId], () => {
 
 // Tải lại cả nhóm và nguyên liệu
 async function refreshAll() {
-  await Promise.all([fetchGroups(), fetchIngredients(), fetchAllergenOptions()]);
+  await Promise.all([fetchGroups(), fetchIngredients(), fetchAllergenOptions(), fetchSeasons()]);
+}
+
+async function fetchSeasons() {
+  try {
+    const data = await api.getSeasons(true);
+    if (Array.isArray(data) && data.length > 0) {
+      seasonOptions.value = data.map((s) => ({ id: s.id, label: s.name }));
+    }
+  } catch {
+    // Giữ danh sách mùa mặc định nếu API tạm thời lỗi
+  }
 }
 
 async function fetchAllergenOptions() {
@@ -544,6 +556,7 @@ onMounted(() => {
   fetchGroups();
   fetchIngredients();
   fetchAllergenOptions();
+  fetchSeasons();
 });
 </script>
 
@@ -1008,7 +1021,7 @@ onMounted(() => {
           <label class="form-label">Mùa nguyên liệu</label>
           <select v-model="formWeatherSeasonId" class="form-input" :class="{ 'is-dirty-input': ingDirtyMap.seasonId }">
             <option :value="null">-- Chưa gán mùa --</option>
-            <option v-for="s in SEASON_OPTIONS" :key="s.id" :value="s.id">
+            <option v-for="s in seasonOptions" :key="s.id" :value="s.id">
               {{ s.label }}
             </option>
           </select>

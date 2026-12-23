@@ -45,7 +45,7 @@ flowchart TB
     subgraph External["4. DỊCH VỤ BÊN THỨ BA (EXTERNAL SERVICES)"]
         direction LR
         OSRM["🚶 OSRM Foot Routing<br/>(Tính tuyến đi bộ & Hub Matrix)"]
-        OWM["🌤️ OpenWeatherMap API<br/>(Thời tiết thời gian thực)"]
+        OWM["🌤️ Open-Meteo / OpenWeatherMap API<br/>(Thời tiết thời gian thực)"]
         OSM["🗺️ OSM Nominatim<br/>(Geocoding & Tìm địa điểm)"]
         Cloud["☁️ Cloudinary CDN<br/>(Lưu trữ & Tối ưu ảnh món ăn)"]
     end

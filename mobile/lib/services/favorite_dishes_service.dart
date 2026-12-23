@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
+import 'offline_favorite_queue.dart';
 
 /// Dịch vụ quản lý danh sách món ăn yêu thích của người dùng
 /// Hỗ trợ lưu trữ offline bền vững (SharedPreferences) + hợp nhất (merge) đồng bộ 2 chiều với Backend API
@@ -21,6 +22,10 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
   final Map<int, Future<List<FavouriteDish>>> _inFlightSync = {};
   int _cacheGeneration = 0;
   SharedPreferences? _customPrefs;
+  late final OfflineFavoriteQueue _pendingQueue = OfflineFavoriteQueue(
+    scope: 'dishes',
+    getPrefs: _getPrefs,
+  );
 
   /// Cho phép inject mock SharedPreferences khi kiểm thử
   void setMockPrefs(SharedPreferences prefs) {
@@ -87,22 +92,28 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       syncFuture = () async {
         final localFavs = await _getLocalFavorites(userId);
         try {
+          final allFlushed = await syncPending(userId, api);
+          final pending = allFlushed ? const <int, bool>{} : await _pendingQueue.pendingMap(userId);
           final remoteFavs = await api.getUserFavourites(userId);
           if (gen != _cacheGeneration) {
             return List<FavouriteDish>.unmodifiable(_userFavoritesCache[userId] ?? localFavs);
           }
           final Map<int, FavouriteDish> map = {};
           for (final f in remoteFavs) {
-            map[f.dishId] = f;
+            if (pending[f.dishId] != false) {
+              map[f.dishId] = f;
+            }
           }
           for (final f in localFavs) {
-            if (!map.containsKey(f.dishId)) {
+            if (pending[f.dishId] == true && !map.containsKey(f.dishId)) {
               map[f.dishId] = f;
             }
           }
           final merged = map.values.toList();
           _userFavoritesCache[userId] = merged;
-          _syncedUsersInSession.add(userId);
+          if (allFlushed) {
+            _syncedUsersInSession.add(userId);
+          }
           await _saveToStorage(userId, merged);
           notifyListeners();
           return List<FavouriteDish>.unmodifiable(merged);
@@ -145,11 +156,6 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
     if (index >= 0) {
       list.removeAt(index);
       added = false;
-      if (api != null) {
-        api.removeFavouriteDish(userId, dish.id).catchError((e) {
-          debugPrint('Error calling remote removeFavouriteDish: $e');
-        });
-      }
     } else {
       final newFav = FavouriteDish(
         id: DateTime.now().millisecondsSinceEpoch,
@@ -160,16 +166,27 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       );
       list.insert(0, newFav);
       added = true;
-      if (api != null) {
-        api.addFavouriteDish(userId, dish.id).catchError((e) {
-          debugPrint('Error calling remote addFavouriteDish: $e');
-        });
-      }
     }
 
     _userFavoritesCache[userId] = list;
     await _saveToStorage(userId, list);
     notifyListeners();
+
+    if (api != null) {
+      try {
+        if (added) {
+          await api.addFavouriteDish(userId, dish.id);
+        } else {
+          await api.removeFavouriteDish(userId, dish.id);
+        }
+        await _pendingQueue.remove(userId, dish.id);
+      } catch (e) {
+        debugPrint('Error syncing dish favourite to backend, queued offline: $e');
+        await _pendingQueue.enqueue(userId, dish.id, add: added);
+      }
+    } else {
+      await _pendingQueue.enqueue(userId, dish.id, add: added);
+    }
     return added;
   }
 
@@ -181,18 +198,32 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
     if (index >= 0) {
       list.removeAt(index);
       _userFavoritesCache[userId] = list;
+      await _saveToStorage(userId, list);
+      notifyListeners();
 
       if (api != null) {
         try {
           await api.removeFavouriteDish(userId, dishId);
+          await _pendingQueue.remove(userId, dishId);
         } catch (e) {
-          debugPrint('Error calling remote removeFavouriteDish: $e');
+          debugPrint('Error removing dish favourite on backend, queued offline: $e');
+          await _pendingQueue.enqueue(userId, dishId, add: false);
         }
+      } else {
+        await _pendingQueue.enqueue(userId, dishId, add: false);
       }
-
-      await _saveToStorage(userId, list);
-      notifyListeners();
     }
+  }
+
+  /// Đẩy các thao tác yêu thích món ăn đang chờ khi thiết bị có mạng trở lại.
+  Future<bool> syncPending(int userId, ApiService api) {
+    return _pendingQueue.flush(userId, (dishId, isAdd) async {
+      if (isAdd) {
+        await api.addFavouriteDish(userId, dishId);
+      } else {
+        await api.removeFavouriteDish(userId, dishId);
+      }
+    });
   }
 
   /// Cập nhật cache trực tiếp từ kết quả API

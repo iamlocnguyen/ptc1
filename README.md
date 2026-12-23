@@ -24,7 +24,7 @@
 ## 🏛️ Tổng Quan Kiến Trúc
 
 Hệ sinh thái **PTC1** vận hành theo mô hình Client-Server đa tầng (REST API v1), chuẩn hóa 100% ngôn ngữ Tiếng Việt (`Locale('vi')`):
-1. **Backend API (`server/`)**: Cung cấp RESTful API v1, xử lý bộ não gợi ý ngữ cảnh **CARS** (16 luật `context_rules`, 15 nhãn thời tiết, điểm sở thích `opinion`, mùa nguyên liệu chính/phụ), truy vấn không gian **PostGIS**, tải ảnh **Cloudinary CDN** (kèm fallback `/uploads`) và quản lý dữ liệu.
+1. **Backend API (`server/`)**: Cung cấp RESTful API v1, xử lý bộ não gợi ý ngữ cảnh **CARS** (25 luật `context_rules`, 15 nhãn thời tiết, điểm sở thích `opinion`, mùa nguyên liệu chính/phụ), truy vấn không gian **PostGIS**, tải ảnh **Cloudinary CDN** (kèm fallback `/uploads`) và quản lý dữ liệu.
 2. **Web Admin Dashboard (`web/`)**: Giao diện quản trị phong cách *Classic Monochrome Editorial* (Obsidian Deep Pine & Warm Alabaster) dành cho Admin quản lý mạng lưới quán ăn, giấy phép dịch vụ, thực đơn, nguyên liệu & nhóm dị ứng, 15 nhãn thời tiết, báo cáo quán ăn và tài khoản người dùng.
 3. **Mobile Client (`mobile/`)**: Ứng dụng đa nền tảng (Flutter) dành cho thực khách trải nghiệm thẻ thời tiết động **GLSL Fragment Shader 60 FPS**, bản đồ **Google Maps Raster Tiles** (ẩn POI mặc định), khảo sát thể chất & sở thích (`OnboardingSurveyDialog`), tìm kiếm quán tài trợ và gợi ý món ăn cá nhân hóa.
 
@@ -38,7 +38,7 @@ Hệ sinh thái **PTC1** vận hành theo mô hình Client-Server đa tầng (RE
 | **Cơ sở dữ liệu** | PostgreSQL 14 + PostGIS 3.6+ Spatial Extension | Lưu trữ tọa độ WGS84 (`ST_Distance`, `ST_DWithin`, `Geography Point`), 20+ bảng chuẩn hóa, băm mật khẩu PBKDF2-SHA256 |
 | **Web Admin** | Vue 3 (Composition API, `<script setup>`), Vite, TypeScript | TailwindCSS, Lucide Icons, Leaflet, Vue-TSC, hệ thống animation 60 FPS (`useMotion.ts`) |
 | **Mobile App** | Flutter 3.x (Dart 3.x), Material 3 | `flutter_map`, `latlong2`, `geolocator`, `fl_chart`, `shared_preferences`, GLSL Shader (`weather_atmosphere.frag`) |
-| **Bản đồ & Thời tiết** | Google Maps Raster Tiles, OpenWeatherMap API, OpenStreetMap Nominatim | Bản đồ Đường phố/Vệ tinh tiếng Việt độ phân giải cao, gợi ý theo thời tiết thực tế & Geocoding |
+| **Bản đồ & Thời tiết** | Google Maps Raster Tiles, Open-Meteo API (dự phòng OpenWeatherMap), OpenStreetMap Nominatim | Bản đồ Đường phố/Vệ tinh tiếng Việt độ phân giải cao, gợi ý theo thời tiết thực tế & Geocoding |
 | **Lưu trữ Ảnh & ML** | Cloudinary CDN (+ fallback `/uploads`), Random Forest (`scripts/ml/train_weather_model.py`) | Chính sách *Zero-Duplicate Image Policy*, phân loại 15 nhãn thời tiết chi tiết (`weather.label`) |
 
 ---
@@ -189,7 +189,7 @@ cd ..
   4. **Tab 4 - `Mobile App (Android Emu)`:** Máy ảo Android `ptc1_lite` + tự build/cài APK `--profile` (hỗ trợ `--dev` khi chạy thủ công `scripts/env/run_android_emu.cmd --dev`)
 - **Dừng toàn bộ:** Nhấp đúp vào file **`DUNG_TAT_CA.bat`** để tắt nhanh toàn bộ tiến trình đang chạy trên các cổng `8001`, `5174`, `3000` cùng các tiến trình Dart/Flutter liên quan.
 
-> 💡 **Cơ chế Tự Động Nạp Dữ Liệu (Auto-Seed):** Ngay khi Backend khởi động lần đầu, hệ thống tự động khởi tạo bảng, chạy migration schema idempotent (`init_db.py`) và nạp sẵn dữ liệu mẫu (quán ăn Gia Lâm, thực đơn món ăn, bể nguyên liệu & mùa, 5 mùa `seasons`, ma trận 16 luật ngữ cảnh `context_rules`, 96.000 mẫu thời tiết với 15 nhãn `weather.label` và các tài khoản mặc định).
+> 💡 **Cơ chế Tự Động Nạp Dữ Liệu (Auto-Seed):** Ngay khi Backend khởi động lần đầu, hệ thống tự động khởi tạo bảng, chạy migration schema idempotent (`init_db.py`) và nạp sẵn dữ liệu mẫu từ `scripts/quan_an_Gia_Lam_Ha_Noi_full.json` (204 quán ăn Gia Lâm, thực đơn món ăn, bể nguyên liệu & mùa, 5 mùa `seasons`, ma trận 25 luật ngữ cảnh `context_rules`, 96.000 mẫu thời tiết tự động gán 15 nhãn `weather.label` và các tài khoản mặc định).
 
 ---
 
@@ -240,7 +240,7 @@ Sau khi nạp dữ liệu khởi tạo, bạn có thể đăng nhập bằng cá
 ### 1. 📱 Mobile App (Dành cho Thực khách)
 - **Thẻ Thời tiết Động 60 FPS (Hybrid GLSL Shader + Soft Canvas):** Hiển thị nhiệt độ, trạng thái thời tiết thực tế từ API/GPS kèm hiệu ứng bầu trời, mây, nắng, mưa, sấm sét mượt mà qua shader `weather_atmosphere.frag`.
 - **Gợi ý Thông minh CARS (Thời tiết + Mùa Nguyên liệu + Sở thích `opinion`):**
-  - Kết hợp ma trận 16 luật ngữ cảnh (`context_rules`), 15 nhãn thời tiết và mùa của nguyên liệu chính (`Xuân`, `Hạ`, `Thu`, `Đông`, `Quanh năm`) để gắn huy hiệu `"Hợp thời tiết"`, `"Hợp mùa"`.
+  - Kết hợp ma trận 25 luật ngữ cảnh (`context_rules`), 15 nhãn thời tiết và mùa của nguyên liệu chính (`Xuân`, `Hạ`, `Thu`, `Đông`, `Quanh năm`) để gắn huy hiệu `"Hợp thời tiết"`, `"Hợp mùa"`.
   - Theo dõi hành vi ấn xem món ăn (`+1` điểm vào bảng `opinion`), ưu tiên gợi ý và gắn badge `"Hợp gu"` khi `opinion.score >= 100`.
 - **Khảo sát Dinh dưỡng & Tự động Onboarding:** Tự động mở `OnboardingSurveyDialog` ngay sau khi đăng ký tài khoản mới để chọn thể loại yêu thích (đồng bộ `opinion` 100đ), tính chỉ số BMI, mục tiêu vóc dáng, khẩu vị cay, ngân sách và lọc món ăn chứa nguyên liệu dị ứng.
 - **Bản đồ Google Maps Raster Tiles & PostGIS:** Định vị vị trí thực khách, hiển thị quán ăn bằng marker hạt nước, ẩn POI mặc định của Google để không che khuất quán ăn; tự động mở rộng bán kính tìm kiếm (2 km → 5 km → 10 km) khi khu vực thưa quán.

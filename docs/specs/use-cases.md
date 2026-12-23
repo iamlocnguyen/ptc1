@@ -55,7 +55,7 @@ flowchart LR
     end
 
     OSM["🗺️ OpenStreetMap / OSRM"]
-    OWM["🌤️ OpenWeatherMap API"]
+    OWM["🌤️ Open-Meteo / OpenWeatherMap API"]
 
     Guest --> UC_Auth
     Guest --> UC_Explore
