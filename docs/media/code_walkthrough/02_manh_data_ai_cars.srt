@@ -1,0 +1,187 @@
+1
+00:00:00,000 --> 00:00:26,784
+Tập 2 (bản A1): đi trọn 11/11 đầu mục Data, Logic & AI/ML của Mạnh kèm giải thích vì sao, số thật và kiểm toán trung thực các lỗi tồn tại trong repo.
+
+2
+00:00:27,234 --> 00:00:56,586
+Nửa đầu (0–5): Weather API dự phòng, phân loại 15 nhãn từ 96.000 mẫu, gợi ý CARS, luật ngữ cảnh, điểm Opinion và thống kê hành vi.
+
+3
+00:00:56,936 --> 00:01:26,720
+Nửa sau (6–10): auto-seed quán Gia Lâm, macro Atwater, tối ưu OSRM/savepoint, kiểm toán khoảng trống test và shader thời tiết Mobile.
+
+4
+00:01:27,120 --> 00:02:05,016
+Dòng chảy 5 trạm: Weather Cache sinh nhãn 0..14 → SQL PostGIS cắt tối đa 80 quán → Python chấm 5 trục → Softmax đa dạng → Macro & Shader Mobile.
+
+5
+00:02:05,466 --> 00:02:37,674
+weather_service.py dòng 654–666: làm tròn (lat, lon) 2 số lẻ (~1.1 km) kết hợp cache TTL 20 phút giúp giảm gọi API ngoài thừa thãi.
+
+6
+00:02:37,954 --> 00:03:03,442
+weather_service.py dòng 627–640: ghép Open-Meteo và OpenWeatherMap qua CompositeWeatherProvider để chịu lỗi API bên thứ ba.
+
+7
+00:03:03,722 --> 00:03:36,122
+weather_encoder.py dòng 193–206: chiếu giờ lên vòng tròn lượng giác 2π, chặn bool và NaN/Inf trước khi ép kiểu nguyên.
+
+8
+00:03:36,402 --> 00:04:03,762
+weather_encoder.py dòng 222–235: kẹp biên vật lý và đóng gói dataclass 7 chiều cố định cho RandomForestClassifier.
+
+9
+00:04:04,042 --> 00:04:29,674
+weather_encoder.py dòng 441–451: ưu tiên kiểm tra mưa to, mưa vừa, mưa phùn trước khi phân dải nhiệt độ.
+
+10
+00:04:29,954 --> 00:04:57,290
+weather_encoder.py dòng 453–466: chia nhiệt độ kết hợp độ ẩm bắt trọn trạng thái nồm ẩm đặc trưng miền Bắc (nhãn 5..14).
+
+11
+00:04:57,570 --> 00:05:29,754
+train_weather_model.py dòng 184–197: bảo vệ stratify khi mẫu hiếm, train RandomForestClassifier từ 96.000 dòng (4.000×24 giờ).
+
+12
+00:05:30,034 --> 00:05:58,738
+Cảnh báo thật: recommendation_service.py dòng 140 thụt 8 dấu cách dưới @staticmethod (4 dấu cách) gây IndentationError khi import.
+
+13
+00:05:59,018 --> 00:06:25,442
+recommendation_service.py dòng 154–167: nạp algo_cfg 1 lần, tạo user/weather/prefs context rồi chuyển bộ lọc cứng xuống PostGIS.
+
+14
+00:06:25,722 --> 00:06:51,186
+context_builder.py dòng 90–103: nạp động tên và nhóm dị ứng từ bảng ingredients để lọc an toàn không cần deploy lại code.
+
+15
+00:06:51,466 --> 00:07:19,690
+text_and_allergy.py dòng 96–107: sau khi ép Unicode NFC, mở rộng dị ứng 2 pha cha→con và con→cha bảo vệ người dùng tối đa.
+
+16
+00:07:19,970 --> 00:07:44,618
+weather_food_rules.py dòng 75–88: dùng khoảng nửa mở '<' loại bỏ khe hở số thực như 18.5°C; phía dưới tách 7 khung giờ VN.
+
+17
+00:07:44,898 --> 00:08:11,586
+init_db.py dòng 1198–1205: trích mẫu các luật đầu trong bộ 25 DEFAULT_CONTEXT_RULES nạp sẵn vào bảng context_rules.
+
+18
+00:08:11,866 --> 00:08:38,386
+scorers.py dòng 36–49: phạt lệch calo bất đối xứng (lose_weight: dư 180 / thiếu 80; gain_muscle: thiếu 160 / dư 60).
+
+19
+00:08:38,666 --> 00:09:00,554
+scorers.py dòng 54–61: công thức 100*(1 - d/15)^1.8 ưu tiên sát gần và chủ động chặn distance_km âm bằng ValueError.
+
+20
+00:09:00,834 --> 00:09:24,066
+ranking.py dòng 272–281: 0.75*best_dish + 0.25*menu_depth + trust - 6.0 recent_penalty, kẹp chặt trong [0, 100].
+
+21
+00:09:24,346 --> 00:09:52,282
+ranking.py dòng 327–340: lọc đa dạng 3 pha (trần 2 → 3 → 999 quán/danh mục) chống toàn phở/bún; select_feed_and_hero đặt T=18.0.
+
+22
+00:09:52,562 --> 00:10:18,146
+selectors.py dòng 30–39: dịch chuyển điểm trừ max_score giữ nguyên xác suất Softmax và loại trừ hoàn toàn OverflowError.
+
+23
+00:10:18,426 --> 00:10:41,610
+selectors.py dòng 108–121: phá bong bóng lọc bằng 1 quán thuộc danh mục mới có ATTP, chèn đúng vị trí thứ 3 trên feed.
+
+24
+00:10:41,890 --> 00:11:10,978
+opinion_service.py dòng 113–126: UPSERT nguyên tử ON CONFLICT DO UPDATE chặn mất điểm song song và bảo vệ cờ hide explicit.
+
+25
+00:11:11,258 --> 00:11:34,034
+user_history.py dòng 39–51: giới hạn Literal 3 hành vi, kẹp phân trang limit<=200 và khóa quyền bằng ensure_owner_or_admin.
+
+26
+00:11:34,314 --> 00:11:55,146
+admin.py dòng 123–134: route thống kê hành vi thừa hưởng require_admin từ APIRouter, trả Top quán, phân bố giờ & thời tiết.
+
+27
+00:11:55,426 --> 00:12:22,186
+admin_service.py dòng 157–170: dùng timezone(timedelta(hours=7)) tường minh gom chính xác khung giờ ăn uống Việt Nam.
+
+28
+00:12:22,466 --> 00:12:49,154
+initial_seed_service.py dòng 231–243: guard kép seed_meta và rest_count >= 200 giúp auto-seed idempotent và bảo toàn bảng users.
+
+29
+00:12:49,434 --> 00:13:10,986
+initial_seed_service.py dòng 70–82: ray-casting thuần Python trên đa giác 36 đỉnh lọc sạch quán nằm đúng địa phận Gia Lâm.
+
+30
+00:13:11,266 --> 00:13:37,666
+Phát hiện thật: initial_seed_service.py dòng 381 lệch khóa khiến Phở & Bún, Cà phê & Trà sữa, Món chay âm thầm rơi về Đồ ăn vặt.
+
+31
+00:13:37,946 --> 00:14:00,458
+macro_service.py dòng 71–84: ép tổng tỷ lệ tròn 100% trước khi chia theo hệ số sinh học Atwater P=4, C=4, F=9 kcal/g.
+
+32
+00:14:00,738 --> 00:14:23,610
+weather_food_rules_data.py dòng 227–238: tách rõ bảng hằng số nhưng lưu ý dict SCORE_RAIN cũ bỏ sót CAT_ID_CHAY (10).
+
+33
+00:14:23,890 --> 00:14:47,842
+hub_precompute_service.py dòng 155–168: batching 50 quán/request qua OSRM Table API kèm fallback Haversine×1.3 khi lỗi.
+
+34
+00:14:48,122 --> 00:15:11,306
+Kiểm toán thật: hub_precompute_service.py lọc 5000m quanh HVNN nhưng dòng 263 vẫn trả cứng applied_radius_km: 2.0 (log ghi 2km).
+
+35
+00:15:11,586 --> 00:15:35,274
+repository.py dòng 34–42: db.begin_nested() cô lập lỗi truy vấn phụ trợ, giữ nguyên vẹn transaction chính trên PostgreSQL.
+
+36
+00:15:35,554 --> 00:15:56,866
+repository.py dòng 260–270: khách vãng lai bắt đầu ở 5 km, nếu dưới 4 quán phân biệt sẽ tự nới lên 15 km qua bind parameters.
+
+37
+00:15:57,146 --> 00:16:24,938
+Trung thực: repo hiện chưa có thư mục server/tests. Hàm thuần như encode_weather_features dòng 211–221 đã tách sạch để sẵn sàng viết pytest.
+
+38
+00:16:25,218 --> 00:16:48,162
+weather_atmosphere.frag dòng 38–51: fbmPeriodic 4 octave nhân đôi cả p và period giúp mây trôi khép vòng 24s không giật.
+
+39
+00:16:48,442 --> 00:17:11,194
+weather_atmosphere.frag dòng 361–368: textGuard giảm 65% ánh chớp bên trái bảo vệ chữ trắng đạt tương phản >= 4.5:1.
+
+40
+00:17:11,474 --> 00:17:32,522
+weather_card_painters.dart dòng 47–59: chỉ tin hậu tố d/n của icon khi live và mới <= 30 phút, còn lại tính theo đồng hồ.
+
+41
+00:17:32,802 --> 00:17:59,130
+weather_card_painters.dart dòng 188–201: _computeStormFlash đồng bộ khung chớp và gốc tia sét giữa GLSL và Canvas; mưa dùng _hash01.
+
+42
+00:17:59,410 --> 00:18:29,866
+Trace 1: mục tiêu giảm cân 600 kcal — món 400 kcal đạt 73.33đ, món 600 đạt 100đ, món 800 chỉ còn 40.0đ (chênh 33.33đ).
+
+43
+00:18:30,146 --> 00:19:03,866
+Trace 2: điểm [90, 81, 72] với T=18.0 sau trừ max cho trọng số [1.0000, 0.6065, 0.3679] → xác suất 50.65%, 30.72%, 18.63%.
+
+44
+00:19:04,146 --> 00:19:35,610
+Trace 3: 21°C, ẩm 92%, CLOUDY, spring, 23h → vector 7 chiều (-0.258819, 0.965926) → nhãn 9 cool_humid → Cloudy Night 24s.
+
+45
+00:19:35,890 --> 00:20:02,386
+Hỏi đáp 1–2: vì sao làm tròn tọa độ 2 số lẻ khi cache, vì sao dùng (sin, cos) cho giờ và savepoint begin_nested() cho SQL phụ.
+
+46
+00:20:02,736 --> 00:20:25,296
+Hỏi đáp 3–4: vì sao Softmax trừ max_score với T=18.0 và cách đối diện trung thực lỗi dòng 140 / thiếu server/tests.
+
+47
+00:20:25,646 --> 00:20:55,550
+Kết tập 2: 11/11 đầu mục Mạnh đã phủ trọn kèm 4 lưu ý kiểm toán thật (dòng 140, thiếu server/tests, seed dòng 381, hub 5km vs 2km).

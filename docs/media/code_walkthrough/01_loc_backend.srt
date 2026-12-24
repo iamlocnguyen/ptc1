@@ -1,0 +1,203 @@
+1
+00:00:00,000 --> 00:00:28,176
+Cùng khám phá trọn vẹn 13 đầu mục Backend PTC1 của Lộc: tư duy thiết kế, bẫy thường gặp và cả nợ kỹ thuật nói thật trước hội đồng.
+
+2
+00:00:28,626 --> 00:00:59,274
+7 mảng nền móng: FastAPI, Git/Docker/portable, PostgreSQL + PostGIS, tách xác thực User/Admin, bảo mật lõi và lõi tìm quán theo bán kính.
+
+3
+00:00:59,624 --> 00:01:28,280
+6 mảng nghiệp vụ & kiểm thử: thực đơn 8 bộ lọc, hồ sơ BMI châu Á, proxy xe máy, tải/khử trùng ảnh, tương tác và thực trạng server/tests.
+
+4
+00:01:28,680 --> 00:01:59,712
+Mỗi request đi qua 5 trạm: Mobile/Web → Router (validate, rate limit) → Auth (AuthPrincipal) → Service → PostgreSQL PostGIS.
+
+5
+00:02:00,162 --> 00:02:27,714
+format_validation_error_message ánh xạ tên trường sang tiếng Việt và cắt tiền tố 'Value error, ' để client hiển thị thẳng.
+
+6
+00:02:27,994 --> 00:02:57,394
+lifespan mở một httpx.AsyncClient timeout 5s, khởi tạo DB chịu lỗi, chạy tác vụ dọn nền 24h và đóng sạch khi tắt server.
+
+7
+00:02:57,674 --> 00:03:27,602
+create_app() tắt cả /docs, /redoc và /openapi.json theo chuẩn test Postman, đồng thời bật nén GZip và đăng ký MIME image/webp.
+
+8
+00:03:27,882 --> 00:04:07,938
+service_healthy dùng pg_isready chặn API boot sớm. Nhớ cổng: Docker PG15:5432/Nginx:5173 vs portable PG14:54314/Vite:5174.
+
+9
+00:04:08,218 --> 00:04:35,098
+Dockerfile cài requirements.txt trước khi copy code để tận dụng layer caching và chép đích danh file seed quán ăn Gia Lâm.
+
+10
+00:04:35,378 --> 00:05:10,250
+CHAY_TAT_CA.bat kiểm tra đủ 8 mốc evn\ và gom 4 dịch vụ (PG14:54314, API:8001, Vite:5174, Emulator) vào cửa sổ PTC1_STACK.
+
+11
+00:05:10,530 --> 00:05:37,962
+DbInitPipeline (OCP/DIP) chạy tuần tự các DbInitStep với InitContext tiêm từ ngoài — thêm bước mới không phải sửa runner.
+
+12
+00:05:38,242 --> 00:06:05,002
+pg_advisory_xact_lock xếp hàng migration khi nhiều worker cùng khởi động; lock_timeout 5s chống treo và pg_constraint giữ idempotent.
+
+13
+00:06:05,282 --> 00:06:34,586
+Chép URL quán bẩn sang restaurant_image_url_quarantine trước khi đặt NULL. Chuẩn repo: 26 bảng (23 file model) + 1 bảng cách ly.
+
+14
+00:06:34,866 --> 00:07:02,946
+build_default_init_steps() cố định 4 chặng: vá 3NF → create_all → seed chuẩn → seed dữ liệu lớn & dedup ảnh.
+
+15
+00:07:03,226 --> 00:07:32,146
+register_user chặn spam trên RAM trước khi tra DB, bắt trùng email trả 400 sạch và cấp luôn session_id để vào thẳng Onboarding.
+
+16
+00:07:32,426 --> 00:08:01,898
+Gộp sai email và sai mật khẩu thành 401 chung để chống dò tài khoản; chỉ kiểm tra banned (403) sau khi mật khẩu đã đúng.
+
+17
+00:08:02,178 --> 00:08:32,490
+Cổng đăng nhập Admin tách riêng bảng admins, riêng quota rate limit và ghi cứng actor_type='admin' phía server.
+
+18
+00:08:32,770 --> 00:09:00,658
+Admin hết hạn sau 8 giờ (1 ca làm việc), User 7 ngày cho tiện Mobile; AuthPrincipal dùng frozen=True bất biến.
+
+19
+00:09:00,938 --> 00:09:28,682
+Token 256 bit chỉ cần SHA-256 nhanh thay vì PBKDF2; _ensure_utc chuẩn hoá datetime naive sang UTC tránh lỗi so sánh.
+
+20
+00:09:28,962 --> 00:09:56,490
+Lưu phiên trong DB giúp đăng xuất và khoá tài khoản có hiệu lực ở ngay request kế tiếp, gọn hơn quản lý blacklist JWT.
+
+21
+00:09:56,770 --> 00:10:23,290
+Chỉ cập nhật last_seen_at khi cách lần ghi trước >= 5 phút, tránh nghẽn ghi và phình dead tuples MVCC khi GET song song.
+
+22
+00:10:23,570 --> 00:10:49,010
+ensure_owner_or_admin (cùng require_admin) chặn đứng lỗi IDOR khi User A đổi URL sang user_id của User B.
+
+23
+00:10:49,290 --> 00:11:18,978
+Mỗi tài khoản một salt riêng (token_hex 16 byte) kết hợp PBKDF2-HMAC-SHA256 lặp 100.000 vòng chống rainbow table và GPU.
+
+24
+00:11:19,258 --> 00:11:48,466
+Tách salt cũ bằng split('$', 1), băm lại rồi so với compare_digest để chặn timing attack; bắt riêng ValueError/AttributeError.
+
+25
+00:11:48,746 --> 00:12:19,898
+Sliding Window 20 req/60s chặn bắn gấp đôi ở ranh giới phút và raise 429 trước append. Hạn chế: RAM 1 tiến trình (cần Redis khi scale).
+
+26
+00:12:20,178 --> 00:12:49,362
+Quét 5 lớp URL ảnh: dài <= 1000, chặn CRLF/khoảng trắng ẩn, cấm '\', chỉ http/https có hostname và cấm userinfo '@'.
+
+27
+00:12:49,642 --> 00:13:15,922
+unquote() giải mã %64ishes rồi so đúng cặp segment (ptc1|uploads)/dishes để chặn ảnh món ăn gán nhầm cho quán.
+
+28
+00:13:16,202 --> 00:13:45,362
+Trace đăng ký: rate limit RAM → salt + PBKDF2 100k → lưu token SHA-256. Dù bị dump DB vẫn không lộ mật khẩu hay cướp phiên.
+
+29
+00:13:45,642 --> 00:14:12,882
+ST_MakePoint(lon, lat) luôn truyền kinh độ trước vĩ độ (X, Y) và ép cast(Geography) để tính mét thực trên mặt cầu WGS84.
+
+30
+00:14:13,162 --> 00:14:41,554
+ST_DWithin tận dụng chỉ mục GiST lọc nhanh trong bán kính mét; ST_Distance chỉ dùng tính khoảng cách và ORDER BY kết quả đã lọc.
+
+31
+00:14:41,834 --> 00:15:09,050
+Hybrid Fallback mở nấc 2 → 5 → 10 km tới khi đủ 5 quán, trả kèm applied_radius_km và is_fallback để giao diện báo rõ ràng.
+
+32
+00:15:09,330 --> 00:15:35,634
+Trace rìa Gia Lâm: 2 km (2 quán) → 5 km (4 quán) → 10 km (7 quán) rồi break ngay, gắn cờ is_fallback=True minh bạch.
+
+33
+00:15:35,914 --> 00:16:04,330
+Một GET gộp 8 bộ lọc thực đơn kèm trần limit <= 200; thao tác thêm/sửa/xoá khoá require_admin và yêu thích kiểm chính chủ.
+
+34
+00:16:04,610 --> 00:16:30,650
+Gắn Cache-Control: public, max-age=1800 cho danh mục tham chiếu ít biến động để giảm tải truy vấn lặp lại suốt 30 phút.
+
+35
+00:16:30,930 --> 00:16:54,570
+Trong nhóm thực đơn & danh mục chỉ meal_types dùng Repository DI (toàn backend chỉ có thêm seasons).
+
+36
+00:16:54,850 --> 00:17:22,714
+Kiểm tra user tồn tại fail-fast trước khi upload; nếu lưu DB lỗi thì gọi cleanup_uploaded_image dọn file mồ côi rồi re-raise.
+
+37
+00:17:22,994 --> 00:17:49,538
+ON CONFLICT ... DO UPDATE với GREATEST() bảo toàn điểm sở thích cao hơn thay vì ghi đè ngược về 100 điểm nền.
+
+38
+00:17:49,818 --> 00:18:11,610
+set_avatar_url khoá dòng bằng with_for_update() chống ghi đè đua nhau và rollback tường minh trước khi báo lỗi.
+
+39
+00:18:11,890 --> 00:18:38,938
+@computed_field tính động BMI và phân loại theo chuẩn WHO châu Á (<18.5 gầy, <23.0 chuẩn, <25.0 thừa cân).
+
+40
+00:18:39,218 --> 00:19:08,378
+Giữ đường ngõ OSRM nhưng chia lại theo xe máy 25 km/h (6.94 m/s), sàn 60s và chặn kỹ bool/NaN/Infinity/âm.
+
+41
+00:19:08,658 --> 00:19:35,226
+Fallback cục bộ giữ nguyên SVG và GIF động, còn ảnh chụp được resize tối đa 1200px và nén sang WebP chất lượng 85%.
+
+42
+00:19:35,506 --> 00:20:05,242
+_read_bounded_bytes đọc từng chunk 64 KB và cắt ngay khi vượt 10 MB chống tràn RAM; lưu ý upload_image cũ vẫn gọi read() trần.
+
+43
+00:20:05,522 --> 00:20:32,234
+Giữ bản ghi ID nhỏ nhất, đặt NULL ảnh trùng; thành thật chỉ rõ comment mojibake và phép +len(dup_urls)-len(dup_urls) dư thừa.
+
+44
+00:20:32,514 --> 00:20:59,082
+POST /sync gộp danh sách quán yêu thích từ khách sang tài khoản, kiểm chính chủ và trả skipped_ids cho quán đã xoá.
+
+45
+00:20:59,362 --> 00:21:25,114
+Upsert 1 đánh giá/user/quán, kiểm quyền trên data.user_id trong body và trả luôn average_rating mới tính lại.
+
+46
+00:21:25,394 --> 00:21:54,458
+get_optional_principal mở cho khách báo cáo ẩn danh, nhưng hễ body kèm user_id giả sẽ bị chặn 401 hoặc 403 ngay.
+
+47
+00:21:54,738 --> 00:22:25,842
+Trace lỗi: Ca A DB ngắt → rollback + cleanup xoá ảnh mồ côi; Ca B user_id giả thiếu token → 401 không ghi DB.
+
+48
+00:22:26,122 --> 00:22:55,618
+Nói thật: repo hiện CHƯA có thư mục server/tests (lệch với README/phân công), dù MealTypeService đã sẵn DI để mock.
+
+49
+00:22:55,898 --> 00:23:26,450
+Q&A 1–2: Phân biệt PBKDF2 100k với SHA-256 trên token 256 bit, và lý do ST_MakePoint(lon, lat) + cast(Geography).
+
+50
+00:23:26,730 --> 00:23:59,322
+Q&A 3–4: Chặn báo cáo giả mạo bằng optional auth + 401/403, và thẳng thắn nêu 4 khoảng trống thực tế của repo.
+
+51
+00:23:59,602 --> 00:24:32,938
+5 trụ cột bảo vệ trọn vẹn 13 đầu mục Backend Lộc + sự trung thực về server/tests, Redis, Repository DI và dedup ảnh.

@@ -1,0 +1,187 @@
+1
+00:00:00,000 --> 00:00:30,192
+Tập 05/05 đi qua toàn bộ 11 đầu việc của Hoàng Thành: khung Web Admin, 7 tab quản trị, QA tự động/thủ công và pipeline tài liệu.
+
+2
+00:00:30,642 --> 00:01:06,210
+6 đầu việc đầu xây dựng khung Vue 3 + TS và các màn hình dữ liệu nền: Tổng quan, Quán ăn, Thực đơn, Người dùng và Nguyên liệu.
+
+3
+00:01:06,560 --> 00:01:40,664
+5 đầu việc sau bảo vệ chất lượng vận hành: kiểm duyệt đánh giá/báo cáo, cấu hình CARS, QA tự động, Excel 37 test case và tài liệu.
+
+4
+00:01:41,064 --> 00:02:12,048
+Nhìn sơ đồ 5 chặng: App & Login giữ phiên 8h, 7 tab dùng chung http.ts, sau đó QA scripts kiểm chứng và Docs & ERD xuất báo cáo.
+
+5
+00:02:12,498 --> 00:02:43,290
+App.vue dòng 27–39 gọi getSessionMe() để xác minh lại phiên 8h; chỉ gọi clearLocalSession() khi server trả 401 hoặc 403.
+
+6
+00:02:43,570 --> 00:03:13,594
+App.vue đặt clearLocalSession() trong finally (dòng 61–69) và cặp addEventListener/removeEventListener ở dòng 73, 77.
+
+7
+00:03:13,874 --> 00:03:44,234
+AdminLogin.vue chặn mật khẩu <6 ký tự (dòng 29–33) trước khi gọi api.loginAdmin() (dòng 39–42), rồi tắt loading ở finally (dòng 46–48).
+
+8
+00:03:44,514 --> 00:04:12,186
+http.ts dòng 27–39 kiểm tra globalThis.localStorage, bọc try/catch khi parse JSON và tự xóa token đã quá hạn.
+
+9
+00:04:12,466 --> 00:04:43,834
+extractApiErrorDetail() dòng 65–70, 74–78 và 82–83 xử lý đủ 3 dạng lỗi FastAPI: string, mảng 422 Pydantic và object.
+
+10
+00:04:44,114 --> 00:05:17,138
+http.ts dòng 105–114 chỉ gán JSON Content-Type cho body chuỗi (giữ nguyên FormData boundary) và bỏ qua Bearer ở đường dẫn đăng nhập.
+
+11
+00:05:17,418 --> 00:05:51,498
+http.ts dòng 121–124 tự bắt !response.ok và phát sự kiện 401; dòng 136–140 trả {} sớm cho HTTP 204 trước khi gọi response.json().
+
+12
+00:05:51,778 --> 00:06:18,970
+AsyncListController dòng 34–45 tăng _latestRequestId mỗi lần tải và bỏ qua mọi kết quả cũ có requestId lệch với lượt mới nhất.
+
+13
+00:06:19,250 --> 00:06:49,322
+useDirtyFields.ts dòng 21–33 gom undefined/null bằng toán tử ?? trước JSON.stringify và lưu snapshot từng trường trong capture().
+
+14
+00:06:49,602 --> 00:07:21,306
+adminValidators.ts dòng 16–29 từ chối boolean, chuỗi rỗng, '-', '+', '.' và NaN/Infinity thay vì để Number('') âm thầm thành 0.
+
+15
+00:07:21,586 --> 00:07:50,602
+adminValidators.ts dòng 54–60 quy chuỗi trắng về null; dòng 65–67 tạo deep snapshot độc lập để isSnapshotDirty() dòng 72–74 bắt đúng thay đổi.
+
+16
+00:07:50,882 --> 00:08:23,066
+DashboardOverviewTab.vue dòng 48–57 clone mảng [...props.restaurants] trước khi sort giảm dần và lấy 5 quán mới nhất.
+
+17
+00:08:23,346 --> 00:08:49,746
+DashboardOverviewTab.vue dòng 151–154 kiểm tra Number.isFinite(num) trước toFixed(2), tránh 'NaN ★' trên thẻ KPI bấm được bằng bàn phím.
+
+18
+00:08:50,026 --> 00:09:20,218
+RestaurantsTab.vue dòng 210–219 nạp Google Street tiles kèm apistyle ẩn POI khớp Mobile và hỗ trợ đổi sang OSM.
+
+19
+00:09:20,498 --> 00:09:46,922
+RestaurantsTab.vue dòng 614–622 tải lần lượt pendingLicenseProofFiles sau khi đã có ID quán, gom lỗi riêng vào failedProofs.
+
+20
+00:09:47,202 --> 00:10:18,738
+ServiceLicensePicker.vue dòng 138–150 chỉ upload ngay khi có restaurantId và nhãn đã lưu; ngược lại giữ pending và thu hồi URL ảnh ở unmount.
+
+21
+00:10:19,018 --> 00:10:51,274
+MenusTab.vue dòng 139–151 khử trùng danh mục bằng Map; lưu ý trung thực: WeatherRulesTab mới sở hữu CRUD danh mục & 15 nhãn thời tiết.
+
+22
+00:10:51,554 --> 00:11:18,362
+MenusTab.vue dòng 183–190 ép 'all_day' loại trừ lẫn nhau với các bữa lẻ và tự fallback về ['all_day'] khi người dùng bỏ chọn hết.
+
+23
+00:11:18,642 --> 00:11:46,842
+TagsTab.vue dòng 335–344 dùng input + <datalist> cho phép vừa đổi tên tag hàng loạt vừa chọn tag sẵn có để gộp trên mọi món và luật.
+
+24
+00:11:47,122 --> 00:12:20,266
+UsersTab.vue dùng currentUsersPageReqId (dòng 359, 377) chống response trễ và coi mã 404 (dòng 368–373) là người dùng chưa có hồ sơ.
+
+25
+00:12:20,546 --> 00:12:47,162
+UsersTab.vue dòng 715–728 chặn bấm đôi bằng statusUpdating và chỉ cập nhật u.status + selectedUser theo dữ liệu server trả về.
+
+26
+00:12:47,442 --> 00:13:17,058
+IngredientsTab.vue dòng 85–92 giữ 5 mùa tiếng Việt dự phòng; nhóm nguyên liệu tải động từ DB qua api.getIngredientGroups() (không hardcode 10).
+
+27
+00:13:17,338 --> 00:13:44,338
+confirmDeleteGroup() dòng 535–546 reset selectedGroupId và gỡ group_id/group_name của nguyên liệu liên quan về null ngay sau khi xóa nhóm.
+
+28
+00:13:44,618 --> 00:14:12,290
+ReviewsTab.vue lọc search/rating phía server; khi xóa (dòng 53–60) lọc item ra khỏi mảng và kẹp total bằng Math.max(0, total.value - 1).
+
+29
+00:14:12,570 --> 00:14:39,234
+RestaurantReportsTab.vue dòng 131–136 ánh xạ chế độ URGENT thành cặp status='PENDING' và highlightedOnly=true gửi thẳng lên server.
+
+30
+00:14:39,514 --> 00:15:06,250
+RestaurantReportsTab.vue dòng 156–165 tái dùng 1 ConfirmDialog duy nhất cho APPROVE, RESOLVE_KEEP và REJECT, bật danger đỏ riêng cho ẩn quán.
+
+31
+00:15:06,530 --> 00:15:36,938
+WeatherRulesTab.vue dòng 233–243 gắn/gỡ tức thì nhóm món khỏi 15 nhãn thời tiết và khóa từng dòng bằng labelLinkingMap[cat.id].
+
+32
+00:15:37,218 --> 00:16:08,610
+AlgorithmConfigPanel.vue dòng 57–67 kiểm tra sai số IEEE-754 <= 0.005 cho cả 2 bộ trọng số và ràng buộc tăng dần trần ngân sách.
+
+33
+00:16:08,890 --> 00:16:40,378
+ContextRulesPanel.vue dòng 56–61 chèn tạm giá trị lạ vào select để khỏi mất dữ liệu; dòng 75–77 reset currentPage về 1 mỗi khi đổi bộ lọc.
+
+34
+00:16:40,658 --> 00:17:11,162
+AllergenRulesPanel.vue dòng 58–66 gom nhãn con vào childOnlySet (chống tự tham chiếu) và dòng 70–74 lọc cột trái không trùng lặp.
+
+35
+00:17:11,442 --> 00:17:47,682
+Trace 01 đi từ thao tác kéo thanh trượt (kẹp biên, sai số 0.005, trần giá) qua PUT API tới lượt gợi ý CARS kế tiếp trên Mobile.
+
+36
+00:17:47,962 --> 00:18:20,074
+Trace 02 nối 2 luồng quan trọng: chấm tọa độ 6 số + đệm ảnh ATTP khi tạo quán mới, và reqId chặn response trễ khi lật trang UsersTab.
+
+37
+00:18:20,354 --> 00:18:49,634
+benchmark_recommendations.py dòng 112–120 gửi 1 request warm-up trước khi bấm time.perf_counter() đo SLA <500ms cho 6 kịch bản.
+
+38
+00:18:49,914 --> 00:19:21,546
+check_openapi_ts_parity.py dòng 76–85 chỉ đọc field ở cur_depth == 0 cho 20 cặp schema qua app.openapi() trong bộ nhớ (kể cả khi /docs tắt).
+
+39
+00:19:21,826 --> 00:19:53,866
+audit_flutter_playwright.py dòng 67–75 bắt lỗi 'overflowed by'; lưu ý script click cứng theo 390x844 và repo hiện không có web/test.
+
+40
+00:19:54,146 --> 00:20:24,410
+Trace 03 minh họa cách check_openapi_ts_parity.py vẫn bắt được field lệch nhờ app.openapi() trong RAM dù /docs trả 404.
+
+41
+00:20:24,690 --> 00:21:02,802
+export_manual_test_cases_excel.py xuất 37 case (13 cột), nhưng dòng 84–85 còn ghi :5173 (thực tế :5174) và :8001/docs (đang trả 404).
+
+42
+00:21:03,082 --> 00:21:32,722
+render_erd.py dòng 684–695 dùng AssertionError ép khoảng cách đường dọc/ngang >=6px rồi vẽ cung Bézier và chụp Playwright PNG 2x.
+
+43
+00:21:33,002 --> 00:21:59,258
+render_diagrams.py dòng 22–33 trích thẳng khối ```mermaid từ docs/specs/*.md để render SVG/PNG đồng bộ với Git.
+
+44
+00:21:59,538 --> 00:22:34,866
+build_ttcn_reports.py có bookmark & Repaginate() 2 lần, nhưng dòng 69–75 đảo vai trò Hoàng Thành/Lan, còn ghi 21 thay vì 20 schema và hardcode path.
+
+45
+00:22:35,146 --> 00:23:09,874
+Hỏi đáp 1/2: Lý do dùng sai số IEEE-754 0.005 và cách check_openapi_ts_parity.py đối chiếu 20 schema qua app.openapi() dù /docs tắt.
+
+46
+00:23:10,224 --> 00:23:53,856
+Hỏi đáp 2/2: Xác minh phiên 8h với server (chỉ logout ở 401/403) và 4 điểm lệch trung thực giữa tài liệu, Excel và mã nguồn.
+
+47
+00:23:54,206 --> 00:24:25,406
+Hoàn tất tập 05/05: 5 điểm cốt lõi của Web Admin, QA, tài liệu cùng 4 ghi chú trung thực cần sửa/báo rõ trước buổi bảo vệ.

@@ -1,0 +1,171 @@
+1
+00:00:00,000 --> 00:00:23,904
+Chào các bạn! Tập 3 hôm nay đi trọn 11 đầu việc của Trần Thành trên code Flutter thật: từ MainShell, HttpTransport, bản đồ, GPS, ngoại tuyến đến đánh giá và báo cáo.
+
+2
+00:00:24,304 --> 00:00:52,072
+Sáu đầu việc đầu tiên dựng phần móng Flutter: khung 4 tab, tầng API giữ phiên, bản đồ khóa vùng, định vị đa tầng, marker ẩm thực và tìm lộ trình.
+
+3
+00:00:52,422 --> 00:01:18,270
+Năm đầu việc còn lại giữ trải nghiệm mượt lúc mạng chập chờn: chế độ ngoại tuyến, đa ngôn ngữ, lịch sử xem/tìm, yêu thích và đánh giá báo cáo quán.
+
+4
+00:01:18,670 --> 00:01:45,142
+Trước khi đọc code chi tiết, hãy nắm luồng 5 khối: MainShell rẽ sang Cache/Queue khi offline, còn lúc online luôn đi qua ApiService tới HttpTransport rồi FastAPI.
+
+5
+00:01:45,592 --> 00:02:15,256
+Ở main_shell.dart dòng 100–108, initState kẹp tab trong 0..3, gắn callback 401 toàn cục, hẹn giờ thoát loading 8s và nghe trạng thái mạng.
+
+6
+00:02:15,536 --> 00:02:38,480
+Dòng 110–120 trong main_shell.dart vừa thoát màn chờ ngay nếu offline, vừa tự gọi syncPending ngầm cho quán và món khi mạng bật lại.
+
+7
+00:02:38,760 --> 00:03:07,464
+Trong http_transport.dart dòng 7–13, interface HttpTransport tách tầng truyền tải HTTP ra khỏi nghiệp vụ ApiService theo nguyên lý DIP.
+
+8
+00:03:07,744 --> 00:03:33,064
+Dòng 26–30 của http_transport.dart chỉ chèn khóa Authorization khi token khác rỗng, tránh làm Backend tưởng nhầm header lỗi rồi trả 401.
+
+9
+00:03:33,344 --> 00:03:58,496
+Dòng 39–51 trong http_transport.dart hạ timeout từ 8s xuống 4s khi offline, lọc đúng lỗi đường truyền rồi mới cho phép chuyển sang cổng dự phòng.
+
+10
+00:03:58,776 --> 00:04:25,032
+Dòng 66–75 trong http_transport.dart gọi markOnline khi mã dưới 500 và chỉ kích hoạt onUnauthorized nếu 401 xảy ra ngoài đường dẫn /auth/.
+
+11
+00:04:25,312 --> 00:04:58,456
+Chạy tay 3 tình huống trong HttpTransport: cổng chính chết thì tự lưu cổng phụ khi trả dưới 400, 401 ở /auth/ giữ form login, 401 ngoài /auth/ mới logout.
+
+12
+00:04:58,736 --> 00:05:26,624
+Ở api_service.dart dòng 31–42, updateRatingOverride sao chép Map mới trước khi gán lại ValueNotifier để mọi màn lắng nghe đều cập nhật số sao ngay.
+
+13
+00:05:26,904 --> 00:05:51,048
+Dòng 529–535 của api_service.dart trả ngay danh mục từ RAM nếu còn trong hạn TTL 5 phút và không bật cờ forceRefresh.
+
+14
+00:05:51,328 --> 00:06:18,832
+Dòng 189–195 của map_screen.dart lọc nhanh tọa độ bằng bounding-box trước khi ray casting; lưu ý isPointInGiaLam hiện trỏ sang isPointInHaNoi.
+
+15
+00:06:19,112 --> 00:06:48,920
+Dòng 659–672 trong map_screen.dart tắt autoExpand, cộng +0.05 km bù sai số khoảng cách và bật keepExistingIfEmpty để không xóa trắng marker khi định vị ngầm.
+
+16
+00:06:49,200 --> 00:07:16,728
+Ở location_service.dart dòng 27–37, guard FLUTTER_TEST tránh treo test headless, còn _inFlight gộp mọi lời gọi GPS trùng nhau thành 1 request duy nhất.
+
+17
+00:07:17,008 --> 00:07:42,184
+Dòng 67–80 trong location_service.dart đặt timeout 5s bên trong plugin cộng thêm 6s bên ngoài Dart, quá hạn sẽ chuyển sang _lastKnownOrNull của hệ điều hành.
+
+18
+00:07:42,464 --> 00:08:09,968
+Dòng 150–163 của cuisine_kind.dart cắt chuỗi ở 200 ký tự trước khi bỏ dấu và dùng regex ranh giới khoảng trắng để từ ngắn oc/mi/tra không khớp nhầm.
+
+19
+00:08:10,248 --> 00:08:34,656
+Dòng 171–181 trong cuisine_kind.dart lưu kết quả phân loại vào _resolveCache và tự clear() khi vượt quá 1000 mục để tránh phình bộ nhớ.
+
+20
+00:08:34,936 --> 00:08:59,608
+Dòng 100–111 của google_maps_pin.dart vẽ bóng tiếp đất bằng 2 hình oval chồng nhau thay vì MaskFilter.blur, giữ bản đồ kéo mượt ở 60 FPS.
+
+21
+00:08:59,888 --> 00:09:23,576
+Dòng 215–222 của google_maps_pin.dart khóa chặt thứ tự màu pin: đang chọn (đỏ) > đóng cửa (xám) > tài trợ (vàng) > nhóm món ăn.
+
+22
+00:09:23,856 --> 00:09:49,512
+Dòng 10–23 của marker_legend_sheet.dart đọc trực tiếp kCuisineSpecs và hằng màu của GoogleMapsPinWidget để pin và chú giải luôn đồng nhất.
+
+23
+00:09:49,792 --> 00:10:14,992
+Dòng 17–30 của map_route_controller.dart cấp số nonce tăng dần và kiểm tra isDisposed || nonce != _activeRequestNonce để vứt bỏ lộ trình cũ về muộn.
+
+24
+00:10:15,272 --> 00:10:41,720
+Dòng 21–30 của network_status.dart tách isTransportError (gồm cả timeout để thử cổng phụ) khỏi isConnectionFailure (chỉ lỗi socket/kết nối thật).
+
+25
+00:10:42,000 --> 00:11:06,768
+Dòng 73–79 của offline_viewed_cache_service.dart nối tiếp các tác vụ qua _viewedWriteChain.then(...) để lệnh ghi sau chờ lệnh ghi trước hoàn tất.
+
+26
+00:11:07,048 --> 00:11:32,608
+Dòng 465–474 của offline_viewed_cache_service.dart loại các mục cũ nhất vượt ngưỡng 25 nhưng bỏ qua quán nằm trong pinnedIds; trần cứng là 40 mục.
+
+27
+00:11:32,888 --> 00:11:58,208
+Dòng 61–65 của offline_favorite_queue.dart lưu hàng đợi bằng Map<int, bool> nên ý định cuối cùng cho mỗi quán/món tự động ghi đè các click trước đó.
+
+28
+00:11:58,488 --> 00:12:23,664
+Dòng 100–112 trong offline_favorite_queue.dart dừng ngay khi lỗi để giữ phần remaining và chỉ xóa _inFlightFlush[userId] nếu đúng identical() với future hiện tại.
+
+29
+00:12:23,944 --> 00:12:49,408
+Dòng 89–97 của offline_content_view.dart đọc quán đã xem và yêu thích hoàn toàn từ local (không truyền api); file cũng gộp trùng bằng Set<int> và khóa nút Thử lại khi đang tải.
+
+30
+00:12:49,688 --> 00:13:15,392
+Trace trong thang máy: bấm thích/bỏ/thích quán #8 khi offline chỉ còn {8: true}; màn offline đọc local; ra sảnh có 4G thì MainShell tự gọi syncPending.
+
+31
+00:13:15,672 --> 00:13:42,576
+Trung thực với code thật: dòng 19–32 của app_language.dart khóa isEnglish=false, setLocale() và toggleLanguage() đều là no-op theo REQ-070 (luôn chạy Tiếng Việt).
+
+32
+00:13:42,856 --> 00:14:08,296
+Dòng 1324–1334 của app_strings.dart: maybe() fallback sang 'vi' nếu thiếu ngôn ngữ, còn get() trả lại nguyên key nếu thiếu định nghĩa để dễ thấy lỗi.
+
+33
+00:14:08,576 --> 00:14:30,632
+Dòng 43–56 trong user_history_screen.dart trả rỗng nếu lọc click_route khi offline và gán id: -r.id cho bản ghi tạo từ cache để tránh trùng ID thật.
+
+34
+00:14:30,912 --> 00:14:54,936
+Dòng 77–86 của user_history_screen.dart ngắt sớm đọc cache khi isOffline=true; trường hợp API vẫn lỗi khi tưởng online sẽ tiếp tục fallback trong khối catch.
+
+35
+00:14:55,216 --> 00:15:21,736
+SearchHistoryManager nằm riêng tại search_history_block.dart (dòng 63–76): cô lập theo user, yêu cầu Unicode \p{L}\p{N}, giới hạn 60 ký tự và move-to-front tối đa 10 mục.
+
+36
+00:15:22,016 --> 00:15:45,080
+Dòng 58–70 của favourites_screen.dart gắn đồng thời listener của dịch vụ quán và món yêu thích rồi gỡ sạch cả hai trong dispose() để chống rò bộ nhớ.
+
+37
+00:15:45,360 --> 00:16:13,872
+Dòng 133–144 trong favourites_screen.dart bọc riêng try/catch cho quán yêu thích (cùng onlineApi = null khi offline ở ngay trên) để lỗi quán không kéo sập danh sách món.
+
+38
+00:16:14,152 --> 00:16:41,224
+Dòng 99–112 của restaurant_reviews_section.dart tải cache trước, kiểm tra lại restaurantId và userId sau await, và trả sớm nếu đang offline.
+
+39
+00:16:41,504 --> 00:17:11,768
+Dòng 112–127 của report_restaurant_dialog.dart chặn double-submit bằng _submitting, đòi >=5 ký tự cho OTHER và giữ ScaffoldMessenger trước khi pop() dialog.
+
+40
+00:17:12,048 --> 00:17:40,152
+Trace 03: đổi đích A->B làm response A bị vứt nhờ nonce; báo cáo OTHER validate tại chỗ rồi giữ ScaffoldMessenger trước khi pop() để hiện SnackBar an toàn.
+
+41
+00:17:40,432 --> 00:18:05,824
+Hai câu hỏi phản biện đầu tiên: phân biệt 401 khi login sai mật khẩu ở /auth/ với hết phiên, và lý do phải check identical() lúc giải phóng khóa flush.
+
+42
+00:18:06,104 --> 00:18:35,840
+Hai câu hỏi đối chiếu phân công với code thật: ý nghĩa autoExpand: false cùng +0.05 km trên Bản đồ, và giải trình thẳng REQ-070 khóa tiếng Việt.
+
+43
+00:18:36,120 --> 00:19:13,728
+Khép lại Tập 3: nắm chắc MainShell, HttpTransport, marker 60 FPS, bộ đôi Cache LRU + Offline Queue và 3 ghi chú trung thực về REQ-070, search_history_block, mobile/test.

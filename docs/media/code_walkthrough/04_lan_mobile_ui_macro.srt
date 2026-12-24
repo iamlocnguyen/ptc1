@@ -1,0 +1,171 @@
+1
+00:00:00,000 --> 00:00:27,552
+Chào các bạn! Tập 4 đi trọn 10 đầu mục Mobile của Lan — có cả code đẹp lẫn các điểm lệch thực tế và lỗi thật cần lưu ý trước hội đồng.
+
+2
+00:00:28,002 --> 00:00:58,866
+5 đầu mục đầu: Hệ thống giao diện chung, Welcome và khách vãng lai, Đăng nhập/Đăng ký, Tài khoản và Khảo sát Onboarding.
+
+3
+00:00:59,216 --> 00:01:25,208
+5 đầu mục sau: Khảo sát Dinh dưỡng, Trang chủ, Khám phá, Tìm kiếm và Chi tiết Quán kèm thực đơn Macro.
+
+4
+00:01:25,558 --> 00:01:57,166
+Sơ đồ 5 chặng từ Design System → Auth & Survey → HomeScreen → Explore & Search → Detail & Macro.
+
+5
+00:01:57,566 --> 00:02:26,750
+Dòng 39–45 nâng kTextSecondary lên #374151 và kTextMuted lên #4B5563 thay vì xám nhạt khó đọc dưới nắng.
+
+6
+00:02:27,030 --> 00:02:55,734
+Dòng 75–85 khóa bộ màu Đạm/Đường/Béo/Calo và 4 mức BMI theo chuẩn thể chất châu Á (<18.5, 23.0, 25.0).
+
+7
+00:02:56,014 --> 00:03:28,822
+Dòng 270–282 thử lần lượt từng biến thể nhãn bằng TextPainter, kiểm tra didExceedMaxLines rồi dispose() ngay.
+
+8
+00:03:29,102 --> 00:04:00,950
+Dòng 48–56 kẹp minHitTarget tối thiểu 44dp, giữ icon cân đối trong vòng tròn 40dp trên thẻ hẹp.
+
+9
+00:04:01,230 --> 00:04:28,158
+Dòng 24–31 kẹp index về [0, _slideCount-1] và bỏ qua nếu đang đứng đúng slide đó.
+
+10
+00:04:28,438 --> 00:04:58,342
+Dòng 836–846 dựng hero Khách vãng lai kèm nút mở AuthSheet, các mục cá nhân bật SnackBar mời đăng nhập.
+
+11
+00:04:58,622 --> 00:05:26,774
+Dòng 88–100 chỉ kiểm tra regex 03/05/07/08/09 hoặc +84 khi !_phoneFocusNode.hasFocus, có chốt mounted.
+
+12
+00:05:27,054 --> 00:05:56,550
+Dòng 103–114 dispose đủ 3 FocusNode và 5 TextEditingController trước khi gọi super.dispose().
+
+13
+00:05:56,830 --> 00:06:24,598
+Dòng 63–74 bỏ phần ghi chú trong ngoặc, tách từ bằng regex Unicode \p{L} rồi ghép chữ cái đầu họ và tên.
+
+14
+00:06:24,878 --> 00:06:59,270
+Dòng 476–482 đặt ngưỡng thừa cân <=27.5, lệch so với mốc <25.0 của Onboarding và Backend user_profile.py.
+
+15
+00:06:59,550 --> 00:07:30,654
+Dòng 1105–1115 lấy ScaffoldMessenger trước Navigator.pop để hiện SnackBar không lỗi context, rồi bắt quyền ảnh.
+
+16
+00:07:30,934 --> 00:07:59,470
+Dòng 66–73 nối 6 trường thành _currentSnapshot so với bản đầu; kết hợp PopScope và đổi ',' thành '.'.
+
+17
+00:07:59,750 --> 00:08:32,438
+Dòng 671–683 phân 4 mức chuẩn châu Á: <18.5 Gầy, <23.0 Bình thường, <25.0 Thừa cân, >=25.0 Béo phì.
+
+18
+00:08:32,718 --> 00:09:00,102
+Dòng 405–415 chuẩn hóa ',' thành '.' và chỉ báo lỗi ô trống khi requireIfEmpty=true.
+
+19
+00:09:00,382 --> 00:09:27,478
+Dòng 432–443 chặn gửi trùng bằng cờ _saving và đổi ',' → '.' cho chiều cao, cân nặng.
+
+20
+00:09:27,758 --> 00:09:57,686
+Dòng 482–495 gọi animateTo(1) khi lỗi ở tab Thể chất và cố tình bỏ budget khỏi payload cập nhật.
+
+21
+00:09:57,966 --> 00:10:24,246
+Dòng 75–86 gom các biến thể 'lose', 'weight_loss', 'giảm' về mã chuẩn 'lose_weight' (tương tự tăng cơ, lành mạnh).
+
+22
+00:10:24,526 --> 00:10:52,078
+Dòng 571–582 mở AlertDialog bọc StatefulBuilder để hiện errorText ngay khi gõ số ngoài miền.
+
+23
+00:10:52,358 --> 00:11:27,350
+Dòng 556 bắt rỗng mọi lỗi API rồi dòng 559–568 vẫn hiện SnackBar 'Đã lưu thể trạng' và gọi onCompleted.
+
+24
+00:11:27,630 --> 00:11:56,622
+Dòng 178–187 chạy GPS cắt cứng 3 giây song song với getRestaurants, mỗi nhánh tự catchError.
+
+25
+00:11:56,902 --> 00:12:24,862
+Dòng 197–210 gọi Weather trước rồi truyền kết quả sang API gợi ý ngữ cảnh, mỗi bước bọc try/catch riêng.
+
+26
+00:12:25,142 --> 00:12:51,518
+Dòng 220–233 gộp cập nhật GPS, quán, thời tiết, gợi ý trong một setState; finally luôn gọi onInitialLoadComplete.
+
+27
+00:12:51,798 --> 00:13:19,422
+Dòng 907–918 tô xanh/đỏ theo isOpenNow và ghép giờ đóng cửa khi quán đang mở.
+
+28
+00:13:19,702 --> 00:13:54,046
+Chạy tay kịch bản mất GPS trong hầm + Weather lỗi 503: vẫn hiện gợi ý và không kẹt loading.
+
+29
+00:13:54,326 --> 00:14:30,686
+Dòng 177–183 kiểm tra gen == _loadGeneration chống response cũ ghi đè; 4 sub-feature cũ nay nằm ở Search/Home/Favourites/Detail.
+
+30
+00:14:30,966 --> 00:14:58,686
+Dòng 1040–1048 dùng Stopwatch giữ hồi hộp 1.2s chỉ khi _allowLoop=true, còn giảm chuyển động thì hiện kết quả ngay.
+
+31
+00:14:58,966 --> 00:15:26,950
+Dòng 245–254 chờ người dùng ngừng gõ 200ms rồi mới gọi _applyFilter, tránh giật UI khi nhập tiếng Việt có dấu.
+
+32
+00:15:27,230 --> 00:15:56,318
+Dòng 279–291 thưởng +150 điểm nếu khớp có dấu và bỏ qua tên chứa 'phố' mà không có 'phở' khi gõ 'pho'.
+
+33
+00:15:56,598 --> 00:16:25,566
+Dòng 863–876 dựng GridView 2 cột từ kCuisineLegendOrder và kCuisineSpecs, giữ đồng bộ màu với bản đồ.
+
+34
+00:16:25,846 --> 00:16:52,654
+Dòng 33–43 trả SizedBox.shrink() khi proofs rỗng và kẹp textScaler 1.0..1.35 để không tràn thẻ cuộn ngang.
+
+35
+00:16:52,934 --> 00:17:20,534
+Dòng 141–151 chuyển physics sang NeverScrollableScrollPhysics khi _isZoomed=true, đổi trang thì reset.
+
+36
+00:17:20,814 --> 00:17:43,302
+Dòng 742–753 rẽ nhãn theo macro.source == 'ingredients' để người dùng biết độ chi tiết của phép ước tính.
+
+37
+00:17:43,582 --> 00:18:13,222
+Dòng 762–772 vẽ PieChart có lỗ giữa và kẹp mỗi phần trăm vào [1.0, 100.0] cho Carbs, Protein, Fat.
+
+38
+00:18:13,502 --> 00:18:37,310
+Dòng 987–1000 gắn pill 'Nhà tài trợ' nếu isSponsor và đưa serviceLicenses vào Set khóa đã chuẩn hóa.
+
+39
+00:18:37,590 --> 00:19:07,494
+Chạy tay input cân nặng '52,5', chiều cao '30' đứng Tab 3: không báo lỗi oan cân nặng, tự lật về Tab 1 báo đúng chiều cao.
+
+40
+00:19:07,774 --> 00:19:36,694
+Chạy tay query 'pho' qua 'Cơm Phố Cổ' vs 'Phở Bò' và lát Donut có proteinPct=0%.
+
+41
+00:19:36,974 --> 00:20:07,934
+Hỏi đáp 1/2: Lệch ngưỡng BMI 27.5 ở Account và lỗi catch (_) {} nuốt lỗi API ở NutritionSurveyScreen.
+
+42
+00:20:08,284 --> 00:20:42,004
+Hỏi đáp 2/2: Sự tiến hóa của ExploreScreen so với bảng phân công, mẹo 'phở/phố' và Donut clamp(1.0, 100.0).
+
+43
+00:20:42,354 --> 00:21:26,346
+Hoàn thành Tập 04/05: đi đủ 10/10 đầu mục Mobile của Lan kèm các ghi chú trung thực về refactor, bug thật và thiếu mobile/test.
