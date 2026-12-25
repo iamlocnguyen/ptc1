@@ -128,7 +128,7 @@ def _sniff_image_mime(body: object) -> str | None:
 
 def _fetch_single_image_bytes(url: str, timeout_s: float = 10.0) -> tuple[str, tuple[bytes, str]] | None:
     """Tải 1 URL ảnh HTTP/HTTPS kèm retry ngắn và kiểm tra magic bytes."""
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "PTC1-DemoCapture/1.0"})
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
@@ -141,8 +141,8 @@ def _fetch_single_image_bytes(url: str, timeout_s: float = 10.0) -> tuple[str, t
                 raise ValueError("Response payload is not a valid image")
             return url, (body, mime)
         except Exception as exc:
-            if attempt == 0:
-                time.sleep(0.35)
+            if attempt < 2:
+                time.sleep(0.45 * (attempt + 1))
                 continue
             logger.warning("Bỏ qua preload ảnh lỗi (%s): %s", url, exc)
     return None
@@ -151,7 +151,7 @@ def _fetch_single_image_bytes(url: str, timeout_s: float = 10.0) -> tuple[str, t
 def _prefetch_demo_image_cache(
     urls: Sequence[object],
     max_workers: int = 12,
-    timeout_s: float = 10.0,
+    timeout_s: float = 15.0,
 ) -> dict[str, tuple[bytes, str]]:
     """Tải song song danh sách URL ảnh vào RAM để Playwright phục vụ tức thì (0 ms) qua route.
 
@@ -555,17 +555,20 @@ def _seed_demo_hero_reviews(
                     (uid, rid, stars, comment, uid, rid),
                 )
 
-            # 3. Khử trùng lặp ảnh quán & món theo thứ tự ưu tiên hiển thị trên ptc1_demo (DEC-025)
+            # 3. Khử trùng lặp ảnh đại diện quán theo thứ tự ưu tiên hiển thị trên ptc1_demo (DEC-025).
+            #    Không xoá dishes.image_url về NULL để tránh ô placeholder xám trống trên thẻ quán HomeScreen.
             cur.execute("SELECT id, image_url FROM restaurants ORDER BY rating DESC NULLS LAST, id ASC")
             rest_rows = [(int(r[0]), r[1]) for r in cur.fetchall()]
             cur.execute("SELECT id, restaurant_id, image_url FROM dishes ORDER BY best_seller DESC NULLS LAST, id ASC")
             dish_rows = [(int(d[0]), int(d[1]), d[2]) for d in cur.fetchall()]
-            rest_updates, dish_updates = plan_demo_image_dedup(rest_rows, dish_rows, url_digests=url_digests)
+            rest_updates, _dish_updates_skipped = plan_demo_image_dedup(rest_rows, dish_rows, url_digests=url_digests)
 
             for rid_upd, new_url in rest_updates.items():
                 cur.execute("UPDATE restaurants SET image_url = %s WHERE id = %s", (new_url, rid_upd))
-            for did_upd, new_durl in dish_updates.items():
-                cur.execute("UPDATE dishes SET image_url = %s WHERE id = %s", (new_durl, did_upd))
+            print(
+                f"[capture_demo] Dedup applied: restaurant_updates={len(rest_updates)}, "
+                f"kept_duplicate_dish_photos={len(_dish_updates_skipped)}"
+            )
         conn.commit()
 
 
@@ -1592,7 +1595,15 @@ def _install_demo_safety_routes(
             return
 
         target_url = _rewrite_api_url(route.request.url, backend_base_url)
-        resp = route.fetch(url=target_url)
+        try:
+            resp = route.fetch(url=target_url)
+        except Exception as exc:
+            logger.warning("Aborted feed request after transport error (%s): %s", target_url, exc)
+            try:
+                route.abort()
+            except Exception:
+                pass
+            return
         if resp.status != 200:
             route.fulfill(response=resp)
             return
@@ -1618,7 +1629,15 @@ def _install_demo_safety_routes(
             })
             return
         target_url = _rewrite_api_url(route.request.url, backend_base_url)
-        resp = route.fetch(url=target_url)
+        try:
+            resp = route.fetch(url=target_url)
+        except Exception as exc:
+            logger.warning("Aborted generic API request after transport error (%s): %s", target_url, exc)
+            try:
+                route.abort()
+            except Exception:
+                pass
+            return
         headers = _forward_headers(resp)
         route.fulfill(status=resp.status, headers=headers, body=resp.body())
 
@@ -1631,7 +1650,15 @@ def _install_demo_safety_routes(
             })
             return
         target_url = _rewrite_api_url(route.request.url, backend_base_url)
-        resp = route.fetch(url=target_url)
+        try:
+            resp = route.fetch(url=target_url)
+        except Exception as exc:
+            logger.warning("Aborted weather request after transport error (%s): %s", target_url, exc)
+            try:
+                route.abort()
+            except Exception:
+                pass
+            return
         if resp.status != 200:
             route.fulfill(response=resp)
             return
@@ -1754,6 +1781,11 @@ def capture_all_demo_scenes(
         assert_isolated_demo_db_connection(demo_db_url, DEFAULT_DEMO_DB_NAME)
         all_urls = _collect_demo_image_urls(demo_db_url)
         image_cache = _prefetch_demo_image_cache(all_urls)
+        unique_http = {u.strip() for u in all_urls if isinstance(u, str) and u.strip().startswith(("http://", "https://"))}
+        print(f"[capture_demo] Prefetched {len(image_cache)}/{len(unique_http)} unique HTTP images into memory.")
+        failed_imgs = sorted(unique_http - set(image_cache.keys()))
+        if failed_imgs:
+            print(f"[capture_demo] Failed image URLs ({len(failed_imgs)}), sample: {failed_imgs[:5]}")
         url_digests = {
             u: hashlib.sha256(body).hexdigest()
             for u, (body, _) in image_cache.items()

@@ -137,17 +137,33 @@ def build_tables() -> Dict[str, Table]:
             ],
         ),
         Table(
-            "NOTIFICATIONS", C1, 690, W1,
+            "AUTH_SESSIONS", C1, 690, W1,
             [
                 Column("id", "int", "PK"),
-                Column("title", "varchar"),
-                Column("message", "text"),
-                Column("is_active", "boolean"),
+                Column("token_hash", "varchar", "UK"),
+                Column("actor_type", "varchar"),
+                Column("actor_id", "int"),
+                Column("expires_at", "timestamptz"),
+                Column("revoked_at", "timestamptz"),
                 Column("created_at", "timestamptz"),
+                Column("last_seen_at", "timestamptz"),
             ],
         ),
         Table(
-            "SEED_META", C1, 865, W1,
+            "SERVICE_LICENSE_TYPES", C1, 900, W1,
+            [
+                Column("id", "int", "PK"),
+                Column("code", "varchar", "UK"),
+                Column("label", "varchar", "UK"),
+                Column("image_url", "varchar"),
+                Column("sort_order", "smallint"),
+                Column("is_active", "boolean"),
+                Column("created_at", "timestamptz"),
+                Column("updated_at", "timestamptz"),
+            ],
+        ),
+        Table(
+            "SEED_META", C1, 1110, W1,
             [
                 Column("key", "varchar", "PK"),
                 Column("version", "int"),
@@ -155,7 +171,7 @@ def build_tables() -> Dict[str, Table]:
             ],
         ),
         Table(
-            "ALGORITHM_CONFIGS", C1, 990, W1,
+            "ALGORITHM_CONFIGS", C1, 1225, W1,
             [
                 Column("id", "int", "PK"),
                 Column("config_key", "varchar", "UK"),
@@ -266,6 +282,7 @@ def build_tables() -> Dict[str, Table]:
                 Column("open_time", "time"),
                 Column("close_time", "time"),
                 Column("service_licenses", "text[]"),
+                Column("service_license_images", "jsonb"),
                 Column("is_sponsor", "boolean"),
                 Column("rating", "float"),
                 Column("admin_rating", "float"),
@@ -285,7 +302,7 @@ def build_tables() -> Dict[str, Table]:
             ],
         ),
         Table(
-            "PRECOMPUTED_HUB_RESTAURANTS", C3, 1050, W3,
+            "PRECOMPUTED_HUB_RESTAURANTS", C3, 1065, W3,
             [
                 Column("id", "int", "PK"),
                 Column("hub_code", "varchar"),
@@ -801,7 +818,7 @@ def generate_svg() -> str:
         f'<g transform="translate({lx}, {ly})">'
         f'<rect x="0" y="0" width="280" height="145" rx="3" fill="#FFFFFF" stroke="#334155" stroke-width="1.1"/>'
         f'<rect x="0" y="0" width="280" height="28" rx="3" fill="#F1F5F9" stroke="#334155" stroke-width="1.1"/>'
-        f'<text x="12" y="18.5" class="legend-title">CHÚ GIẢI ERD 3NF (25 BẢNG)</text>'
+        f'<text x="12" y="18.5" class="legend-title">CHÚ GIẢI ERD 3NF (26 BẢNG)</text>'
         f'<line x1="16" y1="50" x2="66" y2="50" stroke="#334155" stroke-width="1.3"/>'
         f'<text x="78" y="54" class="legend-txt">Khóa ngoại vật lý (100% FK)</text>'
         f'<text x="16" y="80" class="key-tag">PK</text><text x="48" y="80" class="legend-txt">Khóa chính (Primary Key)</text>'

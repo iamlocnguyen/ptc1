@@ -60,7 +60,6 @@ def render_diagrams(target=None):
                 ("Sơ đồ 4 - Bản đồ & Dẫn đường OSRM", "act-map-routing.svg", "act-map-routing.png"),
                 ("Sơ đồ 5 - Khảo sát Onboarding & BMI", "act-nutrition-survey.svg", "act-nutrition-survey.png"),
                 ("Sơ đồ 6 - Quản trị Cổng Web Admin", "act-web-admin.svg", "act-web-admin.png"),
-                ("Sơ đồ 7 - Hệ thống Tin nhắn Thông báo", "act-notifications.svg", "act-notifications.png"),
             ]
             for idx, (title, svg_name, png_name) in enumerate(act_configs):
                 if idx < len(act_mermaids):

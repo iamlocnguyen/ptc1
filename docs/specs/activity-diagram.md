@@ -352,53 +352,7 @@ flowchart TD
 
 ---
 
-## 7. Sơ đồ 7: Hệ thống Tin nhắn Thông báo Toàn nền tảng
-
-Mô tả kiến trúc thông báo tin nhắn một chiều toàn nền tảng (theo **TASK-044**), từ khâu Admin phát hành thông báo đến chuông thông báo có Badge đỏ trên Mobile App.
-
-![Hệ thống Tin nhắn Thông báo Toàn nền tảng](../diagrams/act-notifications.png)
-
-> 💡 *Xem ảnh vector độ nét cao, phóng to không vỡ nét: [act-notifications.svg](../diagrams/act-notifications.svg)*
-
-<details>
-<summary><b>Nhấn vào đây để xem mã nguồn Mermaid</b></summary>
-
-```mermaid
-flowchart TD
-    Start((●)) --> AdminAction["Admin đăng thông báo mới qua API POST /api/v1/notifications"]
-    AdminAction --> InsertDB["Ghi bản ghi vào bảng notifications:<br>(id, title, message, is_active=true, created_at)"]
-    InsertDB --> MobileLaunch["Người dùng mở Mobile App (HomeScreen)"]
-
-    MobileLaunch --> FetchNotif["NotificationService gọi GET /api/v1/notifications"]
-    FetchNotif --> ReadLocalReadList["Đọc read_notification_ids từ SharedPreferences"]
-    ReadLocalReadList --> CalcUnread["So sánh danh sách Server với danh sách Đã đọc:<br>unreadCount = Số thông báo chưa có trong cache đã đọc"]
-
-    CalcUnread --> HasUnread{"unreadCount > 0?"}
-    HasUnread -->|"Đúng"| ShowBadge["Hiển thị Chuông AppNotificationBell kèm Badge đỏ chứa số lượng"]
-    HasUnread -->|"Sai"| ShowBellPlain["Hiển thị Chuông bình thường, không có Badge"]
-
-    ShowBadge --> UserClickBell["Người dùng bấm vào nút Chuông thông báo"]
-    ShowBellPlain --> UserClickBell
-
-    UserClickBell --> OpenNotifScreen["Điều hướng mở NotificationScreen"]
-    OpenNotifScreen --> DisplayList["Hiển thị danh sách thông báo xếp theo thời gian mới nhất"]
-
-    DisplayList --> UserChoice{"Hành động trên màn hình thông báo"}
-    UserChoice -->|"Bấm vào 1 thông báo"| MarkOne["Thêm ID thông báo vào read_notification_ids"]
-    UserChoice -->|"Bấm 'Đánh dấu tất cả đã đọc'"| MarkAll["Thêm TOÀN BỘ ID thông báo vào read_notification_ids"]
-    UserChoice -->|"Kéo để làm mới (Pull-to-refresh)"| FetchNotif
-
-    MarkOne --> SaveLocalPrefs["Ghi cập nhật vào SharedPreferences"]
-    MarkAll --> SaveLocalPrefs
-    SaveLocalPrefs --> NotifyListeners["Gọi notifyListeners() cập nhật trạng thái UI"]
-    NotifyListeners --> ClearBadge["Ẩn Badge đỏ trên HomeScreen TopBar"]
-    ClearBadge --> EndNotif((◉))
-```
-</details>
-
----
-
-## 8. Bảng Tổng hợp Tác nhân và Quyền hạn theo Luồng Hoạt động
+## 7. Bảng Tổng hợp Tác nhân và Quyền hạn theo Luồng Hoạt động
 
 | Luồng Hoạt động | Khách vãng lai (Guest) | Thực khách (User) | Quản trị viên (Admin) |
 | :--- | :---: | :---: | :---: |
@@ -407,4 +361,3 @@ flowchart TD
 | **3. Bản đồ & Dẫn đường** | Xem quán tài trợ, tra cứu vị trí, OSRM | Xem toàn bộ quán, OSRM, lưu yêu thích | Chỉnh sửa tọa độ quán, bán kính phục vụ |
 | **4. Khảo sát Onboarding** | Được gợi ý đăng nhập để lưu trữ | Khảo sát, tính BMI, lưu dị ứng & khẩu vị | Xem danh sách người dùng & hồ sơ |
 | **5. Yêu thích (Favourites)** | Lưu cục bộ tạm thời | Đồng bộ 2 chiều Local + Backend | Không áp dụng |
-| **6. Thông báo** | Nhận & đọc thông báo hệ thống | Nhận & đọc thông báo hệ thống | Đăng / Sửa / Xóa thông báo |
