@@ -137,7 +137,7 @@ class RecommendationService:
         return build_lucky_pick(rec, seed=seed, exclude_restaurant_id=exclude_restaurant_id)
 
     @staticmethod
-        def _compute_contextual_bundle(
+    def _compute_contextual_bundle(
         db: Session,
         lat: float,
         lon: float,
