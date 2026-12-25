@@ -46,7 +46,9 @@ class DefaultHttpTransport implements HttpTransport {
         rethrow;
       }
       if (Env.hasOverride) {
-        NetworkStatus.instance.markOffline();
+        if (NetworkStatus.isConnectionFailure(e)) {
+          NetworkStatus.instance.markOffline();
+        }
         rethrow;
       }
       final fallbackPort = Env.alternatePort(primaryPort);
@@ -57,7 +59,8 @@ class DefaultHttpTransport implements HttpTransport {
           Env.activePort = fallbackPort;
         }
       } catch (fallbackErr) {
-        if (NetworkStatus.isTransportError(fallbackErr)) {
+        if (NetworkStatus.isConnectionFailure(e) &&
+            NetworkStatus.isConnectionFailure(fallbackErr)) {
           NetworkStatus.instance.markOffline();
         }
         rethrow;

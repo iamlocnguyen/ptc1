@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_typography.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
+import 'offline_cached_image.dart';
 
 /// Widget hiển thị ảnh đại diện cửa hàng (`restaurants.image_url`) chuẩn Editorial:
 /// Ảnh cửa hàng thật -> Placeholder cửa hàng trung tính (không lấy ảnh món ăn thay ảnh quán).
@@ -72,8 +73,8 @@ class RestaurantImage extends StatelessWidget {
       );
     }
     if (storeUrl != null) {
-      return Image.network(
-        storeUrl,
+      return OfflineCachedImage(
+        url: storeUrl,
         key: const ValueKey('restaurant_store_image'),
         width: width,
         height: height,

@@ -11,6 +11,7 @@ import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import 'app_animations.dart';
 import 'editorial/contextual_badge_pill.dart';
+import 'offline_cached_image.dart';
 import 'restaurant_reviews_section.dart';
 
 
@@ -338,8 +339,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(20),
                               child: dish.imageUrl != null && dish.imageUrl!.isNotEmpty
-                                  ? Image.network(
-                                      dish.imageUrl!,
+                                  ? OfflineCachedImage(
+                                      url: dish.imageUrl!,
                                       width: double.infinity,
                                       height: 220,
                                       cacheHeight: (220 * MediaQuery.devicePixelRatioOf(ctx)).round(),
@@ -1389,8 +1390,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     children: [
                                                       Positioned.fill(
                                                         child: d.imageUrl != null && d.imageUrl!.isNotEmpty
-                                                            ? Image.network(
-                                                                d.imageUrl!,
+                                                            ? OfflineCachedImage(
+                                                                url: d.imageUrl!,
                                                                 cacheWidth: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
                                                                 cacheHeight: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
                                                                 fit: BoxFit.cover,

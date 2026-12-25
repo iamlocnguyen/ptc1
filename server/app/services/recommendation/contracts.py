@@ -89,6 +89,7 @@ class RecommendationQueryPort(Protocol):
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
+        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         budget_meal_max: Optional[float] = None,
     ) -> CuratedHubResponse:
@@ -106,6 +107,7 @@ class RecommendationQueryPort(Protocol):
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
+        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         exclude_restaurant_id: Optional[int] = None,
     ) -> LuckyPickResponse:

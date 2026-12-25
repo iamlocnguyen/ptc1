@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
+import 'offline_image_cache_service.dart';
 
 /// Persistent local cache for recently viewed restaurants, their menus, and reviews.
 ///
@@ -204,6 +205,7 @@ class OfflineViewedCacheService extends ChangeNotifier {
 
       current.insert(0, toStore);
       timestamps[toStore.id] = DateTime.now().toUtc().toIso8601String();
+      OfflineImageCacheService.instance.prefetch([toStore.storeImageUrl, toStore.imageUrl]);
 
       if (current.length > maxViewedRestaurants) {
         final evicted = current.sublist(maxViewedRestaurants);
@@ -253,6 +255,7 @@ class OfflineViewedCacheService extends ChangeNotifier {
         }
       }
       _recentMemory[scope] = current;
+      OfflineImageCacheService.instance.prefetch([restaurant.storeImageUrl, restaurant.imageUrl]);
 
       final prefs = await _getPrefs();
       if (prefs != null) {
@@ -353,6 +356,7 @@ class OfflineViewedCacheService extends ChangeNotifier {
     if (restaurantId <= 0) return Future<void>.value();
     return _enqueueDishesWrite(() async {
       _dishesMemory[restaurantId] = List<Dish>.from(dishes);
+      OfflineImageCacheService.instance.prefetch(dishes.map((d) => d.imageUrl));
       final prefs = await _getPrefs();
       if (prefs == null) return;
       try {

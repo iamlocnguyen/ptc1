@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../app_animations.dart';
+import '../offline_cached_image.dart';
 
 /// Ảnh ẩm thực chuẩn Editorial (thuần hiển thị, không chứa logic gọi API).
 ///
@@ -76,8 +77,8 @@ class EditorialImage extends StatelessWidget {
         errorBuilder: (_, __, ___) => _buildNeutralFallback(),
       );
     } else if (isValidNetworkUrl(imageUrl)) {
-      content = Image.network(
-        imageUrl!.trim(),
+      content = OfflineCachedImage(
+        url: imageUrl!.trim(),
         width: width,
         height: height,
         cacheWidth: cacheW,
