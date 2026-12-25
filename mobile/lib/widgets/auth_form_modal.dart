@@ -386,7 +386,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
                 children: [
                   Center(
                     child: Text(
-                      !_isRegister ? 'Đăng nhập khách hàng' : 'Tạo tài khoản khách hàng',
+                      !_isRegister ? 'Đăng nhập tài khoản' : 'Tạo tài khoản',
                       style: appFont(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,

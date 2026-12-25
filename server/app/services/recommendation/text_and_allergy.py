@@ -1,4 +1,4 @@
-"""Pure text normalization, allergy expansion, meal-period, nutrition & rating utilities (SRP)."""
+"""Các hàm chuẩn hóa chuỗi, mở rộng dị ứng, khung giờ bữa ăn, tính calo và điểm đánh giá."""
 from datetime import datetime, time
 import math
 import os
@@ -22,28 +22,28 @@ from server.app.typedefs.recommendation import (
 
 
 def normalize_text(text_val: Optional[str]) -> str:
-    """Normalize string to Unicode NFC and strip leading/trailing whitespace."""
+    """Chuẩn hóa chuỗi về Unicode NFC và bỏ khoảng trắng thừa."""
     if not text_val:
         return ""
     return unicodedata.normalize("NFC", str(text_val)).strip()
 
 
 def normalize_dish_key(name: Optional[str]) -> str:
-    """Normalize dish name for deduplication (Unicode NFC, collapsed spaces, casefolded)."""
+    """Chuẩn hóa tên món để so trùng (chữ thường, gộp khoảng trắng)."""
     if not name:
         return ""
     return " ".join(unicodedata.normalize("NFC", str(name)).split()).casefold()
 
 
 def _extract_rule_name(rule: AllergenRuleInput) -> str:
-    """Đọc tên chuẩn của một quy tắc dị ứng từ đối tượng Protocol hoặc Mapping."""
+    """Lấy tên chuẩn của một quy tắc dị ứng."""
     if isinstance(rule, Mapping):
         return normalize_text(str(rule.get("name") or ""))
     return normalize_text(rule.name)
 
 
 def _extract_rule_str_seq(rule: AllergenRuleInput, attr: str) -> Sequence[str]:
-    """Đọc danh sách chuỗi con (`aliases`, `children`, ...) từ quy tắc dị ứng."""
+    """Lấy danh sách chuỗi con (tên gọi khác, món con...) từ quy tắc dị ứng."""
     if isinstance(rule, Mapping):
         raw = rule.get(attr)
         if isinstance(raw, (list, tuple)):
@@ -57,7 +57,7 @@ def expand_allergies_with_rules(
     user_allergies: Optional[Sequence[str]],
     allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
 ) -> Tuple[List[str], List[str], List[str]]:
-    """Normalize and expand allergies in 2 phases using dynamic allergen rules."""
+    """Mở rộng danh sách dị ứng 2 chiều (cha sang con và con sang cha) theo bộ quy tắc."""
     if user_allergies is None:
         return [], [], []
     if isinstance(user_allergies, (str, bytes)) or not isinstance(user_allergies, (list, tuple, set)):
@@ -115,7 +115,7 @@ def expand_allergies_with_rules(
 
 
 def expand_allergies(user_allergies: Optional[Sequence[str]]) -> Tuple[List[str], List[str]]:
-    """Backward-compatible wrapper using default allergen seed rules."""
+    """Mở rộng dị ứng bằng bộ quy tắc mặc định."""
     expanded, _, unverified = expand_allergies_with_rules(user_allergies, DEFAULT_ALLERGEN_RULES)
     return expanded, unverified
 
@@ -125,7 +125,7 @@ def compile_allergen_name_matchers(
     allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
     dynamic_name_terms: Optional[Sequence[str]] = None,
 ) -> List[Tuple[re.Pattern, Optional[re.Pattern]]]:
-    """Safely compile `(pos_regex, exclude_regex)` pairs from allergen rules and ingredients."""
+    """Tạo danh sách biểu thức tìm từ khóa dị ứng và từ khóa loại trừ nhầm."""
     matchers: List[Tuple[re.Pattern, Optional[re.Pattern]]] = []
     expanded_set = {normalize_text(a).casefold() for a in expanded_allergies if normalize_text(a)}
 
@@ -157,7 +157,7 @@ def compile_allergen_name_matchers(
 
 
 def current_vn_datetime() -> datetime:
-    """Return Vietnam local datetime, honoring PTC1_DEMO_ISO_NOW when set."""
+    """Lấy giờ Việt Nam hiện tại (hoặc giờ cố định nếu có biến môi trường demo)."""
     fixed_iso = os.environ.get("PTC1_DEMO_ISO_NOW", "").strip()
     if fixed_iso:
         try:
@@ -170,7 +170,7 @@ def current_vn_datetime() -> datetime:
 
 
 def get_current_period_info(now_time: time) -> MealPeriodInfoDict:
-    """Resolve one of the 6 daily meal periods with TDEE ratio and fallback calories."""
+    """Xác định khung bữa ăn hiện tại trong 6 khung giờ cùng tỷ lệ và calo mặc định."""
     t = now_time.hour * 60 + now_time.minute
     for key, match_code, name, time_range, s_min, e_min, ratio, fb_cal in MEAL_PERIOD_CONFIG:
         is_match = (t >= 23 * 60 or t < 6 * 60) if key == "late_night" else (s_min <= t < e_min)
@@ -198,7 +198,7 @@ def is_valid_profile(
     *,
     current_year: Optional[int] = None,
 ) -> bool:
-    """Validate whether a user profile has valid height, weight, age, and gender for TDEE."""
+    """Kiểm tra người dùng có đủ chiều cao, cân nặng, tuổi và giới tính hợp lệ để tính calo không."""
     if not user or not (user.height_cm and user.weight_kg and user.birth_year and user.gender):
         return False
     ref_year = current_year if current_year is not None else current_vn_datetime().year
@@ -213,7 +213,7 @@ def is_valid_profile(
 
 
 def calculate_tdee(user: TdeeUserProfileProtocol, *, current_year: Optional[int] = None) -> float:
-    """Calculate daily TDEE using the Mifflin-St Jeor formula."""
+    """Tính nhu cầu calo mỗi ngày (TDEE) theo công thức Mifflin-St Jeor."""
     assert user.weight_kg is not None and user.height_cm is not None and user.birth_year is not None
     ref_year = current_year if current_year is not None else current_vn_datetime().year
     age = ref_year - user.birth_year
@@ -225,19 +225,19 @@ def calculate_tdee(user: TdeeUserProfileProtocol, *, current_year: Optional[int]
 
 
 def clamp(val: float, low: float = 0.0, high: float = 100.0) -> float:
-    """Clamp numeric value into [low, high]."""
+    """Giới hạn số trong khoảng [low, high]."""
     return max(low, min(high, val))
 
 
 def format_distance(dist_km: float) -> str:
-    """Format distance in meters (< 1 km) or kilometers (>= 1 km)."""
+    """Định dạng khoảng cách theo mét (dưới 1 km) hoặc kilômét."""
     if dist_km < 1.0:
         return f"{int(round(dist_km * 1000))}m"
     return f"{dist_km:.1f} km"
 
 
 def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float]) -> Optional[float]:
-    """Compute weighted rating: 60% admin + 40% community, falling back to whichever is present."""
+    """Tính điểm đánh giá tổng hợp: 60% thẩm định của quản trị viên + 40% cộng đồng."""
     if admin_rating is not None and rating is not None:
         return round(0.6 * float(admin_rating) + 0.4 * float(rating), 1)
     if admin_rating is not None:
@@ -248,7 +248,7 @@ def compute_overall_rating(admin_rating: Optional[float], rating: Optional[float
 
 
 def matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
-    """Match a context_rule weather condition string against current weather keywords."""
+    """Kiểm tra điều kiện thời tiết trong luật có khớp thời tiết hiện tại không."""
     rw = normalize_text(rule_weather).lower()
     cw = normalize_text(current_cond).lower()
     if not rw or not cw:
@@ -259,7 +259,7 @@ def matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
 
 
 def clean_range_float(val: NumericInput, low: float, high: float) -> Optional[float]:
-    """Validate finite float within [low, high], rejecting bool and NaN/Inf."""
+    """Kiểm tra số thực hữu hạn nằm trong khoảng [low, high]."""
     if val is None or isinstance(val, bool):
         return None
     try:
@@ -272,7 +272,7 @@ def clean_range_float(val: NumericInput, low: float, high: float) -> Optional[fl
 
 
 def clean_weather_label(val: NumericInput) -> Optional[int]:
-    """Validate weather label integer within [0, 14], rejecting bool."""
+    """Kiểm tra nhãn thời tiết là số nguyên hợp lệ từ 0 đến 14."""
     if val is None or isinstance(val, bool):
         return None
     try:

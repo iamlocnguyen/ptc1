@@ -2022,7 +2022,7 @@ class _MapScreenState extends State<MapScreen> {
                               color: const Color(0xFF1E293B),
                             ),
                             decoration: InputDecoration(
-                              hintText: _selectedRestaurant?.name ?? 'Tìm kiếm nhà hàng gần bạn...',
+                              hintText: _selectedRestaurant?.name ?? 'Tìm kiếm quán ăn gần bạn...',
                               hintStyle: appFont(
                                 fontSize: 14,
                                 color: const Color(0xFF94A3B8),

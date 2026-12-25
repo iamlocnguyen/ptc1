@@ -591,7 +591,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ? user.fullName!.trim()
               : (user.email.isNotEmpty
                   ? user.email.split('@').first
-                  : (isVi ? 'Người dùng' : 'Tài khoản thực khách')));
+                  : (isVi ? 'Người dùng' : 'User')));
 
       final savedTotal = _savedRestaurantsCount + _savedDishesCount;
       final savedTotalText =
@@ -838,7 +838,7 @@ class _AccountScreenState extends State<AccountScreen> {
               child: AccountGuestHero(
                 spec: spec,
                 isVi: isVi,
-                title: 'Khách',
+                title: 'Khách vãng lai',
                 subtitle: 'Khám phá ẩm thực ngay không cần đăng ký!',
                 ctaLabel: 'Đăng nhập / Đăng ký',
                 onLoginTap: () => _openAuthSheet(false),

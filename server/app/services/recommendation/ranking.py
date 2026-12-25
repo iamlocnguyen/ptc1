@@ -160,7 +160,7 @@ def score_restaurants(
     )
     user_budget_type = normalize_text(user.budget_range if user else "").casefold()
 
-    # Nếu là Khách / người mới chưa có dữ liệu sở thích -> dùng trọng số Cold Start (0% cá nhân)
+    # Nếu là khách vãng lai / người mới chưa có dữ liệu sở thích thì dùng trọng số Cold Start (0% cá nhân)
     if algo_cfg is not None:
         w_obj = algo_cfg.weights_personalized if prefs_ctx["has_personal_data"] else algo_cfg.weights_cold_start
         w_time, w_nutrition, w_distance, w_personal, w_weather = (

@@ -196,7 +196,7 @@ def select_budget_picks(
     run_pass(primary_pred, primary_sort, require_unique_r=True, require_unique_d=True)
     run_pass(primary_pred, primary_sort, require_unique_r=False, require_unique_d=True)
 
-    # Tầng C: Thiếu quán -> nới xuống mức rẻ hơn cho gói moderate/premium (tuyệt đối không vượt trần)
+    # Tầng C: nếu thiếu quán thì nới xuống mức rẻ hơn cho gói moderate/premium (không vượt trần)
     if len(chosen) < limit and band_key in ("moderate", "premium"):
         cheaper_cap = budget_max if band_key == "moderate" else moderate_max
         cheaper_pred = (lambda p: 0.0 < p < cheaper_cap) if band_key == "moderate" else (lambda p: 0.0 < p <= cheaper_cap)

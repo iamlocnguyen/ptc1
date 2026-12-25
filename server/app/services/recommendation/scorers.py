@@ -1,4 +1,4 @@
-"""Pure CARS scoring functions & OCP pluggable RecommendationScorer strategies (SRP/OCP)."""
+"""Các hàm chấm điểm 5 tiêu chí và lớp tổng hợp điểm cho quán ăn / món ăn."""
 import math
 from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
@@ -24,7 +24,7 @@ SEASON_AFFINITY_MAP: Dict[str, Set[int]] = {
 
 
 def compute_time_score(meal_types: Sequence[str], match_code: str) -> float:
-    """Meal-time alignment score: exact meal = 100, all_day = 70, mismatch = 20."""
+    """Điểm đúng bữa: khớp bữa = 100, cả ngày = 70, trái bữa = 20."""
     d_meal_types = [m.lower() for m in meal_types]
     if match_code in d_meal_types:
         return 100.0
@@ -38,7 +38,7 @@ def compute_nutrition_score(
     target_meal_cal: float,
     effective_goal: str,
 ) -> float:
-    """Asymmetric calorie score: lose_weight penalizes surplus; gain_muscle penalizes deficit."""
+    """Điểm calo: giảm cân phạt nặng khi dư calo, tăng cơ phạt nặng khi thiếu calo."""
     if calories is None or target_meal_cal <= 0:
         return 55.0 if effective_goal in ("lose_weight", "gain_muscle") else 70.0
     delta = (float(calories) - target_meal_cal) / target_meal_cal
@@ -52,7 +52,7 @@ def compute_nutrition_score(
 
 
 def compute_distance_score(distance_km: float) -> float:
-    """Non-linear distance decay (power 1.8), reaching 0 at >= 15 km."""
+    """Điểm khoảng cách: càng xa tụt càng nhanh (mũ 1.8), từ 15 km trở lên bằng 0."""
     if distance_km < 0.0:
         raise ValueError(f"distance_km must be >= 0, got {distance_km}")
     if distance_km >= 15.0:
@@ -67,7 +67,7 @@ def compute_personal_score(
     implicit_category_ids: Set[int],
     user_dietary: List[str],
 ) -> Tuple[float, bool, bool, bool]:
-    """Personal preference score: favorite (+40), explicit (+30)/implicit (+20) category, dietary (+15)."""
+    """Điểm gu cá nhân: món yêu thích (+40), nhóm chọn thích (+30) / hay xem (+20), hợp chế độ ăn (+15)."""
     raw = 0.0
     is_fav_dish = dish["id"] in favourite_dish_ids
     is_explicit_cat = dish["category_id"] in explicit_category_ids
@@ -94,7 +94,7 @@ def match_dish_context_tags(
     active_context_tags: Sequence[str],
     tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
 ) -> Set[str]:
-    """Match active context tags against explicit tags, dish name, price, spiciness, and keyword rules."""
+    """Tìm các từ khóa ngữ cảnh khớp với thẻ, tên món, giá, độ cay và từ điển từ khóa."""
     if not isinstance(dish, Mapping):
         raise TypeError("dish must be a dict")
     if not active_context_tags:
@@ -153,7 +153,7 @@ def compute_weather_score(
     category_blend_pct: float = 0.65,
     tag_keyword_rules: Optional[Dict[str, List[str]]] = None,
 ) -> float:
-    """Weather relevance score blending category match and context tag overlap."""
+    """Điểm thời tiết kết hợp giữa nhóm món hợp thời tiết và tỷ lệ khớp từ khóa ngữ cảnh."""
     raw_cat = dish.get("category_id")
     cat_is_match = isinstance(raw_cat, int) and raw_cat in weather_category_ids
     base_cat_score = 100.0 if cat_is_match else 40.0
@@ -179,7 +179,7 @@ def compute_budget_multiplier(
     budget_ceiling: Optional[float],
     user_budget_type: str,
 ) -> float:
-    """Budget multiplier: 1.05 bonus within budget/moderate ceiling, down to 0.40 when over ceiling."""
+    """Hệ số ngân sách: thưởng 1.05 nếu nằm trong trần tiết kiệm/vừa phải, kéo xuống tối thiểu 0.40 khi vượt trần."""
     if budget_ceiling is None:
         return 1.0
     if budget_ceiling <= 0:
@@ -196,7 +196,7 @@ def compute_seasonal_bonus(
     season_category_ids: Set[int],
     bonuses_cfg: Optional[Dict[str, float]] = None,
 ) -> Tuple[float, bool]:
-    """Seasonal ingredient bonus: exact season (+4.5), all-year (+1.5), category fallback (+2.0)."""
+    """Điểm thưởng theo mùa: đúng mùa (+4.5), quanh năm (+1.5), theo danh mục (+2.0)."""
     b_exact = bonuses_cfg.get("season_exact", 4.5) if bonuses_cfg else 4.5
     b_all_year = bonuses_cfg.get("season_all_year", 1.5) if bonuses_cfg else 1.5
     b_fallback = bonuses_cfg.get("season_category_fallback", 2.0) if bonuses_cfg else 2.0
@@ -210,7 +210,7 @@ def compute_seasonal_bonus(
 
 
 def compute_opinion_bonus(score: int) -> float:
-    """Community opinion score bonus: < 100 -> 0.0; >= 100 -> asymptotically 3.0..6.0."""
+    """Điểm thưởng theo mức quan tâm: dưới 100 là 0, từ 100 trở lên tăng dần từ 3.0 đến 6.0."""
     if score < 100:
         return 0.0
     return 3.0 + 3.0 * (1.0 - math.exp(-(score - 100) / 20.0))
@@ -220,7 +220,7 @@ def compute_trust_boost(
     r_info: RestaurantInfoDict,
     bonuses_cfg: Optional[Dict[str, float]] = None,
 ) -> float:
-    """Restaurant-level trust adjustment: ATTP, sponsor, high rating bonus, low rating penalty."""
+    """Điểm uy tín quán: cộng khi có ATTP, tài trợ, đánh giá cao; trừ khi đánh giá thấp."""
     b_attp = bonuses_cfg["attp"] if bonuses_cfg else 5.0
     b_sponsor = bonuses_cfg["sponsor"] if bonuses_cfg else 3.0
     b_high = bonuses_cfg["high_rating"] if bonuses_cfg else 4.0
@@ -244,7 +244,7 @@ def resolve_budget_ceiling(
     budget_range: Optional[str],
     ceilings_map: Optional[Dict[str, float]] = None,
 ) -> Optional[float]:
-    """Map budget range code (`budget`/`moderate`/`premium`) to VND ceiling."""
+    """Đổi mức ngân sách (tiết kiệm / vừa phải / cao cấp) sang trần giá VNĐ."""
     if budget_range is None:
         return None
     if not isinstance(budget_range, str):
@@ -255,7 +255,7 @@ def resolve_budget_ceiling(
 
 
 def resolve_budget_band(budget_range: Optional[str]) -> Tuple[str, Tuple[float, float]]:
-    """Resolve budget band key and `(min_price, max_price)` tuple."""
+    """Lấy mã mức ngân sách và khoảng giá (thấp nhất, cao nhất)."""
     if budget_range is None:
         return ("default", DEFAULT_BUDGET_BAND)
     if not isinstance(budget_range, str):
@@ -267,7 +267,7 @@ def resolve_budget_band(budget_range: Optional[str]) -> Tuple[str, Tuple[float, 
 
 
 def is_valid_positive_price(price: object) -> bool:
-    """Validate finite positive numeric price (rejecting None, bool, NaN/Inf, <= 0)."""
+    """Kiểm tra giá món là số dương hợp lệ."""
     return (
         isinstance(price, (int, float))
         and not isinstance(price, bool)
@@ -277,7 +277,7 @@ def is_valid_positive_price(price: object) -> bool:
 
 
 def price_in_budget_band(price: float, band_key: str) -> bool:
-    """Check whether price falls inside the standard range for `band_key`."""
+    """Kiểm tra giá món có nằm trong khoảng giá chuẩn của mức ngân sách không."""
     if band_key == "budget":
         return 0.0 < price <= 40000.0
     if band_key == "moderate":
@@ -288,16 +288,16 @@ def price_in_budget_band(price: float, band_key: str) -> bool:
 
 
 def get_season_affinity_categories(season_code: Optional[str]) -> Set[int]:
-    """Return preferred category IDs for a given season code."""
+    """Lấy danh sách mã nhóm món ưu tiên theo mùa."""
     if not season_code:
         return set()
     return set(SEASON_AFFINITY_MAP.get(str(season_code).strip().lower(), set()))
 
 
-# --- OCP Pluggable Strategy Implementations ---
+# Các bộ chấm điểm từng tiêu chí
 
 class TimeScorer:
-    """Chiến lược chấm điểm mức độ phù hợp khung giờ ăn uống của món ăn."""
+    """Chấm điểm món ăn có hợp khung giờ hiện tại không."""
 
     name = "time"
 
@@ -307,14 +307,14 @@ class TimeScorer:
         self.weight = weight
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Tính điểm khớp bữa ăn dựa trên `candidate['meal_types']` và `context['match_code']`."""
+        """Tính điểm đúng bữa."""
         raw_mt = candidate.get("meal_types")
         meal_types = [str(m) for m in raw_mt] if isinstance(raw_mt, Sequence) and not isinstance(raw_mt, (str, bytes)) else []
         return compute_time_score(meal_types, str(context.get("match_code") or ""))
 
 
 class NutritionScorer:
-    """Chiến lược chấm điểm mức độ phù hợp calo mục tiêu của món ăn."""
+    """Chấm điểm món ăn có hợp lượng calo mục tiêu không."""
 
     name = "nutrition"
 
@@ -324,7 +324,7 @@ class NutritionScorer:
         self.weight = weight
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Tính điểm dinh dưỡng bất đối xứng dựa trên calo món và mục tiêu bữa."""
+        """Tính điểm dinh dưỡng theo calo món và mục tiêu bữa."""
         raw_cal = candidate.get("calories")
         calories = raw_cal if isinstance(raw_cal, int) and not isinstance(raw_cal, bool) else None
         raw_target = context.get("target_meal_cal")
@@ -337,7 +337,7 @@ class NutritionScorer:
 
 
 class DistanceScorer:
-    """Chiến lược chấm điểm suy giảm theo khoảng cách địa lý của quán."""
+    """Chấm điểm theo khoảng cách tới quán (càng gần điểm càng cao)."""
 
     name = "distance"
 
@@ -347,14 +347,14 @@ class DistanceScorer:
         self.weight = weight
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Tính điểm khoảng cách từ `candidate['distance_km']`."""
+        """Tính điểm khoảng cách."""
         raw_dist = candidate.get("distance_km", 0.0)
         dist = float(raw_dist) if isinstance(raw_dist, (int, float)) and not isinstance(raw_dist, bool) else 0.0
         return compute_distance_score(dist)
 
 
 class WeatherScorer:
-    """Chiến lược chấm điểm mức độ phù hợp thời tiết và thẻ ngữ cảnh."""
+    """Chấm điểm món ăn có hợp thời tiết hiện tại không."""
 
     name = "weather"
 
@@ -364,7 +364,7 @@ class WeatherScorer:
         self.weight = weight
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Tính điểm phù hợp thời tiết cho ứng viên món ăn."""
+        """Tính điểm thời tiết cho món ăn."""
         raw_w_cats = context.get("weather_category_ids")
         w_cats: Set[int] = {c for c in raw_w_cats if isinstance(c, int)} if isinstance(raw_w_cats, Set) else set()
         raw_active = context.get("active_context_tags")
@@ -397,7 +397,7 @@ class WeatherScorer:
 
 
 class PersonalScorer:
-    """Chiến lược chấm điểm sở thích cá nhân (thả tim, danh mục yêu thích/học ngầm, thẻ ăn)."""
+    """Chấm điểm theo gu cá nhân (món đã thả tim, nhóm món thích, chế độ ăn)."""
 
     name = "personal"
 
@@ -407,7 +407,7 @@ class PersonalScorer:
         self.weight = weight
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Tính điểm cá nhân hóa cho ứng viên món ăn."""
+        """Tính điểm gu cá nhân cho món ăn."""
         raw_fav = context.get("favourite_dish_ids")
         fav_ids: Set[int] = {x for x in raw_fav if isinstance(x, int)} if isinstance(raw_fav, Set) else set()
         raw_exp = context.get("explicit_category_ids")
@@ -425,7 +425,7 @@ class PersonalScorer:
 
 
 class CompositeScorer:
-    """Aggregates any list of RecommendationScorer strategies (OCP/DIP)."""
+    """Gộp điểm từ danh sách các bộ chấm điểm thành phần."""
 
     def __init__(self, scorers: Sequence[RecommendationScorer]) -> None:
         self._scorers = list(scorers)
@@ -435,7 +435,7 @@ class CompositeScorer:
         candidate: Mapping[str, object],
         context: Mapping[str, object],
     ) -> Tuple[float, List[ScoreContribution]]:
-        """Tính tổng điểm có trọng số và trả về danh sách điểm đóng góp từng trục."""
+        """Tính tổng điểm có trọng số và trả về điểm chi tiết của từng tiêu chí."""
         contributions: List[ScoreContribution] = []
         total = 0.0
         for scorer in self._scorers:

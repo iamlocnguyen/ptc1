@@ -1,4 +1,4 @@
-"""Chuẩn bị ngữ cảnh người dùng, thời tiết/mùa và lọc an toàn dị ứng 2 lớp."""
+"""Chuẩn bị thông tin người dùng, thời tiết/mùa và lọc dị ứng bổ sung."""
 from datetime import datetime
 from typing import Dict, List, Mapping, Optional, Sequence, Set
 
@@ -108,6 +108,7 @@ def resolve_user_nutrition_and_safety(
                 ]
 
             canon_cf = {normalize_text(c).casefold() for c in canonical_allergies}
+            # Bỏ qua từ ngắn < 2 ký tự và từ "sữa" vì dễ khớp nhầm với "sữa đậu nành"
             seen_terms: Set[str] = set()
             for c in canonical_allergies:
                 c_cf = normalize_text(c).casefold()
@@ -136,7 +137,7 @@ def resolve_user_nutrition_and_safety(
     is_vegan = any(p in ("vegan", "thuần chay") for p in user_dietary)
     is_vegetarian = is_vegan or any(p in ("vegetarian", "ăn chay", "chay") for p in user_dietary)
 
-    # Nếu thiếu hồ sơ hoặc là Khách -> giữ mục tiêu mặc định & dùng Calo chuẩn của bữa ăn
+    # Nếu thiếu hồ sơ hoặc là khách vãng lai thì giữ mục tiêu mặc định và dùng calo chuẩn của bữa ăn
     effective_goal = "maintain"
     target_meal_cal = float(period_info["fallback_cal"])
 
@@ -282,7 +283,7 @@ def group_safe_dishes_by_restaurant(
     dynamic_name_terms: Optional[List[str]] = None,
     allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
 ) -> Dict[int, RestaurantDishGroupDict]:
-    """Bước 5: Lọc dị ứng lớp 2 (từ điển động + tên nguyên liệu DB) & lớp 3 (tên + `allergen_group`)."""
+    """Bước 5: Rà soát lại dị ứng theo từ khóa tên món, nguyên liệu và nhóm dị ứng."""
     name_matchers = compile_allergen_name_matchers(
         expanded_allergies=expanded_allergies,
         allergen_rules=allergen_rules,

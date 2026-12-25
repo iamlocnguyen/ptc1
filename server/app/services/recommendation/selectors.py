@@ -1,4 +1,4 @@
-"""Softmax rotation & Hero/Feed selection strategies (SRP/OCP/DIP)."""
+"""Chọn quán nổi bật (Hero) và xoay vòng danh sách gợi ý bằng Softmax."""
 import math
 import random
 from typing import Callable, Generic, List, Optional, Set, Tuple, TypeVar
@@ -19,7 +19,7 @@ def softmax_sample_order(
     pool_limit: int = 10,
     temperature: float = 12.0,
 ) -> List[_TScoreable]:
-    """Weighted Softmax sampling without replacement across the top `pool_limit` items."""
+    """Bốc ngẫu nhiên có trọng số Softmax trong top `pool_limit` phần tử (ưu tiên điểm cao)."""
     if temperature <= 0.0 or not math.isfinite(temperature):
         raise ValueError(f"temperature must be finite and > 0, got {temperature}")
     if len(items) <= 1 or pool_limit <= 1:
@@ -41,7 +41,7 @@ def softmax_sample_order(
 
 
 class SoftmaxRotationSelector(Generic[_TRestItem]):
-    """Implements CandidateSelector with injectable RNG & diversity filter (OCP/DIP)."""
+    """Lọc đa dạng, bốc quán Hero và xoay vòng danh sách bằng Softmax."""
 
     def __init__(
         self,

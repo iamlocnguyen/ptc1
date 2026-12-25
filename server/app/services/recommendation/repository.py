@@ -121,7 +121,7 @@ def resolve_context_rule_category_ids(db: Session, raw_cat_strings: Sequence[str
     if not cats:
         return set()
 
-    # Sắp xếp tên danh mục dài -> ngắn để tránh tên ngắn khớp cắt ngang tên dài
+    # Sắp xếp tên danh mục dài trước ngắn để tránh tên ngắn khớp nhầm vào tên dài
     sorted_cats = sorted(
         [(int(cid), normalize_text(cname).casefold()) for cid, cname in cats if cname],
         key=lambda item: len(item[1]),

@@ -188,7 +188,7 @@ const formattedAverageRating = computed(() => {
       </div>
       <div class="stat-link" role="button" tabindex="0" @click="emit('switchTab', 'accounts')" @keyup.enter="emit('switchTab', 'accounts')">
         <StatCard
-          title="Tổng tài khoản sinh viên"
+          title="Tổng tài khoản người dùng"
           :value="stats?.total_users ?? 0"
           sub="Đăng ký từ Mobile App"
           :loading="loading"

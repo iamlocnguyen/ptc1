@@ -49,7 +49,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   // ============================================================================
   List<FavouriteDish> _favourites = [];
   List<Restaurant> _favRestaurants = [];
-  int _selectedTabIndex = 1; // 1: Nhà hàng (mặc định), 0: Món ăn, 2: Đã lưu
+  int _selectedTabIndex = 1; // 1: Quán ăn (mặc định), 0: Món ăn, 2: Đã lưu
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -310,7 +310,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                   children: [
                     _buildUnderlineTab(
                       index: 1,
-                      label: isVi ? 'Nhà hàng' : 'Restaurants',
+                      label: isVi ? 'Quán ăn' : 'Restaurants',
                     ),
                     _buildUnderlineTab(
                       index: 0,
@@ -380,7 +380,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         if (_favRestaurants.isNotEmpty) ...[
                           if (_favourites.isNotEmpty) ...[
                             EditorialSectionHeader(
-                              title: isVi ? 'Nhà hàng đã lưu' : 'Saved Restaurants',
+                              title: isVi ? 'Quán ăn đã lưu' : 'Saved Restaurants',
                             ),
                             const SizedBox(height: 12),
                           ],

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
 import 'offline_favorite_queue.dart';
+import 'offline_image_cache_service.dart';
 
 /// Dịch vụ quản lý danh sách món ăn yêu thích của người dùng
 /// Hỗ trợ lưu trữ offline bền vững (SharedPreferences) + hợp nhất (merge) đồng bộ 2 chiều với Backend API
@@ -65,6 +66,9 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
   }
 
   Future<void> _saveToStorage(int userId, List<FavouriteDish> list) async {
+    OfflineImageCacheService.instance.prefetch(
+      list.map((f) => f.dish?.imageUrl),
+    );
     try {
       final prefs = await _getPrefs();
       if (prefs != null) {

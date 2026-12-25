@@ -1,4 +1,4 @@
-"""Recommendation SOLID subpackage (contracts, text/allergy, scorers, selectors)."""
+"""Gói xử lý gợi ý quán ăn: interface, chuẩn hóa/dị ứng, chấm điểm và chọn danh sách hiển thị."""
 from server.app.services.recommendation.contracts import (
     CandidateSelector,
     RecommendationQueryPort,

@@ -192,7 +192,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
             ],
           ),
           content: const Text(
-            'Bạn cần đăng nhập tài khoản Thực khách để lưu món ăn này vào danh sách yêu thích.',
+            'Bạn cần đăng nhập tài khoản để lưu món ăn này vào danh sách yêu thích.',
             style: TextStyle(fontSize: 14, height: 1.4),
           ),
           actions: [

@@ -580,7 +580,7 @@ defineExpose({ fetchCatalog, openManageModal: () => { showManageModal.value = tr
     >
       <div class="lic-modal-body">
         <p class="lic-modal-desc">
-          Đây là danh mục dùng chung cho mọi nhà hàng. Các nhãn đang bật sẽ hiển thị cho Admin chọn và tự động hiển thị trên mục
+          Đây là danh mục dùng chung cho mọi quán ăn. Các nhãn đang bật sẽ hiển thị cho Admin chọn và tự động hiển thị trên mục
           <strong>Thẩm Định Viên Khuyên Thử</strong> ở ứng dụng Mobile. Bấm vào ô ảnh để tải ảnh từ thiết bị.
         </p>
 

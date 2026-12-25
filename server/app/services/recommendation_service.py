@@ -1,4 +1,4 @@
-"""Orchestrator cho hệ thống gợi ý ngữ cảnh đa chiều CARS."""
+"""Điều phối luồng gợi ý quán ăn theo ngữ cảnh (thời gian, vị trí, thời tiết, dinh dưỡng)."""
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -47,7 +47,7 @@ __all__ = [
 
 
 class RecommendationService:
-    """Facade điều phối pipeline 3 tầng CARS cho `/contextual`, `/curated-hub` và `/lucky-pick`."""
+    """Điều phối luồng gợi ý cho 3 API: danh sách gợi ý, cụm trang chủ và bốc thăm ngẫu nhiên."""
 
     @staticmethod
     def get_contextual_recommendations(
@@ -63,7 +63,7 @@ class RecommendationService:
         weather_label: Optional[int] = None,
         seed: Optional[int] = None,
     ) -> ContextualRecommendationResponse:
-        """API 1: Trả về 1 quán nổi bật (Hero) và danh sách quán gợi ý theo ngữ cảnh đa chiều."""
+        """API 1: Trả về 1 quán nổi bật và danh sách quán gợi ý theo ngữ cảnh."""
         return RecommendationService._compute_contextual_bundle(
             db=db,
             lat=lat,
@@ -93,7 +93,7 @@ class RecommendationService:
         seed: Optional[int] = None,
         budget_meal_max: Optional[float] = None,
     ) -> CuratedHubResponse:
-        """API 2: Chia kết quả CARS thành 4 cụm riêng biệt (Top 3, Calo, Thẩm định, Tiết kiệm)."""
+        """API 2: Chia kết quả gợi ý thành 4 cụm (Top 3, Calo, Thẩm định, Tiết kiệm)."""
         bundle = RecommendationService._compute_contextual_bundle(
             db=db,
             lat=lat,
@@ -154,20 +154,22 @@ class RecommendationService:
         weather_label: Optional[int] = None,
         seed: Optional[int] = None,
     ) -> ContextualBundleDict:
-        """Điều phối toàn bộ 7 bước gợi ý CARS, dùng chung cho `/contextual` và `/curated-hub`."""
+        """Chạy đủ 7 bước gợi ý, dùng chung cho API gợi ý và cụm trang chủ."""
         now_local = current_vn_datetime()
         now_time = now_local.time()
         period_info = get_current_period_info(now_time)
 
-        # Bước 1–3: Nạp cấu hình thuật toán, ngữ cảnh người dùng, thời tiết/mùa và sở thích
+        # Bước 1: Nạp cấu hình thuật toán, thông tin người dùng, calo mục tiêu & danh sách dị ứng
         algo_cfg = AlgorithmConfigService.get_active_config(db)
         user_ctx = resolve_user_nutrition_and_safety(db, user_id, period_info, algo_cfg=algo_cfg)
+        # Bước 2: Xác định mùa, nhãn thời tiết (0..14) và các nhóm món / từ khóa hợp thời tiết
         weather_ctx = resolve_weather_and_season_context(
             db, now_local, period_info, temp, weather_code, humidity, precipitation, condition, weather_label
         )
+        # Bước 3: Nạp lịch sử món yêu thích & nhóm món người dùng quan tâm
         prefs_ctx = load_user_preferences(db, user_ctx["user"], user_ctx["user_dietary"])
 
-        # Bước 4 (Tầng 1): Truy vấn không gian PostGIS & lọc cứng SQL
+        # Bước 4 (Tầng 1): Lọc cứng trong SQL (bán kính, giờ mở cửa, hết hàng, độ cay, ăn chay, dị ứng)
         rows = fetch_nearby_dish_rows(
             db=db,
             lat=lat,
@@ -181,7 +183,7 @@ class RecommendationService:
             canonical_allergies=user_ctx["canonical_allergies"],
         )
 
-        # Bước 5–6 (Tầng 2): Lọc dị ứng bổ sung 2 lớp, gắn nhãn chứng nhận & chấm điểm đa tiêu chí
+        # Bước 5 (Tầng 2): Rà soát lại dị ứng theo tên món / nguyên liệu và gom món theo quán
         restaurant_dishes_map = group_safe_dishes_by_restaurant(
             rows,
             user_ctx["expanded_allergies"],
@@ -201,11 +203,12 @@ class RecommendationService:
                 license_catalog,
                 proof_images=info.get("service_license_images") or {},
             )
+        # Bước 6 (Tầng 2): Chấm điểm 5 tiêu chí, nhân hệ số ngân sách, cộng điểm thưởng & uy tín quán
         scored_restaurants = score_restaurants(
             db, restaurant_dishes_map, user_ctx, weather_ctx, prefs_ctx, period_info, algo_cfg=algo_cfg
         )
 
-        # Bước 7 (Tầng 3): Đa dạng hóa, bốc Hero Softmax & chèn quán Khám phá
+        # Bước 7 (Tầng 3): Tách trùng danh mục/món, bốc Hero bằng Softmax & chèn quán khám phá mới
         hero_item, remaining_restaurants = select_feed_and_hero(
             scored_restaurants,
             prefs_ctx["explicit_category_ids"],

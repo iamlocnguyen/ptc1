@@ -1,4 +1,4 @@
-"""SOLID contracts (ISP/OCP/DIP) for the recommendation domain."""
+"""Các interface dùng chung cho module gợi ý quán ăn."""
 from dataclasses import dataclass
 import random
 from typing import Generic, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar, runtime_checkable
@@ -17,7 +17,7 @@ _TItem = TypeVar("_TItem", bound=SelectorRestaurantItemDict)
 
 @dataclass(frozen=True)
 class ScoreContribution:
-    """Explainable output of a single RecommendationScorer strategy."""
+    """Điểm chi tiết của một tiêu chí chấm điểm."""
 
     name: str
     raw_score: float
@@ -31,19 +31,19 @@ class ScoreContribution:
 
 @runtime_checkable
 class RecommendationScorer(Protocol):
-    """OCP/DIP contract for pluggable dish/restaurant scoring strategies."""
+    """Giao diện chung cho các bộ chấm điểm món ăn / quán ăn."""
 
     name: str
     weight: float
 
     def score(self, candidate: Mapping[str, object], context: Mapping[str, object]) -> float:
-        """Compute a normalized score in [0, 100] for a candidate."""
+        """Tính điểm chuẩn hóa trong khoảng [0, 100]."""
         ...
 
 
 @runtime_checkable
 class CandidateSelector(Protocol, Generic[_TItem]):
-    """OCP/DIP contract for selecting Hero + ordered feed from scored restaurants."""
+    """Giao diện chung cho bộ chọn quán nổi bật và sắp xếp danh sách gợi ý."""
 
     def select(
         self,
@@ -59,7 +59,7 @@ class CandidateSelector(Protocol, Generic[_TItem]):
 
 @runtime_checkable
 class RecommendationQueryPort(Protocol):
-    """Narrow ISP port exposed to controllers for recommendation queries."""
+    """Giao diện truy vấn gợi ý mà controller gọi tới."""
 
     def get_contextual_recommendations(
         self,

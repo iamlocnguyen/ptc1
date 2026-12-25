@@ -489,7 +489,7 @@ class _OfflineContentViewState extends State<OfflineContentView> {
                             ? ((user.fullName?.trim().isNotEmpty ?? false)
                                 ? user.fullName!.trim()
                                 : user.email)
-                            : (isVi ? 'Chế độ Khách (ngoại tuyến)' : 'Guest mode (offline)'),
+                            : (isVi ? 'Khách vãng lai (ngoại tuyến)' : 'Guest mode (offline)'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark),
@@ -637,7 +637,7 @@ class _OfflineContentViewState extends State<OfflineContentView> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         if (_favRestaurants.isNotEmpty) ...[
-          EditorialSectionHeader(title: isVi ? 'Nhà hàng đã lưu' : 'Saved Restaurants'),
+          EditorialSectionHeader(title: isVi ? 'Quán ăn đã lưu' : 'Saved Restaurants'),
           const SizedBox(height: 10),
           for (int i = 0; i < _favRestaurants.length; i++) ...[
             _buildRestaurantCard(_favRestaurants[i]),
