@@ -173,11 +173,11 @@ onMounted(fetchConfig);
     </div>
 
     <div v-else class="cfg-grid">
-      <!-- CARD 1: TRỌNG SỐ NGƯỜI DÙNG QUEN -->
+      <!-- CARD 1: TRỌNG SỐ NGƯỜI DÙNG CÓ TÀI KHOẢN -->
       <div class="card pad">
         <div class="block-head">
           <div>
-            <h4>1. Trọng số Người dùng quen</h4>
+            <h4>1. Trọng số Người dùng có tài khoản</h4>
             <p class="block-desc">Áp dụng cho tài khoản đã có lịch sử ăn uống &amp; sở thích.</p>
           </div>
           <span class="sum-badge" :class="Math.abs(personalizedSum - 1) <= 0.005 ? 'ok' : 'bad'">
@@ -234,11 +234,11 @@ onMounted(fetchConfig);
         </div>
       </div>
 
-      <!-- CARD 2: TRỌNG SỐ KHÁCH MỚI -->
+      <!-- CARD 2: TRỌNG SỐ KHÁCH VÃNG LAI -->
       <div class="card pad">
         <div class="block-head">
           <div>
-            <h4>2. Trọng số Khách mới</h4>
+            <h4>2. Trọng số Khách vãng lai</h4>
             <p class="block-desc">Áp dụng cho khách chưa đăng nhập hoặc chưa có dữ liệu gu cá nhân.</p>
           </div>
           <span class="sum-badge" :class="Math.abs(coldStartSum - 1) <= 0.005 ? 'ok' : 'bad'">
