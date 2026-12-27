@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate a 12-slide Vietnamese PTC1 defense deck directly from the Canva template.
+"""Generate a 13-slide Vietnamese PTC1 defense deck directly from the Canva template.
 
 Clones the user's chosen Canva template (`Green Clean Nutrition Tech & App Pitch Deck
 Presentation.pptx`, 10 slides, 20.0 x 11.25 in) at the OPC relationship level into
-12 slides while keeping the original template file and `docs/academic/PTC1_Presentation.pptx`
+13 slides while keeping the original template file and `docs/academic/PTC1_Presentation.pptx`
 completely untouched.
 
 Preserves the authentic Canva Fresh Cream (#FDFDF1) / Mint (#DFF8E8) / Lime (#E8FFB1) /
@@ -53,7 +53,7 @@ DEFAULT_FONT_DIR = REPO_ROOT / "mobile" / "assets" / "fonts"
 
 SLIDE_W_IN = 20.0
 SLIDE_H_IN = 11.25
-TOTAL_SLIDES = 12
+TOTAL_SLIDES = 13
 PPTX_FONT = "Segoe UI"
 
 # Exact colors sampled from Green Clean Nutrition Tech & App Pitch Deck Presentation.pptx
@@ -85,10 +85,73 @@ C_SOFT_MINT = RGBColor(*RGB_SOFT_MINT)
 
 TEAM_MEMBERS: Tuple[Tuple[str, str], ...] = (
     ("Nguyễn Xuân Lộc (NT)", "Backend FastAPI · PostGIS · RBAC"),
-    ("Lương Đức Mạnh", "Thuật toán CARS · Benchmark"),
-    ("Lại Hoàng Thành", "Mobile Flutter · GLSL · Map"),
-    ("Trần Văn Thành", "Web Admin Vue 3 · Dashboard"),
-    ("Vũ Thị Mai Lan", "Dữ liệu thực địa · Kiểm thử QA"),
+    ("Lương Đức Mạnh", "AI/ML · CARS · Dữ liệu & GLSL"),
+    ("Trần Văn Thành", "Mobile Flutter · Core, Map & Offline"),
+    ("Vũ Thị Mai Lan", "Mobile Flutter · UI, Onboarding & Macro"),
+    ("Lại Hoàng Thành", "Web Admin Vue 3 · QA & Tài liệu"),
+)
+
+TEAM_ASSIGNMENTS: Tuple[Tuple[str, str, str, str, Tuple[str, ...]], ...] = (
+    (
+        "01",
+        "Nguyễn Xuân Lộc (NT)",
+        "Leader · Backend Developer",
+        "BE · PostGIS",
+        (
+            "Hạ tầng FastAPI, Git, Docker & bảo mật PBKDF2",
+            "Thiết kế CSDL PostgreSQL + PostGIS (26 bảng)",
+            "API Auth/RBAC, phiên auth_sessions & Cloudinary",
+            "CRUD quán/món/hồ sơ, Geocoding, Review & Pytest",
+        ),
+    ),
+    (
+        "02",
+        "Lương Đức Mạnh",
+        "Data, Logic & AI/ML Developer",
+        "AI/ML · CARS",
+        (
+            "Open-Meteo/OWM & Random Forest 15 nhãn (96k)",
+            "Thuật toán CARS, 25 luật ngữ cảnh & opinion",
+            "Dữ liệu Gia Lâm, mùa, nguyên liệu & Macro",
+            "Auto-seed, algorithm_configs, Pytest & GLSL",
+        ),
+    ),
+    (
+        "03",
+        "Trần Văn Thành",
+        "Mobile Developer 1 (Flutter)",
+        "Mobile · Core",
+        (
+            "Khung Flutter 4 tab, API client & khôi phục phiên",
+            "Bản đồ số, định vị đa tầng GPS/IP & lộ trình",
+            "Chế độ ngoại tuyến (cache/queue) & đa ngôn ngữ",
+            "Màn hình Lịch sử, Yêu thích, Đánh giá & Báo cáo",
+        ),
+    ),
+    (
+        "04",
+        "Vũ Thị Mai Lan",
+        "Mobile Developer 2 (Flutter)",
+        "Mobile · UI",
+        (
+            "Hệ thống UI chung, Welcome & luồng Khách",
+            "Đăng nhập, đăng ký, Tài khoản, BMI & sửa hồ sơ",
+            "Khảo sát Onboarding & dinh dưỡng (mục tiêu/dị ứng)",
+            "Trang chủ, Khám phá, Tìm kiếm & Chi tiết (Macro)",
+        ),
+    ),
+    (
+        "05",
+        "Lại Hoàng Thành",
+        "Web Admin, QA & Tài liệu",
+        "Web · QA · Docs",
+        (
+            "Web Admin Vue 3 + TS: KPI, quán, menu, người dùng",
+            "Nguyên liệu/mùa, duyệt review, luật & trọng số",
+            "Kiểm thử tự động & thủ công (Android/Web), Excel",
+            "Đặc tả, sơ đồ ERD/UML, báo cáo, slide & video",
+        ),
+    ),
 )
 
 DEFAULT_ASSETS: Dict[str, Path] = {
@@ -765,8 +828,126 @@ def build_slide_01_cover(slide, assets: BuildAssets) -> None:
     set_notes(slide, "Slide 1 (Mở đầu): Xin chào Hội đồng. Nhóm 30 trình bày đề tài PTC1 Food Map — hệ thống gợi ý quán ăn thông minh theo thời tiết thực, vị trí PostGIS và thể trạng cá nhân tại Gia Lâm – VNUA.")
 
 
+def build_slide_02_team(slide, assets: BuildAssets) -> None:
+    """S02 (Cloned Template Slide 4 — clean Cream canvas): Team members & task division."""
+    _ = assets
+    _clear_non_bg_shapes(slide, ())
+    add_brand_header(slide, "THÀNH VIÊN & PHÂN CÔNG", 2, x_in=1.12, y_in=0.46)
+
+    add_textbox(
+        slide,
+        1.12,
+        1.04,
+        17.76,
+        0.74,
+        "Thành viên Nhóm 30 & Phân công Công việc",
+        size_pt=40.0,
+        color=C_INK,
+        bold=True,
+        align=PP_ALIGN.CENTER,
+    )
+    add_textbox(
+        slide,
+        1.12,
+        1.78,
+        17.76,
+        0.44,
+        "5 thành viên — phân tách rõ Backend, Data & AI/ML, Mobile (Core / UI), Web Admin, QA & Tài liệu",
+        size_pt=17.5,
+        color=C_MUTED,
+        align=PP_ALIGN.CENTER,
+    )
+
+    card_styles = (
+        (C_FOREST, C_WHITE, C_LIME, C_FOREST_DARK, C_WHITE, C_SAGE_LINE),
+        (C_EMERALD, C_WHITE, C_MINT, C_FOREST_DARK, C_WHITE, C_SAGE_LINE),
+        (C_FOREST_DARK, C_LIME, C_LIME, C_FOREST_DARK, C_WHITE, C_SAGE_LINE),
+        (C_LIME, C_FOREST_DARK, C_FOREST, C_WHITE, C_WHITE, C_SAGE_LINE),
+        (C_MINT, C_FOREST_DARK, C_FOREST, C_LIME, C_WHITE, C_SAGE_LINE),
+    )
+
+    card_w = 5.66
+    card_h = 3.58
+    gap_x = 0.39
+    row_positions = (
+        # Top row: 3 equal cards spanning 1.12 -> 18.88
+        (1.12, 2.58),
+        (1.12 + card_w + gap_x, 2.58),
+        (1.12 + (card_w + gap_x) * 2, 2.58),
+        # Bottom row: 2 centered cards
+        (4.145, 6.50),
+        (4.145 + card_w + gap_x, 6.50),
+    )
+
+    for (num, full_name, role_title, badge_txt, tasks), (cx, cy), style in zip(
+        TEAM_ASSIGNMENTS, row_positions, card_styles
+    ):
+        badge_bg, badge_fg, pill_bg, pill_fg, card_bg, border_c = style
+        add_card(slide, cx, cy, card_w, card_h, fill_color=card_bg, border_color=border_c, border_pt=1.2, corner_adj=0.07)
+        # Thin top accent bar to visually differentiate each role
+        bar = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE,
+            Inches(cx + 0.28),
+            Inches(cy + 0.20),
+            Inches(card_w - 0.56),
+            Inches(0.07),
+        )
+        bar.adjustments[0] = 0.5
+        bar.fill.solid()
+        bar.fill.fore_color.rgb = badge_bg
+        bar.line.fill.background()
+        _strip_shape_shadow(bar)
+
+        add_badge_circle(slide, cx + 0.28, cy + 0.44, 0.72, num, fill_color=badge_bg, text_color=badge_fg, size_pt=17.5)
+        add_textbox(slide, cx + 1.14, cy + 0.45, 2.66, 0.36, full_name, size_pt=16.8, color=C_FOREST_DARK, bold=True)
+        add_textbox(slide, cx + 1.14, cy + 0.83, 4.24, 0.32, role_title, size_pt=13.5, color=C_MUTED, bold=True)
+        add_pill(slide, cx + card_w - 1.82, cy + 0.42, 1.54, 0.36, badge_txt, fill_color=pill_bg, text_color=pill_fg, size_pt=10.5)
+
+        sep = slide.shapes.add_shape(
+            MSO_SHAPE.RECTANGLE,
+            Inches(cx + 0.28),
+            Inches(cy + 1.30),
+            Inches(card_w - 0.56),
+            Inches(0.015),
+        )
+        sep.fill.solid()
+        sep.fill.fore_color.rgb = C_SAGE_LINE
+        sep.line.fill.background()
+
+        bullet_text = "\n".join(f"• {item}" for item in tasks)
+        add_textbox(
+            slide,
+            cx + 0.28,
+            cy + 1.48,
+            card_w - 0.56,
+            1.90,
+            bullet_text,
+            size_pt=14.2,
+            color=C_INK,
+            line_spacing=1.42,
+            space_after_pt=4.0,
+        )
+
+    add_pill(
+        slide,
+        4.60,
+        10.34,
+        10.80,
+        0.48,
+        "Nguồn phân công: docs/academic/Phan_Cong_Chi_Tiet_Nhom_PTC1.docx · Đồng bộ bộ video hướng dẫn mã nguồn",
+        fill_color=C_MINT,
+        text_color=C_FOREST_DARK,
+        size_pt=12.8,
+        border_color=C_SAGE_LINE,
+    )
+    set_notes(
+        slide,
+        "Slide 2 (Thành viên & Phân công): Nhóm 30 gồm 5 sinh viên K68CNTTD — Lộc (Leader/Backend), Mạnh (Data/Logic/AI-ML), Trần Thành (Mobile Core/Map/Offline), Mai Lan (Mobile UI/Onboarding/Macro), và Hoàng Thành (Web Admin/QA/Tài liệu). Khớp 100% với Phan_Cong_Chi_Tiet_Nhom_PTC1.docx.",
+    )
+
+
 def build_slide_02_problem(slide, assets: BuildAssets) -> None:
-    """S02 (Template Slide 7 — concentric scale circles): Problem & Gia Lâm – VNUA scope."""
+    """S03 (Template Slide 7 — concentric scale circles): Problem & Gia Lâm – VNUA scope."""
     # Keep concentric Mint panel + Forest / Lime / White scale circles + logo + 3 icon shapes
     _clear_non_bg_shapes(
         slide,
@@ -775,7 +956,7 @@ def build_slide_02_problem(slide, assets: BuildAssets) -> None:
     mark = find_shape(slide, "Freeform 20")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.50)
-    add_brand_header(slide, "ĐẶT VẤN ĐỀ & PHẠM VI", 2, x_in=1.12, y_in=0.52, show_logo=False)
+    add_brand_header(slide, "ĐẶT VẤN ĐỀ & PHẠM VI", 3, x_in=1.12, y_in=0.52, show_logo=False)
 
     # Left Concentric Circles — real verified field scope
     add_textbox(slide, 1.72, 0.57, 7.20, 0.36, "QUY MÔ KHẢO SÁT GIA LÂM – VNUA", size_pt=14.5, color=C_FOREST_DARK, bold=True)
@@ -809,13 +990,13 @@ def build_slide_02_problem(slide, assets: BuildAssets) -> None:
         add_textbox(slide, 11.98, py + 0.24, 6.65, 0.40, title, size_pt=20.0, color=C_FOREST_DARK, bold=True)
         add_textbox(slide, 11.98, py + 0.68, 6.65, 0.66, body, size_pt=15.0, color=C_MUTED, line_spacing=1.24)
 
-    set_notes(slide, "Slide 2 (Đặt vấn đề): Sinh viên Gia Lâm – VNUA cần công cụ gợi ý quán ăn tại chỗ nhanh, đúng túi tiền, hợp thời tiết thực và an toàn dị ứng. Nhóm khảo sát thực địa 205 quán, 768 món, 211 nguyên liệu và 307 ảnh minh chứng giấy phép.")
+    set_notes(slide, "Slide 3 (Đặt vấn đề): Sinh viên Gia Lâm – VNUA cần công cụ gợi ý quán ăn tại chỗ nhanh, đúng túi tiền, hợp thời tiết thực và an toàn dị ứng. Nhóm khảo sát thực địa 205 quán, 768 món, 211 nguyên liệu và 307 ảnh minh chứng giấy phép.")
 
 
 def build_slide_03_architecture(slide, assets: BuildAssets) -> None:
-    """S03 (Template Slide 4 — 3 icons top + clean bottom architecture diagram card)."""
+    """S04 (Template Slide 4 — 3 icons top + clean bottom architecture diagram card)."""
     _clear_non_bg_shapes(slide, ("Group 2", "Group 5", "Group 8", "Group 11", "Group 14", "Freeform 17", "Freeform 18", "Freeform 19"))
-    add_brand_header(slide, "KIẾN TRÚC HỆ THỐNG", 3, x_in=1.12, y_in=0.46)
+    add_brand_header(slide, "KIẾN TRÚC HỆ THỐNG", 4, x_in=1.12, y_in=0.46)
 
     add_textbox(slide, 1.12, 1.08, 17.76, 0.86, "Kiến trúc 3 Tầng PTC1 · Đồng bộ REST API v1", size_pt=42.0, color=C_INK, bold=True, align=PP_ALIGN.CENTER)
 
@@ -841,16 +1022,16 @@ def build_slide_03_architecture(slide, assets: BuildAssets) -> None:
 
     add_picture_fitted(slide, assets.card_arch, 0.90, 5.04, w_in=18.20)
     add_pill(slide, 6.10, 10.30, 7.80, 0.48, "Tách lớp rõ ràng: Controller → Service → Repository · Static typing 0 any", fill_color=C_MINT, text_color=C_FOREST_DARK, size_pt=13.5)
-    set_notes(slide, "Slide 3 (Kiến trúc): Ba tầng độc lập giao tiếp qua REST API v1 (82 paths / 119 HTTP operations), xác thực phiên auth_sessions & RBAC, dữ liệu lưu PostgreSQL 14 + PostGIS 3.6 (26 bảng 3NF).")
+    set_notes(slide, "Slide 4 (Kiến trúc): Ba tầng độc lập giao tiếp qua REST API v1 (82 paths / 119 HTTP operations), xác thực phiên auth_sessions & RBAC, dữ liệu lưu PostgreSQL 14 + PostGIS 3.6 (26 bảng 3NF).")
 
 
 def build_slide_04_database(slide, assets: BuildAssets) -> None:
-    """S04 (Template Slide 2 — Cream left KPIs / Lime right ERD card)."""
+    """S05 (Template Slide 2 — Cream left KPIs / Lime right ERD card)."""
     _clear_non_bg_shapes(slide, ("Group 3", "Freeform 2"))
     mark = find_shape(slide, "Freeform 2")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
-    add_brand_header(slide, "CƠ SỞ DỮ LIỆU POSTGIS", 4, x_in=1.68, y_in=0.54, show_logo=False)
+    add_brand_header(slide, "CƠ SỞ DỮ LIỆU POSTGIS", 5, x_in=1.68, y_in=0.54, show_logo=False)
     add_pill(slide, 1.68, 0.54, 3.45, 0.42, "CƠ SỞ DỮ LIỆU POSTGIS", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
 
     add_textbox(slide, 1.12, 1.48, 8.20, 1.60, "CSDL 26 Bảng 3NF\n& Chỉ mục PostGIS GiST", size_pt=42.0, color=C_INK, bold=True, line_spacing=1.08)
@@ -896,17 +1077,17 @@ def build_slide_04_database(slide, assets: BuildAssets) -> None:
     add_textbox(slide, 10.42, 1.22, 8.50, 0.42, "SƠ ĐỒ THỰC THỂ LIÊN KẾT (ERD 3NF — 26 BẢNG)", size_pt=15.0, color=C_FOREST_DARK, bold=True, align=PP_ALIGN.CENTER)
     add_picture_fitted(slide, assets.card_erd, 10.32, 1.78, w_in=9.36)
     add_pill(slide, 12.15, 8.56, 5.70, 0.50, "Cập nhật: +auth_sessions · +service_license_types · -notifications", fill_color=C_WHITE, text_color=C_FOREST_DARK, size_pt=12.5, border_color=C_SAGE_LINE)
-    set_notes(slide, "Slide 4 (CSDL): Sơ đồ ERD mới 26 bảng 3NF khớp trực tiếp với models hiện tại — không còn bảng notifications, bổ sung auth_sessions, service_license_types và JSONB service_license_images (307 ảnh WebP).")
+    set_notes(slide, "Slide 5 (CSDL): Sơ đồ ERD mới 26 bảng 3NF khớp trực tiếp với models hiện tại — không còn bảng notifications, bổ sung auth_sessions, service_license_types và JSONB service_license_images (307 ảnh WebP).")
 
 
 def build_slide_05_cars(slide, assets: BuildAssets) -> None:
-    """S05 (Template Slide 3 — concentric circles + centered phone + 3 floating Canva cards)."""
+    """S06 (Template Slide 3 — concentric circles + centered phone + 3 floating Canva cards)."""
     _clear_non_bg_shapes(slide, ("Group 2", "Group 5", "Group 8", "Group 15", "Group 18", "Group 21", "Freeform 30"))
     mark = find_shape(slide, "Freeform 30")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.20, 0.42, "THUẬT TOÁN GỢI Ý CARS", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "THUẬT TOÁN GỢI Ý CARS", 5, show_logo=False)
+    add_brand_header(slide, "THUẬT TOÁN GỢI Ý CARS", 6, show_logo=False)
 
     # Centered upright phone mockup with fresh Home night capture (zero grey bowls, zero bell!)
     add_picture_fitted(slide, assets.phone_home_cap, 7.62, 0.92, h_in=9.68)
@@ -979,11 +1160,11 @@ def build_slide_05_cars(slide, assets: BuildAssets) -> None:
     )
 
     add_pill(slide, 12.60, 8.32, 6.30, 0.54, "Tách 4 module: repository · context_builder · ranking · curated_hub", fill_color=C_MINT, text_color=C_FOREST_DARK, size_pt=11.6, border_color=C_SAGE_LINE)
-    set_notes(slide, "Slide 5 (CARS): Pipeline 4 bước kết hợp lọc cứng PostGIS, chấm điểm 5 trục + mùa nguyên liệu, chống lặp và xoay vòng Softmax T=18. Đã refactor thành 4 module sạch dễ bảo trì.")
+    set_notes(slide, "Slide 6 (CARS): Pipeline 4 bước kết hợp lọc cứng PostGIS, chấm điểm 5 trục + mùa nguyên liệu, chống lặp và xoay vòng Softmax T=18. Đã refactor thành 4 module sạch dễ bảo trì.")
 
 
 def build_slide_06_rules_offline_rbac(slide, assets: BuildAssets) -> None:
-    """S06 (Template Slide 5 — 3 iconic stacked cards right + upright Account/Offline phone left)."""
+    """S07 (Template Slide 5 — 3 iconic stacked cards right + upright Account/Offline phone left)."""
     _clear_non_bg_shapes(
         slide,
         ("Group 2", "Group 5", "Group 8", "Group 11", "Group 47", "Freeform 14"),
@@ -992,7 +1173,7 @@ def build_slide_06_rules_offline_rbac(slide, assets: BuildAssets) -> None:
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.85, 0.42, "ĐỘ TIN CẬY · OFFLINE · RBAC", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "ĐỘ TIN CẬY & BẢO MẬT", 6, show_logo=False)
+    add_brand_header(slide, "ĐỘ TIN CẬY & BẢO MẬT", 7, show_logo=False)
 
     add_textbox(slide, 1.12, 1.24, 6.90, 1.38, "Luật động, Ngoại tuyến\n& Bảo mật RBAC", size_pt=38.0, color=C_INK, bold=True, line_spacing=1.08)
 
@@ -1019,17 +1200,17 @@ def build_slide_06_rules_offline_rbac(slide, assets: BuildAssets) -> None:
         add_textbox(slide, gx + 1.92, gy + 0.42, 7.80, 0.42, title, size_pt=21.0, color=title_c, bold=True)
         add_textbox(slide, gx + 1.92, gy + 0.94, 7.80, 1.00, body, size_pt=15.5, color=body_c, line_spacing=1.30)
 
-    set_notes(slide, "Slide 6 (Độ tin cậy, Offline & RBAC): Ngoài 25 luật động context_rules và fallback Open-Meteo/HVNN, phiên bản mới đã bổ sung cache xem ngoại tuyến từng tab + hàng đợi đồng bộ yêu thích + xác thực phiên auth_sessions.")
+    set_notes(slide, "Slide 7 (Độ tin cậy, Offline & RBAC): Ngoài 25 luật động context_rules và fallback Open-Meteo/HVNN, phiên bản mới đã bổ sung cache xem ngoại tuyến từng tab + hàng đợi đồng bộ yêu thích + xác thực phiên auth_sessions.")
 
 
 def build_slide_07_mobile(slide, assets: BuildAssets) -> None:
-    """S07 (Template Slide 6 — Cream left + Lime right strip + dual upright phones)."""
+    """S08 (Template Slide 6 — Cream left + Lime right strip + dual upright phones)."""
     _clear_non_bg_shapes(slide, ("Group 2", "Group 5", "Group 8", "Freeform 21"))
     mark = find_shape(slide, "Freeform 21")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.25, 0.42, "TRẢI NGHIỆM DI ĐỘNG", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "TRẢI NGHIỆM DI ĐỘNG", 7, show_logo=False)
+    add_brand_header(slide, "TRẢI NGHIỆM DI ĐỘNG", 8, show_logo=False)
 
     add_textbox(slide, 1.12, 1.50, 7.90, 1.90, "Mobile Flutter\nCá nhân hóa Tức thì", size_pt=46.0, color=C_INK, bold=True, line_spacing=1.06)
     add_textbox(slide, 1.12, 3.55, 7.75, 0.78, "Thuần tiếng Việt trực tiếp ở tầng UI, hỗ trợ chế độ Khách vãng lai và mượt mà trên Android Emulator lẫn Flutter Web.", size_pt=17.5, color=C_MUTED, line_spacing=1.28)
@@ -1052,17 +1233,17 @@ def build_slide_07_mobile(slide, assets: BuildAssets) -> None:
     # Right dual upright phones overlapping the Lime accent strip
     add_picture_fitted(slide, assets.phone_onboarding, 9.72, 1.34, h_in=8.95)
     add_picture_fitted(slide, assets.phone_gacha, 14.32, 1.34, h_in=8.95)
-    set_notes(slide, "Slide 7 (Mobile): Trải nghiệm Onboarding 3 bước tự tính BMI 24.2 & 1931 kcal/ngày, Gacha AI chốt Dan Dan kèm quote đầy đủ, và thẻ thời tiết GLSL 60 FPS không còn chuông thông báo thừa.")
+    set_notes(slide, "Slide 8 (Mobile): Trải nghiệm Onboarding 3 bước tự tính BMI 24.2 & 1931 kcal/ngày, Gacha AI chốt Dan Dan kèm quote đầy đủ, và thẻ thời tiết GLSL 60 FPS không còn chuông thông báo thừa.")
 
 
 def build_slide_08_demo_weather(slide, assets: BuildAssets) -> None:
-    """S08 (Cloned Template Slide 6 — Demo 1: Weather flip & Search)."""
+    """S09 (Cloned Template Slide 6 — Demo 1: Weather flip & Search)."""
     _clear_non_bg_shapes(slide, ("Group 2", "Group 5", "Group 8", "Freeform 21"))
     mark = find_shape(slide, "Freeform 21")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.30, 0.42, "DEMO 1 · THỜI TIẾT & TÌM KIẾM", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "DEMO 1 · THỜI TIẾT & CARS", 8, show_logo=False)
+    add_brand_header(slide, "DEMO 1 · THỜI TIẾT & CARS", 9, show_logo=False)
 
     add_textbox(slide, 1.12, 1.48, 9.60, 1.56, "Đổi Thời tiết Thực &\nTìm kiếm Tức thì", size_pt=44.0, color=C_INK, bold=True, line_spacing=1.06)
 
@@ -1094,17 +1275,17 @@ def build_slide_08_demo_weather(slide, assets: BuildAssets) -> None:
     )
 
     add_picture_fitted(slide, assets.phone_search, 12.68, 1.18, h_in=9.30)
-    set_notes(slide, "Slide 8 (Demo 1): Minh họa kết quả đổi kịch bản thời tiết làm đảo chiều xếp hạng CARS dựa trên 25 luật context_rules và tìm kiếm 'Bún' trả 18 kết quả kèm khoảng cách & trạng thái mở cửa.")
+    set_notes(slide, "Slide 9 (Demo 1): Minh họa kết quả đổi kịch bản thời tiết làm đảo chiều xếp hạng CARS dựa trên 25 luật context_rules và tìm kiếm 'Bún' trả 18 kết quả kèm khoảng cách & trạng thái mở cửa.")
 
 
 def build_slide_09_demo_map(slide, assets: BuildAssets) -> None:
-    """S09 (Template Slide 9 — 3 iconic bottom Forest/Mint/Lime cards + dual upright phones top right)."""
+    """S10 (Template Slide 9 — 3 iconic bottom Forest/Mint/Lime cards + dual upright phones top right)."""
     _clear_non_bg_shapes(slide, ("Group 3", "Group 6", "Group 19", "Group 22", "Group 25", "Freeform 2"))
     mark = find_shape(slide, "Freeform 2")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.85, 0.42, "DEMO 2 · BẢN ĐỒ & CHỨNG NHẬN", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "DEMO 2 · BẢN ĐỒ & ATTP", 9, show_logo=False)
+    add_brand_header(slide, "DEMO 2 · BẢN ĐỒ & ATTP", 10, show_logo=False)
 
     add_textbox(slide, 1.12, 1.56, 8.20, 2.30, "Bản đồ OSRM,\nMinh chứng ATTP\n& Đánh giá sao", size_pt=46.0, color=C_INK, bold=True, line_spacing=1.06)
     add_textbox(slide, 1.12, 4.12, 8.05, 0.92, "Từ ghim bản đồ phân màu theo nhóm ẩm thực, dẫn đường xe máy 3 phút (1,1 km) đến đối chiếu ảnh giấy phép WebP thật ngay dưới thực đơn.", size_pt=17.5, color=C_MUTED, line_spacing=1.28)
@@ -1127,17 +1308,17 @@ def build_slide_09_demo_map(slide, assets: BuildAssets) -> None:
         add_textbox(slide, bx + 0.62, 7.58, 4.26, 0.44, title, size_pt=20.0, color=t_col, bold=True)
         add_textbox(slide, bx + 0.62, 8.16, 4.26, 1.48, body, size_pt=15.5, color=b_col, line_spacing=1.30)
 
-    set_notes(slide, "Slide 9 (Demo 2): Bản đồ Google Raster ẩn POI rác, lộ trình OSRM 3 phút (1,1 km) tới Trạm Tea & Coffee, và ảnh minh chứng ATTP · HACCP thật của Dan Dan ngay dưới thực đơn.")
+    set_notes(slide, "Slide 10 (Demo 2): Bản đồ Google Raster ẩn POI rác, lộ trình OSRM 3 phút (1,1 km) tới Trạm Tea & Coffee, và ảnh minh chứng ATTP · HACCP thật của Dan Dan ngay dưới thực đơn.")
 
 
 def build_slide_10_web_admin(slide, assets: BuildAssets) -> None:
-    """S10 (Template Slide 8 — Iconic Canva laptop frame filled with REAL Vue 3 Web Admin)."""
+    """S11 (Template Slide 8 — Iconic Canva laptop frame filled with REAL Vue 3 Web Admin)."""
     _clear_non_bg_shapes(slide, ("Group 3", "Group 6", "Group 9", "Freeform 2"))
     mark = find_shape(slide, "Freeform 2")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.60, 0.42, "DEMO 3 · WEB ADMIN VUE 3", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "DEMO 3 · WEB ADMIN", 10, show_logo=False)
+    add_brand_header(slide, "DEMO 3 · WEB ADMIN", 11, show_logo=False)
 
     add_textbox(slide, 1.12, 1.48, 6.20, 1.85, "Cổng Quản trị\nWeb Admin\nVue 3 + TS", size_pt=40.0, color=C_INK, bold=True, line_spacing=1.08)
 
@@ -1169,17 +1350,17 @@ def build_slide_10_web_admin(slide, assets: BuildAssets) -> None:
 
     # Clean caption strip below laptop instead of covering bottom toggles
     add_pill(slide, 9.85, 8.98, 7.65, 0.54, "Tab Gợi ý & Thời tiết: 15 nhãn chính · Kho mẫu 96.000 · Bật/tắt thời gian thực", fill_color=C_FOREST, text_color=C_LIME, size_pt=13.0)
-    set_notes(slide, "Slide 10 (Web Admin): Ảnh chụp thật giao diện Vue 3 + TypeScript quản trị 15 nhãn thời tiết, 96.000 mẫu thời tiết, 205 quán ăn kèm ghim Leaflet và 307 ảnh minh chứng ATTP/PCCC.")
+    set_notes(slide, "Slide 11 (Web Admin): Ảnh chụp thật giao diện Vue 3 + TypeScript quản trị 15 nhãn thời tiết, 96.000 mẫu thời tiết, 205 quán ăn kèm ghim Leaflet và 307 ảnh minh chứng ATTP/PCCC.")
 
 
 def build_slide_11_benchmark(slide, assets: BuildAssets) -> None:
-    """S11 (Cloned Template Slide 2 — Cream left KPIs / Lime right native PowerPoint chart)."""
+    """S12 (Cloned Template Slide 2 — Cream left KPIs / Lime right native PowerPoint chart)."""
     _clear_non_bg_shapes(slide, ("Group 3", "Freeform 2"))
     mark = find_shape(slide, "Freeform 2")
     if mark is not None:
         mark.left, mark.top = Inches(1.12), Inches(0.56)
     add_pill(slide, 1.68, 0.54, 3.65, 0.42, "KIỂM CHỨNG HIỆU NĂNG & QA", fill_color=C_LIME, text_color=C_FOREST_DARK, size_pt=12.5)
-    add_brand_header(slide, "BENCHMARK & QA", 11, show_logo=False)
+    add_brand_header(slide, "BENCHMARK & QA", 12, show_logo=False)
 
     rows = assets.benchmark_rows
     fastest = min(rows, key=lambda r: r.elapsed_ms)
@@ -1282,11 +1463,11 @@ def build_slide_11_benchmark(slide, assets: BuildAssets) -> None:
     cat_ax.tick_labels.font.bold = True
     cat_ax.tick_labels.font.color.rgb = C_FOREST_DARK
 
-    set_notes(slide, f"Slide 11 (Benchmark): Biểu đồ cột native đọc động từ recommendations_benchmark.json. Toàn bộ 6 kịch bản đều phản hồi {fastest.elapsed_ms:.2f}–{slowest.elapsed_ms:.2f} ms (< 500 ms).")
+    set_notes(slide, f"Slide 12 (Benchmark): Biểu đồ cột native đọc động từ recommendations_benchmark.json. Toàn bộ 6 kịch bản đều phản hồi {fastest.elapsed_ms:.2f}–{slowest.elapsed_ms:.2f} ms (< 500 ms).")
 
 
 def build_slide_12_conclusion(slide, assets: BuildAssets) -> None:
-    """S12 (Template Slide 10 — Iconic full Lime outro with 3-phone hero fan & team roster)."""
+    """S13 (Template Slide 10 — Iconic full Lime outro with 3-phone hero fan & team roster)."""
     _clear_non_bg_shapes(slide, ("Group 3", "Group 6", "Freeform 2"))
     mark = find_shape(slide, "Freeform 2")
     if mark is not None:
@@ -1330,7 +1511,7 @@ def build_slide_12_conclusion(slide, assets: BuildAssets) -> None:
             sep.fill.fore_color.rgb = C_MINT
             sep.line.fill.background()
 
-    set_notes(slide, "Slide 12 (Kết luận): Cảm ơn Hội đồng đã lắng nghe. Nhóm 30 sẵn sàng trình diễn demo trực tiếp Mobile & Web Admin hoặc phát video demo 3D dự phòng.")
+    set_notes(slide, "Slide 13 (Kết luận): Cảm ơn Hội đồng đã lắng nghe. Nhóm 30 sẵn sàng trình diễn demo trực tiếp Mobile & Web Admin hoặc phát video demo 3D dự phòng.")
 
 
 def assert_no_placeholders(prs: Presentation) -> None:
@@ -1363,14 +1544,15 @@ def build_canva_defense_presentation(
     if len(prs.slides) != 10:
         raise ValueError(f"Expected 10-slide Canva template, got {len(prs.slides)} slides.")
 
-    # Clone Slide 6 (index 5) -> index 10 and Slide 2 (index 1) -> index 11
-    clone_slide_opc(prs, 5)  # new idx 10 -> S08
-    clone_slide_opc(prs, 1)  # new idx 11 -> S11
+    # Clone Slide 6 (index 5) -> index 10, Slide 2 (index 1) -> index 11, Slide 4 (index 3) -> index 12
+    clone_slide_opc(prs, 5)  # new idx 10 -> S09 (demo weather)
+    clone_slide_opc(prs, 1)  # new idx 11 -> S12 (benchmark)
+    clone_slide_opc(prs, 3)  # new idx 12 -> S02 (team & task assignment)
 
-    # Reorder 12 slides to preserve Canva alternating visual rhythm:
-    # S01<-T1(0), S02<-T7(6), S03<-T4(3), S04<-T2(1), S05<-T3(2), S06<-T5(4),
-    # S07<-T6(5), S08<-T6'(10), S09<-T9(8), S10<-T8(7), S11<-T2'(11), S12<-T10(9)
-    reorder_slides(prs, [0, 6, 3, 1, 2, 4, 5, 10, 8, 7, 11, 9])
+    # Reorder 13 slides to preserve Canva alternating visual rhythm:
+    # S01<-T1(0), S02<-T4'(12), S03<-T7(6), S04<-T4(3), S05<-T2(1), S06<-T3(2), S07<-T5(4),
+    # S08<-T6(5), S09<-T6'(10), S10<-T9(8), S11<-T8(7), S12<-T2'(11), S13<-T10(9)
+    reorder_slides(prs, [0, 12, 6, 3, 1, 2, 4, 5, 10, 8, 7, 11, 9])
 
     with tempfile.TemporaryDirectory(prefix="ptc1_canva_opc_") as tmp:
         tmp_dir = Path(tmp)
@@ -1394,6 +1576,7 @@ def build_canva_defense_presentation(
 
         builders = (
             build_slide_01_cover,
+            build_slide_02_team,
             build_slide_02_problem,
             build_slide_03_architecture,
             build_slide_04_database,
