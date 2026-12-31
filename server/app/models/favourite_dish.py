@@ -1,33 +1,37 @@
+"""ORM model for user favourite dishes (`favourite_dishes`)."""
 from datetime import datetime, timezone
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, Column
+
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, func
 from sqlmodel import Field, Relationship
+
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.user import User
     from server.app.models.dish import Dish
+    from server.app.models.user import User
 
 
-# Model món ăn ưa thích của người dùng
 class FavouriteDish(Base, table=True):
-    """Bảng món ăn yêu thích của người dùng (Junction table thuần tuý user_id - dish_id)."""
-    __tablename__ = "favourite_dishes"
-    __table_args__ = (
-        UniqueConstraint("user_id", "dish_id", name="uq_user_favourite_dish"),
-    )
+    """Many-to-many table storing dishes saved as favourites by a user (composite PK)."""
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(sa_column=Column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False))
-    dish_id: int = Field(sa_column=Column(ForeignKey("dishes.id", ondelete="CASCADE"), index=True, nullable=False))
+    __tablename__ = "favourite_dishes"
+
+    user_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    )
+    dish_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("dishes.id", ondelete="CASCADE"), primary_key=True),
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False),
+        sa_column=Column(
+            DateTime(timezone=True),
+            default=lambda: datetime.now(timezone.utc),
+            server_default=func.now(),
+            nullable=False,
+        ),
     )
 
-    # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
-    # Người dùng đã yêu thích món ăn (Quan hệ N-1)
     user: Optional["User"] = Relationship()
-
-    # Món ăn được yêu thích (Quan hệ N-1, nối ngược với Dish.favourite_users)
     dish: Optional["Dish"] = Relationship(back_populates="favourite_users")

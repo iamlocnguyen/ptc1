@@ -14,7 +14,7 @@ from server.app.schemas.algorithm_config import (
     ScoringWeightsSchema,
 )
 from server.app.typedefs.common import AllergenRuleMapping
-from server.app.services.recommendation_constants import (
+from server.app.services.recommendation.constants import (
     BUDGET_CEILING_MAP,
     DEFAULT_ALLERGEN_RULES,
     DEFAULT_TAG_KEYWORD_RULES,

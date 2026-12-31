@@ -1,3 +1,4 @@
+"""Application settings loaded from `.env` (OpenWeatherMap, Nominatim, OSRM, local uploads)."""
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,39 +11,39 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "PTC1 FastAPI Server"
-    APP_VERSION: str = "0.1.0"
+    APP_VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
     CORS_ORIGINS: List[str] = ["*"]
 
-    DATABASE_URL: str = "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_db"
-    TEST_DATABASE_URL: Optional[str] = "postgresql+psycopg://postgres:2005@localhost:5432/ptc1_test_db"
+    DATABASE_URL: str = "postgresql+psycopg://postgres:2005@127.0.0.1:54314/ptc1_db"
+    TEST_DATABASE_URL: Optional[str] = "postgresql+psycopg://postgres:2005@127.0.0.1:54314/ptc1_test_db"
     DB_ECHO: bool = False
     AUTO_SEED_INITIAL_DATA: bool = True
 
-    # OpenStreetMap (Nominatim) Settings
+    # OpenStreetMap Nominatim
     NOMINATIM_BASE_URL: str = "https://nominatim.openstreetmap.org"
-    NOMINATIM_USER_AGENT: str = "PTC1-FastAPI-Server/0.1.0 (contact@example.com)"
+    NOMINATIM_USER_AGENT: str = "PTC1-FastAPI-Server/1.0.0 (contact@example.com)"
     NOMINATIM_TIMEOUT_SECONDS: float = 8.0
 
-    # OpenWeatherMap Settings
+    # OSRM routing endpoints per transport mode (FOOT, MOTORBIKE, CAR)
+    OSRM_FOOT_URL: str = "https://routing.openstreetmap.de/routed-foot/route/v1/driving"
+    OSRM_MOTORBIKE_URL: str = "https://routing.openstreetmap.de/routed-bike/route/v1/driving"
+    OSRM_CAR_URL: str = "https://routing.openstreetmap.de/routed-car/route/v1/driving"
+    OSRM_TIMEOUT_SECONDS: float = 6.0
+
+    # OpenWeatherMap (primary & sole weather provider per Word specification)
     OPENWEATHERMAP_API_KEY: str = ""
     OPENWEATHERMAP_BASE_URL: str = "https://api.openweathermap.org/data/2.5"
     OPENWEATHERMAP_TIMEOUT_SECONDS: float = 6.0
 
-    # Open-Meteo Settings (mặc định bật — không cần API key, hỗ trợ dự báo theo giờ)
-    WEATHER_USE_OPEN_METEO: bool = True
-    OPENMETEO_BASE_URL: str = "https://api.open-meteo.com/v1/forecast"
-    OPENMETEO_TIMEOUT_SECONDS: float = 6.0
-    # Toạ độ mặc định: Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội)
+    # Default reference coordinates: Giảng đường Nguyễn Đăng, HVNN
     DEFAULT_WEATHER_LAT: float = 21.0046
     DEFAULT_WEATHER_LON: float = 105.9387
-    DEFAULT_WEATHER_LOCATION_NAME: str = "Học viện Nông nghiệp Việt Nam (HVNN Gia Lâm, Hà Nội)"
+    DEFAULT_WEATHER_LOCATION_NAME: str = "Giảng đường Nguyễn Đăng, Học viện Nông nghiệp Việt Nam"
 
-    # Cloudinary & Upload Settings
-    CLOUDINARY_CLOUD_NAME: Optional[str] = "xorb9yvs"
-    CLOUDINARY_API_KEY: Optional[str] = "398559215524827"
-    CLOUDINARY_API_SECRET: Optional[str] = "49JfkaFm8T0MCOxVthNweFn2l64"
+    # Local image storage on Backend server (JPG/PNG <= 2 MB)
     UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_IMAGE_BYTES: int = 2 * 1024 * 1024
 
 
 settings = Settings()

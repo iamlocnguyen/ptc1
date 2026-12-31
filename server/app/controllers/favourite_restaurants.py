@@ -13,7 +13,7 @@ from server.app.schemas.favourite_restaurant import (
     FavouriteRestaurantSyncRequest,
     FavouriteRestaurantSyncResponse,
 )
-from server.app.services.favourite_restaurant_service import FavouriteRestaurantService
+from server.app.services.restaurant.favourite_restaurant_service import FavouriteRestaurantService
 
 router = APIRouter()
 

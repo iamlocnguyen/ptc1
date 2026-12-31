@@ -31,7 +31,7 @@ from server.app.services.recommendation.text_and_allergy import (
     normalize_dish_key,
     normalize_text,
 )
-from server.app.services.recommendation_constants import (
+from server.app.services.recommendation.constants import (
     BUDGET_CEILING_MAP,
     DEFAULT_TAG_KEYWORD_RULES,
     SCORING_WEIGHTS_COLD_START,

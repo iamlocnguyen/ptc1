@@ -1420,7 +1420,7 @@ THEME_DISH_CATALOG: Dict[str, List[Tuple[str, float, int, int, str, List[str], L
 }
 
 
-from server.app.services.menu_alignment import (
+from server.app.services.restaurant.menu_alignment import (
     ThemeClassifier as _ThemeClassifier,
     build_dish_description as _build_dish_description_impl,
 )
@@ -1524,7 +1524,7 @@ class RestaurantMenuAlignService:
                     db.add(dish)
                     db.flush()
 
-                from server.app.services.dish_service import DishService
+                from server.app.services.restaurant.dish_service import DishService
                 DishService._sync_dish_meal_types(db, dish, meal_types)
 
                 total_dishes_realigned += 1

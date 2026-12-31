@@ -198,7 +198,7 @@ class InitialSeedService:
     @staticmethod
     def get_json_data_path() -> Path:
         """Tìm đường dẫn tới file dữ liệu JSON ẩm thực Gia Lâm."""
-        base_dir = Path(__file__).resolve().parent.parent.parent.parent
+        base_dir = Path(__file__).resolve().parents[4]
         # Ưu tiên file root quan_an_Gia_Lam_Ha_Noi_full.json nếu có
         root_path = base_dir / "quan_an_Gia_Lam_Ha_Noi_full.json"
         if root_path.exists():
@@ -642,7 +642,7 @@ class InitialSeedService:
     @staticmethod
     def sync_restaurant_images(db: Session) -> Dict[str, int]:
         """Đồng bộ image_url của các quán ăn từ restaurant_images.json (idempotent, chỉ điền khi còn trống)."""
-        json_path = Path(__file__).resolve().parent / "restaurant_images.json"
+        json_path = Path(__file__).resolve().parent.parent / "data" / "restaurant_images.json"
         if not json_path.exists():
             return {"total": 0, "updated": 0}
 

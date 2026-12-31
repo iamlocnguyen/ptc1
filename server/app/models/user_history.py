@@ -1,42 +1,67 @@
+"""ORM model for user interaction history (`user_history`)."""
 from datetime import datetime, timezone
 from typing import Optional, TYPE_CHECKING
+
 from sqlalchemy import (
-    String,
+    BigInteger,
+    CheckConstraint,
+    Column,
     DateTime,
     ForeignKey,
-    CheckConstraint,
+    Identity,
     Index,
-    Column,
+    String,
     func,
 )
 from sqlmodel import Field, Relationship
+
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.user import User
+    from server.app.models.dish import Dish
     from server.app.models.restaurant import Restaurant
+    from server.app.models.user import User
+    from server.app.models.weather_label import WeatherLabel
 
 
 class UserHistory(Base, table=True):
-    """Bảng lưu lịch sử tương tác của người dùng với quán ăn (view, click_route, check_in)."""
+    """Tracks user views, clicks, favourites, and search events with weather context."""
+
     __tablename__ = "user_history"
     __table_args__ = (
         CheckConstraint(
-            "action_type IN ('view', 'click_route', 'check_in')",
+            "action_type IN ('VIEW_RESTAURANT', 'VIEW_DISH', 'CLICK', 'FAVORITE', 'SEARCH')",
             name="ck_user_history_action_type",
         ),
         Index("ix_user_history_user_created", "user_id", "created_at"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
+    id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, Identity(always=True), primary_key=True),
+    )
     user_id: int = Field(
-        sa_column=Column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False),
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
     )
-    restaurant_id: int = Field(
-        sa_column=Column(ForeignKey("restaurants.id", ondelete="CASCADE"), index=True, nullable=False),
+    action_type: str = Field(
+        sa_column=Column(String(30), nullable=False),
     )
-    action_type: str = Field(sa_column=Column(String(30), nullable=False))
-    weather_label: Optional[str] = Field(default=None, sa_column=Column(String(100), nullable=True))
+    restaurant_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=True),
+    )
+    dish_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("dishes.id", ondelete="CASCADE"), nullable=True),
+    )
+    search_query: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(255), nullable=True),
+    )
+    weather_label_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("weather_labels.id", ondelete="SET NULL"), nullable=True),
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(
@@ -49,3 +74,9 @@ class UserHistory(Base, table=True):
 
     user: Optional["User"] = Relationship()
     restaurant: Optional["Restaurant"] = Relationship()
+    dish: Optional["Dish"] = Relationship()
+    weather_label_ref: Optional["WeatherLabel"] = Relationship()
+
+    @property
+    def weather_label(self) -> Optional[str]:
+        return self.weather_label_ref.code if self.weather_label_ref else None

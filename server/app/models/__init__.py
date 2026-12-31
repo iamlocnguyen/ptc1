@@ -1,54 +1,72 @@
-"""SQLModel models package."""
-# Nạp toàn bộ các model SQLModel để khởi tạo quan hệ và metadata CSDL
-from server.app.models.user import User
+"""SQLModel models package registering all 36 domain tables."""
 from server.app.models.admin import Admin
+from server.app.models.allergen import Allergen, IngredientAllergen, UserAllergen, UserAllergy
 from server.app.models.auth_session import AuthSession
-from server.app.models.restaurant import Restaurant
 from server.app.models.category import Category
+from server.app.models.context_rule import ContextRule, ContextRuleCategory, ContextRuleTag
+from server.app.models.dietary_type import DietaryType, DishDietaryType, UserDietaryPreference
 from server.app.models.dish import Dish
-from server.app.models.ingredient import Ingredient, DishIngredient
-from server.app.models.ingredient_group import IngredientGroup
 from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.favourite_restaurant import FavouriteRestaurant
-from server.app.models.review import Review
-from server.app.models.user_history import UserHistory
-from server.app.models.meal_type import MealType, DishMealType
-from server.app.models.weather import Weather
-from server.app.models.weather_label import WeatherLabel, CategoryWeatherLabel
-from server.app.models.season import Season
-from server.app.models.opinion import Opinion
-from server.app.models.seed_meta import SeedMeta
-from server.app.models.hub_preset import PrecomputedHubRestaurant
+from server.app.models.hub import Hub, HubRestaurant
+from server.app.models.ingredient import DishIngredient, Ingredient, IngredientSeason
+from server.app.models.ingredient_group import IngredientGroup
+from server.app.models.meal_type import DishMealType, MealType
+from server.app.models.restaurant import Restaurant
 from server.app.models.restaurant_report import RestaurantReport
-from server.app.models.context_rule import ContextRule
-from server.app.models.algorithm_config import AlgorithmConfig
-from server.app.models.service_license_type import ServiceLicenseType
+from server.app.models.review import Review
+from server.app.models.season import Season
+from server.app.models.seed_meta import SeedMeta
+from server.app.models.tag import DishTag, Tag
+from server.app.models.user import User
+from server.app.models.user_category_preference import UserCategoryPreference
+from server.app.models.user_history import UserHistory
+from server.app.models.weather_label import WeatherLabel
+from server.app.models.weather_record import WeatherRecord
+
+# Backward-compatible aliases (not separate tables)
+Opinion = UserCategoryPreference
+PrecomputedHubRestaurant = HubRestaurant
+Weather = WeatherRecord
 
 __all__ = [
-    "User",
     "Admin",
+    "Allergen",
     "AuthSession",
-    "Restaurant",
-    "RestaurantReport",
     "Category",
+    "ContextRule",
+    "ContextRuleCategory",
+    "ContextRuleTag",
+    "DietaryType",
     "Dish",
-    "Ingredient",
+    "DishDietaryType",
     "DishIngredient",
-    "IngredientGroup",
+    "DishMealType",
+    "DishTag",
     "FavouriteDish",
     "FavouriteRestaurant",
-    "Review",
-    "UserHistory",
+    "Hub",
+    "HubRestaurant",
+    "Ingredient",
+    "IngredientAllergen",
+    "IngredientGroup",
+    "IngredientSeason",
     "MealType",
-    "DishMealType",
+    "Opinion",
+    "PrecomputedHubRestaurant",
+    "Restaurant",
+    "RestaurantReport",
+    "Review",
+    "Season",
+    "SeedMeta",
+    "Tag",
+    "User",
+    "UserAllergen",
+    "UserAllergy",
+    "UserCategoryPreference",
+    "UserDietaryPreference",
+    "UserHistory",
     "Weather",
     "WeatherLabel",
-    "CategoryWeatherLabel",
-    "Season",
-    "Opinion",
-    "SeedMeta",
-    "PrecomputedHubRestaurant",
-    "ContextRule",
-    "AlgorithmConfig",
-    "ServiceLicenseType",
+    "WeatherRecord",
 ]

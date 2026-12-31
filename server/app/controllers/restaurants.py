@@ -13,10 +13,10 @@ from server.app.schemas.restaurant import (
     DistanceResponse,
     RestaurantRouteResponse,
 )
-from server.app.services.dish_service import DishService
-from server.app.services.map_service import map_service, haversine_distance
-from server.app.services.restaurant_service import RestaurantService
-from server.app.services.hub_precompute_service import HubPrecomputeService
+from server.app.services.restaurant.dish_service import DishService
+from server.app.services.map.map_service import map_service, haversine_distance
+from server.app.services.restaurant.restaurant_service import RestaurantService
+from server.app.services.map.hub_precompute_service import HubPrecomputeService
 
 router = APIRouter()
 
@@ -196,11 +196,12 @@ def get_preset_hub_restaurants(
 def list_public_restaurants(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=500),
+    search: Optional[str] = Query(None, description="Tìm kiếm không dấu theo tên quán, địa chỉ hoặc tên món"),
     db: Session = Depends(get_db),
 ) -> List[RestaurantResponse]:
-    # Lấy danh sách tất cả quán có cờ is_active = True
+    # Lấy danh sách tất cả quán có cờ is_active = True (hỗ trợ tìm kiếm không dấu f_unaccent)
     return RestaurantService.get_all_active_restaurants(
-        db=db, skip=skip, limit=limit, active_only=True
+        db=db, skip=skip, limit=limit, active_only=True, search=search
     )
 
 
@@ -225,7 +226,7 @@ async def get_walking_route_to_restaurant(
     restaurant_id: int = Path(..., gt=0),
     user_lat: float = Query(..., ge=-90.0, le=90.0),
     user_lon: float = Query(..., ge=-180.0, le=180.0),
-    mode: str = Query("walk", pattern="^(walk|motorbike|car)$"),
+    mode: str = Query("FOOT", pattern="^(?i)(foot|walk|motorbike|car)$"),
     db: Session = Depends(get_db),
 ) -> RestaurantRouteResponse:
     # 1. Truy vấn thông tin quán ăn từ cơ sở dữ liệu

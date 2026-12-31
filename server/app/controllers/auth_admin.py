@@ -4,7 +4,7 @@ from server.app.core.auth import create_auth_session
 from server.app.db.session import get_db
 from server.app.schemas.admin import AdminLogin
 from server.app.schemas.common import RoleLoginResponse
-from server.app.services.admin_service import AdminService
+from server.app.services.auth.admin_service import AdminService
 from server.app.core.rate_limit import auth_rate_limiter
 
 router = APIRouter()

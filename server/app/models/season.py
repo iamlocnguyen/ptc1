@@ -1,48 +1,44 @@
-from datetime import datetime, timezone
-from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, Integer, Column, func, CheckConstraint
+"""ORM model for seasons (`seasons`)."""
+from typing import List, Optional, TYPE_CHECKING
+
+from sqlalchemy import BigInteger, CheckConstraint, Column, Identity, SmallInteger, String
 from sqlmodel import Field, Relationship
+
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.weather import Weather
+    from server.app.models.ingredient import IngredientSeason
 
 
 class Season(Base, table=True):
-    """Bảng 4 mùa chuẩn hóa (Spring, Summer, Autumn, Winter) phục vụ phân loại và gợi ý thời tiết."""
+    """Normalized 5 seasons catalog (SPRING, SUMMER, AUTUMN, WINTER, ALL_YEAR)."""
+
     __tablename__ = "seasons"
     __table_args__ = (
-        CheckConstraint("id >= 1 AND id <= 5", name="ck_seasons_id"),
-        CheckConstraint(
-            "(start_date IS NULL OR length(start_date) = 5) AND "
-            "(end_date IS NULL OR length(end_date) = 5)",
-            name="ck_seasons_date_length",
-        ),
+        CheckConstraint("start_month IS NULL OR (start_month >= 1 AND start_month <= 12)", name="ck_seasons_start_month"),
+        CheckConstraint("end_month IS NULL OR (end_month >= 1 AND end_month <= 12)", name="ck_seasons_end_month"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    code: str = Field(sa_type=String(20), unique=True, index=True, nullable=False)
-    name: str = Field(sa_type=String(50), nullable=False)
-    description: Optional[str] = Field(default=None, sa_type=String(255), nullable=True)
-    start_date: Optional[str] = Field(
+    id: Optional[int] = Field(
         default=None,
-        sa_column=Column(String(5), nullable=True),
-        description="Ngày bắt đầu chu kỳ mùa theo định dạng MM-DD (ví dụ: 02-01)",
+        sa_column=Column(BigInteger, Identity(always=True), primary_key=True),
     )
-    end_date: Optional[str] = Field(
+    code: str = Field(
+        sa_column=Column(String(30), nullable=False, unique=True, index=True),
+    )
+    name: str = Field(
+        sa_column=Column(String(50), nullable=False),
+    )
+    start_month: Optional[int] = Field(
         default=None,
-        sa_column=Column(String(5), nullable=True),
-        description="Ngày kết thúc chu kỳ mùa theo định dạng MM-DD (ví dụ: 04-30)",
+        sa_column=Column(SmallInteger, nullable=True),
     )
-    sort_order: int = Field(default=0, sa_column=Column(Integer, nullable=False, default=0, server_default="0"))
-    is_active: bool = Field(default=True, sa_column=Column(Boolean, nullable=False, default=True, server_default="true"))
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), nullable=False),
+    end_month: Optional[int] = Field(
+        default=None,
+        sa_column=Column(SmallInteger, nullable=True),
     )
 
-    # Quan hệ 1-N: 1 Mùa liên kết nhiều bản ghi Weather
-    weathers: List["Weather"] = Relationship(
-        back_populates="season_ref",
-        sa_relationship_kwargs={"passive_deletes": True},
+    ingredient_links: List["IngredientSeason"] = Relationship(
+        back_populates="season",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
     )

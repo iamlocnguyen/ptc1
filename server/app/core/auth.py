@@ -1,3 +1,4 @@
+"""Session-based authentication and authorization helpers backed by `auth_sessions`."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -41,7 +42,7 @@ def hash_session_token(raw_token: str) -> str:
 
 
 def _ensure_utc(dt: datetime) -> datetime:
-    """Normalize naive datetimes from SQLite/legacy rows to UTC."""
+    """Normalize naive datetimes to UTC."""
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -53,17 +54,7 @@ def create_auth_session(
     actor_id: int,
     ttl: Optional[timedelta] = None,
 ) -> str:
-    """Create and persist a new authentication session and return the raw bearer token.
-
-    Args:
-        db: Active SQLAlchemy session.
-        actor_type: Either ``'admin'`` or ``'user'``.
-        actor_id: Primary key of the Admin or User row.
-        ttl: Optional custom session duration; defaults to 8h (admin) or 7d (user).
-
-    Returns:
-        Cryptographically random URL-safe bearer token string.
-    """
+    """Create and persist a new authentication session and return the raw bearer token."""
     raw_token = secrets.token_urlsafe(32)
     token_hash = hash_session_token(raw_token)
     now = datetime.now(timezone.utc)
@@ -72,8 +63,8 @@ def create_auth_session(
     )
     session_row = AuthSession(
         token_hash=token_hash,
-        actor_type=actor_type,
-        actor_id=actor_id,
+        user_id=actor_id if actor_type == "user" else None,
+        admin_id=actor_id if actor_type == "admin" else None,
         expires_at=now + effective_ttl,
         created_at=now,
         last_seen_at=now,
@@ -102,24 +93,35 @@ def revoke_session_by_token(db: Session, raw_token: str) -> bool:
     return bool(result.rowcount)
 
 
-def revoke_actor_sessions(db: Session, actor_type: ActorType, actor_id: int) -> int:
-    """Revoke all active sessions belonging to a specific admin or user."""
+def revoke_actor_sessions(
+    db: Session,
+    actor_type: ActorType,
+    actor_id: int,
+    exclude_session_id: Optional[int] = None,
+) -> int:
+    """Revoke all active sessions belonging to a specific admin or user.
+
+    Args:
+        db: Active database session.
+        actor_type: 'admin' or 'user'.
+        actor_id: Owner primary key.
+        exclude_session_id: Optional session ID to keep active (used on password change).
+    """
     now = datetime.now(timezone.utc)
-    result = db.execute(
+    owner_col = AuthSession.admin_id if actor_type == "admin" else AuthSession.user_id
+    stmt = (
         update(AuthSession)
-        .where(
-            AuthSession.actor_type == actor_type,
-            AuthSession.actor_id == actor_id,
-            AuthSession.revoked_at.is_(None),
-        )
-        .values(revoked_at=now)
+        .where(owner_col == actor_id, AuthSession.revoked_at.is_(None))
     )
+    if exclude_session_id is not None:
+        stmt = stmt.where(AuthSession.id != exclude_session_id)
+    result = db.execute(stmt.values(revoked_at=now))
     db.commit()
     return int(result.rowcount or 0)
 
 
 def purge_expired_sessions(db: Session) -> int:
-    """Delete expired or long-revoked session rows to keep the table compact."""
+    """Delete expired or long-revoked session rows."""
     now = datetime.now(timezone.utc)
     revoked_cutoff = now - timedelta(days=7)
     result = db.execute(
@@ -141,7 +143,7 @@ def _unauthorized(detail: str = "Phiên đăng nhập không hợp lệ hoặc �
 
 
 def _resolve_principal_from_token(db: Session, raw_token: str) -> AuthPrincipal:
-    """Validate a raw bearer token against ``auth_sessions`` and the actor table."""
+    """Validate a raw bearer token against `auth_sessions` and the owning user/admin."""
     token_hash = hash_session_token(raw_token)
     session_row = db.scalar(
         select(AuthSession).where(AuthSession.token_hash == token_hash)
@@ -154,31 +156,31 @@ def _resolve_principal_from_token(db: Session, raw_token: str) -> AuthPrincipal:
     if expires_at <= now:
         raise _unauthorized("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.")
 
-    if session_row.actor_type == "admin":
-        admin = db.get(Admin, session_row.actor_id)
+    if session_row.admin_id is not None:
+        admin = db.get(Admin, session_row.admin_id)
         if admin is None or not admin.is_active:
             raise _unauthorized("Tài khoản quản trị không tồn tại hoặc đã bị vô hiệu hóa.")
         actor_type: ActorType = "admin"
-        actor_id = int(admin.id or session_row.actor_id)
+        actor_id = int(admin.id or session_row.admin_id)
         email = admin.email
         full_name = admin.full_name
-    elif session_row.actor_type == "user":
-        user = db.get(User, session_row.actor_id)
+    elif session_row.user_id is not None:
+        user = db.get(User, session_row.user_id)
         if user is None:
             raise _unauthorized("Tài khoản người dùng không tồn tại.")
-        if getattr(user, "status", "active") == "banned":
+        user_status = (user.status or "ACTIVE").upper()
+        if user_status in ("BANNED", "INACTIVE"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Tài khoản của bạn đã bị khóa bởi quản trị viên.",
+                detail="Tài khoản của bạn đã bị khóa hoặc tạm ngừng hoạt động.",
             )
         actor_type = "user"
-        actor_id = int(user.id or session_row.actor_id)
+        actor_id = int(user.id or session_row.user_id)
         email = user.email
         full_name = user.full_name
     else:
         raise _unauthorized("Loại phiên đăng nhập không hợp lệ.")
 
-    # Throttle last_seen_at writes to avoid unnecessary UPDATEs on high-frequency GETs.
     last_seen = _ensure_utc(session_row.last_seen_at) if session_row.last_seen_at else None
     if last_seen is None or (now - last_seen) >= _LAST_SEEN_UPDATE_INTERVAL:
         session_row.last_seen_at = now
@@ -199,10 +201,10 @@ def get_optional_principal(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Optional[AuthPrincipal]:
-    """Resolve the current principal if Authorization header is supplied, else return None.
+    """Resolve current principal if Authorization header is supplied, else return None.
 
-    Raises 401 if an Authorization header is present but malformed or invalid so clients
-    detect stale sessions immediately instead of silently falling back to guest mode.
+    Raises 401 when an Authorization header is present but expired/revoked/malformed
+    so the client never silently falls back to guest mode (Table 3.66).
     """
     auth_header = request.headers.get("Authorization")
     if not auth_header or not auth_header.strip():
@@ -251,7 +253,7 @@ def require_user(
 
 
 def ensure_owner_or_admin(principal: AuthPrincipal, target_user_id: int) -> None:
-    """Enforce that the caller is either an Admin or the User matching ``target_user_id``."""
+    """Enforce that the caller is either an Admin or the User matching `target_user_id`."""
     if principal.actor_type == "admin":
         return
     if principal.actor_type == "user" and principal.actor_id == target_user_id:

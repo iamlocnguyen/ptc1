@@ -19,7 +19,7 @@ from server.app.services.recommendation.scorers import (
     resolve_budget_ceiling,
 )
 from server.app.services.recommendation.text_and_allergy import normalize_dish_key
-from server.app.services.recommendation_constants import BUDGET_CEILING_MAP
+from server.app.services.recommendation.constants import BUDGET_CEILING_MAP
 from server.app.typedefs.recommendation import (
     ContextualBundleDict,
     DishEvaluationDict,

@@ -15,7 +15,7 @@ from server.app.schemas.review import (
     ReviewCreate,
     ReviewMutationResponse,
 )
-from server.app.services.review_service import ReviewService
+from server.app.services.restaurant.review_service import ReviewService
 
 router = APIRouter()
 
@@ -130,13 +130,38 @@ def admin_list_reviews(
     limit: int = Query(50, ge=1, le=200),
     search: Optional[str] = Query(default=None),
     rating: Optional[int] = Query(default=None, ge=1, le=5),
+    review_status: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ) -> AdminReviewsResponse:
     result = ReviewService.list_all_reviews_for_admin(
-        db=db, skip=skip, limit=limit, search=search, rating=rating
+        db=db, skip=skip, limit=limit, search=search, rating=rating, review_status=review_status
     )
     return AdminReviewsResponse(**result)
+
+
+@router.patch(
+    "/admin/reviews/{review_id}/status",
+    status_code=status.HTTP_200_OK,
+)
+def admin_moderate_review_status(
+    review_id: int = Path(..., ge=1),
+    new_status: str = Query(..., description="VISIBLE hoặc HIDDEN"),
+    db: Session = Depends(get_db),
+    _admin: AuthPrincipal = Depends(require_admin),
+):
+    """Hide or restore a review (`VISIBLE` / `HIDDEN`) as Admin (FR-A08)."""
+    review, avg_rating, count = ReviewService.moderate_review(
+        db=db, review_id=review_id, new_status=new_status
+    )
+    return {
+        "id": review.id,
+        "restaurant_id": review.restaurant_id,
+        "status": review.status,
+        "average_rating": avg_rating,
+        "reviews_count": count,
+        "message": f"Đã cập nhật trạng thái đánh giá thành {review.status}.",
+    }
 
 
 # [POSTMAN GUIDE]

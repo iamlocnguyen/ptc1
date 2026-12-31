@@ -24,22 +24,35 @@ Hệ thống backend chuẩn hoá sử dụng **FastAPI**, **SQLAlchemy 2.0 ORM*
 
 ```
 server/
+├── artifacts/
+│   └── weather_label_rf.joblib  # Model RandomForest phân loại nhãn thời tiết (0..14)
 ├── app/
-│   ├── main.py                  # Entrypoint: cấu hình FastAPI, CORS, Swagger tags, lifespan
-│   ├── core/
-│   │   ├── config.py            # Quản lý cài đặt môi trường (Settings, PostgreSQL URL)
-│   │   └── security.py          # Băm và xác thực mật khẩu (PBKDF2-HMAC-SHA256)
+│   ├── main.py                  # Entrypoint: cấu hình FastAPI, CORS, lifespan, exception handlers
+│   ├── api/
+│   │   └── router.py            # Router tổng hợp API v1 (/api/v1)
+│   ├── controllers/             # 20 endpoint router theo từng tài nguyên
+│   ├── core/                    # Hạ tầng & bảo mật dùng chung (config, auth, security, exceptions, rate_limit, time_utils, url_validation)
 │   ├── db/
-│   │   ├── base.py              # DeclarativeBase SQLAlchemy
-│   │   ├── session.py           # Engine thuần PostgreSQL, SessionLocal, get_db dependency
-│   │   └── init_db.py           # DDL schema patches, Base.metadata.create_all & data seeders
-│   ├── utils/                   # Tiện ích dùng chung (geo.py, cache.py, network.py)
-│   ├── models/                  # Models SQLAlchemy 2.0 (User, Admin, Restaurant, Dish, Category...)
+│   │   ├── base.py              # DeclarativeBase SQLModel
+│   │   ├── session.py           # Engine PostgreSQL, SessionLocal, get_db dependency
+│   │   ├── init_db.py           # DDL schema patches, Base.metadata.create_all & pipeline khởi tạo
+│   │   ├── init_steps/          # DbInitPipeline (OCP/DIP)
+│   │   ├── seed/                # initial_seed_service.py, ingredient_seed_service.py
+│   │   └── data/                # restaurant_images.json (dữ liệu ảnh tĩnh seed)
+│   ├── models/                  # Models SQLModel ORM (24 bảng)
+│   ├── repositories/            # Tầng truy xuất DB (meal_type_repository, season_repository)
 │   ├── schemas/                 # Schemas Pydantic v2 (Request validation & Response serialization)
-│   ├── services/                # Nghiệp vụ backend (Admin, User, Map, Restaurant, Dish, Weather, Recommendation)
-│   └── api/
-│       └── router.py            # Router tổng hợp API v1
-├── tests/                       # 104 Unit & Integration tests trên PostgreSQL test database
+│   ├── services/                # Nghiệp vụ backend chia theo nhóm chức năng
+│   │   ├── auth/                # admin, user, user_profile, user_history
+│   │   ├── catalog/             # category, ingredient, ingredient_group, meal_type, season, macro, ingredient_season_roles
+│   │   ├── map/                 # map_service (OSRM), hub_precompute_service
+│   │   ├── media/               # image_upload_service, image_deduplication_service
+│   │   ├── recommendation/      # service, constants, context_builder, ranking, curated_hub, scorers, selectors, text_and_allergy, repository
+│   │   ├── restaurant/          # restaurant, dish, review, favourite_restaurant, restaurant_report, restaurant_signature, service_license, menu_align_service, menu_alignment/
+│   │   ├── system/              # algorithm_config_service, opinion_service
+│   │   └── weather/             # service, encoder, food_rules, food_rules_data, provider, open_meteo_provider, mapper, contracts
+│   ├── typedefs/                # Kiểu tĩnh dùng chung (TypedDict, Protocol, Literal)
+│   └── utils/                   # Tiện ích thuần (geo.py, cache.py)
 ├── requirements.txt             # Danh sách dependencies
 └── README.md                    # Tài liệu hướng dẫn
 ```

@@ -1,17 +1,17 @@
+"""Pydantic schemas for `user_history` supporting all 5 Word action types plus legacy aliases."""
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import List, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class UserHistoryCreate(BaseModel):
     user_id: int = Field(..., ge=1)
-    restaurant_id: int = Field(..., ge=1)
-    action_type: Literal["view", "click_route", "check_in"] = Field(
-        ...
-    )
-    weather_label: Optional[str] = Field(
-        default=None, max_length=100
-    )
+    restaurant_id: Optional[int] = Field(default=None, ge=1)
+    dish_id: Optional[int] = Field(default=None, ge=1)
+    action_type: str = Field(...)
+    search_query: Optional[str] = Field(default=None, max_length=255)
+    weather_label: Optional[str] = Field(default=None, max_length=100)
 
 
 class UserHistoryItem(BaseModel):

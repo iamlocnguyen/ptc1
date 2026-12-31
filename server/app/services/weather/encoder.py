@@ -20,7 +20,7 @@ from server.app.typedefs.weather import WeatherArtifactBundle
 
 logger = logging.getLogger(__name__)
 _RF_ARTIFACT_CACHE: Optional[WeatherArtifactBundle] = None
-_DEFAULT_RF_ARTIFACT_PATH = Path(__file__).resolve().parents[2] / "artifacts" / "weather_label_rf.joblib"
+_DEFAULT_RF_ARTIFACT_PATH = Path(__file__).resolve().parents[3] / "artifacts" / "weather_label_rf.joblib"
 
 # Bảng quy ước điểm cho trạng thái thời tiết `condition` (thang 0.0 -> 10.0: khô ráo/nắng -> mây -> mưa/dông)
 CONDITION_SCORE_MAP: Dict[str, float] = {

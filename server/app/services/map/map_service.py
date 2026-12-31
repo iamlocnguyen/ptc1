@@ -343,16 +343,22 @@ class MapService:
         - Gọi OSRM Routing Engine tương ứng (routed-foot / routed-bike / routed-car) qua HTTP GET với timeout 5s.
         - Nếu lỗi / timeout / 429 / 5xx / NoRoute: fallback về đường nối 2 điểm với cự ly Haversine * 1.3 và vận tốc tương ứng.
         """
-        norm_mode = mode if mode in ("walk", "motorbike", "car") else "walk"
+        mode_alias = {
+            "foot": "walk",
+            "walk": "walk",
+            "motorbike": "motorbike",
+            "car": "car",
+        }
+        norm_mode = mode_alias.get(str(mode or "foot").strip().lower(), "walk")
         cache_key = (round(user_lat, 4), round(user_lon, 4), restaurant_id, norm_mode)
         cached = self.route_cache.get(cache_key)
         if cached is not None:
             return cached
 
         router_urls = {
-            "walk": self.foot_router_url,
-            "motorbike": "https://routing.openstreetmap.de/routed-bike/route/v1/driving",
-            "car": "https://routing.openstreetmap.de/routed-car/route/v1/driving",
+            "walk": settings.OSRM_FOOT_URL.rstrip("/"),
+            "motorbike": settings.OSRM_MOTORBIKE_URL.rstrip("/"),
+            "car": settings.OSRM_CAR_URL.rstrip("/"),
         }
         fallback_speeds_mps = {
             "walk": 1.25,       # ~4.5 km/h
@@ -428,9 +434,9 @@ class MapService:
                 "OSRM %s routing fallback kích hoạt cho quán %s (%s). Lý do: %s",
                 norm_mode, restaurant_id, restaurant_name, exc,
             )
-            # Fallback Haversine thuần Python với hệ số uốn lượn 1.3 và vận tốc theo phương tiện
+            # Fallback to straight-line distance per Table 3.66 (never claim road distance when OSRM fails)
             h_dist = haversine_distance(user_lat, user_lon, rest_lat, rest_lon)
-            fb_dist = round(h_dist * 1.3, 1)
+            fb_dist = round(h_dist, 1)
             fb_speed = fallback_speeds_mps[norm_mode]
             raw_fb_dur = round(fb_dist / fb_speed, 1)
             fb_dur = (

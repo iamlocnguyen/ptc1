@@ -1,31 +1,17 @@
-from typing import List, Optional
-from fastapi import APIRouter, Depends, Query, status
+"""Weather API endpoints backed by OpenWeatherMap and `weather_records` / `weather_labels`."""
+from typing import Dict, List, Optional
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
-from server.app.schemas.weather import (
-    WeatherResponse,
-    WeatherCreate,
-    WeatherUpdate,
-    CurrentWeatherResponse,
-    WeatherLabelSummary,
-    WeatherPagedResponse,
-)
-from server.app.services.weather_service import WeatherService
+from server.app.schemas.weather import CurrentWeatherResponse, WeatherLabelSummary
+from server.app.services.weather.service import WeatherService
 
 router = APIRouter()
 
 
-# [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/weather/current?lat=21.0046&lon=105.9387
-# Headers: (Không yêu cầu)
-# Đầu vào (Query Params):
-#   - lat: 21.0046  (float -90 đến 90, tuỳ chọn, mặc định toạ độ HVNN: 21.0046)
-#   - lon: 105.9387 (float -180 đến 180, tuỳ chọn, mặc định toạ độ HVNN: 105.9387)
-# Status Code gợi ý:
-#   - 200 OK                   : Lấy thông tin thời tiết thực tế & danh mục phù hợp thành công
-#   - 422 Unprocessable Content: Toạ độ ngoài phạm vi hợp lệ
 @router.get(
     "/current",
     response_model=CurrentWeatherResponse,
@@ -35,43 +21,8 @@ async def get_current_weather(
     lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
     db: Session = Depends(get_db),
 ) -> CurrentWeatherResponse:
-    # 1. Đảm bảo dữ liệu thời tiết mặc định đã được khởi tạo trong CSDL
-    WeatherService.seed_default_weathers(db)
-    # 2. Gọi OpenWeatherMap API hoặc fallback dữ liệu nếu không có API key
+    """Return current weather from 30-minute `weather_records` cache or OpenWeatherMap."""
     return await WeatherService.fetch_current_weather(db=db, lat=lat, lon=lon)
-
-
-# [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/weather?active_only=true
-# Headers: (Không yêu cầu)
-# Đầu vào (Query Params):
-#   - active_only: true (bool, default: true)
-# Status Code gợi ý:
-#   - 200 OK: Lấy danh sách trạng thái thời tiết cấu hình thành công
-@router.get(
-    "",
-    response_model=List[WeatherResponse],
-)
-def list_weathers(
-    active_only: bool = True,
-    pattern_code: Optional[str] = Query(None),
-    hour: Optional[int] = Query(None, ge=0, le=23),
-    limit: Optional[int] = Query(None, ge=1, le=100000),
-    offset: int = Query(0, ge=0),
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    # 1. Khởi tạo dữ liệu seed nếu chưa có
-    WeatherService.seed_weather_patterns(db)
-    # 2. Lấy danh sách thời tiết từ database
-    return WeatherService.get_all_weathers(
-        db,
-        active_only=active_only,
-        pattern_code=pattern_code,
-        hour=hour,
-        limit=limit,
-        offset=offset,
-    )
 
 
 @router.get(
@@ -80,163 +31,34 @@ def list_weathers(
 )
 def list_weather_labels(
     db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    WeatherService.seed_weather_patterns(db)
+) -> List[WeatherLabelSummary]:
+    """Return the 15 fixed weather labels defined in Backend configuration (read-only)."""
     return WeatherService.get_weather_labels_summary(db)
 
 
-@router.post(
-    "/labels/{label}/categories/{category_id}",
-    response_model=List[int],
-)
-def link_label_category(
-    label: int,
-    category_id: int,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=True)
-
-
-@router.delete(
-    "/labels/{label}/categories/{category_id}",
-    response_model=List[int],
-)
-def unlink_label_category(
-    label: int,
-    category_id: int,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    return WeatherService.set_label_category_link(db, label=label, category_id=category_id, enabled=False)
-
-
 @router.get(
-    "/paged",
-    response_model=WeatherPagedResponse,
+    "/records",
 )
-def list_weathers_paged(
-    active_only: bool = False,
-    season: Optional[str] = Query(None),
-    label: Optional[int] = Query(None, ge=0, le=14),
-    hour: Optional[int] = Query(None, ge=0, le=23),
-    search: Optional[str] = Query(None),
-    limit: int = Query(20, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+def list_weather_records(
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
-):
-    WeatherService.seed_weather_patterns(db)
-    return WeatherService.get_weathers_paged(
-        db=db,
-        active_only=active_only,
-        season=season,
-        label=label,
-        hour=hour,
-        search=search,
-        limit=limit,
-        offset=offset,
-    )
-
-
-# [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/weather/1
-# Headers: (Không yêu cầu)
-# Đầu vào (Path Param):
-#   - weather_id: 1 (int, bắt buộc)
-# Status Code gợi ý:
-#   - 200 OK       : Lấy chi tiết trạng thái thời tiết thành công
-#   - 404 Not Found: Trạng thái thời tiết không tồn tại
-@router.get(
-    "/{weather_id}",
-    response_model=WeatherResponse,
-)
-def get_weather(
-    weather_id: int,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    # Tìm kiếm kiểu thời tiết theo ID
-    return WeatherService.get_weather_by_id(db, weather_id)
-
-
-# [POSTMAN GUIDE]
-# POST http://localhost:8001/api/v1/weather
-# Headers:
-#   Content-Type: application/json
-# Đầu vào (Body raw JSON):
-# {
-#   "code": "freezing",               // string (bắt buộc, unique)
-#   "name": "Rét buốt có tuyết",      // string (bắt buộc)
-#   "description": "Dưới 5 độ C",     // string (tuỳ chọn)
-#   "temp_min": -5.0,                 // float (tuỳ chọn)
-#   "temp_max": 5.0,                  // float (tuỳ chọn)
-#   "is_active": true                 // bool (tuỳ chọn, default: true)
-# }
-# Status Code gợi ý:
-#   - 201 Created              : Tạo mới trạng thái thời tiết thành công
-#   - 400 Bad Request          : Mã code đã tồn tại
-#   - 422 Unprocessable Content: Sai kiểu dữ liệu hoặc thiếu trường bắt buộc
-@router.post(
-    "",
-    response_model=WeatherResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_weather(
-    data: WeatherCreate,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    # Tạo bản ghi thời tiết mới
-    return WeatherService.create_weather(db, data)
-
-
-# [POSTMAN GUIDE]
-# PUT http://localhost:8001/api/v1/weather/1
-# Headers:
-#   Content-Type: application/json
-# Đầu vào (Path Param):
-#   - weather_id: 1 (int, bắt buộc)
-# Đầu vào (Body raw JSON):
-# {
-#   "name": "Trời se lạnh",  // string (tuỳ chọn)
-#   "temp_min": 12.0,        // float (tuỳ chọn)
-#   "temp_max": 20.0,        // float (tuỳ chọn)
-#   "is_active": true        // bool (tuỳ chọn)
-# }
-# Status Code gợi ý:
-#   - 200 OK                   : Cập nhật trạng thái thời tiết thành công
-#   - 404 Not Found            : Trạng thái thời tiết không tồn tại
-#   - 422 Unprocessable Content: Dữ liệu cập nhật không hợp lệ
-@router.put(
-    "/{weather_id}",
-    response_model=WeatherResponse,
-)
-def update_weather(
-    weather_id: int,
-    data: WeatherUpdate,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    return WeatherService.update_weather(db, weather_id, data)
-
-
-# [POSTMAN GUIDE]
-# DELETE http://localhost:8001/api/v1/weather/1
-# Headers: (Không yêu cầu)
-# Đầu vào (Path Param):
-#   - weather_id: 1 (int, bắt buộc)
-# Status Code gợi ý:
-#   - 200 OK       : Xoá trạng thái thời tiết thành công
-#   - 404 Not Found: Trạng thái thời tiết không tồn tại
-@router.delete(
-    "/{weather_id}",
-)
-def delete_weather(
-    weather_id: int,
-    db: Session = Depends(get_db),
-    _admin: AuthPrincipal = Depends(require_admin),
-):
-    WeatherService.delete_weather(db, weather_id)
-    return {"message": f"Đã xoá trạng thái thời tiết ID {weather_id} thành công."}
+) -> List[Dict[str, object]]:
+    """Return recent OpenWeatherMap snapshots persisted in `weather_records`."""
+    rows = WeatherService.list_recent_records(db, limit=limit)
+    return [
+        {
+            "id": r.id,
+            "location_key": r.location_key,
+            "forecast_for": r.forecast_for.isoformat(),
+            "fetched_at": r.fetched_at.isoformat(),
+            "temperature": float(r.temperature) if r.temperature is not None else None,
+            "humidity": float(r.humidity) if r.humidity is not None else None,
+            "precipitation": float(r.precipitation) if r.precipitation is not None else None,
+            "weather_code": r.weather_code,
+            "condition": r.condition,
+            "icon": r.icon,
+            "weather_label_id": r.weather_label_id,
+        }
+        for r in rows
+    ]

@@ -80,6 +80,8 @@ class DishUpdate(BaseModel):
     main_ingredients: Optional[List[str]] = Field(None)
     sub_ingredients: Optional[List[str]] = Field(None)
     is_available: Optional[bool] = Field(None)
+    is_active: Optional[bool] = Field(None)
+    allergen_verified: Optional[bool] = Field(None)
     best_seller: Optional[bool] = Field(None)
 
     @field_validator("best_seller")
@@ -145,6 +147,8 @@ class MacroEstimate(BaseModel):
 class DishResponse(DishBase):
     id: int
     restaurant_id: int
+    is_active: bool = Field(True)
+    allergen_verified: bool = Field(False)
     category_name: Optional[str] = Field(None)
     meal_type_name: Optional[str] = Field(None)
     macro_estimate: Optional[MacroEstimate] = Field(None)
@@ -154,7 +158,7 @@ class DishResponse(DishBase):
 
 
 class FavouriteDishResponse(BaseModel):
-    id: int
+    id: Optional[int] = None
     user_id: int
     dish_id: int
     created_at: datetime

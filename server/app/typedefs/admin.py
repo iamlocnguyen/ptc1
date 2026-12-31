@@ -89,14 +89,14 @@ RoleLoginData = Union[RoleLoginUserDataDict, RoleLoginAdminDataDict]
 
 
 class ImageUploadResultDict(TypedDict):
-    """Kết quả trả về khi tải ảnh lên Cloudinary CDN hoặc lưu cục bộ."""
+    """Kết quả trả về khi lưu ảnh cục bộ trên máy chủ Backend."""
 
     url: str
     public_id: NotRequired[Optional[str]]
     local_path: NotRequired[Optional[str]]
-    filename: str
-    size: int
-    storage: Literal["cloudinary", "local"]
+    filename: NotRequired[str]
+    size: NotRequired[int]
+    storage: Literal["local"]
 
 
 class DishDedupSummaryDict(TypedDict):

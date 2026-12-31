@@ -143,7 +143,7 @@ class CurrentWeatherResponse(BaseModel):
     longitude: float = Field(...)
     location_name: Optional[str] = Field(None)
     db_condition: Optional[str] = Field(None)
-    weather_label: Optional[int] = Field(None, ge=0, le=14)
+    weather_label: Optional[int] = Field(None, ge=0)
     weather_label_name: Optional[str] = Field(None)
     matched_weather: Optional[WeatherResponse] = Field(None)
     recommended_categories: List[CategoryResponse] = Field(
@@ -159,7 +159,7 @@ class CurrentWeatherResponse(BaseModel):
 class WeatherLabelSummary(BaseModel):
     """Tóm tắt 1 trong 15 nhãn ngữ cảnh thời tiết (0..14) cho Web Admin."""
 
-    label: int = Field(..., ge=0, le=14)
+    label: int = Field(..., ge=0)
     code: str = Field(...)
     name_vi: str = Field(...)
     criteria: str = Field(...)

@@ -10,8 +10,8 @@ from server.app.core.auth import (
 )
 from server.app.db.session import get_db
 from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
-from server.app.services.dish_service import DishService
-from server.app.services.image_upload_service import ImageUploadService
+from server.app.services.restaurant.dish_service import DishService
+from server.app.services.media.image_upload_service import ImageUploadService
 from server.app.typedefs.admin import ImageUploadResultDict
 
 router = APIRouter()
@@ -346,7 +346,7 @@ def get_user_favourite_dishes(
 # Đầu vào (form-data):
 #   file: [tập tin ảnh từ thiết bị]
 # Status Code gợi ý:
-#   - 200 OK: Trả về URL ảnh (Cloudinary CDN hoặc lưu trữ cục bộ)
+#   - 200 OK: Trả về URL ảnh lưu trữ cục bộ (/uploads)
 #   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
 @router.post(
     "/dishes/upload-image",

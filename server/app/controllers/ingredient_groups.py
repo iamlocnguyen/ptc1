@@ -9,7 +9,7 @@ from server.app.schemas.ingredient_group import (
     IngredientGroupUpdate,
     IngredientGroupResponse,
 )
-from server.app.services.ingredient_group_service import IngredientGroupService
+from server.app.services.catalog.ingredient_group_service import IngredientGroupService
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 

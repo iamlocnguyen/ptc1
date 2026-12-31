@@ -13,7 +13,7 @@ from server.app.schemas.user_history import (
     UserHistoryItem,
     UserHistoryListResponse,
 )
-from server.app.services.user_history_service import UserHistoryService
+from server.app.services.auth.user_history_service import UserHistoryService
 
 router = APIRouter()
 

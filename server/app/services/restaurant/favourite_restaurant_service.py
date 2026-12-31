@@ -29,7 +29,7 @@ class FavouriteRestaurantService:
             select(FavouriteRestaurant)
             .options(joinedload(FavouriteRestaurant.restaurant))
             .where(FavouriteRestaurant.user_id == user_id)
-            .order_by(FavouriteRestaurant.created_at.desc(), FavouriteRestaurant.id.desc())
+            .order_by(FavouriteRestaurant.created_at.desc())
             .offset(skip)
             .limit(limit)
         )
@@ -51,7 +51,7 @@ class FavouriteRestaurantService:
         stmt = (
             pg_insert(FavouriteRestaurant)
             .values(user_id=user_id, restaurant_id=restaurant_id)
-            .on_conflict_do_nothing(constraint="uq_user_favourite_restaurant")
+            .on_conflict_do_nothing(index_elements=["user_id", "restaurant_id"])
         )
         db.execute(stmt)
         db.commit()
@@ -104,7 +104,7 @@ class FavouriteRestaurantService:
                 stmt = (
                     pg_insert(FavouriteRestaurant)
                     .values(values)
-                    .on_conflict_do_nothing(constraint="uq_user_favourite_restaurant")
+                    .on_conflict_do_nothing(index_elements=["user_id", "restaurant_id"])
                 )
                 db.execute(stmt)
                 db.commit()

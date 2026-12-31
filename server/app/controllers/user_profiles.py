@@ -1,26 +1,16 @@
+"""User profile, avatar upload/deletion, and sensitive health-data erasure endpoints."""
 from fastapi import APIRouter, Depends, File, Request, UploadFile, status
 from sqlalchemy.orm import Session
-from server.app.core.auth import (
-    AuthPrincipal,
-    ensure_owner_or_admin,
-    require_authenticated,
-)
+
+from server.app.core.auth import AuthPrincipal, ensure_owner_or_admin, require_authenticated
 from server.app.db.session import get_db
-from server.app.schemas.user_profile import UserProfileUpdate, UserProfileResponse
-from server.app.services.image_upload_service import ImageUploadService
-from server.app.services.user_profile_service import UserProfileService
+from server.app.schemas.user_profile import UserProfileResponse, UserProfileUpdate
+from server.app.services.auth.user_profile_service import UserProfileService
+from server.app.services.media.image_upload_service import ImageUploadService
 
 router = APIRouter()
 
 
-# [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/users/1/profile
-# Headers: (Không yêu cầu)
-# Đầu vào (Path Param):
-#   - user_id: 1 (int, bắt buộc)
-# Status Code gợi ý:
-#   - 200 OK       : Lấy thông tin hồ sơ sức khoẻ và thể trạng thành công
-#   - 404 Not Found: Người dùng không tồn tại
 @router.get(
     "/{user_id}/profile",
     response_model=UserProfileResponse,
@@ -31,32 +21,11 @@ def get_user_profile(
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    """Return the user's health profile, preferences, allergies, and BMI."""
     ensure_owner_or_admin(principal, user_id)
-    # Gọi service lấy hồ sơ hoặc tạo mặc định nếu người dùng mới
-    return UserProfileService.get_or_create_profile(db=db, user_id=user_id)
+    return UserProfileService.get_or_create_profile(db=db, user_id=user_id)  # type: ignore[return-value]
 
 
-# [POSTMAN GUIDE]
-# PUT http://localhost:8001/api/v1/users/1/profile
-# Headers:
-#   Content-Type: application/json
-# Đầu vào (Path Param):
-#   - user_id: 1 (int, bắt buộc)
-# Đầu vào (Body raw JSON):
-# {
-#   "height_cm": 172.5,                   // float (tuỳ chọn)
-#   "weight_kg": 64.0,                    // float (tuỳ chọn)
-#   "goal": "Duy trì cân nặng",           // string (tuỳ chọn)
-#   "dietary_preference": "none",         // string (tuỳ chọn)
-#   "favorite_category_ids": [1, 2],      // array[int] (tuỳ chọn)
-#   "spicy_tolerance": 2,                 // int 0-3 (tuỳ chọn)
-#   "budget_level": "medium",             // string (tuỳ chọn)
-#   "complete_onboarding": true           // bool (tuỳ chọn)
-# }
-# Status Code gợi ý:
-#   - 200 OK                   : Cập nhật hồ sơ thể trạng thành công
-#   - 404 Not Found            : Người dùng không tồn tại
-#   - 422 Unprocessable Content: Sai kiểu dữ liệu
 @router.put(
     "/{user_id}/profile",
     response_model=UserProfileResponse,
@@ -68,24 +37,26 @@ def update_user_profile(
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    """Update user profile, body metrics, dietary regimes, allergies, and favourite categories."""
     ensure_owner_or_admin(principal, user_id)
-    # Cập nhật thông tin qua service
-    return UserProfileService.update_profile(db=db, user_id=user_id, data=data)
+    return UserProfileService.update_profile(db=db, user_id=user_id, data=data)  # type: ignore[return-value]
 
 
-# [POSTMAN GUIDE]
-# POST http://localhost:8001/api/v1/users/1/avatar
-# Headers:
-#   (LƯU Ý: Không gõ tay Content-Type trong Headers, chọn Body -> form-data để Postman tự sinh multipart boundary)
-# Đầu vào (Path Param):
-#   - user_id: 1 (int, bắt buộc)
-# Đầu vào (Body form-data):
-#   - file   : [File] Chọn file ảnh (JPG, JPEG, PNG, WEBP, tối đa 10MB, bắt buộc)
-# Status Code gợi ý:
-#   - 200 OK                   : Tải lên và cập nhật ảnh đại diện thành công
-#   - 400 Bad Request          : File không phải ảnh hợp lệ hoặc vượt quá 10MB
-#   - 404 Not Found            : Người dùng không tồn tại
-#   - 422 Unprocessable Content: Thiếu file tải lên trong request
+@router.delete(
+    "/{user_id}/health-data",
+    response_model=UserProfileResponse,
+    status_code=status.HTTP_200_OK,
+)
+def clear_user_health_data(
+    user_id: int,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
+) -> UserProfileResponse:
+    """Erase sensitive health metrics, allergies, and withdraw health consent (FR-U04)."""
+    ensure_owner_or_admin(principal, user_id)
+    return UserProfileService.clear_health_data(db=db, user_id=user_id)  # type: ignore[return-value]
+
+
 @router.post(
     "/{user_id}/avatar",
     response_model=UserProfileResponse,
@@ -98,20 +69,31 @@ async def upload_user_avatar(
     db: Session = Depends(get_db),
     principal: AuthPrincipal = Depends(require_authenticated),
 ) -> UserProfileResponse:
+    """Upload a JPG/PNG avatar (<= 2 MB) to local Backend storage and update `users.avatar_url`."""
     ensure_owner_or_admin(principal, user_id)
-    # 1. Fail-fast: kiểm tra user tồn tại trước khi đọc/upload file
     UserProfileService.get_user_profile(db=db, user_id=user_id)
-
-    # 2. Xác thực ảnh + upload (Cloudinary CDN hoặc local fallback)
     upload_result = await ImageUploadService.upload_avatar(file=file, request=request, user_id=user_id)
-
-    # 3. Lưu avatar_url vào DB; nếu DB lỗi thì dọn dẹp file vừa upload
     try:
         return UserProfileService.set_avatar_url(
             db=db,
             user_id=user_id,
             avatar_url=upload_result["url"],
-        )
+        )  # type: ignore[return-value]
     except Exception:
         ImageUploadService.cleanup_uploaded_image(upload_result)
         raise
+
+
+@router.delete(
+    "/{user_id}/avatar",
+    response_model=UserProfileResponse,
+    status_code=status.HTTP_200_OK,
+)
+def delete_user_avatar(
+    user_id: int,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(require_authenticated),
+) -> UserProfileResponse:
+    """Remove the user's avatar file and clear `users.avatar_url` (FR-U04)."""
+    ensure_owner_or_admin(principal, user_id)
+    return UserProfileService.set_avatar_url(db=db, user_id=user_id, avatar_url=None)  # type: ignore[return-value]

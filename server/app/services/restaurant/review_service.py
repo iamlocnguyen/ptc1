@@ -1,5 +1,7 @@
+"""Restaurant review creation, visible rating aggregation, and admin moderation service."""
 from datetime import datetime, timezone
 from typing import Optional, Tuple
+
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -11,6 +13,8 @@ from server.app.schemas.review import AdminReviewItem, ReviewCreate, ReviewRespo
 
 
 class ReviewService:
+    """Manages user restaurant reviews (1..5 stars) with VISIBLE/HIDDEN moderation."""
+
     @staticmethod
     def _to_response(review: Review) -> ReviewResponse:
         user_name = "Thực khách"
@@ -20,45 +24,34 @@ class ReviewService:
             elif review.user.email:
                 user_name = review.user.email.split("@")[0]
         return ReviewResponse(
-            id=review.id,
-            user_id=review.user_id,
+            id=int(review.id or 0),
+            user_id=int(review.user_id),
             user_name=user_name,
-            restaurant_id=review.restaurant_id,
-            rating=review.rating,
+            restaurant_id=int(review.restaurant_id),
+            rating=int(review.rating),
             comment=review.comment,
             created_at=review.created_at,
             updated_at=review.updated_at,
         )
 
     @staticmethod
-    def _recompute_restaurant_rating(db: Session, restaurant: Restaurant) -> Tuple[Optional[float], int]:
-        """Tái tính điểm rating và reviews_count từ seed_* và toàn bộ bảng reviews (chống lệch dữ liệu)."""
-        agg = db.execute(
-            select(func.count(Review.id), func.coalesce(func.sum(Review.rating), 0)).where(
-                Review.restaurant_id == restaurant.id
+    def compute_visible_rating(db: Session, restaurant_id: int) -> Tuple[Optional[float], int]:
+        """Compute average rating and count across VISIBLE reviews only (HIDDEN excluded per Table 3.50)."""
+        row = db.execute(
+            select(func.count(Review.id), func.avg(Review.rating)).where(
+                Review.restaurant_id == restaurant_id,
+                Review.status == "VISIBLE",
             )
         ).one()
-        user_count = int(agg[0] or 0)
-        user_sum = float(agg[1] or 0)
-
-        seed_count = int(restaurant.seed_reviews_count or 0)
-        seed_rating = restaurant.seed_rating
-        total_count = seed_count + user_count
-
-        if total_count > 0:
-            seed_sum = float(seed_rating or 0.0) * seed_count
-            new_rating = round((seed_sum + user_sum) / total_count, 2)
-        else:
-            new_rating = seed_rating
-
-        restaurant.rating = new_rating
-        restaurant.reviews_count = total_count
-        return new_rating, total_count
+        cnt = int(row[0] or 0)
+        avg = round(float(row[1]), 2) if row[1] is not None and cnt > 0 else None
+        return avg, cnt
 
     @staticmethod
     def list_restaurant_reviews(
         db: Session, restaurant_id: int, skip: int = 0, limit: int = 20
     ) -> dict:
+        """Return VISIBLE reviews and visible average rating for a restaurant."""
         restaurant = db.get(Restaurant, restaurant_id)
         if not restaurant:
             raise HTTPException(
@@ -66,14 +59,15 @@ class ReviewService:
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
 
-        user_reviews_count = int(
-            db.scalar(select(func.count(Review.id)).where(Review.restaurant_id == restaurant_id)) or 0
+        avg_rating, visible_count = ReviewService.compute_visible_rating(db, restaurant_id)
+        display_rating = avg_rating if avg_rating is not None else (
+            float(restaurant.admin_rating) if restaurant.admin_rating is not None else None
         )
         rows = list(
             db.scalars(
                 select(Review)
                 .options(joinedload(Review.user))
-                .where(Review.restaurant_id == restaurant_id)
+                .where(Review.restaurant_id == restaurant_id, Review.status == "VISIBLE")
                 .order_by(Review.updated_at.desc(), Review.id.desc())
                 .offset(skip)
                 .limit(limit)
@@ -83,9 +77,9 @@ class ReviewService:
         )
         return {
             "restaurant_id": restaurant_id,
-            "average_rating": restaurant.rating,
-            "reviews_count": restaurant.reviews_count,
-            "user_reviews_count": user_reviews_count,
+            "average_rating": display_rating,
+            "reviews_count": visible_count,
+            "user_reviews_count": visible_count,
             "reviews": [ReviewService._to_response(r) for r in rows],
         }
 
@@ -93,27 +87,19 @@ class ReviewService:
     def upsert_review(
         db: Session, restaurant_id: int, data: ReviewCreate
     ) -> Tuple[ReviewResponse, Optional[float], int]:
-        """Tạo hoặc cập nhật đánh giá của user cho quán ăn (khóa hàng quán để tránh race condition)."""
+        """Create or update the user's single review for a restaurant."""
         user = db.get(User, data.user_id)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy người dùng với ID {data.user_id}.",
             )
-
-        restaurant = db.scalar(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        )
+        restaurant = db.get(Restaurant, restaurant_id)
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
-
-        # Đảm bảo seed_* đã được chốt trước khi cộng review thật đầu tiên
-        if restaurant.seed_rating is None and (restaurant.rating is not None or (restaurant.reviews_count or 0) > 0):
-            restaurant.seed_rating = restaurant.rating
-            restaurant.seed_reviews_count = restaurant.reviews_count or 0
 
         existing = db.scalar(
             select(Review).where(
@@ -133,32 +119,51 @@ class ReviewService:
                 restaurant_id=restaurant_id,
                 rating=data.rating,
                 comment=data.comment,
+                status="VISIBLE",
                 created_at=now,
                 updated_at=now,
             )
             db.add(review)
 
-        db.flush()
-        new_rating, new_count = ReviewService._recompute_restaurant_rating(db, restaurant)
         db.commit()
         db.refresh(review)
         review.user = user
-        return ReviewService._to_response(review), new_rating, new_count
+        avg_rating, visible_count = ReviewService.compute_visible_rating(db, restaurant_id)
+        return ReviewService._to_response(review), avg_rating, visible_count
+
+    @staticmethod
+    def moderate_review(db: Session, review_id: int, new_status: str) -> Tuple[Review, Optional[float], int]:
+        """Hide or restore a review (`VISIBLE` or `HIDDEN`) as Admin (FR-A08)."""
+        normalized = str(new_status).strip().upper()
+        if normalized not in ("VISIBLE", "HIDDEN"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Trạng thái đánh giá chỉ chấp nhận VISIBLE hoặc HIDDEN.",
+            )
+        review = db.get(Review, review_id)
+        if not review:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy đánh giá với ID {review_id}.",
+            )
+        review.status = normalized
+        review.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(review)
+        avg_rating, visible_count = ReviewService.compute_visible_rating(db, int(review.restaurant_id))
+        return review, avg_rating, visible_count
 
     @staticmethod
     def delete_user_review(
         db: Session, restaurant_id: int, user_id: int
     ) -> Tuple[Optional[float], int]:
-        """Xóa đánh giá của chính user tại quán ăn và tái tính điểm quán."""
-        restaurant = db.scalar(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        )
+        """Delete a user's own review at a restaurant."""
+        restaurant = db.get(Restaurant, restaurant_id)
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
-
         existing = db.scalar(
             select(Review).where(
                 Review.restaurant_id == restaurant_id,
@@ -170,34 +175,24 @@ class ReviewService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Không tìm thấy đánh giá của bạn tại quán ăn này.",
             )
-
         db.delete(existing)
-        db.flush()
-        new_rating, new_count = ReviewService._recompute_restaurant_rating(db, restaurant)
         db.commit()
-        return new_rating, new_count
+        return ReviewService.compute_visible_rating(db, restaurant_id)
 
     @staticmethod
     def admin_delete_review(db: Session, review_id: int) -> Tuple[int, Optional[float], int]:
-        """Admin xóa đánh giá vi phạm và tái tính điểm quán."""
+        """Delete a review as Admin."""
         review = db.get(Review, review_id)
         if not review:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy đánh giá với ID {review_id}.",
             )
-
-        restaurant_id = review.restaurant_id
-        restaurant = db.scalar(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        )
+        restaurant_id = int(review.restaurant_id)
         db.delete(review)
-        db.flush()
-        new_rating, new_count = (None, 0)
-        if restaurant:
-            new_rating, new_count = ReviewService._recompute_restaurant_rating(db, restaurant)
         db.commit()
-        return restaurant_id, new_rating, new_count
+        avg_rating, visible_count = ReviewService.compute_visible_rating(db, restaurant_id)
+        return restaurant_id, avg_rating, visible_count
 
     @staticmethod
     def list_all_reviews_for_admin(
@@ -206,8 +201,9 @@ class ReviewService:
         limit: int = 50,
         search: Optional[str] = None,
         rating: Optional[int] = None,
+        review_status: Optional[str] = None,
     ) -> dict:
-        """Lấy danh sách đánh giá mới nhất toàn hệ thống cho Web Admin kiểm duyệt."""
+        """List all reviews (both VISIBLE and HIDDEN) for Web Admin moderation."""
         stmt = (
             select(Review)
             .join(Review.restaurant)
@@ -219,7 +215,10 @@ class ReviewService:
         if rating is not None:
             stmt = stmt.where(Review.rating == rating)
             count_stmt = count_stmt.where(Review.rating == rating)
-
+        if review_status:
+            st_up = review_status.strip().upper()
+            stmt = stmt.where(Review.status == st_up)
+            count_stmt = count_stmt.where(Review.status == st_up)
         if search and search.strip():
             kw = f"%{search.strip()}%"
             cond = or_(
@@ -244,6 +243,8 @@ class ReviewService:
         items = []
         for r in rows:
             base = ReviewService._to_response(r)
+            item_dict = base.model_dump()
+            item_dict["status"] = r.status
             items.append(
                 AdminReviewItem(
                     **base.model_dump(),

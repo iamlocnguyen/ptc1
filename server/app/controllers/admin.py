@@ -27,11 +27,10 @@ from server.app.schemas.service_license import (
     ServiceLicenseTypeUpdate,
 )
 from server.app.schemas.algorithm_config import AlgorithmConfigPayload, AlgorithmConfigResponse
-from server.app.services.admin_service import AdminService
-from server.app.services.algorithm_config_service import AlgorithmConfigService
-from server.app.services.restaurant_service import RestaurantService
-from server.app.services.service_license_service import ServiceLicenseService
-from server.app.services.image_upload_service import ImageUploadService
+from server.app.services.auth.admin_service import AdminService
+from server.app.services.restaurant.restaurant_service import RestaurantService
+from server.app.services.restaurant.service_license_service import ServiceLicenseService
+from server.app.services.media.image_upload_service import ImageUploadService
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -282,7 +281,7 @@ async def upload_restaurant_image_as_admin(
     # 1. Fail-fast: kiểm tra quán tồn tại trước khi đọc/upload file
     RestaurantService.get_restaurant_by_id(db=db, restaurant_id=restaurant_id)
 
-    # 2. Xác thực ảnh + upload (Cloudinary CDN hoặc local fallback)
+    # 2. Xác thực ảnh + lưu trực tiếp trên máy chủ Backend (/uploads)
     upload_result = await ImageUploadService.upload_restaurant_image(
         file=file,
         request=request,
@@ -338,7 +337,7 @@ def delete_restaurant_as_admin(
 # Đầu vào (form-data):
 #   file: [tập tin ảnh từ thiết bị]
 # Status Code gợi ý:
-#   - 200 OK: Trả về URL ảnh (Cloudinary CDN hoặc lưu trữ cục bộ)
+#   - 200 OK: Trả về URL ảnh lưu trữ cục bộ (/uploads)
 #   - 400 Bad Request: Định dạng hoặc dung lượng không hợp lệ
 @router.post(
     "/upload-image",
@@ -352,32 +351,48 @@ async def upload_image_as_admin(
 
 @router.get(
     "/algorithm-config",
-    response_model=AlgorithmConfigResponse,
     status_code=status.HTTP_200_OK,
 )
-def get_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
-    return AlgorithmConfigService.get_active_config(db)
+def get_algorithm_config() -> dict:
+    """Return fixed Backend recommendation parameters (read-only per NFR-05 & Section 3.4.1)."""
+    from server.app.core.recommendation_config import (
+        BUDGET_CEILINGS_VND,
+        DEFAULT_RADIUS_KM,
+        DISTANCE_SCORE_MAX_KM,
+        WEIGHTS_COLD_START,
+        WEIGHTS_PERSONALIZED,
+    )
+    return {
+        "weights_personalized": WEIGHTS_PERSONALIZED,
+        "weights_cold_start": WEIGHTS_COLD_START,
+        "budget_ceilings": BUDGET_CEILINGS_VND,
+        "default_radius_km": DEFAULT_RADIUS_KM,
+        "distance_score_max_km": DISTANCE_SCORE_MAX_KM,
+        "read_only": True,
+    }
 
 
 @router.put(
     "/algorithm-config",
-    response_model=AlgorithmConfigResponse,
-    status_code=status.HTTP_200_OK,
+    status_code=status.HTTP_403_FORBIDDEN,
 )
-def update_algorithm_config(
-    payload: AlgorithmConfigPayload,
-    db: Session = Depends(get_db),
-) -> AlgorithmConfigResponse:
-    return AlgorithmConfigService.update_config(db, payload)
+def update_algorithm_config() -> dict:
+    """Per NFR-05: algorithm parameters are defined in Backend source config and not editable by Client."""
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Tham số thuật toán được cấu hình cố định trong mã nguồn Backend và không chỉnh sửa từ phía Client.",
+    )
 
 
 @router.post(
     "/algorithm-config/reset",
-    response_model=AlgorithmConfigResponse,
-    status_code=status.HTTP_200_OK,
+    status_code=status.HTTP_403_FORBIDDEN,
 )
-def reset_algorithm_config(db: Session = Depends(get_db)) -> AlgorithmConfigResponse:
-    return AlgorithmConfigService.reset_config(db)
+def reset_algorithm_config() -> dict:
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Tham số thuật toán được cấu hình cố định trong mã nguồn Backend.",
+    )
 
 
 @router.get(
@@ -452,91 +467,8 @@ def list_service_licenses(
     include_inactive: bool = Query(True),
     db: Session = Depends(get_db),
 ) -> List[ServiceLicenseTypeResponse]:
-    """Trả về toàn bộ danh mục nhãn chứng nhận kèm số quán đang sử dụng."""
-    return ServiceLicenseService.list_licenses(db, include_inactive=include_inactive)
-
-
-@router.post(
-    "/service-licenses",
-    response_model=ServiceLicenseTypeResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_service_license(
-    payload: ServiceLicenseTypeCreate,
-    db: Session = Depends(get_db),
-) -> ServiceLicenseTypeResponse:
-    """Tạo nhãn chứng nhận mới (tự sinh mã code bất biến từ tên hiển thị)."""
-    return ServiceLicenseService.create_license(db, payload)
-
-
-@router.put(
-    "/service-licenses/{license_id}",
-    response_model=ServiceLicenseTypeResponse,
-    status_code=status.HTTP_200_OK,
-)
-def update_service_license(
-    license_id: int = Path(..., ge=1),
-    payload: ServiceLicenseTypeUpdate = ...,
-    db: Session = Depends(get_db),
-) -> ServiceLicenseTypeResponse:
-    """Cập nhật thông tin nhãn chứng nhận (mã code bất biến)."""
-    return ServiceLicenseService.update_license(db, license_id, payload)
-
-
-@router.post(
-    "/service-licenses/{license_id}/image",
-    response_model=ServiceLicenseTypeResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def upload_service_license_image(
-    request: Request,
-    license_id: int = Path(..., ge=1),
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-) -> ServiceLicenseTypeResponse:
-    """Xác thực, nén WebP tối đa 256px và gắn ảnh biểu tượng cho nhãn chứng nhận."""
-    ServiceLicenseService.get_license_by_id(db, license_id)
-    upload_result = await ImageUploadService.upload_license_image(
-        file=file,
-        request=request,
-        license_id=license_id,
-    )
-    try:
-        return ServiceLicenseService.set_license_image(
-            db=db,
-            license_id=license_id,
-            image_url=upload_result["url"],
-        )
-    except Exception:
-        ImageUploadService.cleanup_uploaded_image(upload_result)
-        raise
-
-
-@router.delete(
-    "/service-licenses/{license_id}/image",
-    response_model=ServiceLicenseTypeResponse,
-    status_code=status.HTTP_200_OK,
-)
-def remove_service_license_image(
-    license_id: int = Path(..., ge=1),
-    db: Session = Depends(get_db),
-) -> ServiceLicenseTypeResponse:
-    """Xoá URL ảnh biểu tượng của nhãn chứng nhận và dọn tệp cũ nếu do hệ thống quản lý."""
-    return ServiceLicenseService.set_license_image(db=db, license_id=license_id, image_url=None)
-
-
-@router.delete(
-    "/service-licenses/{license_id}",
-    response_model=ServiceLicenseDeleteResponse,
-    status_code=status.HTTP_200_OK,
-)
-def delete_service_license(
-    license_id: int = Path(..., ge=1),
-    hard: bool = Query(False),
-    db: Session = Depends(get_db),
-) -> ServiceLicenseDeleteResponse:
-    """Ẩn mềm (mặc định) hoặc xoá vĩnh viễn nhãn chứng nhận khỏi danh mục."""
-    return ServiceLicenseService.delete_license(db, license_id, hard=hard)
+    """Return the standard 3 service license types (ATTP, PCCC, GPKD)."""
+    return ServiceLicenseService.list_licenses(db, include_inactive=include_inactive)  # type: ignore[return-value]
 
 
 @router.post(
@@ -548,10 +480,11 @@ async def upload_restaurant_license_proof(
     request: Request,
     restaurant_id: int = Path(..., ge=1),
     license_code: str = Path(..., min_length=1, max_length=40),
+    expires_at: Optional[str] = Query(None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> RestaurantResponse:
-    """Xác thực quán + chứng chỉ đang gắn, nén WebP tối đa 1280px và lưu ảnh minh chứng riêng của quán."""
+    """Upload a JPG/PNG license proof image (<= 2 MB) and persist inside `restaurants.licenses` JSONB."""
     canonical_code = RestaurantService.assert_restaurant_has_active_license(
         db=db,
         restaurant_id=restaurant_id,
@@ -561,6 +494,7 @@ async def upload_restaurant_license_proof(
         file=file,
         request=request,
         restaurant_id=restaurant_id,
+        license_code=canonical_code,
     )
     try:
         return RestaurantService.set_restaurant_license_proof(
@@ -568,7 +502,8 @@ async def upload_restaurant_license_proof(
             restaurant_id=restaurant_id,
             license_code=canonical_code,
             image_url=upload_result["url"],
-        )
+            expires_at=expires_at,
+        )  # type: ignore[return-value]
     except Exception:
         ImageUploadService.cleanup_uploaded_image(upload_result)
         raise

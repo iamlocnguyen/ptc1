@@ -15,8 +15,8 @@ from server.app.core.config import settings
 from server.app.core.exceptions import AppException
 from server.app.db.init_db import init_database
 from server.app.db.session import SessionLocal
-from server.app.services.map_service import map_service
-from server.app.services.user_history_service import UserHistoryService
+from server.app.services.map.map_service import map_service
+from server.app.services.auth.user_history_service import UserHistoryService
 from server.app.api.router import api_router
 
 logger = logging.getLogger(__name__)

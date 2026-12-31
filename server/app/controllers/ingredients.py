@@ -11,7 +11,7 @@ from server.app.schemas.ingredient import (
     IngredientDetailResponse,
     IngredientListResponse,
 )
-from server.app.services.ingredient_service import IngredientService
+from server.app.services.catalog.ingredient_service import IngredientService
 
 router = APIRouter()
 

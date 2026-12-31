@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from server.app.core.auth import AuthPrincipal, require_admin
 from server.app.db.session import get_db
 from server.app.schemas.category import CategoryCreate, CategoryUpdate, CategoryResponse
-from server.app.services.category_service import CategoryService
+from server.app.services.catalog.category_service import CategoryService
 
 router = APIRouter()
 

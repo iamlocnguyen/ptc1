@@ -1,5 +1,5 @@
 """Menu alignment SOLID subpackage."""
-from server.app.services.menu_alignment.theme_classifier import (
+from server.app.services.restaurant.menu_alignment.theme_classifier import (
     DEFAULT_THEME_RULES,
     ThemeClassifier,
     ThemeRule,

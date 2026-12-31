@@ -7,7 +7,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 import unicodedata
 from zoneinfo import ZoneInfo
 
-from server.app.services.recommendation_constants import (
+from server.app.services.recommendation.constants import (
     DEFAULT_ALLERGEN_RULES,
     MEAL_PERIOD_CONFIG,
     PAL_MULTIPLIER_MAP,

@@ -15,7 +15,7 @@ Phục vụ gán nhãn cho bảng `weather_categories`, `WeatherService` và thu
 import math
 from typing import Dict, List, Optional, Tuple
 
-from server.app.core.weather_food_rules_data import (
+from server.app.services.weather.food_rules_data import (
     ALL_CATEGORY_IDS,
     CAT_ID_BANH_MI,
     CAT_ID_BANH_TRUYEN_THONG,

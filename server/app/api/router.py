@@ -35,7 +35,7 @@ from server.app.controllers import (
     weather,
 )
 from server.app.db.session import get_db
-from server.app.services.ingredient_service import IngredientService
+from server.app.services.catalog.ingredient_service import IngredientService
 
 api_router = APIRouter()
 

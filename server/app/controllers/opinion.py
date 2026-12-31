@@ -12,7 +12,7 @@ from server.app.schemas.opinion import (
     OpinionIncrementRequest,
     OpinionResponse,
 )
-from server.app.services.opinion_service import OpinionService
+from server.app.services.system.opinion_service import OpinionService
 
 router = APIRouter()
 

@@ -4,12 +4,12 @@ from typing import Dict, List, Mapping, Optional, Sequence, Set
 
 from sqlalchemy.orm import Session
 
-from server.app.core.weather_encoder import (
+from server.app.services.weather.encoder import (
     get_weather_label_name,
     normalize_to_db_condition,
     predict_weather_label,
 )
-from server.app.core.weather_food_rules import (
+from server.app.services.weather.food_rules import (
     classify_food_categories,
     describe_weather_context,
 )
@@ -33,13 +33,13 @@ from server.app.services.recommendation.text_and_allergy import (
     is_valid_profile,
     normalize_text,
 )
-from server.app.services.recommendation_constants import (
+from server.app.services.recommendation.constants import (
     DEFAULT_ALLERGEN_RULES,
     LEGACY_WEATHER_SNAPSHOTS,
     SPICY_TOLERANCE_MAP,
 )
 from server.app.repositories.season_repository import SeasonRepository
-from server.app.services.season_service import SeasonService
+from server.app.services.catalog.season_service import SeasonService
 from server.app.typedefs.common import AllergenRuleInput
 from server.app.typedefs.recommendation import (
     AlgoConfigLike,

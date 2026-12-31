@@ -1,93 +1,162 @@
+"""ORM model for end users (`users`) with health profile and consent timestamps."""
 from datetime import datetime, timezone
-from typing import Optional, List, TYPE_CHECKING
+from decimal import Decimal
+from typing import List, Optional, TYPE_CHECKING
+
 from sqlalchemy import (
-    String,
-    Float,
-    Integer,
-    Boolean,
-    DateTime,
+    BigInteger,
     CheckConstraint,
+    Column,
+    DateTime,
+    Identity,
+    Numeric,
+    SmallInteger,
+    String,
     Text,
     func,
     text,
-    Column,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
 from sqlmodel import Field, Relationship
+
 from server.app.db.base import Base
-from server.app.models.base import AccountMixin
 
 if TYPE_CHECKING:
-    from server.app.models.opinion import Opinion
+    from server.app.models.allergen import UserAllergen, UserAllergy
+    from server.app.models.dietary_type import UserDietaryPreference
+    from server.app.models.user_category_preference import UserCategoryPreference
 
 
-# Model thực thể người dùng hệ thống kèm hồ sơ sức khoẻ
-class User(AccountMixin, Base, table=True):
-    """Bảng người dùng thông thường (Customer / User) tích hợp hồ sơ sức khỏe và sở thích ẩm thực."""
+class User(Base, table=True):
+    """End-user account table including body metrics, nutrition goals, and data-consent timestamps."""
+
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "height_cm IS NULL OR (height_cm >= 50 AND height_cm <= 260)",
+            "phone IS NULL OR phone ~ '^0[0-9]{9}$'",
+            name="ck_users_phone_format",
+        ),
+        CheckConstraint(
+            "height_cm IS NULL OR (height_cm >= 50 AND height_cm <= 250)",
             name="ck_users_height",
         ),
         CheckConstraint(
-            "weight_kg IS NULL OR (weight_kg >= 10 AND weight_kg <= 500)",
+            "weight_kg IS NULL OR (weight_kg >= 20 AND weight_kg <= 300)",
             name="ck_users_weight",
         ),
         CheckConstraint(
-            "status IN ('active', 'banned')",
+            "gender IS NULL OR gender IN ('MALE', 'FEMALE', 'OTHER')",
+            name="ck_users_gender",
+        ),
+        CheckConstraint(
+            "birth_year IS NULL OR (birth_year >= 1900 AND birth_year <= 2100)",
+            name="ck_users_birth_year",
+        ),
+        CheckConstraint(
+            "activity_level IS NULL OR activity_level IN ('LOW', 'MODERATE', 'HIGH', 'VERY_HIGH')",
+            name="ck_users_activity_level",
+        ),
+        CheckConstraint(
+            "target_goal IS NULL OR target_goal IN ('MAINTAIN_WEIGHT', 'LOSE_WEIGHT', 'GAIN_WEIGHT', 'HEALTHY_EATING')",
+            name="ck_users_target_goal",
+        ),
+        CheckConstraint(
+            "budget_range IS NULL OR budget_range IN ('LOW', 'MEDIUM', 'HIGH', 'UNLIMITED')",
+            name="ck_users_budget_range",
+        ),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'INACTIVE', 'BANNED')",
             name="ck_users_status",
         ),
     )
 
-    # Trạng thái tài khoản: active | banned
-    status: str = Field(
-        default="active",
-        sa_column=Column(String(20), nullable=False, server_default=text("'active'")),
+    id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, Identity(always=True), primary_key=True),
     )
-
-    # Thông tin liên hệ & Ảnh đại diện
-    phone: Optional[str] = Field(default=None, sa_type=String(50), nullable=True)
-    avatar_url: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
-
-    # Chỉ số sức khỏe & thể chất
-    height_cm: Optional[float] = Field(default=None, sa_type=Float, nullable=True)
-    weight_kg: Optional[float] = Field(default=None, sa_type=Float, nullable=True)
-    gender: Optional[str] = Field(default=None, sa_type=String(20), nullable=True)  # male, female, other
-    birth_year: Optional[int] = Field(default=None, sa_type=Integer, nullable=True)
+    email: str = Field(
+        sa_column=Column(String(255), nullable=False, unique=True, index=True),
+    )
+    hashed_password: str = Field(
+        sa_column=Column(String(255), nullable=False),
+    )
+    failed_login_count: int = Field(
+        default=0,
+        sa_column=Column(SmallInteger, nullable=False, default=0, server_default=text("0")),
+    )
+    locked_until: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    full_name: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(255), nullable=True),
+    )
+    phone: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(20), nullable=True),
+    )
+    avatar_url: Optional[str] = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
+    )
+    height_cm: Optional[Decimal] = Field(
+        default=None,
+        sa_column=Column(Numeric(5, 2), nullable=True),
+    )
+    weight_kg: Optional[Decimal] = Field(
+        default=None,
+        sa_column=Column(Numeric(5, 2), nullable=True),
+    )
+    gender: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(20), nullable=True),
+    )
+    birth_year: Optional[int] = Field(
+        default=None,
+        sa_column=Column(SmallInteger, nullable=True),
+    )
     activity_level: Optional[str] = Field(
-        default=None, sa_type=String(30), nullable=True
-    )  # sedentary, light, moderate, active, very_active
+        default=None,
+        sa_column=Column(String(20), nullable=True),
+    )
     target_goal: Optional[str] = Field(
-        default=None, sa_type=String(50), nullable=True
-    )  # maintain, lose_weight, gain_muscle, eat_healthy
-
-    # Tùy chọn ẩm thực & Khẩu vị (chuẩn hóa 3NF: favorite_category_ids lưu tại bảng opinion)
-    dietary_preferences: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )  # vegetarian, vegan, low_carb, keto, healthy, clean_eating...
-    spicy_tolerance: Optional[str] = Field(
-        default=None, sa_type=String(20), nullable=True
-    )  # none, mild, medium, hot
-    allergies: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )  # seafood, peanut, dairy, gluten, egg...
+        default=None,
+        sa_column=Column(String(30), nullable=True),
+    )
     budget_range: Optional[str] = Field(
-        default=None, sa_type=String(20), nullable=True
-    )  # budget, moderate, premium
-
-    # Trạng thái khảo sát Onboarding
-    is_onboarded: bool = Field(
-        default=False,
-        sa_column=Column(Boolean, default=False, server_default=text("false"), nullable=False),
+        default=None,
+        sa_column=Column(String(20), nullable=True),
+    )
+    status: str = Field(
+        default="ACTIVE",
+        sa_column=Column(String(20), nullable=False, default="ACTIVE", server_default=text("'ACTIVE'")),
     )
     onboarded_at: Optional[datetime] = Field(
         default=None,
-        sa_column=Column(DateTime(timezone=True), nullable=True, default=None),
+        sa_column=Column(DateTime(timezone=True), nullable=True),
     )
-
+    consent_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True),
+            default=lambda: datetime.now(timezone.utc),
+            server_default=func.now(),
+            nullable=False,
+        ),
+    )
+    health_consent_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True),
+            default=lambda: datetime.now(timezone.utc),
+            server_default=func.now(),
+            nullable=False,
+        ),
+    )
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(
@@ -99,32 +168,77 @@ class User(AccountMixin, Base, table=True):
         ),
     )
 
-    # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
-    # Danh sách ý kiến / điểm thể loại món ăn của người dùng (Quan hệ 1-N: 1 User -> Nhiều Opinion)
-    # cascade="all, delete-orphan": Khi xóa người dùng, toàn bộ bản ghi opinion tương ứng sẽ tự động bị xóa theo
-    opinions: List["Opinion"] = Relationship(
+    category_preferences: List["UserCategoryPreference"] = Relationship(
         back_populates="user",
-        sa_relationship_kwargs={
-            "cascade": "all, delete-orphan",
-            "passive_deletes": True,
-        },
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    allergy_links: List["UserAllergy"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    allergen_links: List["UserAllergen"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    dietary_links: List["UserDietaryPreference"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
     )
 
     @property
-    def options(self) -> List["Opinion"]:
-        """Alias tương thích ngược cho `user.options` -> `user.opinions`."""
-        return self.opinions
-
-    @property
     def user_id(self) -> int:
-        """Alias tương thích trả về id người dùng trong UserProfileResponse."""
+        """Backward-compatible alias for UserProfileResponse."""
         return self.id  # type: ignore[return-value]
 
     @property
+    def is_onboarded(self) -> bool:
+        """True when the user has completed the initial profile survey."""
+        return self.onboarded_at is not None
+
+    @property
+    def opinions(self) -> List["UserCategoryPreference"]:
+        """Backward-compatible alias for category_preferences."""
+        return self.category_preferences
+
+    @property
+    def options(self) -> List["UserCategoryPreference"]:
+        """Backward-compatible alias for category_preferences."""
+        return self.category_preferences
+
+    @property
     def favorite_category_ids(self) -> List[int]:
-        """Danh sách category_id yêu thích đọc từ bảng opinion (chuẩn 3NF)."""
+        """Category IDs explicitly marked as favourite by the user."""
         return sorted(
-            op.category_id
-            for op in (self.opinions or [])
-            if not op.hide and (op.score or 0) >= 100
+            pref.category_id
+            for pref in (self.category_preferences or [])
+            if pref.is_favourite
         )
+
+    @property
+    def spicy_tolerance(self) -> Optional[str]:
+        """Deprecated field retained as None for legacy client compatibility."""
+        return None
+
+    @property
+    def allergies(self) -> List[str]:
+        """Flattened list of allergen and ingredient names the user avoids."""
+        names: List[str] = []
+        seen = set()
+        for link in (self.allergen_links or []):
+            if link.allergen and link.allergen.name not in seen:
+                seen.add(link.allergen.name)
+                names.append(link.allergen.name)
+        for link in (self.allergy_links or []):
+            if link.ingredient and link.ingredient.name not in seen:
+                seen.add(link.ingredient.name)
+                names.append(link.ingredient.name)
+        return names
+
+    @property
+    def dietary_preferences(self) -> List[str]:
+        """Codes of dietary types selected by the user."""
+        return [
+            link.dietary_type.code
+            for link in (self.dietary_links or [])
+            if link.dietary_type is not None
+        ]

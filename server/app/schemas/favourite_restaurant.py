@@ -5,7 +5,7 @@ from server.app.schemas.restaurant import RestaurantResponse
 
 
 class FavouriteRestaurantResponse(BaseModel):
-    id: int
+    id: Optional[int] = None
     user_id: int
     restaurant_id: int
     created_at: datetime

@@ -1,40 +1,77 @@
+"""ORM model for weather labels (`weather_labels`)."""
 from datetime import datetime, timezone
-from typing import Optional, List, TYPE_CHECKING
+from decimal import Decimal
+from typing import List, Optional
+
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
     DateTime,
-    ForeignKey,
+    Identity,
     Integer,
+    Numeric,
+    SmallInteger,
     String,
     Text,
-    UniqueConstraint,
     func,
+    text,
 )
-from sqlmodel import Field, Relationship
-from server.app.db.base import Base
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlmodel import Field
 
-if TYPE_CHECKING:
-    from server.app.models.category import Category
-    from server.app.models.weather import Weather
+from server.app.db.base import Base
 
 
 class WeatherLabel(Base, table=True):
-    """Bảng từ điển 15 nhãn ngữ cảnh thời tiết (0..14) chuẩn hóa 3NF."""
+    """15 normalized weather labels initialized from Backend source configuration."""
 
     __tablename__ = "weather_labels"
     __table_args__ = (
-        CheckConstraint("id >= 0 AND id <= 14", name="ck_weather_labels_id_range"),
+        CheckConstraint(
+            "min_humidity IS NULL OR (min_humidity >= 0 AND min_humidity <= 100)",
+            name="ck_weather_labels_min_humidity",
+        ),
     )
 
-    id: int = Field(sa_column=Column(Integer, primary_key=True, autoincrement=False))
-    code: str = Field(sa_type=String(60), unique=True, index=True, nullable=False)
-    name: str = Field(sa_type=String(100), nullable=False)
-    description: Optional[str] = Field(default=None, sa_type=Text, nullable=True)
+    id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, Identity(always=True), primary_key=True),
+    )
+    code: str = Field(
+        sa_column=Column(String(60), nullable=False, unique=True, index=True),
+    )
+    name: str = Field(
+        sa_column=Column(String(100), nullable=False),
+    )
+    description: Optional[str] = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
+    )
+    min_temp: Optional[Decimal] = Field(
+        default=None,
+        sa_column=Column(Numeric(5, 2), nullable=True),
+    )
+    max_temp: Optional[Decimal] = Field(
+        default=None,
+        sa_column=Column(Numeric(5, 2), nullable=True),
+    )
+    min_humidity: Optional[Decimal] = Field(
+        default=None,
+        sa_column=Column(Numeric(5, 2), nullable=True),
+    )
+    weather_codes: Optional[List[int]] = Field(
+        default=None,
+        sa_column=Column(ARRAY(Integer), nullable=True),
+    )
+    priority: int = Field(
+        default=0,
+        sa_column=Column(SmallInteger, nullable=False, default=0, server_default=text("0")),
+    )
     is_active: bool = Field(
         default=True,
-        sa_column=Column(Boolean, nullable=False, default=True, server_default="true"),
+        sa_column=Column(Boolean, nullable=False, default=True, server_default=text("true")),
     )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
@@ -45,49 +82,3 @@ class WeatherLabel(Base, table=True):
             nullable=False,
         ),
     )
-
-    category_links: List["CategoryWeatherLabel"] = Relationship(
-        back_populates="weather_label",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
-    )
-    weathers: List["Weather"] = Relationship(
-        back_populates="weather_label_ref",
-        sa_relationship_kwargs={"passive_deletes": True},
-    )
-
-
-class CategoryWeatherLabel(Base, table=True):
-    """Bảng trung gian N-N giữa Categories và WeatherLabels (chuẩn hóa 3NF)."""
-
-    __tablename__ = "category_weather_labels"
-    __table_args__ = (
-        UniqueConstraint("category_id", "weather_label_id", name="uq_category_weather_label"),
-    )
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    category_id: int = Field(
-        sa_column=Column(
-            ForeignKey("categories.id", ondelete="CASCADE"),
-            nullable=False,
-            index=True,
-        )
-    )
-    weather_label_id: int = Field(
-        sa_column=Column(
-            ForeignKey("weather_labels.id", ondelete="CASCADE"),
-            nullable=False,
-            index=True,
-        )
-    )
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(
-            DateTime(timezone=True),
-            default=lambda: datetime.now(timezone.utc),
-            server_default=func.now(),
-            nullable=False,
-        ),
-    )
-
-    category: Optional["Category"] = Relationship(back_populates="weather_label_links")
-    weather_label: Optional["WeatherLabel"] = Relationship(back_populates="category_links")

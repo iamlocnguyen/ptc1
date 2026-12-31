@@ -1,77 +1,94 @@
+"""ORM model for dishes (`dishes`) with allergen verification and normalized links."""
 from datetime import datetime, timezone
-from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Float, Boolean, DateTime, ForeignKey, Index, CheckConstraint, Text, text, SmallInteger, Integer, Column
-from sqlalchemy.dialects.postgresql import ARRAY
+from decimal import Decimal
+from typing import List, Optional, TYPE_CHECKING
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlmodel import Field, Relationship
+
 from server.app.db.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.restaurant import Restaurant
-    from server.app.models.favourite_dish import FavouriteDish
     from server.app.models.category import Category
+    from server.app.models.dietary_type import DietaryType, DishDietaryType
+    from server.app.models.favourite_dish import FavouriteDish
     from server.app.models.ingredient import DishIngredient, Ingredient
     from server.app.models.meal_type import DishMealType, MealType
+    from server.app.models.restaurant import Restaurant
+    from server.app.models.tag import DishTag, Tag
 
 
-# Model món ăn thuộc quán ăn
 class Dish(Base, table=True):
-    """Bảng món ăn (Dish) thuộc sở hữu của Quán ăn (Restaurant)."""
+    """Dish menu item belonging to a restaurant."""
+
     __tablename__ = "dishes"
     __table_args__ = (
         CheckConstraint("price >= 0", name="ck_dish_price"),
-        CheckConstraint("spicy_level >= 0 AND spicy_level <= 3", name="ck_dishes_spicy_level"),
         CheckConstraint("calories IS NULL OR calories >= 0", name="ck_dishes_calories_non_negative"),
-        Index("ix_dishes_restaurant_category_id", "restaurant_id", "category_id"),
-        Index(
-            "ix_dishes_restaurant_best_seller",
-            "restaurant_id",
-            postgresql_where=text("best_seller = true"),
-        ),
-        Index("ix_dishes_dietary_tags_gin", "dietary_tags", postgresql_using="gin"),
-        Index("ix_dishes_allergens_gin", "allergens", postgresql_using="gin"),
+        Index("ix_dishes_restaurant_id", "restaurant_id"),
+        Index("ix_dishes_category_id", "category_id"),
+        Index("ix_dishes_is_active", "is_active"),
     )
 
-    id: Optional[int] = Field(default=None, primary_key=True)
-    restaurant_id: int = Field(sa_column=Column(ForeignKey("restaurants.id", ondelete="CASCADE"), index=True, nullable=False))
-    name: str = Field(sa_type=String(255), nullable=False)
-    price: float = Field(sa_type=Float, nullable=False)
-    calories: Optional[int] = Field(default=None, sa_type=Integer, nullable=True)
-    description: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
-    image_url: Optional[str] = Field(default=None, sa_type=String(1000), nullable=True)
-
-    # Khóa ngoại trỏ sang ID danh mục trong bảng categories (NULL nếu món chưa phân danh mục)
+    id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(BigInteger, Identity(always=True), primary_key=True),
+    )
+    restaurant_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False),
+    )
     category_id: Optional[int] = Field(
         default=None,
-        sa_column=Column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True),
+        sa_column=Column(BigInteger, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True),
     )
-
-    spicy_level: int = Field(
-        default=0,
-        sa_column=Column(SmallInteger, nullable=False, default=0, server_default="0"),
-    )
-    tags: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    dietary_tags: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    allergens: List[str] = Field(
-        default_factory=list,
-        sa_column=Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")),
-    )
-    is_available: bool = Field(default=True, sa_column=Column(Boolean, default=True, nullable=False))
-    best_seller: bool = Field(
+    name: str = Field(sa_column=Column(String(255), nullable=False))
+    price: Decimal = Field(sa_column=Column(Numeric(12, 0), nullable=False))
+    calories: Optional[int] = Field(default=None, sa_column=Column(Integer, nullable=True))
+    description: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    image_url: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    allergen_verified: bool = Field(
         default=False,
-        sa_column=Column(Boolean, default=False, server_default=text("false"), nullable=False),
+        sa_column=Column(Boolean, nullable=False, default=False, server_default=text("false")),
+    )
+    is_active: bool = Field(
+        default=True,
+        sa_column=Column(Boolean, nullable=False, default=True, server_default=text("true")),
     )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False),
+        sa_column=Column(
+            DateTime(timezone=True),
+            default=lambda: datetime.now(timezone.utc),
+            server_default=func.now(),
+            nullable=False,
+        ),
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(
+            DateTime(timezone=True),
+            default=lambda: datetime.now(timezone.utc),
+            onupdate=lambda: datetime.now(timezone.utc),
+            server_default=func.now(),
+            nullable=False,
+        ),
     )
 
-    # --- CÁC QUAN HỆ ORM (RELATIONSHIPS) ---
     restaurant: Optional["Restaurant"] = Relationship(back_populates="dishes")
     parent_category: Optional["Category"] = Relationship(back_populates="dishes")
     favourite_users: List["FavouriteDish"] = Relationship(
@@ -92,6 +109,39 @@ class Dish(Base, table=True):
     meal_type_items: List["MealType"] = Relationship(
         sa_relationship_kwargs={"secondary": "dish_meal_types", "viewonly": True},
     )
+    tag_links: List["DishTag"] = Relationship(
+        back_populates="dish",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    tag_items: List["Tag"] = Relationship(
+        sa_relationship_kwargs={"secondary": "dish_tags", "viewonly": True},
+    )
+    dietary_links: List["DishDietaryType"] = Relationship(
+        back_populates="dish",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
+    )
+    dietary_items: List["DietaryType"] = Relationship(
+        sa_relationship_kwargs={"secondary": "dish_dietary_types", "viewonly": True},
+    )
+
+    @property
+    def is_available(self) -> bool:
+        """Backward-compatible alias for `is_active`."""
+        return self.is_active
+
+    @is_available.setter
+    def is_available(self, value: bool) -> None:
+        self.is_active = bool(value)
+
+    @property
+    def spicy_level(self) -> int:
+        """Backward-compatible default for legacy clients."""
+        return 0
+
+    @property
+    def best_seller(self) -> bool:
+        """Backward-compatible default for legacy clients."""
+        return False
 
     @property
     def category(self) -> Optional[str]:
@@ -99,8 +149,30 @@ class Dish(Base, table=True):
 
     @property
     def meal_types(self) -> List[str]:
-        codes = [mt.code for mt in (self.meal_type_items or []) if mt.code]
-        return codes if codes else ["all_day"]
+        return [mt.code for mt in (self.meal_type_items or []) if mt.code]
+
+    @property
+    def tags(self) -> List[str]:
+        return [t.name for t in (self.tag_items or []) if t.name]
+
+    @property
+    def dietary_tags(self) -> List[str]:
+        return [dt.code for dt in (self.dietary_items or []) if dt.code]
+
+    @property
+    def allergens(self) -> List[str]:
+        """Derived allergen names from linked ingredients."""
+        seen = set()
+        result: List[str] = []
+        for di in (self.dish_ingredients or []):
+            ing = di.ingredient
+            if not ing:
+                continue
+            for ia in (ing.allergen_links or []):
+                if ia.allergen and ia.allergen.name not in seen:
+                    seen.add(ia.allergen.name)
+                    result.append(ia.allergen.name)
+        return result
 
     @property
     def ingredients(self) -> List[str]:
@@ -118,9 +190,9 @@ class Dish(Base, table=True):
 
     @property
     def macro_estimate(self) -> Optional[dict]:
-        """Ước tính thành phần đa lượng (Protein/Carbs/Fat) dựa trên nhóm nguyên liệu thật của món."""
+        """Estimate macronutrients from linked ingredient groups and calories."""
         from sqlalchemy import inspect as sa_inspect
-        from server.app.services.macro_service import estimate_dish_macros
+        from server.app.services.catalog.macro_service import estimate_dish_macros
 
         group_ids = []
         state = sa_inspect(self)

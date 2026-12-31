@@ -3,7 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, Response
 
 from server.app.schemas.season import SeasonResponse
-from server.app.services.season_service import SeasonService, get_season_service
+from server.app.services.catalog.season_service import SeasonService, get_season_service
 
 router = APIRouter()
 

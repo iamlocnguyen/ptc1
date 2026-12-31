@@ -12,7 +12,7 @@ from server.app.core.auth import (
 from server.app.db.session import get_db
 from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.restaurant import Restaurant
-from server.app.services.restaurant_report_service import RestaurantReportService
+from server.app.services.restaurant.restaurant_report_service import RestaurantReportService
 from server.app.schemas.restaurant import (
     RestaurantReportCreate,
     RestaurantReportAdminListResponse,
@@ -68,15 +68,15 @@ def submit_closure_report(
         client_ip = request.client.host
 
     user_id = payload.user_id if payload else None
+    if principal is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Vui lòng đăng nhập để gửi báo cáo thông tin quán ăn.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if user_id is not None:
-        if principal is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Vui lòng đăng nhập để gửi báo cáo dưới danh nghĩa tài khoản.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
         ensure_owner_or_admin(principal, user_id)
-    elif principal is not None and principal.actor_type == "user":
+    elif principal.actor_type == "user":
         user_id = principal.actor_id
 
     return RestaurantReportService.submit_report(
@@ -147,9 +147,9 @@ def get_reports_stats(
         select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")
     ) or 0
     flagged_restaurants = db.scalar(
-        select(func.count(Restaurant.id)).where(
-            Restaurant.is_closure_highlighted.is_(True),
-            Restaurant.is_active.is_(True),
+        select(func.count(func.distinct(RestaurantReport.restaurant_id))).where(
+            RestaurantReport.status == "PENDING",
+            RestaurantReport.report_type == "CLOSED",
         )
     ) or 0
     return {
