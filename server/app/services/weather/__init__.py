@@ -1,20 +1,12 @@
-"""Weather subpackage using OpenWeatherMap + 30-min DB caching (`weather_records`)."""
-from server.app.services.weather.contracts import (
-    Clock,
-    HourlyWeatherPoint,
-    WeatherCacheProtocol,
-    WeatherProvider,
-    WeatherReading,
+"""Weather service package (OpenWeatherMap + 30-minute DB cache + 15 weather labels)."""
+from server.app.services.weather.service import (
+    WeatherService,
+    build_location_key,
+    resolve_weather_label_from_db,
 )
-from server.app.services.weather.provider import OpenWeatherMapProvider
-from server.app.services.weather.service import WeatherService
 
 __all__ = [
-    "Clock",
-    "HourlyWeatherPoint",
-    "OpenWeatherMapProvider",
-    "WeatherCacheProtocol",
-    "WeatherProvider",
-    "WeatherReading",
     "WeatherService",
+    "build_location_key",
+    "resolve_weather_label_from_db",
 ]
