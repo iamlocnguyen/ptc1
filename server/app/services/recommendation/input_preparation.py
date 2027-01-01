@@ -1,14 +1,12 @@
-"""Step 1 (Data Preparation) for the Chapter 3.5 contextual recommendation engine.
+"""Bước 1: Chuẩn bị dữ liệu đầu vào (Chương 3.5.1).
 
-Aggregates recommendation inputs into two distinct immutable structures:
-- `UserInputData`: device location/radius, account, nutrition target, dietary/allergy
-  constraints, preferences, 7-day interaction history, and scoring weights.
-- `SystemInputData`: real-time Vietnam time/meal period, weather (mapped to the
-  15 weather labels), highest-priority context rule, nearby active restaurants from PostGIS,
-  and batch-loaded dish/ingredient/allergen/review feature maps.
+Gom dữ liệu thành 2 nhóm riêng biệt trong bộ nhớ (không lưu vào CSDL):
+- `UserInputData`: vị trí, bán kính, hồ sơ người dùng, calo mục tiêu, dị ứng, chế độ ăn,
+  sở thích, lịch sử 7 ngày và bộ trọng số.
+- `SystemInputData`: giờ Việt Nam/khung bữa, thời tiết (15 nhãn), quy tắc ngữ cảnh ưu tiên
+  cao nhất, danh sách quán gần đây (PostGIS) và dữ liệu món/nguyên liệu/đánh giá.
 
-Both are combined into `PreparedRecommendationInput` and handed off to Step 2 (Filtering)
-and Step 3 (Scoring & Ranking).
+Hai nhóm được đóng gói vào `PreparedRecommendationInput` để chuyển sang Bước 2 (Lọc).
 """
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -38,7 +36,7 @@ VN_TZ = timezone(timedelta(hours=7))
 
 @dataclass(frozen=True)
 class UserInputData:
-    """User-supplied inputs, dietary/allergy constraints, preferences, and derived weights."""
+    """Nhóm dữ liệu người dùng: vị trí, hồ sơ, dị ứng, chế độ ăn, sở thích và trọng số."""
 
     # Device / request inputs
     lat: float
@@ -68,7 +66,7 @@ class UserInputData:
 
 @dataclass(frozen=True)
 class SystemInputData:
-    """System-resolved real-time context and pre-existing catalog data loaded from the DB."""
+    """Nhóm dữ liệu hệ thống: giờ ăn, thời tiết, quy tắc ngữ cảnh và danh sách quán/món."""
 
     # Real-time context (time, weather -> 15 labels, highest-priority context rule)
     now_utc: datetime
@@ -101,22 +99,14 @@ class SystemInputData:
 
 @dataclass(frozen=True)
 class PreparedRecommendationInput:
-    """Unified output container of Step 1 combining User and System input groups."""
+    """Kết quả Bước 1: gói chung 2 nhóm dữ liệu người dùng và hệ thống trong bộ nhớ."""
 
     user_data: UserInputData
     system_data: SystemInputData
 
 
 def resolve_meal_period(now_vn: datetime) -> Tuple[str, str, str, float, bool]:
-    """Resolve the active meal slot for a Vietnam local timestamp.
-
-    Args:
-        now_vn: Current timestamp converted to `Asia/Ho_Chi_Minh`.
-
-    Returns:
-        Tuple of `(code, name, range_str, cal_ratio, is_main_meal)`.
-        Handles overnight wrap-around for the `NIGHT` slot (23:00 - 05:00).
-    """
+    """Đổi giờ Việt Nam hiện tại sang 1 trong 6 khung bữa ăn (xử lý cả khung đêm qua nửa đêm)."""
     cur_t = now_vn.time()
     for code, name, _, start_t, end_t, _, ratio, is_main in MEAL_TYPE_SPECS:
         if start_t <= end_t:
@@ -135,17 +125,7 @@ def match_highest_priority_context_rule(
     meal_type_id: Optional[int],
     temperature: Optional[float],
 ) -> Tuple[Set[int], Set[int], List[str]]:
-    """Select the single highest-priority active context rule whose declared conditions all match.
-
-    Args:
-        repo: Recommendation read repository (returns active rules sorted by `priority DESC`).
-        weather_label_id: Resolved weather label ID (or `None`).
-        meal_type_id: Current meal type ID (or `None`).
-        temperature: Effective ambient temperature in Celsius (or `None`).
-
-    Returns:
-        Tuple `(rule_category_ids, rule_tag_ids, active_rule_names)`.
-    """
+    """Chọn duy nhất 1 quy tắc ngữ cảnh đang bật có độ ưu tiên cao nhất và thỏa đủ điều kiện."""
     for rule in repo.list_active_context_rules():
         if rule.weather_label_id is not None and rule.weather_label_id != weather_label_id:
             continue
@@ -174,22 +154,7 @@ def prepare_system_input_data(
     weather_code_override: Optional[str],
     ref_utc: datetime,
 ) -> SystemInputData:
-    """Gather all system-side real-time context and catalog feature maps for Step 1.
-
-    Args:
-        db: Active SQLAlchemy session.
-        repo: Recommendation read repository.
-        eff_lat: Normalized latitude (default campus location if client omitted GPS).
-        eff_lon: Normalized longitude (default campus location if client omitted GPS).
-        eff_radius_km: Clamped search radius in kilometers (`MIN_RADIUS_KM..MAX_RADIUS_KM`).
-        temp_override: Optional temperature override for testing/simulation.
-        weather_code_override: Optional weather label code override (case-insensitive).
-        ref_utc: Reference UTC timestamp for deterministic evaluation.
-
-    Returns:
-        Populated immutable `SystemInputData`. Open-hours filtering is intentionally
-        deferred to Step 2 so `nearby_restaurants` holds all active candidates in radius.
-    """
+    """Thu thập dữ liệu phía hệ thống: giờ ăn, thời tiết, quy tắc ngữ cảnh và quán/món trong bán kính R."""
     now_vn = ref_utc.astimezone(VN_TZ)
     today_vn = now_vn.date()
 
@@ -271,22 +236,7 @@ def prepare_user_input_data(
     meal_ratio: float,
     is_main_meal: bool,
 ) -> UserInputData:
-    """Gather and normalize all user-supplied data, preferences, and scoring weights for Step 1.
-
-    Args:
-        repo: Recommendation read repository.
-        lat: Raw client latitude (or `None` to fall back to campus default).
-        lon: Raw client longitude (or `None` to fall back to campus default).
-        radius_km: Requested search radius in kilometers (clamped to valid bounds).
-        user_id: Authenticated user ID, or `None` for guest mode.
-        ref_utc: Reference UTC timestamp used for the 7-day interaction lookback.
-        now_vn: Vietnam local timestamp used to compute the user's age.
-        meal_ratio: Active meal period share of daily calorie intake.
-        is_main_meal: Whether the active meal slot is a main meal (controls default kcal).
-
-    Returns:
-        Populated immutable `UserInputData`.
-    """
+    """Thu thập và chuẩn hóa dữ liệu phía người dùng (vị trí, hồ sơ, dị ứng, sở thích, trọng số)."""
     using_default_location = lat is None or lon is None
     eff_lat = float(lat) if lat is not None else DEFAULT_LOCATION_LAT
     eff_lon = float(lon) if lon is not None else DEFAULT_LOCATION_LON
@@ -380,21 +330,7 @@ def prepare_recommendation_input(
     weather_code_override: Optional[str] = None,
     now_utc: Optional[datetime] = None,
 ) -> PreparedRecommendationInput:
-    """Execute Step 1 (Data Preparation) and aggregate User + System inputs.
-
-    Args:
-        db: Active SQLAlchemy session.
-        lat: Client latitude (or `None` for campus default).
-        lon: Client longitude (or `None` for campus default).
-        radius_km: Requested search radius in kilometers.
-        user_id: Authenticated user ID, or `None` for guest mode.
-        temp_override: Optional temperature override in Celsius.
-        weather_code_override: Optional weather label code override.
-        now_utc: Optional reference UTC timestamp.
-
-    Returns:
-        `PreparedRecommendationInput` containing `user_data` and `system_data`.
-    """
+    """Chạy Bước 1 và gom cả 2 nhóm dữ liệu người dùng + hệ thống thành một đối tượng duy nhất."""
     ref_utc = now_utc or datetime.now(timezone.utc)
     eff_lat = float(lat) if lat is not None else DEFAULT_LOCATION_LAT
     eff_lon = float(lon) if lon is not None else DEFAULT_LOCATION_LON

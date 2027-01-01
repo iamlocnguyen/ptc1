@@ -1,4 +1,4 @@
-"""Exact Chapter 3.5 scoring functions for dishes and restaurants."""
+"""Bước 3: Các hàm tính điểm món ăn và quán ăn (Chương 3.5)."""
 from typing import Dict, List, Optional, Set, Tuple
 
 from server.app.cores.recommendation_config import (
@@ -23,7 +23,7 @@ from server.app.cores.recommendation_config import (
 
 
 def clamp_score(value: float, low: float = 0.0, high: float = 100.0) -> float:
-    """Clamp numeric score into `[low, high]`."""
+    """Giới hạn điểm trong khoảng [low, high]."""
     return max(low, min(high, float(value)))
 
 
@@ -38,11 +38,9 @@ def compute_target_meal_calories(
     is_main_meal: bool,
     current_year: int,
 ) -> Tuple[float, bool]:
-    """Compute target meal calories via Mifflin-St Jeor (Section 3.5.4c).
+    """Tính calo mục tiêu cho bữa hiện tại theo Mifflin–St Jeor (mục 3.5.4c).
 
-    Returns:
-        `(target_kcal, has_body_profile)`. Falls back to 650 kcal (main) or 230 kcal (snack)
-        whenever any required body metric is missing.
+    Thiếu bất kỳ chỉ số thể trạng nào thì dùng mặc định 650 kcal (bữa chính) / 230 kcal (bữa phụ).
     """
     if (
         weight_kg is None
@@ -64,7 +62,7 @@ def compute_target_meal_calories(
 
 
 def compute_time_score(dish_meal_type_codes: Set[str], current_meal_code: str) -> float:
-    """Table 3.61 time-of-day score: unlabelled=50, all 6 slots=70, exact match=100, mismatch=30."""
+    """Điểm thời điểm bữa ăn (Bảng 3.61): chưa gắn 50, đủ 6 khung 70, đúng khung 100, lệch 30."""
     if not dish_meal_type_codes:
         return 50.0
     if len(dish_meal_type_codes) >= 6:
@@ -79,7 +77,7 @@ def compute_nutrition_score(
     target_meal_cal: float,
     target_goal: Optional[str],
 ) -> float:
-    """Table 3.61 nutrition score: `max(0, 100 - 100 * k * |cal - target| / target)`."""
+    """Điểm dinh dưỡng và calo (Bảng 3.61): max(0, 100 - 100 * k * |calo - mục tiêu| / mục tiêu)."""
     if calories is None or target_meal_cal <= 0:
         return 50.0
     cal = float(calories)
@@ -92,7 +90,7 @@ def compute_nutrition_score(
 
 
 def compute_distance_score(distance_km: float) -> float:
-    """Table 3.61 distance score: `100 * (1 - d/5)^1.8` using fixed 5 km reference."""
+    """Điểm khoảng cách (Bảng 3.61): 100 * (1 - d/5)^1.8 theo mốc cố định 5 km."""
     if distance_km <= 0.0:
         return 100.0
     if distance_km >= DISTANCE_SCORE_MAX_KM:
@@ -107,7 +105,7 @@ def compute_personal_score(
     matches_non_strict_dietary: bool,
     viewed_within_7_days: bool,
 ) -> float:
-    """Table 3.61 personal score: category_score (default 50) + fav dish (+20) + fav rest (+10) + dietary (+10) + recent view (+10), max 100."""
+    """Điểm sở thích (Bảng 3.61): điểm danh mục (50) + món yêu thích (20) + quán yêu thích (10) + chế độ ăn (10) + xem 7 ngày (10), tối đa 100."""
     total = float(category_score)
     if is_favourite_dish:
         total += 20.0
@@ -126,7 +124,7 @@ def compute_weather_score(
     rule_category_ids: Set[int],
     rule_tag_ids: Set[int],
 ) -> float:
-    """Table 3.61 weather & context score from the single highest-priority matching rule."""
+    """Điểm thời tiết và ngữ cảnh (Bảng 3.61) theo quy tắc ưu tiên cao nhất khớp."""
     has_cats = bool(rule_category_ids)
     has_tags = bool(rule_tag_ids)
     if not has_cats and not has_tags:
@@ -145,7 +143,7 @@ def compute_weather_score(
 
 
 def compute_budget_adjustment(price_vnd: float, budget_range: Optional[str]) -> float:
-    """Table 3.61 budget adjustment: +5 if p<=C, -5 if C<p<=1.2C, -10 if p>1.2C, 0 if unset/UNLIMITED."""
+    """Điểm cộng/trừ ngân sách (Bảng 3.61): p<=C được +5, C<p<=1.2C bị -5, p>1.2C bị -10, chưa đặt/UNLIMITED là 0."""
     if not budget_range:
         return 0.0
     ceiling = BUDGET_CEILINGS_VND.get(budget_range.upper())
@@ -167,7 +165,7 @@ def compute_dish_score(
     weights: Dict[str, float],
     b_budget: float,
 ) -> float:
-    """Section 3.5.4a: `S_dish = max(0, min(100, S_base + B_budget))`."""
+    """Điểm món ăn (mục 3.5.4a): S_dish = max(0, min(100, S_base + B_budget))."""
     s_base = (
         weights["time"] * s_time
         + weights["nutrition"] * s_nutrition
@@ -183,7 +181,7 @@ def compute_bayesian_rating(
     visible_avg_rating: Optional[float],
     admin_rating: Optional[float],
 ) -> float:
-    """Section 3.5.5b: `R = (n * r + 5 * R0) / (n + 5)` with `R0 = admin_rating or 2.5`."""
+    """Số sao hiệu chỉnh Bayesian (mục 3.5.5b): R = (n * r + 5 * R0) / (n + 5), R0 mặc định 2.5."""
     r0 = float(admin_rating) if admin_rating is not None else TRUST_DEFAULT_ADMIN_RATING
     if visible_review_count <= 0 or visible_avg_rating is None:
         return r0
@@ -198,7 +196,7 @@ def compute_trust_score(
     admin_rating: Optional[float],
     is_sponsor: bool,
 ) -> Tuple[float, float]:
-    """Section 3.5.5b: `S_trust = min(100, attp(50) + R/5*50 + sponsor(5))`. Returns `(S_trust, R)`."""
+    """Điểm uy tín quán (mục 3.5.5b): S_trust = min(100, ATTP(50) + R/5*50 + tài trợ(5))."""
     r_adj = compute_bayesian_rating(visible_review_count, visible_avg_rating, admin_rating)
     attp_pts = TRUST_ATTP_POINTS if has_valid_attp else 0.0
     review_pts = (r_adj / 5.0) * TRUST_REVIEW_MAX_POINTS
@@ -207,7 +205,7 @@ def compute_trust_score(
 
 
 def compute_restaurant_score(s_dish: float, s_trust: float) -> float:
-    """Section 3.5.5c: `S_restaurant = 0.85 * S_dish + 0.15 * S_trust`."""
+    """Điểm xếp hạng quán (mục 3.5.5c): S_restaurant = 0.85 * S_dish + 0.15 * S_trust."""
     return RESTAURANT_DISH_WEIGHT * s_dish + RESTAURANT_TRUST_WEIGHT * s_trust
 
 
@@ -216,7 +214,7 @@ def build_recommendation_reasons(
     weights: Dict[str, float],
     has_body_profile: bool,
 ) -> List[str]:
-    """Section 3.5.8: pick up to 2 criteria with score >= 75 and largest `w * S`."""
+    """Sinh tối đa 2 lý do gợi ý (mục 3.5.8): tiêu chí đạt >= 75 và có đóng góp w * S lớn nhất."""
     label_map = {
         "time": "Đúng bữa",
         "nutrition": "Phù hợp mức năng lượng" if has_body_profile else "Phù hợp mức năng lượng tham khảo",

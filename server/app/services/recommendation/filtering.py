@@ -1,16 +1,13 @@
-"""Step 2 (Filtering) for the Chapter 3.5 contextual recommendation engine.
+"""Bước 2: Lọc quán ăn và món ăn (Chương 3.5.2).
 
-Filters ONLY the system-side candidate pool (`prepared.system_data.nearby_restaurants` and
-`prepared.system_data.dishes_by_rest`) against user constraints (`prepared.user_data`) and
-current Vietnam local time (`prepared.system_data.now_vn`):
-1. Drop closed restaurants (missing hours = keep, equal hours = 24h, `close < open` = overnight).
-2. Drop dishes containing any declared allergy ingredient or allergen group (unverified dishes
-   remain eligible and carry a warning in the output).
-3. Drop dishes missing any required strict dietary type.
-4. Drop restaurants with zero remaining valid dishes.
+Chỉ lọc danh sách quán/món phía hệ thống theo điều kiện người dùng và giờ Việt Nam hiện tại:
+1. Bỏ quán đóng cửa (thiếu giờ -> giữ, mở = đóng -> 24h, đóng < mở -> qua đêm).
+2. Bỏ món chứa nguyên liệu hoặc nhóm chất gây dị ứng người dùng cần tránh (món chưa xác minh
+   vẫn được giữ lại kèm cảnh báo).
+3. Bỏ món không đáp ứng đủ tất cả chế độ ăn bắt buộc.
+4. Bỏ quán không còn món hợp lệ nào.
 
-Results are returned in memory as `FilteredRecommendationData` for Step 3 scoring and are not
-persisted to the database.
+Kết quả chỉ giữ tạm trong bộ nhớ (`FilteredRecommendationData`), không lưu vào CSDL.
 """
 from dataclasses import dataclass
 from datetime import time
@@ -23,7 +20,7 @@ from server.app.services.recommendation.input_preparation import PreparedRecomme
 
 @dataclass(frozen=True)
 class FilteredRestaurantCandidate:
-    """One open restaurant and its dishes that passed allergy and strict dietary filters."""
+    """Một quán đang mở cùng các món đã qua bước lọc dị ứng và chế độ ăn bắt buộc."""
 
     restaurant: Restaurant
     distance_km: float
@@ -32,23 +29,17 @@ class FilteredRestaurantCandidate:
 
 @dataclass(frozen=True)
 class FilteredRecommendationData:
-    """In-memory output of Step 2 handed off directly to Step 3 scoring and ranking."""
+    """Kết quả Bước 2 giữ trong bộ nhớ để chuyển sang Bước 3 chấm điểm."""
 
     candidates: List[FilteredRestaurantCandidate]
 
 
 def is_restaurant_open(open_time: Optional[time], close_time: Optional[time], now_t: time) -> bool:
-    """Check whether a restaurant is open at Vietnam local time `now_t`.
+    """Kiểm tra quán có đang mở cửa theo giờ Việt Nam `now_t` không.
 
-    Args:
-        open_time: Restaurant opening time, or `None` if unknown.
-        close_time: Restaurant closing time, or `None` if unknown.
-        now_t: Current local time (`Asia/Ho_Chi_Minh`).
-
-    Returns:
-        `True` if the restaurant should remain eligible. Missing hours are kept (`True`),
-        equal hours mean 24-hour operation (`True`), and `close_time < open_time` handles
-        overnight schedules.
+    - Thiếu giờ mở hoặc đóng -> giữ lại (True).
+    - Giờ mở bằng giờ đóng -> mở 24h (True).
+    - Giờ đóng nhỏ hơn giờ mở -> quán mở qua đêm.
     """
     if open_time is None or close_time is None:
         return True
@@ -60,22 +51,14 @@ def is_restaurant_open(open_time: Optional[time], close_time: Optional[time], no
 
 
 def filter_system_candidates(prepared: PreparedRecommendationInput) -> FilteredRecommendationData:
-    """Filter system-side restaurants and dishes using user constraints and current time.
-
-    Args:
-        prepared: Combined in-memory output of Step 1 (`user_data` + `system_data`).
-
-    Returns:
-        `FilteredRecommendationData` containing only open restaurants with at least one
-        eligible dish after allergy and strict dietary exclusion.
-    """
+    """Lọc danh sách quán và món ứng viên theo ràng buộc người dùng và giờ hiện tại."""
     u = prepared.user_data
     s = prepared.system_data
     now_t = s.now_vn.time()
 
     candidates: List[FilteredRestaurantCandidate] = []
     for rest, dist_km in s.nearby_restaurants:
-        # 1. Exclude closed restaurants according to Vietnam local time
+        # 1. Bỏ quán đang đóng cửa
         if not is_restaurant_open(rest.open_time, rest.close_time, now_t):
             continue
 
@@ -89,7 +72,7 @@ def filter_system_candidates(prepared: PreparedRecommendationInput) -> FilteredR
             did = int(dish.id or 0)
             d_ings = s.dish_ing_ids_map.get(did, set())
 
-            # 2. Exclude dishes containing any user allergy ingredient or allergen group
+            # 2. Bỏ món chứa nguyên liệu hoặc nhóm chất gây dị ứng cần tránh
             if u.user_allergy_ing_ids and (d_ings & u.user_allergy_ing_ids):
                 continue
             if u.user_allergen_ids:
@@ -99,14 +82,14 @@ def filter_system_candidates(prepared: PreparedRecommendationInput) -> FilteredR
                 if dish_allergens & u.user_allergen_ids:
                     continue
 
-            # 3. Exclude dishes that do not satisfy ALL strict dietary preferences
+            # 3. Bỏ món không thỏa đủ tất cả chế độ ăn bắt buộc
             d_dietary = s.dish_dietary_ids_map.get(did, set())
             if u.strict_dietary_ids and not u.strict_dietary_ids.issubset(d_dietary):
                 continue
 
             valid_dishes.append(dish)
 
-        # 4. Exclude restaurants with no remaining eligible dishes
+        # 4. Bỏ quán không còn món hợp lệ nào
         if not valid_dishes:
             continue
 

@@ -1,4 +1,4 @@
-"""Chapter 3.5 contextual restaurant recommendation engine, quick clusters, and random dish picker."""
+"""Luồng chính của thuật toán gợi ý quán ăn theo ngữ cảnh (Chương 3.5)."""
 from datetime import datetime
 import random
 from typing import List, Optional, Sequence, Tuple
@@ -56,7 +56,7 @@ def _format_distance(distance_km: float) -> str:
 
 
 def _restaurant_sort_key(entry: dict) -> tuple:
-    """Section 3.5.8 tie-break: S_restaurant DESC -> S_trust DESC -> distance ASC -> id ASC."""
+    """Quy tắc sắp xếp quán (mục 3.5.8): điểm quán giảm -> uy tín giảm -> gần hơn -> id nhỏ hơn."""
     return (
         -round(entry["s_restaurant"], 6),
         -round(entry["s_trust"], 6),
@@ -66,7 +66,7 @@ def _restaurant_sort_key(entry: dict) -> tuple:
 
 
 def _diversify_restaurants(scored: List[dict]) -> List[dict]:
-    """Section 3.5.8: prevent more than 2 consecutive restaurants with the same representative dish category."""
+    """Đa dạng hóa danh sách (mục 3.5.8): tránh quá 2 quán liên tiếp có món đại diện cùng danh mục."""
     remaining = list(scored)
     result: List[dict] = []
     while remaining:
@@ -88,7 +88,7 @@ def _diversify_restaurants(scored: List[dict]) -> List[dict]:
 
 
 class RecommendationService:
-    """Implements the full Chapter 3.5 filtering, scoring, ranking, diversification, and quick-pick logic."""
+    """Triển khai đầy đủ lọc, chấm điểm, xếp hạng, đa dạng hóa và gợi ý nhanh (Chương 3.5)."""
 
     @staticmethod
     def _evaluate_candidates(
@@ -101,12 +101,8 @@ class RecommendationService:
         weather_code_override: Optional[str] = None,
         now_utc: Optional[datetime] = None,
     ) -> Tuple[ContextInfo, List[dict], List[dict]]:
-        """Run Step 1 (preparation), Step 2 (filtering), and Chapter 3.5 dish & restaurant scoring.
-
-        Returns:
-            `(context_info, diversified_restaurants, all_valid_dish_entries)`
-        """
-        # Step 1: Prepare and aggregate User + System input data
+        """Chạy Bước 1 (chuẩn bị) -> Bước 2 (lọc) -> Bước 3 (chấm điểm) -> Bước 4 (xếp hạng, đa dạng hóa)."""
+        # Bước 1: Chuẩn bị và gom dữ liệu người dùng + hệ thống
         prepared = prepare_recommendation_input(
             db,
             lat=lat,
@@ -120,10 +116,10 @@ class RecommendationService:
         u = prepared.user_data
         s = prepared.system_data
 
-        # Step 2: Filter system-side restaurants and dishes using user constraints and current time
+        # Bước 2: Lọc quán đóng cửa, dị ứng và chế độ ăn bắt buộc
         filtered = filter_system_candidates(prepared)
 
-        # Step 3: Score eligible dishes and aggregate restaurant scores
+        # Bước 3: Chấm điểm từng món và tính điểm quán
         scored_restaurants: List[dict] = []
         all_valid_dishes: List[dict] = []
 
@@ -204,7 +200,7 @@ class RecommendationService:
                 valid_dish_evals.append(eval_entry)
                 all_valid_dishes.append(eval_entry)
 
-            # Representative dish: highest S_dish, tie-break lower price -> lower dish.id (Section 3.5.8)
+            # Món đại diện: S_dish cao nhất -> giá thấp hơn -> id nhỏ hơn (mục 3.5.8)
             valid_dish_evals.sort(key=lambda e: (-round(e["s_dish"], 6), float(e["dish"].price), int(e["dish"].id or 0)))
             best = valid_dish_evals[0]
             scored_restaurants.append(
@@ -220,7 +216,7 @@ class RecommendationService:
                 }
             )
 
-        # Deterministic sort (Section 3.5.8): S_restaurant DESC -> S_trust DESC -> distance ASC -> id ASC
+        # Bước 4: Sắp xếp cố định rồi đa dạng hóa (mục 3.5.8)
         scored_restaurants.sort(key=_restaurant_sort_key)
         diversified = _diversify_restaurants(scored_restaurants)
 
@@ -328,7 +324,7 @@ class RecommendationService:
         page: int = 1,
         page_size: int = DEFAULT_RECOMMENDATION_PAGE_SIZE,
     ) -> ContextualRecommendationResponse:
-        """Return paginated, diversified contextual restaurant recommendations (Section 3.5.8)."""
+        """Trả về danh sách quán gợi ý đã đa dạng hóa và phân trang (mục 3.5.8)."""
         ctx, diversified, _ = RecommendationService._evaluate_candidates(
             db=db,
             lat=lat,
@@ -368,9 +364,7 @@ class RecommendationService:
         seed: Optional[int] = None,
         budget_meal_max: Optional[int] = None,
     ) -> CuratedHubResponse:
-        """Return the 3 quick clusters from Section 3.5.7 ('Gần bạn', 'Vừa túi tiền', 'Hợp thời tiết')
-        plus backward-compatible fields for Mobile ExploreScreen.
-        """
+        """Trả về 3 cụm gợi ý nhanh: 'Gần bạn', 'Vừa túi tiền', 'Hợp thời tiết' (mục 3.5.7)."""
         ctx, diversified, _ = RecommendationService._evaluate_candidates(
             db=db,
             lat=lat,
@@ -465,7 +459,7 @@ class RecommendationService:
         exclude_restaurant_id: Optional[int] = None,
         exclude_dish_ids: Optional[Sequence[int]] = None,
     ) -> LuckyPickResponse:
-        """Section 3.5.7: pick randomly from top 20 valid dishes by S_dish, avoiding the last 3 dishes."""
+        """Chọn ngẫu nhiên 1 món trong top 20 món điểm cao nhất, tránh lặp 3 món gần nhất (mục 3.5.7)."""
         ctx, _, all_valid_dishes = RecommendationService._evaluate_candidates(
             db=db,
             lat=lat,
