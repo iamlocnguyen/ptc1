@@ -1054,7 +1054,6 @@ class RecommendationContext {
   final String weatherDesc;
   final int? weatherLabel;
   final String? weatherLabelName;
-  final String? seasonName;
   final List<String> activeContextTags;
   final String targetCaloriesDisplay;
   final List<String> unverifiedAllergies;
@@ -1067,7 +1066,6 @@ class RecommendationContext {
     required this.weatherDesc,
     this.weatherLabel,
     this.weatherLabelName,
-    this.seasonName,
     this.activeContextTags = const [],
     required this.targetCaloriesDisplay,
     this.unverifiedAllergies = const [],
@@ -1082,7 +1080,6 @@ class RecommendationContext {
       weatherDesc: json['weather_desc'] as String? ?? '',
       weatherLabel: (json['weather_label'] as num?)?.toInt(),
       weatherLabelName: json['weather_label_name'] as String?,
-      seasonName: json['season_name'] as String?,
       activeContextTags: (json['active_context_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       targetCaloriesDisplay: json['target_calories_display'] as String? ?? '',
       unverifiedAllergies: (json['unverified_allergies'] as List?)?.map((e) => e.toString()).toList() ?? const [],

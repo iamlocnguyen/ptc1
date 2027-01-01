@@ -253,7 +253,6 @@ export const api = {
     }),
   getWeathersPaged: (params?: {
     active_only?: boolean;
-    season?: string;
     label?: number;
     hour?: number;
     search?: string;
@@ -262,7 +261,6 @@ export const api = {
   }) => {
     const query = new URLSearchParams();
     if (params?.active_only !== undefined) query.append("active_only", String(params.active_only));
-    if (params?.season) query.append("season", params.season);
     if (params?.label !== undefined) query.append("label", String(params.label));
     if (params?.hour !== undefined) query.append("hour", String(params.hour));
     if (params?.search) query.append("search", params.search);
@@ -354,16 +352,11 @@ export const api = {
   getIngredientDetail: (id: number) =>
     request<import("../types").IngredientDetail>(`/ingredients/${id}`),
   getAllergenOptions: () => request<string[]>("/ingredients/allergens?canonical_only=true"),
-  getSeasons: (activeOnly: boolean = true) =>
-    request<Array<{ id: number; code: string; name: string; is_active: boolean }>>(
-      `/seasons?active_only=${activeOnly}`,
-    ),
   createIngredient: (data: {
     name: string;
     description?: string;
     group_id?: number | null;
     allergen_group?: string;
-    weather_season_id?: number | null;
     is_active?: boolean;
   }) =>
     request<import("../types").Ingredient>("/ingredients", {
@@ -377,7 +370,6 @@ export const api = {
       description?: string | null;
       group_id?: number | null;
       allergen_group?: string | null;
-      weather_season_id?: number | null;
       is_active?: boolean;
     },
   ) =>

@@ -15,7 +15,7 @@ from server.app.repositories.ingredient_repository import IngredientRepository
 
 
 class IngredientService:
-    """CRUD service for global ingredients, seasonal mappings, and allergen group links."""
+    """CRUD service for global ingredients and allergen group links."""
 
     @staticmethod
     def _to_response(ing: Ingredient, dish_count: int = 0) -> IngredientResponse:
@@ -26,7 +26,6 @@ class IngredientService:
             group_id=ing.group_id,
             group_name=ing.group.name if ing.group else None,
             allergen_group=ing.allergen_group,
-            weather_season_id=ing.weather_season_id,
             is_active=ing.is_active,
             dish_count=dish_count,
             created_at=ing.created_at,
@@ -67,7 +66,7 @@ class IngredientService:
 
     @staticmethod
     def get_ingredient_by_id(db: Session, ingredient_id: int) -> IngredientResponse:
-        """Return one ingredient with its linked group, season, allergen, and dish count."""
+        """Return one ingredient with its linked group, allergen, and dish count."""
         repo = IngredientRepository(db)
         ing = repo.find_with_relations(ingredient_id)
         if not ing:
@@ -85,7 +84,7 @@ class IngredientService:
 
     @staticmethod
     def create_ingredient(db: Session, data: IngredientCreate) -> IngredientResponse:
-        """Create a new ingredient and sync its season/allergen links."""
+        """Create a new ingredient and sync its allergen links."""
         repo = IngredientRepository(db)
         clean_name = " ".join(data.name.split())
         if repo.find_by_name_ci(clean_name):
@@ -101,14 +100,13 @@ class IngredientService:
         )
         repo.add(ing)
         repo.flush()
-        repo.replace_season(int(ing.id), data.weather_season_id)
         IngredientService._sync_allergen(repo, int(ing.id), data.allergen_group)
         repo.commit()
         return IngredientService.get_ingredient_by_id(db, int(ing.id))
 
     @staticmethod
     def update_ingredient(db: Session, ingredient_id: int, data: IngredientUpdate) -> IngredientResponse:
-        """Update an ingredient and optionally replace its season/allergen links."""
+        """Update an ingredient and optionally replace its allergen links."""
         repo = IngredientRepository(db)
         ing = repo.find_by_id(ingredient_id)
         if not ing:
@@ -127,8 +125,6 @@ class IngredientService:
             ing.group_id = data.group_id
         if "is_active" in data.model_fields_set and data.is_active is not None:
             ing.is_active = data.is_active
-        if "weather_season_id" in data.model_fields_set:
-            repo.replace_season(ingredient_id, data.weather_season_id)
         if "allergen_group" in data.model_fields_set:
             IngredientService._sync_allergen(repo, ingredient_id, data.allergen_group)
 

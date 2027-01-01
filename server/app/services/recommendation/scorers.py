@@ -14,7 +14,6 @@ from server.app.cores.recommendation_config import (
     GOAL_MULTIPLIERS,
     RESTAURANT_DISH_WEIGHT,
     RESTAURANT_TRUST_WEIGHT,
-    SEASON_BONUS_EXACT,
     TRUST_ATTP_POINTS,
     TRUST_BAYESIAN_PRIOR_COUNT,
     TRUST_DEFAULT_ADMIN_RATING,
@@ -159,11 +158,6 @@ def compute_budget_adjustment(price_vnd: float, budget_range: Optional[str]) -> 
     return BUDGET_PENALTY_HIGH_OVER
 
 
-def compute_season_bonus(has_in_season_main_ingredient: bool) -> float:
-    """Table 3.63 seasonal bonus: +5 if a main ingredient is in current season (excluding ALL_YEAR), else 0."""
-    return SEASON_BONUS_EXACT if has_in_season_main_ingredient else 0.0
-
-
 def compute_dish_score(
     s_time: float,
     s_nutrition: float,
@@ -172,9 +166,8 @@ def compute_dish_score(
     s_weather: float,
     weights: Dict[str, float],
     b_budget: float,
-    b_season: float,
 ) -> float:
-    """Section 3.5.4a: `S_dish = max(0, min(100, S_base + B_budget + B_season))`."""
+    """Section 3.5.4a: `S_dish = max(0, min(100, S_base + B_budget))`."""
     s_base = (
         weights["time"] * s_time
         + weights["nutrition"] * s_nutrition
@@ -182,7 +175,7 @@ def compute_dish_score(
         + weights["personal"] * s_personal
         + weights["weather"] * s_weather
     )
-    return clamp_score(s_base + b_budget + b_season)
+    return clamp_score(s_base + b_budget)
 
 
 def compute_bayesian_rating(

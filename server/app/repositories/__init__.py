@@ -14,7 +14,6 @@ from server.app.repositories.recommendation_repository import RecommendationRepo
 from server.app.repositories.restaurant_report_repository import RestaurantReportRepository
 from server.app.repositories.restaurant_repository import RestaurantRepository
 from server.app.repositories.review_repository import ReviewRepository
-from server.app.repositories.season_repository import SeasonRepository
 from server.app.repositories.tag_repository import TagRepository
 from server.app.repositories.user_category_preference_repository import UserCategoryPreferenceRepository
 from server.app.repositories.user_history_repository import UserHistoryRepository
@@ -37,7 +36,6 @@ __all__ = [
     "RestaurantReportRepository",
     "RestaurantRepository",
     "ReviewRepository",
-    "SeasonRepository",
     "TagRepository",
     "UserCategoryPreferenceRepository",
     "UserHistoryRepository",

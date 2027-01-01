@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from server.app.models.dish_ingredient import DishIngredient
     from server.app.models.ingredient_allergen import IngredientAllergen
     from server.app.models.ingredient_group import IngredientGroup
-    from server.app.models.ingredient_season import IngredientSeason
 
 
 class Ingredient(Base, table=True):
@@ -72,21 +71,10 @@ class Ingredient(Base, table=True):
     dishes: List["Dish"] = Relationship(
         sa_relationship_kwargs={"secondary": "dish_ingredients", "viewonly": True},
     )
-    season_links: List["IngredientSeason"] = Relationship(
-        back_populates="ingredient",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
-    )
     allergen_links: List["IngredientAllergen"] = Relationship(
         back_populates="ingredient",
         sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
     )
-
-    @property
-    def weather_season_id(self) -> Optional[int]:
-        """Backward-compatible single season ID derived from ingredient_seasons."""
-        if self.season_links:
-            return int(self.season_links[0].season_id)
-        return None
 
     @property
     def allergen_group(self) -> Optional[str]:

@@ -13,7 +13,6 @@ class ContextInfo(BaseModel):
     weather_label: Optional[int] = Field(None)
     weather_label_code: Optional[str] = Field(None)
     weather_label_name: Optional[str] = Field(None)
-    season_name: Optional[str] = Field(None)
     active_context_tags: List[str] = Field(default_factory=list)
     target_calories_display: str = Field(...)
     unverified_allergies: List[str] = Field(default_factory=list)

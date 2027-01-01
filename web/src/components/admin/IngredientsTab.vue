@@ -77,24 +77,10 @@ function handleAllergenSelectChange(e: Event) {
     formAllergenGroup.value = val;
   }
 }
-const formWeatherSeasonId = ref<number | null>(5);
 const formIsActive = ref(true);
 const formSaving = ref(false);
 const formError = ref<string | null>(null);
 const groupFormError = ref<string | null>(null);
-
-const FALLBACK_SEASON_OPTIONS = [
-  { id: 1, label: 'Mùa Xuân' },
-  { id: 2, label: 'Mùa Hạ' },
-  { id: 3, label: 'Mùa Thu' },
-  { id: 4, label: 'Mùa Đông' },
-  { id: 5, label: 'Quanh năm' },
-];
-const seasonOptions = ref<Array<{ id: number; label: string }>>(FALLBACK_SEASON_OPTIONS);
-
-function getSeasonName(id?: number | null): string {
-  return seasonOptions.value.find((s) => s.id === id)?.label || '';
-}
 
 // Modal Xem danh sách món ăn đang sử dụng
 const showDishesModal = ref(false);
@@ -184,18 +170,7 @@ watch([searchQuery, statusFilter, usageFilter, selectedGroupId], () => {
 
 // Tải lại cả nhóm và nguyên liệu
 async function refreshAll() {
-  await Promise.all([fetchGroups(), fetchIngredients(), fetchAllergenOptions(), fetchSeasons()]);
-}
-
-async function fetchSeasons() {
-  try {
-    const data = await api.getSeasons(true);
-    if (Array.isArray(data) && data.length > 0) {
-      seasonOptions.value = data.map((s) => ({ id: s.id, label: s.name }));
-    }
-  } catch {
-    // Giữ danh sách mùa mặc định nếu API tạm thời lỗi
-  }
+  await Promise.all([fetchGroups(), fetchIngredients(), fetchAllergenOptions()]);
 }
 
 async function fetchAllergenOptions() {
@@ -263,7 +238,6 @@ const {
   () => ({
     name: { label: 'Tên nguyên liệu', value: formName.value },
     groupId: { label: 'Nhóm nguyên liệu', value: formGroupId.value },
-    seasonId: { label: 'Mùa nguyên liệu', value: formWeatherSeasonId.value },
     allergenGroup: { label: 'Nhãn dị ứng', value: formAllergenGroup.value },
     description: { label: 'Mô tả', value: formDescription.value },
     isActive: { label: 'Trạng thái', value: formIsActive.value },
@@ -277,7 +251,6 @@ function currentModalState(): string {
     formDescription.value,
     formGroupId.value,
     formAllergenGroup.value,
-    formWeatherSeasonId.value,
     formIsActive.value,
   ]);
 }
@@ -295,7 +268,6 @@ function openCreateModal() {
   formGroupId.value = typeof selectedGroupId.value === 'number' ? selectedGroupId.value : null;
   formAllergenGroup.value = '';
   isCustomAllergen.value = false;
-  formWeatherSeasonId.value = 5;
   formIsActive.value = true;
   modalSnapshot.value = currentModalState();
   captureIngDirty();
@@ -312,7 +284,6 @@ function openEditModal(ing: Ingredient) {
   formGroupId.value = ing.group_id ?? null;
   formAllergenGroup.value = ing.allergen_group || '';
   isCustomAllergen.value = false;
-  formWeatherSeasonId.value = ing.weather_season_id ?? 5;
   formIsActive.value = ing.is_active;
   modalSnapshot.value = currentModalState();
   captureIngDirty();
@@ -340,7 +311,6 @@ async function saveIngredient() {
         description: normalizedDescription,
         group_id: formGroupId.value,
         allergen_group: normalizedAllergen,
-        weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
       const idx = ingredients.value.findIndex((i) => i.id === editId.value);
@@ -354,7 +324,6 @@ async function saveIngredient() {
         description: normalizedDescription ?? undefined,
         group_id: formGroupId.value,
         allergen_group: normalizedAllergen ?? undefined,
-        weather_season_id: formWeatherSeasonId.value,
         is_active: formIsActive.value,
       });
       ingredients.value.unshift(created);
@@ -557,7 +526,6 @@ onMounted(() => {
   fetchGroups();
   fetchIngredients();
   fetchAllergenOptions();
-  fetchSeasons();
 });
 </script>
 
@@ -565,7 +533,7 @@ onMounted(() => {
   <div class="ingredients-tab">
     <PageHeader
       title="Nguyên liệu &amp; Quy tắc Dị ứng"
-      subtitle="Quản lý nguyên liệu, mùa và quy tắc dị ứng"
+      subtitle="Quản lý nguyên liệu và quy tắc dị ứng"
     >
       <template #actions>
         <button
@@ -923,12 +891,6 @@ onMounted(() => {
                   >
                     Dị ứng: {{ ing.allergen_group }}
                   </span>
-                  <span
-                    v-if="ing.weather_season_id"
-                    style="font-size: 11px; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 999px; padding: 1px 7px;"
-                  >
-                    {{ getSeasonName(ing.weather_season_id) }}
-                  </span>
                 </div>
               </td>
 
@@ -1029,16 +991,6 @@ onMounted(() => {
             <option :value="null">-- Chưa phân nhóm --</option>
             <option v-for="g in groups" :key="g.id" :value="g.id">
               {{ g.name }}
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Mùa nguyên liệu</label>
-          <select v-model="formWeatherSeasonId" class="form-input" :class="{ 'is-dirty-input': ingDirtyMap.seasonId }">
-            <option :value="null">-- Chưa gán mùa --</option>
-            <option v-for="s in seasonOptions" :key="s.id" :value="s.id">
-              {{ s.label }}
             </option>
           </select>
         </div>

@@ -27,7 +27,6 @@ from server.app.controllers import (
     restaurant_reports,
     restaurants,
     reviews,
-    seasons,
     user_category_preferences,
     user_history,
     user_profiles,
@@ -92,11 +91,6 @@ api_router.include_router(
 api_router.include_router(
     user_profiles.router,
     prefix="/users",
-)
-
-api_router.include_router(
-    seasons.router,
-    prefix="/seasons",
 )
 
 api_router.include_router(

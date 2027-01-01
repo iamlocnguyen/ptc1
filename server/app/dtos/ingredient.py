@@ -7,7 +7,6 @@ class IngredientBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     group_id: Optional[int] = Field(None)
-    weather_season_id: Optional[int] = Field(None, ge=1, le=5)
     allergen_group: Optional[str] = Field(
         None, max_length=100
     )
@@ -38,7 +37,6 @@ class IngredientUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     group_id: Optional[int] = Field(None)
-    weather_season_id: Optional[int] = Field(None, ge=1, le=5)
     allergen_group: Optional[str] = Field(None, max_length=100)
     is_active: Optional[bool] = Field(None)
 
@@ -76,7 +74,6 @@ class IngredientResponse(BaseModel):
     description: Optional[str] = None
     group_id: Optional[int] = None
     group_name: Optional[str] = None
-    weather_season_id: Optional[int] = None
     allergen_group: Optional[str] = None
     is_active: bool
     created_at: datetime

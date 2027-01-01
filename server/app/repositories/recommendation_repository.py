@@ -16,11 +16,9 @@ from server.app.models.dish_tag import DishTag
 from server.app.models.favourite_dish import FavouriteDish
 from server.app.models.favourite_restaurant import FavouriteRestaurant
 from server.app.models.ingredient_allergen import IngredientAllergen
-from server.app.models.ingredient_season import IngredientSeason
 from server.app.models.meal_type import MealType
 from server.app.models.restaurant import Restaurant
 from server.app.models.review import Review
-from server.app.models.season import Season
 from server.app.models.user import User
 from server.app.models.user_allergen import UserAllergen
 from server.app.models.user_allergy import UserAllergy
@@ -35,10 +33,6 @@ class RecommendationRepository:
 
     def __init__(self, db: Session) -> None:
         self.db = db
-
-    def list_seasons(self) -> List[Season]:
-        """Return all seasons."""
-        return list(self.db.scalars(select(Season)).all())
 
     def list_active_context_rules(self) -> List[ContextRule]:
         """Return active context rules with category/tag links ordered by `priority DESC`."""
@@ -165,7 +159,7 @@ class RecommendationRepository:
         return cnt > 0
 
     def load_dish_feature_maps(self, rest_ids: List[int]) -> Dict[str, object]:
-        """Batch-load active dishes, meal types, tags, dietary, ingredients, allergens, seasons, and reviews."""
+        """Batch-load active dishes, meal types, tags, dietary, ingredients, allergens, and reviews."""
         dishes_by_rest: Dict[int, List[Dish]] = {}
         dish_ids: List[int] = []
         if rest_ids:
@@ -180,9 +174,7 @@ class RecommendationRepository:
         dish_tag_ids_map: Dict[int, Set[int]] = {}
         dish_dietary_ids_map: Dict[int, Set[int]] = {}
         dish_ing_ids_map: Dict[int, Set[int]] = {}
-        dish_main_ing_ids_map: Dict[int, Set[int]] = {}
         ing_allergen_ids_map: Dict[int, Set[int]] = {}
-        ing_season_ids_map: Dict[int, Set[int]] = {}
         review_stats: Dict[int, Tuple[int, Optional[float]]] = {}
 
         if dish_ids:
@@ -206,16 +198,14 @@ class RecommendationRepository:
                 dish_dietary_ids_map.setdefault(int(did), set()).add(int(dtid))
 
             all_ing_ids: Set[int] = set()
-            for did, iid, is_main in self.db.execute(
-                select(DishIngredient.dish_id, DishIngredient.ingredient_id, DishIngredient.is_main).where(
+            for did, iid in self.db.execute(
+                select(DishIngredient.dish_id, DishIngredient.ingredient_id).where(
                     DishIngredient.dish_id.in_(dish_ids)
                 )
             ).all():
                 d_int, i_int = int(did), int(iid)
                 all_ing_ids.add(i_int)
                 dish_ing_ids_map.setdefault(d_int, set()).add(i_int)
-                if is_main:
-                    dish_main_ing_ids_map.setdefault(d_int, set()).add(i_int)
 
             if all_ing_ids:
                 for iid, aid in self.db.execute(
@@ -224,13 +214,6 @@ class RecommendationRepository:
                     )
                 ).all():
                     ing_allergen_ids_map.setdefault(int(iid), set()).add(int(aid))
-
-                for iid, sid in self.db.execute(
-                    select(IngredientSeason.ingredient_id, IngredientSeason.season_id).where(
-                        IngredientSeason.ingredient_id.in_(all_ing_ids)
-                    )
-                ).all():
-                    ing_season_ids_map.setdefault(int(iid), set()).add(int(sid))
 
         if rest_ids:
             for rid, cnt, avg_r in self.db.execute(
@@ -246,8 +229,6 @@ class RecommendationRepository:
             "dish_tag_ids_map": dish_tag_ids_map,
             "dish_dietary_ids_map": dish_dietary_ids_map,
             "dish_ing_ids_map": dish_ing_ids_map,
-            "dish_main_ing_ids_map": dish_main_ing_ids_map,
             "ing_allergen_ids_map": ing_allergen_ids_map,
-            "ing_season_ids_map": ing_season_ids_map,
             "review_stats": review_stats,
         }

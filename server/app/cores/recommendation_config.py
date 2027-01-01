@@ -58,7 +58,6 @@ DEFAULT_QUICK_BUDGET_VND: float = 30000.0
 BUDGET_BONUS_WITHIN: float = 5.0
 BUDGET_PENALTY_SLIGHT_OVER: float = -5.0   # C < p <= 1.2C
 BUDGET_PENALTY_HIGH_OVER: float = -10.0    # p > 1.2C
-SEASON_BONUS_EXACT: float = 5.0
 
 # Activity level and target goal multipliers (Mifflin-St Jeor)
 ACTIVITY_MULTIPLIERS: Dict[str, float] = {
@@ -87,15 +86,6 @@ MEAL_TYPE_SPECS: List[Tuple[str, str, str, time, time, int, float, bool]] = [
     ("DINNER", "Bữa tối", "Khung giờ ăn tối 17:00 - 21:00", time(17, 0), time(21, 0), 4, 0.25, True),
     ("LATE_EVENING", "Bữa tối muộn", "Khung giờ tối muộn 21:00 - 23:00", time(21, 0), time(23, 0), 5, 0.10, False),
     ("NIGHT", "Bữa đêm", "Khung giờ ăn đêm 23:00 - 05:00 hôm sau", time(23, 0), time(5, 0), 6, 0.10, False),
-]
-
-# 5 normalized seasons (code, name, start_month, end_month)
-SEASON_SPECS: List[Tuple[str, str, Optional[int], Optional[int]]] = [
-    ("SPRING", "Xuân", 2, 4),
-    ("SUMMER", "Hạ", 5, 7),
-    ("AUTUMN", "Thu", 8, 10),
-    ("WINTER", "Đông", 11, 1),
-    ("ALL_YEAR", "Quanh năm", None, None),
 ]
 
 # 15 weather labels per Table 3.42

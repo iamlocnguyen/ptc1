@@ -173,9 +173,6 @@ export interface Weather {
   max_humidity?: number | null;
   condition?: string | null;
   icon?: string | null;
-  season_id?: number | null;
-  season?: string | null;
-  season_name?: string | null;
   label?: number | null;
   sort_order: number;
   is_active: boolean;
@@ -233,9 +230,6 @@ export interface AlgorithmBonuses {
   sponsor: number;
   high_rating: number;
   low_rating_penalty: number;
-  season_exact?: number;
-  season_all_year?: number;
-  season_category_fallback?: number;
 }
 
 export interface AllergenRule {
@@ -496,7 +490,6 @@ export interface Ingredient {
   description?: string | null;
   group_id?: number | null;
   group_name?: string | null;
-  weather_season_id?: number | null;
   allergen_group?: string | null;
   is_active: boolean;
   dish_count: number;

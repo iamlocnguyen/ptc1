@@ -17,7 +17,6 @@ from server.app.cores.recommendation_config import (
     DIETARY_TYPE_SPECS,
     INITIAL_CONTEXT_RULES,
     MEAL_TYPE_SPECS,
-    SEASON_SPECS,
     TAG_SPECS,
     WEATHER_LABEL_SPECS,
 )
@@ -204,22 +203,7 @@ def _ensure_extensions_and_indexes(conn: Connection) -> None:
 
 
 def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
-    """Seed seasons, meal_types, weather_labels, allergens, dietary_types, and tags idempotently."""
-    season_ids: Dict[str, int] = {}
-    for code, name, sm, em in SEASON_SPECS:
-        row = conn.execute(
-            text(
-                """
-                INSERT INTO seasons (code, name, start_month, end_month)
-                VALUES (:code, :name, :sm, :em)
-                ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, start_month = EXCLUDED.start_month, end_month = EXCLUDED.end_month
-                RETURNING id
-                """
-            ),
-            {"code": code, "name": name, "sm": sm, "em": em},
-        ).first()
-        season_ids[code] = int(row[0])
-
+    """Seed meal_types, weather_labels, allergens, dietary_types, and tags idempotently."""
     meal_type_ids: Dict[str, int] = {}
     for code, name, desc, st, et, order, _, _ in MEAL_TYPE_SPECS:
         row = conn.execute(
@@ -320,7 +304,6 @@ def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
         tag_ids[code] = int(row[0])
 
     return {
-        "seasons": season_ids,
         "meal_types": meal_type_ids,
         "weather_labels": weather_label_ids,
         "allergens": allergen_ids,
@@ -442,7 +425,6 @@ def _reset_identity_sequences(conn: Connection) -> None:
         "tags",
         "ingredient_groups",
         "ingredients",
-        "seasons",
         "allergens",
         "dietary_types",
         "weather_labels",
@@ -477,6 +459,8 @@ def run_v36_migration_if_needed(conn: Connection) -> bool:
     if _is_v36_applied(conn):
         Base.metadata.create_all(bind=conn)
         _ensure_extensions_and_indexes(conn)
+        conn.execute(text("DROP TABLE IF EXISTS ingredient_seasons CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS seasons CASCADE"))
         refs = _seed_reference_catalogs(conn)
         _seed_context_rules(conn, refs)
         return False
@@ -499,11 +483,6 @@ def run_v36_migration_if_needed(conn: Connection) -> bool:
     legacy_reviews = conn.execute(text("SELECT id, user_id, restaurant_id, rating, comment, created_at, updated_at FROM reviews")).mappings().all() if _has_table(conn, "reviews") else []
     legacy_reports = conn.execute(text("SELECT id, restaurant_id, user_id, report_type, note, status, resolved_at, resolved_by, created_at FROM restaurant_reports")).mappings().all() if _has_table(conn, "restaurant_reports") else []
     legacy_hubs = conn.execute(text("SELECT * FROM precomputed_hub_restaurants")).mappings().all() if _has_table(conn, "precomputed_hub_restaurants") else []
-
-    old_season_code_by_id: Dict[int, str] = {}
-    if _has_table(conn, "seasons"):
-        for r in conn.execute(text("SELECT id, code FROM seasons")).fetchall():
-            old_season_code_by_id[int(r[0])] = str(r[1]).upper()
 
     logger.info(
         "[v36 Migration] Snapshotted legacy data: %d restaurants, %d dishes, %d ingredients, %d users, %d admins",
@@ -622,15 +601,6 @@ def run_v36_migration_if_needed(conn: Connection) -> bool:
                 "ca": ing.get("created_at") or now,
             },
         )
-        old_sid = ing.get("weather_season_id")
-        if old_sid is not None:
-            scode = old_season_code_by_id.get(int(old_sid), "ALL_YEAR")
-            new_sid = refs["seasons"].get(scode)
-            if new_sid is not None:
-                conn.execute(
-                    text("INSERT INTO ingredient_seasons (ingredient_id, season_id) VALUES (:iid, :sid) ON CONFLICT DO NOTHING"),
-                    {"iid": iid, "sid": new_sid},
-                )
         allergen_src = f"{ing.get('allergen_group') or ''} {ing.get('name') or ''}"
         for acode in _match_allergen_codes(allergen_src):
             aid = refs["allergens"].get(acode)
