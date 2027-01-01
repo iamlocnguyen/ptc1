@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [vue()],
   server: {
     port: 5174,
+    proxy: {
+      '/uploads': {
+        target: 'http://127.0.0.1:8001',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     target: 'esnext',

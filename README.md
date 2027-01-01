@@ -32,7 +32,7 @@ ptc1/
 │           ├── auth/           # Xác thực & hồ sơ người dùng/admin
 │           ├── catalog/        # Danh mục, nguyên liệu, nhóm nguyên liệu, khung bữa
 │           ├── map/            # PostGIS, OSRM routing, cache khoảng cách hub
-│           ├── media/          # Upload ảnh (Cloudinary / local /uploads)
+│           ├── media/          # Upload ảnh (lưu cục bộ tại /uploads)
 │           ├── recommendation/ # Bộ máy gợi ý theo ngữ cảnh:
 │           │   ├── input_preparation.py  # Bước 1: Chuẩn bị 2 nhóm dữ liệu tạm (User + System)
 │           │   ├── filtering.py          # Bước 2: Lọc dữ liệu hệ thống theo điều kiện user

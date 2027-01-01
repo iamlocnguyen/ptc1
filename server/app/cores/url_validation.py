@@ -41,6 +41,15 @@ def _normalize_http_url(
         raise ValueError(f"{field_name} không được chứa ký tự '\\'.")
 
     parts = urlsplit(stripped)
+    if stripped.startswith("/uploads/"):
+        if parts.netloc:
+            raise ValueError(f"{field_name} không hợp lệ.")
+        decoded_path = unquote(parts.path)
+        segments = [seg for seg in decoded_path.split("/") if seg]
+        if not segments or ".." in segments or stripped == "/uploads/":
+            raise ValueError(f"{field_name} không hợp lệ.")
+        return stripped
+
     if parts.scheme.lower() not in ALLOWED_IMAGE_URL_SCHEMES:
         raise ValueError(f"{field_name} chỉ chấp nhận giao thức http hoặc https.")
 
@@ -115,10 +124,13 @@ def canonical_image_url_key(url: str) -> str:
 
 
 def image_url_check_sql(column: str) -> str:
-    """Biểu thức CHECK PostgreSQL cho cột URL ảnh HTTP/HTTPS hợp lệ."""
+    """Biểu thức CHECK PostgreSQL cho cột URL ảnh HTTP/HTTPS hoặc đường dẫn /uploads/ hợp lệ."""
     return (
         f"{column} IS NULL OR ("
         f"char_length({column}) <= {MAX_IMAGE_URL_LENGTH} "
-        f"AND {column} ~* '^https?://[^[:space:][:cntrl:]\\\\@/?#]+([/?#][^[:space:][:cntrl:]\\\\]*)?$'"
+        f"AND ("
+        f"{column} ~* '^https?://[^[:space:][:cntrl:]\\\\@/?#]+([/?#][^[:space:][:cntrl:]\\\\]*)?$' "
+        f"OR ({column} ~ '^/uploads/[^[:space:][:cntrl:]\\\\]+$' AND {column} !~ '\\.\\.') "
+        f")"
         f")"
     )
