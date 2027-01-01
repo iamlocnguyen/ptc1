@@ -98,7 +98,7 @@ class BadgeInput {
   final int? rank;
   final num? price;
   final double? adminRating;
-  final List<String> serviceLicenses;
+  final List<String> licenses;
 
   const BadgeInput({
     this.calories,
@@ -110,7 +110,7 @@ class BadgeInput {
     this.rank,
     this.price,
     this.adminRating,
-    this.serviceLicenses = const [],
+    this.licenses = const [],
   });
 
   factory BadgeInput.fromRestaurant(
@@ -130,7 +130,7 @@ class BadgeInput {
       rank: rank,
       price: dish?.price,
       adminRating: r.adminRating,
-      serviceLicenses: r.serviceLicenses,
+      licenses: r.licenseTypes,
     );
   }
 
@@ -324,7 +324,7 @@ abstract final class ContextualBadgeResolver {
       return _scoreBadge(userStr, compact: compact);
     }
 
-    if (_hasAttp(input.serviceLicenses)) {
+    if (_hasAttp(input.licenses)) {
       final attp = tr('badge_attp');
       return ContextualBadge(
         kind: BadgeKind.license,

@@ -7,9 +7,7 @@ import {
   Store,
   Utensils,
   Salad,
-  Tags,
   Users,
-  CloudSun,
   AlertTriangle,
   MessageSquare,
   LogOut,
@@ -107,30 +105,6 @@ function onTabClick(tab: string) {
           <Salad class="nav-icon" />
           <span>Nguyên liệu &amp; Dị ứng</span>
           <em v-if="ingredientCount != null">{{ ingredientCount }}</em>
-        </button>
-
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ on: currentTab === 'tags' }"
-          @click="onTabClick('tags')"
-        >
-          <Tags class="nav-icon" />
-          <span>Tag &amp; Từ khóa</span>
-          <em v-if="tagCount != null">{{ tagCount }}</em>
-        </button>
-
-        <div class="nav-group-label">Gợi ý thông minh</div>
-
-        <button
-          type="button"
-          class="nav-btn"
-          :class="{ on: currentTab === 'weather_rules' }"
-          @click="onTabClick('weather_rules')"
-        >
-          <CloudSun class="nav-icon" />
-          <span>Gợi ý &amp; Thời tiết</span>
-          <em v-if="weatherCount != null">{{ weatherCount }}</em>
         </button>
 
         <div class="nav-group-label">Cộng đồng &amp; Vận hành</div>

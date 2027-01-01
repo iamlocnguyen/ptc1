@@ -73,13 +73,13 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from server.app.core.weather_encoder import (
+from server.app.services.weather.encoder import (
     CONDITION_SCORE_MAP,
     SEASON_SCORE_MAP,
     WEATHER_LABEL_NAMES,
     encode_weather_features,
 )
-from server.app.db.session import SessionLocal
+from server.app.dbs.session import SessionLocal
 from server.app.models.weather import Weather
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")

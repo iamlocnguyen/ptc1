@@ -4,8 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
-import 'offline_favorite_queue.dart';
-import 'offline_image_cache_service.dart';
 
 /// Dịch vụ quản lý danh sách món ăn yêu thích của người dùng
 /// Hỗ trợ lưu trữ offline bền vững (SharedPreferences) + hợp nhất (merge) đồng bộ 2 chiều với Backend API
@@ -23,10 +21,6 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
   final Map<int, Future<List<FavouriteDish>>> _inFlightSync = {};
   int _cacheGeneration = 0;
   SharedPreferences? _customPrefs;
-  late final OfflineFavoriteQueue _pendingQueue = OfflineFavoriteQueue(
-    scope: 'dishes',
-    getPrefs: _getPrefs,
-  );
 
   /// Cho phép inject mock SharedPreferences khi kiểm thử
   void setMockPrefs(SharedPreferences prefs) {
@@ -66,9 +60,6 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
   }
 
   Future<void> _saveToStorage(int userId, List<FavouriteDish> list) async {
-    OfflineImageCacheService.instance.prefetch(
-      list.map((f) => f.dish?.imageUrl),
-    );
     try {
       final prefs = await _getPrefs();
       if (prefs != null) {
@@ -96,28 +87,13 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       syncFuture = () async {
         final localFavs = await _getLocalFavorites(userId);
         try {
-          final allFlushed = await syncPending(userId, api);
-          final pending = allFlushed ? const <int, bool>{} : await _pendingQueue.pendingMap(userId);
           final remoteFavs = await api.getUserFavourites(userId);
           if (gen != _cacheGeneration) {
             return List<FavouriteDish>.unmodifiable(_userFavoritesCache[userId] ?? localFavs);
           }
-          final Map<int, FavouriteDish> map = {};
-          for (final f in remoteFavs) {
-            if (pending[f.dishId] != false) {
-              map[f.dishId] = f;
-            }
-          }
-          for (final f in localFavs) {
-            if (pending[f.dishId] == true && !map.containsKey(f.dishId)) {
-              map[f.dishId] = f;
-            }
-          }
-          final merged = map.values.toList();
+          final merged = List<FavouriteDish>.from(remoteFavs);
           _userFavoritesCache[userId] = merged;
-          if (allFlushed) {
-            _syncedUsersInSession.add(userId);
-          }
+          _syncedUsersInSession.add(userId);
           await _saveToStorage(userId, merged);
           notifyListeners();
           return List<FavouriteDish>.unmodifiable(merged);
@@ -183,13 +159,9 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
         } else {
           await api.removeFavouriteDish(userId, dish.id);
         }
-        await _pendingQueue.remove(userId, dish.id);
       } catch (e) {
-        debugPrint('Error syncing dish favourite to backend, queued offline: $e');
-        await _pendingQueue.enqueue(userId, dish.id, add: added);
+        debugPrint('Error syncing dish favourite to backend: $e');
       }
-    } else {
-      await _pendingQueue.enqueue(userId, dish.id, add: added);
     }
     return added;
   }
@@ -208,27 +180,15 @@ class FavoriteDishesService extends ChangeNotifier implements FavoriteDishesPort
       if (api != null) {
         try {
           await api.removeFavouriteDish(userId, dishId);
-          await _pendingQueue.remove(userId, dishId);
         } catch (e) {
-          debugPrint('Error removing dish favourite on backend, queued offline: $e');
-          await _pendingQueue.enqueue(userId, dishId, add: false);
+          debugPrint('Error removing dish favourite on backend: $e');
         }
-      } else {
-        await _pendingQueue.enqueue(userId, dishId, add: false);
       }
     }
   }
 
-  /// Đẩy các thao tác yêu thích món ăn đang chờ khi thiết bị có mạng trở lại.
-  Future<bool> syncPending(int userId, ApiService api) {
-    return _pendingQueue.flush(userId, (dishId, isAdd) async {
-      if (isAdd) {
-        await api.addFavouriteDish(userId, dishId);
-      } else {
-        await api.removeFavouriteDish(userId, dishId);
-      }
-    });
-  }
+  /// No-op compatibility hook (offline queue removed per Word spec).
+  Future<bool> syncPending(int userId, ApiService api) async => true;
 
   /// Cập nhật cache trực tiếp từ kết quả API
   void updateCache(int userId, List<FavouriteDish> list) {

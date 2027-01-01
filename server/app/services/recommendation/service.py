@@ -3,11 +3,9 @@ from datetime import date, datetime, time, timedelta, timezone
 import random
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-from geoalchemy2 import Geography
-from sqlalchemy import Float, func, literal, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
-from server.app.core.recommendation_config import (
+from server.app.cores.recommendation_config import (
     BUDGET_CEILINGS_VND,
     CATEGORY_SCORE_DEFAULT,
     DEFAULT_LOCATION_LAT,
@@ -23,24 +21,13 @@ from server.app.core.recommendation_config import (
     WEIGHTS_COLD_START,
     WEIGHTS_PERSONALIZED,
 )
-from server.app.core.url_validation import public_restaurant_image
-from server.app.models.allergen import IngredientAllergen, UserAllergen, UserAllergy
-from server.app.models.context_rule import ContextRule
-from server.app.models.dietary_type import DietaryType, DishDietaryType, UserDietaryPreference
+from server.app.cores.url_validation import public_restaurant_image
 from server.app.models.dish import Dish
-from server.app.models.favourite_dish import FavouriteDish
-from server.app.models.favourite_restaurant import FavouriteRestaurant
-from server.app.models.ingredient import DishIngredient, IngredientSeason
-from server.app.models.meal_type import DishMealType, MealType
 from server.app.models.restaurant import Restaurant, has_valid_attp_license
-from server.app.models.review import Review
 from server.app.models.season import Season
-from server.app.models.tag import DishTag
 from server.app.models.user import User
-from server.app.models.user_category_preference import UserCategoryPreference
-from server.app.models.user_history import UserHistory
-from server.app.models.weather_label import WeatherLabel
-from server.app.schemas.recommendation import (
+from server.app.repositories.recommendation_repository import RecommendationRepository
+from server.app.dtos.recommendation import (
     ContextInfo,
     ContextualRecommendationResponse,
     CuratedHubResponse,
@@ -105,10 +92,9 @@ def _is_restaurant_open(open_time: Optional[time], close_time: Optional[time], n
     return open_time <= now_t < close_time
 
 
-def _resolve_current_season(db: Session, month: int) -> Optional[Season]:
+def _resolve_current_season(repo: RecommendationRepository, month: int) -> Optional[Season]:
     """Section 3.5.8: match month against `seasons` handling winter wrap-around (11..1)."""
-    seasons = list(db.scalars(select(Season)).all())
-    for s in seasons:
+    for s in repo.list_seasons():
         if s.code == "ALL_YEAR" or s.start_month is None or s.end_month is None:
             continue
         if s.start_month <= s.end_month:
@@ -121,24 +107,13 @@ def _resolve_current_season(db: Session, month: int) -> Optional[Season]:
 
 
 def _match_highest_priority_context_rule(
-    db: Session,
+    repo: RecommendationRepository,
     weather_label_id: Optional[int],
     meal_type_id: Optional[int],
     temperature: Optional[float],
 ) -> Tuple[Set[int], Set[int], List[str]]:
     """Section 3.5.8: pick the single highest-priority active rule whose declared conditions all match."""
-    rules = list(
-        db.scalars(
-            select(ContextRule)
-            .options(
-                selectinload(ContextRule.category_links),
-                selectinload(ContextRule.tag_links),
-            )
-            .where(ContextRule.is_active.is_(True))
-            .order_by(ContextRule.priority.desc(), ContextRule.created_at.asc(), ContextRule.id.asc())
-        ).all()
-    )
-    for rule in rules:
+    for rule in repo.list_active_context_rules():
         if rule.weather_label_id is not None and rule.weather_label_id != weather_label_id:
             continue
         if rule.meal_type_id is not None and rule.meal_type_id != meal_type_id:
@@ -205,20 +180,19 @@ class RecommendationService:
         now_vn = ref_utc.astimezone(VN_TZ)
         today_vn = now_vn.date()
 
+        repo = RecommendationRepository(db)
         meal_code, meal_name, meal_range, meal_ratio, is_main_meal = _resolve_meal_period(now_vn)
-        meal_type_row = db.scalars(select(MealType).where(MealType.code == meal_code)).first()
+        meal_type_row = repo.find_meal_type_by_code(meal_code)
         meal_type_id = int(meal_type_row.id) if meal_type_row and meal_type_row.id is not None else None
 
-        current_season = _resolve_current_season(db, now_vn.month)
+        current_season = _resolve_current_season(repo, now_vn.month)
         current_season_id = int(current_season.id) if current_season and current_season.id is not None else None
         season_name = current_season.name if current_season else None
 
         # Weather resolution (OpenWeatherMap + 30-min weather_records cache -> neutral MILD)
         weather_rec, weather_lbl = WeatherService.get_current_weather_record_sync(db, eff_lat, eff_lon)
         if weather_code_override:
-            ov = db.scalars(
-                select(WeatherLabel).where(func.upper(WeatherLabel.code) == weather_code_override.strip().upper())
-            ).first()
+            ov = repo.find_weather_label_by_code_ci(weather_code_override)
             if ov is not None:
                 weather_lbl = ov
         eff_temp = (
@@ -231,11 +205,11 @@ class RecommendationService:
         wl_name = weather_lbl.name if weather_lbl else "Ôn hòa"
 
         rule_cat_ids, rule_tag_ids, active_rule_names = _match_highest_priority_context_rule(
-            db, wl_id, meal_type_id, eff_temp
+            repo, wl_id, meal_type_id, eff_temp
         )
 
         # User profile & preferences
-        user: Optional[User] = db.get(User, user_id) if user_id is not None else None
+        user: Optional[User] = repo.find_user_by_id(user_id) if user_id is not None else None
         user_allergen_ids: Set[int] = set()
         user_allergy_ing_ids: Set[int] = set()
         strict_dietary_ids: Set[int] = set()
@@ -249,48 +223,16 @@ class RecommendationService:
 
         if user is not None and user.id is not None:
             uid = int(user.id)
-            user_allergen_ids = set(
-                int(x) for x in db.scalars(select(UserAllergen.allergen_id).where(UserAllergen.user_id == uid)).all()
-            )
-            user_allergy_ing_ids = set(
-                int(x) for x in db.scalars(select(UserAllergy.ingredient_id).where(UserAllergy.user_id == uid)).all()
-            )
-            dt_rows = db.execute(
-                select(DietaryType.id, DietaryType.is_strict)
-                .join(UserDietaryPreference, UserDietaryPreference.dietary_type_id == DietaryType.id)
-                .where(UserDietaryPreference.user_id == uid, DietaryType.is_active.is_(True))
-            ).all()
-            for dtid, is_strict in dt_rows:
-                if is_strict:
-                    strict_dietary_ids.add(int(dtid))
-                else:
-                    non_strict_dietary_ids.add(int(dtid))
-
-            fav_dish_ids = set(
-                int(x) for x in db.scalars(select(FavouriteDish.dish_id).where(FavouriteDish.user_id == uid)).all()
-            )
-            fav_rest_ids = set(
-                int(x) for x in db.scalars(select(FavouriteRestaurant.restaurant_id).where(FavouriteRestaurant.user_id == uid)).all()
-            )
-            pref_rows = db.execute(
-                select(UserCategoryPreference.category_id, UserCategoryPreference.score)
-                .where(UserCategoryPreference.user_id == uid)
-            ).all()
-            cat_scores = {int(cid): int(sc) for cid, sc in pref_rows}
-
-            cutoff_7d = ref_utc - timedelta(days=7)
-            hist_rows = db.execute(
-                select(UserHistory.dish_id, UserHistory.restaurant_id).where(
-                    UserHistory.user_id == uid,
-                    UserHistory.created_at >= cutoff_7d,
-                    UserHistory.action_type.in_(["VIEW_DISH", "VIEW_RESTAURANT", "CLICK"]),
-                )
-            ).all()
-            for h_did, h_rid in hist_rows:
-                if h_did is not None:
-                    recent_dish_ids.add(int(h_did))
-                if h_rid is not None:
-                    recent_rest_ids.add(int(h_rid))
+            uctx = repo.load_user_context(uid, ref_utc - timedelta(days=7))
+            user_allergen_ids = uctx["user_allergen_ids"]  # type: ignore[assignment]
+            user_allergy_ing_ids = uctx["user_allergy_ing_ids"]  # type: ignore[assignment]
+            strict_dietary_ids = uctx["strict_dietary_ids"]  # type: ignore[assignment]
+            non_strict_dietary_ids = uctx["non_strict_dietary_ids"]  # type: ignore[assignment]
+            fav_dish_ids = uctx["fav_dish_ids"]  # type: ignore[assignment]
+            fav_rest_ids = uctx["fav_rest_ids"]  # type: ignore[assignment]
+            cat_scores = uctx["cat_scores"]  # type: ignore[assignment]
+            recent_dish_ids = uctx["recent_dish_ids"]  # type: ignore[assignment]
+            recent_rest_ids = uctx["recent_rest_ids"]  # type: ignore[assignment]
 
             has_personal_data = bool(
                 user.onboarded_at is not None
@@ -318,29 +260,11 @@ class RecommendationService:
         )
 
         # Step 1: PostGIS spatial filter within radius R (1..5 km)
-        user_point = func.ST_SetSRID(
-            func.ST_MakePoint(literal(eff_lon, Float), literal(eff_lat, Float)), 4326
-        ).cast(Geography)
-        dist_expr = func.ST_Distance(Restaurant.location, user_point).label("distance_m")
-
-        rest_rows = db.execute(
-            select(Restaurant, dist_expr)
-            .where(
-                Restaurant.is_active.is_(True),
-                func.ST_DWithin(Restaurant.location, user_point, eff_radius_km * 1000.0),
-            )
-            .order_by(dist_expr.asc())
-        ).all()
+        rest_rows = repo.list_active_restaurants_within(eff_lat, eff_lon, eff_radius_km)
 
         out_of_service_area = False
         if not rest_rows:
-            any_within_5km = db.scalar(
-                select(func.count(Restaurant.id)).where(
-                    Restaurant.is_active.is_(True),
-                    func.ST_DWithin(Restaurant.location, user_point, MAX_RADIUS_KM * 1000.0),
-                )
-            ) or 0
-            out_of_service_area = any_within_5km == 0
+            out_of_service_area = not repo.has_active_restaurant_within(eff_lat, eff_lon, MAX_RADIUS_KM)
 
         # Step 2: Filter out closed restaurants (Asia/Ho_Chi_Minh)
         open_restaurants: List[Tuple[Restaurant, float]] = [
@@ -351,78 +275,16 @@ class RecommendationService:
         rest_ids = [int(r.id) for r, _ in open_restaurants if r.id is not None]
 
         # Batch load dishes, meal types, tags, dietary types, ingredients, seasons, allergens, visible reviews
-        dishes_by_rest: Dict[int, List[Dish]] = {}
-        dish_ids: List[int] = []
-        if rest_ids:
-            all_dishes = list(
-                db.scalars(
-                    select(Dish).where(Dish.restaurant_id.in_(rest_ids), Dish.is_active.is_(True))
-                ).all()
-            )
-            for d in all_dishes:
-                dishes_by_rest.setdefault(int(d.restaurant_id), []).append(d)
-                if d.id is not None:
-                    dish_ids.append(int(d.id))
-
-        dish_meal_codes: Dict[int, Set[str]] = {}
-        dish_tag_ids_map: Dict[int, Set[int]] = {}
-        dish_dietary_ids_map: Dict[int, Set[int]] = {}
-        dish_ing_ids_map: Dict[int, Set[int]] = {}
-        dish_main_ing_ids_map: Dict[int, Set[int]] = {}
-        ing_allergen_ids_map: Dict[int, Set[int]] = {}
-        ing_season_ids_map: Dict[int, Set[int]] = {}
-        review_stats: Dict[int, Tuple[int, Optional[float]]] = {}
-
-        if dish_ids:
-            for did, mcode in db.execute(
-                select(DishMealType.dish_id, MealType.code)
-                .join(MealType, DishMealType.meal_type_id == MealType.id)
-                .where(DishMealType.dish_id.in_(dish_ids))
-            ).all():
-                dish_meal_codes.setdefault(int(did), set()).add(str(mcode).upper())
-
-            for did, tid in db.execute(
-                select(DishTag.dish_id, DishTag.tag_id).where(DishTag.dish_id.in_(dish_ids))
-            ).all():
-                dish_tag_ids_map.setdefault(int(did), set()).add(int(tid))
-
-            for did, dtid in db.execute(
-                select(DishDietaryType.dish_id, DishDietaryType.dietary_type_id)
-                .where(DishDietaryType.dish_id.in_(dish_ids))
-            ).all():
-                dish_dietary_ids_map.setdefault(int(did), set()).add(int(dtid))
-
-            all_ing_ids: Set[int] = set()
-            for did, iid, is_main in db.execute(
-                select(DishIngredient.dish_id, DishIngredient.ingredient_id, DishIngredient.is_main)
-                .where(DishIngredient.dish_id.in_(dish_ids))
-            ).all():
-                d_int, i_int = int(did), int(iid)
-                all_ing_ids.add(i_int)
-                dish_ing_ids_map.setdefault(d_int, set()).add(i_int)
-                if is_main:
-                    dish_main_ing_ids_map.setdefault(d_int, set()).add(i_int)
-
-            if all_ing_ids:
-                for iid, aid in db.execute(
-                    select(IngredientAllergen.ingredient_id, IngredientAllergen.allergen_id)
-                    .where(IngredientAllergen.ingredient_id.in_(all_ing_ids))
-                ).all():
-                    ing_allergen_ids_map.setdefault(int(iid), set()).add(int(aid))
-
-                for iid, sid in db.execute(
-                    select(IngredientSeason.ingredient_id, IngredientSeason.season_id)
-                    .where(IngredientSeason.ingredient_id.in_(all_ing_ids))
-                ).all():
-                    ing_season_ids_map.setdefault(int(iid), set()).add(int(sid))
-
-        if rest_ids:
-            for rid, cnt, avg_r in db.execute(
-                select(Review.restaurant_id, func.count(Review.id), func.avg(Review.rating))
-                .where(Review.restaurant_id.in_(rest_ids), Review.status == "VISIBLE")
-                .group_by(Review.restaurant_id)
-            ).all():
-                review_stats[int(rid)] = (int(cnt), float(avg_r) if avg_r is not None else None)
+        fmaps = repo.load_dish_feature_maps(rest_ids)
+        dishes_by_rest: Dict[int, List[Dish]] = fmaps["dishes_by_rest"]  # type: ignore[assignment]
+        dish_meal_codes: Dict[int, Set[str]] = fmaps["dish_meal_codes"]  # type: ignore[assignment]
+        dish_tag_ids_map: Dict[int, Set[int]] = fmaps["dish_tag_ids_map"]  # type: ignore[assignment]
+        dish_dietary_ids_map: Dict[int, Set[int]] = fmaps["dish_dietary_ids_map"]  # type: ignore[assignment]
+        dish_ing_ids_map: Dict[int, Set[int]] = fmaps["dish_ing_ids_map"]  # type: ignore[assignment]
+        dish_main_ing_ids_map: Dict[int, Set[int]] = fmaps["dish_main_ing_ids_map"]  # type: ignore[assignment]
+        ing_allergen_ids_map: Dict[int, Set[int]] = fmaps["ing_allergen_ids_map"]  # type: ignore[assignment]
+        ing_season_ids_map: Dict[int, Set[int]] = fmaps["ing_season_ids_map"]  # type: ignore[assignment]
+        review_stats: Dict[int, Tuple[int, Optional[float]]] = fmaps["review_stats"]  # type: ignore[assignment]
 
         # Steps 3..5: Filter dishes (allergies + strict dietary) and score
         scored_restaurants: List[dict] = []
@@ -621,7 +483,7 @@ class RecommendationService:
             rating=round(feat["r_adj"], 2),
             overall_rating=round(feat["r_adj"], 2),
             admin_rating=float(rest.admin_rating) if rest.admin_rating is not None else None,
-            service_licenses=rest.service_licenses,
+            licenses=rest.licenses or [],
             license_badges=rest.license_badges,
             distance_km=round(dist_km, 2),
             distance_display=_format_distance(dist_km),
@@ -637,8 +499,7 @@ class RecommendationService:
                     calories=d.calories,
                     image_url=d.image_url,
                     category_id=int(d.category_id) if d.category_id is not None else None,
-                    dietary_tags=[],
-                    best_seller=False,
+                    dietary_types=[],
                     allergen_verified=bool(d.allergen_verified),
                     allergen_warning=None if d.allergen_verified else UNVERIFIED_ALLERGEN_WARNING,
                 ),
@@ -717,7 +578,7 @@ class RecommendationService:
             temp_override=temp,
             weather_code_override=weather_code,
         )
-        user = db.get(User, user_id) if user_id is not None else None
+        user = RecommendationRepository(db).find_user_by_id(user_id) if user_id is not None else None
 
         # Cluster 1: "Gần bạn" (distance <= 1 km)
         nearby = [

@@ -14,8 +14,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from server.app.db.session import SessionLocal
-from server.app.services.restaurant_menu_align_service import RestaurantMenuAlignService
+from server.app.dbs.session import SessionLocal
+from server.app.services.restaurant.menu_align_service import RestaurantMenuAlignService
 
 
 def main() -> int:

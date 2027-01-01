@@ -10,11 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from server.app.core.auth import purge_expired_sessions
-from server.app.core.config import settings
-from server.app.core.exceptions import AppException
-from server.app.db.init_db import init_database
-from server.app.db.session import SessionLocal
+from server.app.cores.auth import purge_expired_sessions
+from server.app.cores.config import settings
+from server.app.cores.exceptions import AppException
+from server.app.dbs.init_db import init_database
+from server.app.dbs.session import SessionLocal
 from server.app.services.map.map_service import map_service
 from server.app.services.auth.user_history_service import UserHistoryService
 from server.app.api.router import api_router
@@ -37,7 +37,6 @@ FIELD_NAME_MAP = {
     "display_order": "Thứ tự hiển thị",
     "is_active": "Trạng thái hoạt động",
     "price": "Giá tiền",
-    "spicy_level": "Độ cay",
     "calories": "Lượng calo",
     "opening_time": "Giờ mở cửa",
     "closing_time": "Giờ đóng cửa",
@@ -66,9 +65,9 @@ FIELD_NAME_MAP = {
     "spicy_tolerance": "Khẩu vị ăn cay",
     "budget_range": "Khung ngân sách",
     "ingredients": "Nguyên liệu",
-    "dietary_tags": "Thẻ ăn kiêng",
+    "dietary_types": "Chế độ ăn kiêng",
     "allergens": "Chất gây dị ứng",
-    "service_licenses": "Giấy phép kinh doanh",
+    "licenses": "Giấy phép kinh doanh",
     "favorite_category_ids": "Danh mục yêu thích",
     "dietary_preferences": "Chế độ ăn kiêng",
     "allergies": "Thành phần dị ứng",

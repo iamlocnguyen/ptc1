@@ -2,9 +2,9 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Path, status, Response
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, require_admin
-from server.app.db.session import get_db
-from server.app.schemas.restaurant import (
+from server.app.cores.auth import AuthPrincipal, require_admin
+from server.app.dbs.session import get_db
+from server.app.dtos.restaurant import (
     RestaurantCreate,
     RestaurantUpdate,
     RestaurantResponse,

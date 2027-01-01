@@ -2,7 +2,7 @@
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 import struct
-from typing import Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import Dict, List, Optional, Sequence, TYPE_CHECKING, Tuple
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
@@ -23,8 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
-from server.app.typedefs.recommendation import LicenseBadgeDict
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.dish import Dish
@@ -198,32 +197,12 @@ class Restaurant(Base, table=True):
         object.__setattr__(self, "_cached_lon", float(value))
 
     @property
-    def service_licenses(self) -> List[str]:
-        """Backward-compatible list of active license codes extracted from `licenses` JSONB."""
-        codes: List[str] = []
-        for item in (self.licenses or []):
-            if isinstance(item, dict) and item.get("type"):
-                code = str(item["type"]).upper()
-                if code not in codes:
-                    codes.append(code)
-        return codes
-
-    @property
-    def service_license_images(self) -> Dict[str, str]:
-        """Backward-compatible map of `{code: image_url}` extracted from `licenses` JSONB."""
-        images: Dict[str, str] = {}
-        for item in (self.licenses or []):
-            if isinstance(item, dict) and item.get("type") and item.get("image_url"):
-                images[str(item["type"]).upper()] = str(item["image_url"])
-        return images
-
-    @property
-    def license_badges(self) -> List[LicenseBadgeDict]:
-        """Backward-compatible badge objects derived from `licenses` JSONB."""
+    def license_badges(self) -> List[Dict[str, Optional[str]]]:
+        """Derived badge objects from `licenses` JSONB (Table 3.22)."""
         override = getattr(self, "_license_badges_val", None)
         if override is not None:
             return override
-        badges: List[LicenseBadgeDict] = []
+        badges: List[Dict[str, Optional[str]]] = []
         for item in (self.licenses or []):
             if not isinstance(item, dict) or not item.get("type"):
                 continue
@@ -234,12 +213,13 @@ class Restaurant(Base, table=True):
                     "label": LICENSE_LABEL_MAP.get(code, code),
                     "image_url": None,
                     "proof_image_url": str(item["image_url"]) if item.get("image_url") else None,
+                    "expires_at": str(item["expires_at"]) if item.get("expires_at") else None,
                 }
             )
         return badges
 
     @license_badges.setter
-    def license_badges(self, value: Sequence[LicenseBadgeDict]) -> None:
+    def license_badges(self, value: Sequence[Dict[str, Optional[str]]]) -> None:
         object.__setattr__(self, "_license_badges_val", list(value))
 
     @property

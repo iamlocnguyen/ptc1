@@ -1,23 +1,21 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
 
-from server.app.core.auth import (
+from server.app.cores.auth import (
     AuthPrincipal,
     ensure_owner_or_admin,
     get_optional_principal,
     require_admin,
 )
-from server.app.db.session import get_db
-from server.app.models.restaurant_report import RestaurantReport
-from server.app.models.restaurant import Restaurant
-from server.app.services.restaurant.restaurant_report_service import RestaurantReportService
-from server.app.schemas.restaurant import (
+from server.app.dbs.session import get_db
+from server.app.dtos.restaurant import (
     RestaurantReportCreate,
     RestaurantReportAdminListResponse,
     RestaurantReportResolveRequest,
 )
+from server.app.repositories.restaurant_report_repository import RestaurantReportRepository
+from server.app.services.restaurant.restaurant_report_service import RestaurantReportService
 
 router = APIRouter()
 
@@ -143,15 +141,7 @@ def get_reports_stats(
     db: Session = Depends(get_db),
     _admin: AuthPrincipal = Depends(require_admin),
 ):
-    pending_count = db.scalar(
-        select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")
-    ) or 0
-    flagged_restaurants = db.scalar(
-        select(func.count(func.distinct(RestaurantReport.restaurant_id))).where(
-            RestaurantReport.status == "PENDING",
-            RestaurantReport.report_type == "CLOSED",
-        )
-    ) or 0
+    pending_count, flagged_restaurants = RestaurantReportRepository(db).get_admin_stats()
     return {
         "pending_reports_count": pending_count,
         "flagged_restaurants_count": flagged_restaurants,

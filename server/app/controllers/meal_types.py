@@ -2,8 +2,8 @@ from typing import List
 
 from fastapi import APIRouter, Depends, Response, status
 
-from server.app.core.auth import AuthPrincipal, require_admin
-from server.app.schemas.meal_type import MealTypeCreate, MealTypeResponse
+from server.app.cores.auth import AuthPrincipal, require_admin
+from server.app.dtos.meal_type import MealTypeCreate, MealTypeResponse
 from server.app.services.catalog.meal_type_service import MealTypeService, get_meal_type_service
 
 router = APIRouter()

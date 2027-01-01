@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Identity, String, func
 from sqlmodel import Field
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 
 class AuthSession(Base, table=True):

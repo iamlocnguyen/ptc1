@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import '../theme/app_typography.dart';
 import 'package:flutter/material.dart';
 import '../models/models.dart';
@@ -11,7 +10,6 @@ import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
 import 'app_animations.dart';
 import 'editorial/contextual_badge_pill.dart';
-import 'offline_cached_image.dart';
 import 'restaurant_reviews_section.dart';
 
 
@@ -339,8 +337,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(20),
                               child: dish.imageUrl != null && dish.imageUrl!.isNotEmpty
-                                  ? OfflineCachedImage(
-                                      url: dish.imageUrl!,
+                                  ? Image.network(
+                                      dish.imageUrl!,
                                       width: double.infinity,
                                       height: 220,
                                       cacheHeight: (220 * MediaQuery.devicePixelRatioOf(ctx)).round(),
@@ -361,7 +359,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                 ),
                               ),
                             ),
-                            if (dish.isAvailable == false)
+                            if (dish.isActive == false)
                               Positioned(
                                 bottom: 12,
                                 left: 12,
@@ -461,23 +459,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   ],
                                 ),
                               ),
-                            if (dish.spicyLevel > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFCE8E8),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFE8B8B8)),
-                                ),
-                                child: Text(
-                                  '🌶️ ${'Độ cay: Cấp '}${dish.spicyLevel}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: kBadgeRed,
-                                  ),
-                                ),
-                              ),
                             if (dish.categoryName != null)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -513,13 +494,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                             ),
                           ],
                         ),
-
-                        // Macro Nutrition Donut Chart (tính từ nhóm nguyên liệu thật của món)
-                        if (dish.macroEstimate != null)
-                          StaggeredFadeSlide(
-                            index: 1,
-                            child: _buildMacroNutritionCard(dish.macroEstimate!),
-                          ),
 
                         // Description
                         if (dish.displayDescription != null && dish.displayDescription!.isNotEmpty) ...[
@@ -620,13 +594,13 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                           ),
                         ],
 
-                        // Dietary Tags
-                        if (dish.dietaryTags.isNotEmpty) ...[
+                        // Dietary Types
+                        if (dish.dietaryTypes.isNotEmpty) ...[
                           const SizedBox(height: 16),
                           Wrap(
                             spacing: 8,
                             runSpacing: 6,
-                            children: dish.dietaryTags.map((dt) => Container(
+                            children: dish.dietaryTypes.map((dt) => Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: kPrimarySoft,
@@ -714,118 +688,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
           },
         );
       },
-    );
-  }
-
-  // ============================================================================
-  // NHÓM 7: WIDGETS THÀNH PHẦN CON (TABS, REVIEWS, INFO, MACRO PILLS)
-  // ============================================================================
-  Widget _buildMacroNutritionCard(MacroEstimate macro) {
-    final carbsGrams = macro.carbsG;
-    final proteinGrams = macro.proteinG;
-    final fatGrams = macro.fatG;
-
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.pie_chart_rounded, size: 16, color: kPrimaryTeal),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  macro.source == 'ingredients'
-                      ? 'Ước tính đa lượng (theo nguyên liệu)'
-                      : 'Ước tính đa lượng (theo nhóm món)',
-                  style: appFont(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1E293B),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              SizedBox(
-                width: 68,
-                height: 68,
-                child: PieChart(
-                  PieChartData(
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 18,
-                    sections: [
-                      PieChartSectionData(
-                        value: macro.carbsPct.toDouble().clamp(1.0, 100.0),
-                        color: kMacroCarbs,
-                        radius: 12,
-                        showTitle: false,
-                      ),
-                      PieChartSectionData(
-                        value: macro.proteinPct.toDouble().clamp(1.0, 100.0),
-                        color: kMacroProtein,
-                        radius: 12,
-                        showTitle: false,
-                      ),
-                      PieChartSectionData(
-                        value: macro.fatPct.toDouble().clamp(1.0, 100.0),
-                        color: kMacroFat,
-                        radius: 12,
-                        showTitle: false,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildMacroPill('Đường bột (Carbs)', '${carbsGrams}g (${macro.carbsPct}%)', kMacroCarbs),
-                    const SizedBox(height: 4),
-                    _buildMacroPill('Chất đạm (Protein)', '${proteinGrams}g (${macro.proteinPct}%)', kMacroProtein),
-                    const SizedBox(height: 4),
-                    _buildMacroPill('Chất béo (Fat)', '${fatGrams}g (${macro.fatPct}%)', kMacroFat),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMacroPill(String label, String value, Color color) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: appFont(fontSize: 12, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: appFont(fontSize: 12, color: const Color(0xFF1E293B), fontWeight: FontWeight.w700),
-        ),
-      ],
     );
   }
 
@@ -954,12 +816,12 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
             style: appFont(fontSize: 14, color: const Color(0xFF475569), height: 1.4),
           ),
         ],
-        if (res.serviceLicenses.isNotEmpty) ...[
+        if (res.licenseTypes.isNotEmpty) ...[
           const SizedBox(height: 14),
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: res.serviceLicenses.map((license) {
+            children: res.licenseTypes.map((license) {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -1092,7 +954,7 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                   ),
                                   const SizedBox(width: 4),
                                 ],
-                                for (final license in widget.restaurant.serviceLicenses) ...[
+                                for (final license in widget.restaurant.licenseTypes) ...[
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
@@ -1390,8 +1252,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                     children: [
                                                       Positioned.fill(
                                                         child: d.imageUrl != null && d.imageUrl!.isNotEmpty
-                                                            ? OfflineCachedImage(
-                                                                url: d.imageUrl!,
+                                                            ? Image.network(
+                                                                d.imageUrl!,
                                                                 cacheWidth: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
                                                                 cacheHeight: (95 * MediaQuery.devicePixelRatioOf(context)).round(),
                                                                 fit: BoxFit.cover,
@@ -1399,23 +1261,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                               )
                                                             : _buildThumbnailPlaceholder(),
                                                       ),
-                                                      if (d.bestSeller)
-                                                        Positioned(
-                                                          bottom: 4,
-                                                          left: 4,
-                                                          child: Container(
-                                                            key: ValueKey('dish-bestseller-badge-${d.id}'),
-                                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                                            decoration: BoxDecoration(
-                                                              color: kBadgeGreen,
-                                                              borderRadius: BorderRadius.circular(4),
-                                                            ),
-                                                            child: Text(
-                                                              'Bán chạy',
-                                                              style: appFont(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                                                            ),
-                                                          ),
-                                                        ),
                                                     ],
                                                   ),
                                                 ),
@@ -1470,18 +1315,6 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                             badge: menuBadge,
                                                             surface: BadgeSurface.inline,
                                                           ),
-                                                        if (d.spicyLevel > 0)
-                                                          Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                            decoration: BoxDecoration(
-                                                              color: const Color(0xFFFCE8E8),
-                                                              borderRadius: BorderRadius.circular(6),
-                                                            ),
-                                                            child: Text(
-                                                              '🌶️' * d.spicyLevel.clamp(1, 3),
-                                                              style: const TextStyle(fontSize: 12),
-                                                            ),
-                                                          ),
                                                         if (d.categoryName != null)
                                                           Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1494,8 +1327,8 @@ class _RestaurantMenuWidgetState extends State<RestaurantMenuWidget> {
                                                               style: const TextStyle(fontSize: 12, color: kPrimary, fontWeight: FontWeight.w700),
                                                             ),
                                                           ),
-                                                        if (d.dietaryTags.isNotEmpty)
-                                                          ...d.dietaryTags.map((dt) => Container(
+                                                        if (d.dietaryTypes.isNotEmpty)
+                                                          ...d.dietaryTypes.map((dt) => Container(
                                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                             decoration: BoxDecoration(
                                                               color: kSurfaceMuted,

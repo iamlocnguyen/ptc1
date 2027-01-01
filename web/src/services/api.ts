@@ -43,15 +43,21 @@ export const api = {
   getAdminUsers: adminUsersApi.getAdminUsers,
   updateUserStatus: adminUsersApi.updateUserStatus,
   deleteUserAsAdmin: adminUsersApi.deleteUserAsAdmin,
-  getAdminReviews: (params?: { skip?: number; limit?: number; search?: string; rating?: number }) => {
+  getAdminReviews: (params?: { skip?: number; limit?: number; search?: string; rating?: number; review_status?: string }) => {
     const q = new URLSearchParams();
     if (params?.skip != null) q.append("skip", String(params.skip));
     if (params?.limit != null) q.append("limit", String(params.limit));
     if (params?.search) q.append("search", params.search);
     if (params?.rating != null) q.append("rating", String(params.rating));
+    if (params?.review_status) q.append("review_status", params.review_status);
     const qs = q.toString();
     return request<AdminReviewsResponse>(`/admin/reviews${qs ? `?${qs}` : ""}`);
   },
+  moderateAdminReviewStatus: (reviewId: number, newStatus: 'VISIBLE' | 'HIDDEN') =>
+    request<{ id: number; restaurant_id: number; status: 'VISIBLE' | 'HIDDEN'; average_rating?: number; reviews_count: number; message: string }>(
+      `/admin/reviews/${reviewId}/status?new_status=${encodeURIComponent(newStatus)}`,
+      { method: "PATCH" },
+    ),
   deleteAdminReview: (reviewId: number) =>
     request<{ message: string; restaurant_id: number; average_rating?: number; reviews_count: number }>(
       `/admin/reviews/${reviewId}`,
@@ -153,20 +159,18 @@ export const api = {
 
       meal_type?: string;
 
-      spicy_level?: number;
-
-      dietary_tag?: string;
+      dietary_type?: string;
 
       allergen?: string;
 
       ingredient?: string;
 
-      available_only?: boolean;
+      active_only?: boolean;
     },
   ) => {
     const query = new URLSearchParams();
 
-    query.append("available_only", String(params?.available_only ?? false));
+    query.append("active_only", String(params?.active_only ?? false));
 
     if (params?.category_id != null)
       query.append("category_id", String(params.category_id));
@@ -175,10 +179,7 @@ export const api = {
 
     if (params?.meal_type) query.append("meal_type", params.meal_type);
 
-    if (params?.spicy_level != null)
-      query.append("spicy_level", String(params.spicy_level));
-
-    if (params?.dietary_tag) query.append("dietary_tag", params.dietary_tag);
+    if (params?.dietary_type) query.append("dietary_type", params.dietary_type);
 
     if (params?.allergen) query.append("allergen", params.allergen);
 

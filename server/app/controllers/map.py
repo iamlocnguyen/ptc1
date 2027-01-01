@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query
-from server.app.schemas.map import MapSearchResponse, MapReverseResponse
+from server.app.dtos.map import MapSearchResponse, MapReverseResponse
 from server.app.services.map.map_service import MapService, map_service
 
 router = APIRouter()

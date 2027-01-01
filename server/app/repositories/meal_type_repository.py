@@ -6,28 +6,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.models.meal_type import MealType
+from server.app.repositories.base_repository import BaseRepository
 
 
-class MealTypeRepository:
-    """Lớp truy xuất cơ sở dữ liệu cho thực thể `MealType` (tương đương `@Repository` trong Spring).
+class MealTypeRepository(BaseRepository[MealType]):
+    """Data-access repository for `meal_types` (equivalent to Spring `@Repository`).
 
     Args:
-        db: Phiên làm việc SQLAlchemy được inject cho mỗi request hoặc tác vụ.
+        db: SQLAlchemy session injected per request or task.
     """
 
     def __init__(self, db: Session) -> None:
-        self.db = db
+        super().__init__(db, MealType)
 
     def find_by_id(self, meal_type_id: int) -> Optional[MealType]:
-        """Tìm loại bữa ăn theo khóa chính `id`.
-
-        Args:
-            meal_type_id: Mã định danh loại bữa ăn.
-
-        Returns:
-            Thực thể `MealType` nếu tồn tại, ngược lại trả `None`.
-        """
-        return self.db.get(MealType, meal_type_id)
+        """Find a meal type by primary key `id`."""
+        return super().find_by_id(meal_type_id)
 
     def find_by_code(self, code: str) -> Optional[MealType]:
         """Tìm loại bữa ăn theo mã `code` duy nhất.

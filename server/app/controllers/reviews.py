@@ -2,14 +2,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import (
+from server.app.cores.auth import (
     AuthPrincipal,
     ensure_owner_or_admin,
     require_admin,
     require_authenticated,
 )
-from server.app.db.session import get_db
-from server.app.schemas.review import (
+from server.app.dbs.session import get_db
+from server.app.dtos.review import (
     AdminReviewsResponse,
     RestaurantReviewsResponse,
     ReviewCreate,

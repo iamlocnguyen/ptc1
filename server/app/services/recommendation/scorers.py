@@ -1,7 +1,7 @@
 """Exact Chapter 3.5 scoring functions for dishes and restaurants."""
 from typing import Dict, List, Optional, Set, Tuple
 
-from server.app.core.recommendation_config import (
+from server.app.cores.recommendation_config import (
     ACTIVITY_MULTIPLIERS,
     BUDGET_BONUS_WITHIN,
     BUDGET_CEILINGS_VND,

@@ -4,14 +4,13 @@ from io import BytesIO
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 import uuid
 
 from fastapi import HTTPException, Request, UploadFile, status
 
-from server.app.core.config import settings
-from server.app.typedefs.admin import ImageUploadResultDict
+from server.app.cores.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +90,7 @@ class ImageUploadService:
         request: Request,
         profile: ImageUploadProfile,
         entity_tag: str = "",
-    ) -> ImageUploadResultDict:
+    ) -> Dict[str, Any]:
         original_filename = file.filename or "upload.png"
         ext = os.path.splitext(original_filename)[1].lower()
         if ext and ext not in ALLOWED_EXTENSIONS:
@@ -135,7 +134,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         folder: str = "dishes",
-    ) -> ImageUploadResultDict:
+    ) -> Dict[str, Any]:
         """Upload a dish or general image to local storage."""
         subdir = folder.split("/")[-1] if folder else "dishes"
         profile = ImageUploadProfile(
@@ -151,7 +150,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         user_id: int,
-    ) -> ImageUploadResultDict:
+    ) -> Dict[str, Any]:
         """Upload a user avatar (JPG/PNG <= 2 MB) to `/uploads/avatars/`."""
         return await ImageUploadService._save_local(
             file=file,
@@ -165,7 +164,7 @@ class ImageUploadService:
         file: UploadFile,
         request: Request,
         restaurant_id: Optional[int] = None,
-    ) -> ImageUploadResultDict:
+    ) -> Dict[str, Any]:
         """Upload a restaurant cover image (JPG/PNG <= 2 MB) to `/uploads/restaurants/`."""
         tag = str(restaurant_id) if restaurant_id is not None else "new"
         return await ImageUploadService._save_local(
@@ -181,7 +180,7 @@ class ImageUploadService:
         request: Request,
         restaurant_id: int,
         license_code: str,
-    ) -> ImageUploadResultDict:
+    ) -> Dict[str, Any]:
         """Upload a restaurant license proof image (JPG/PNG <= 2 MB) to `/uploads/license-proofs/`."""
         safe_code = "".join(ch for ch in license_code.upper() if ch.isalnum())[:16] or "LIC"
         return await ImageUploadService._save_local(
@@ -192,7 +191,7 @@ class ImageUploadService:
         )
 
     @staticmethod
-    def cleanup_uploaded_image(upload_result: Optional[ImageUploadResultDict]) -> None:
+    def cleanup_uploaded_image(upload_result: Optional[Dict[str, Any]]) -> None:
         """Remove a freshly written local file if the subsequent DB commit failed."""
         if not upload_result:
             return

@@ -35,6 +35,12 @@ export interface ServiceLicenseDeleteResponse {
   message: string;
 }
 
+export interface RestaurantLicenseItem {
+  type: 'ATTP' | 'PCCC' | 'GPKD';
+  image_url?: string | null;
+  expires_at?: string | null;
+}
+
 export interface Restaurant {
   id: number;
   name: string;
@@ -44,8 +50,7 @@ export interface Restaurant {
   image_url?: string | null;
   open_time?: string | null;
   close_time?: string | null;
-  service_licenses?: string[];
-  service_license_images?: Record<string, string>;
+  licenses?: RestaurantLicenseItem[];
   license_badges?: LicenseBadge[];
   latitude: number;
   longitude: number;
@@ -148,7 +153,7 @@ export interface Category {
   created_at?: string;
 }
 
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'all_day';
+export type MealType = 'BREAKFAST' | 'LUNCH' | 'AFTERNOON' | 'DINNER' | 'LATE_EVENING' | 'NIGHT';
 
 export interface Weather {
   id: number;
@@ -224,7 +229,6 @@ export interface BudgetCeilings {
 }
 
 export interface AlgorithmBonuses {
-  best_seller: number;
   attp: number;
   sponsor: number;
   high_rating: number;
@@ -267,17 +271,16 @@ export interface Dish {
   calories?: number | null;
   description?: string | null;
   image_url?: string | null;
-  spicy_level?: number;
   tags?: string[];
-  dietary_tags?: string[];
+  dietary_types?: string[];
   meal_types?: string[];
   allergens?: string[];
   meal_type?: MealType;
   ingredients?: string[];
   main_ingredients?: string[];
   sub_ingredients?: string[];
-  is_available: boolean;
-  best_seller?: boolean;
+  is_active: boolean;
+  allergen_verified?: boolean;
   created_at?: string;
 }
 
@@ -301,7 +304,7 @@ export interface DishTagsResponse {
   context_tags: string[];
   custom_tags: string[];
   all_tags: string[];
-  dietary_tags?: string[];
+  dietary_types?: string[];
 }
 
 export interface AdminTagItem {
@@ -359,18 +362,18 @@ export interface AdminUser {
   full_name?: string | null;
   phone?: string | null;
   avatar_url?: string | null;
-  status?: 'active' | 'banned' | string;
+  status?: AccountStatusCode | string;
   created_at: string;
   is_onboarded?: boolean;
-  target_goal?: 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy' | string | null;
+  target_goal?: TargetGoalCode | string | null;
   dietary_preferences?: string[];
   allergies?: string[];
-  gender?: 'male' | 'female' | 'other' | string | null;
+  gender?: GenderCode | string | null;
   height_cm?: number | null;
   weight_kg?: number | null;
   birth_year?: number | null;
-  activity_level?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | string | null;
-  budget_range?: 'budget' | 'moderate' | 'premium' | string | null;
+  activity_level?: ActivityLevelCode | string | null;
+  budget_range?: BudgetRangeCode | string | null;
   spicy_tolerance?: 'none' | 'mild' | 'medium' | 'hot' | string | null;
   favorite_category_ids?: number[];
 }
@@ -384,6 +387,7 @@ export interface AdminReviewItem {
   restaurant_name: string;
   rating: number;
   comment?: string | null;
+  status?: 'VISIBLE' | 'HIDDEN' | string;
   created_at: string;
   updated_at: string;
 }
@@ -393,17 +397,17 @@ export interface AdminReviewsResponse {
   reviews: AdminReviewItem[];
 }
 
-export type GenderCode = 'male' | 'female' | 'other';
-export type ActivityLevelCode = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-export type TargetGoalCode = 'maintain' | 'lose_weight' | 'gain_muscle' | 'eat_healthy';
-export type BudgetRangeCode = 'budget' | 'moderate' | 'premium';
+export type GenderCode = 'MALE' | 'FEMALE' | 'OTHER';
+export type ActivityLevelCode = 'LOW' | 'MODERATE' | 'HIGH' | 'VERY_HIGH';
+export type TargetGoalCode = 'MAINTAIN_WEIGHT' | 'LOSE_WEIGHT' | 'GAIN_WEIGHT' | 'HEALTHY_EATING';
+export type BudgetRangeCode = 'LOW' | 'MEDIUM' | 'HIGH' | 'UNLIMITED';
 export type SpicyToleranceCode = 'none' | 'mild' | 'medium' | 'hot';
-export type AccountStatusCode = 'active' | 'banned';
+export type AccountStatusCode = 'ACTIVE' | 'INACTIVE' | 'BANNED';
 
-const GENDER_CODES: ReadonlySet<string> = new Set(['male', 'female', 'other']);
-const ACTIVITY_CODES: ReadonlySet<string> = new Set(['sedentary', 'light', 'moderate', 'active', 'very_active']);
-const TARGET_GOAL_CODES: ReadonlySet<string> = new Set(['maintain', 'lose_weight', 'gain_muscle', 'eat_healthy']);
-const BUDGET_CODES: ReadonlySet<string> = new Set(['budget', 'moderate', 'premium']);
+const GENDER_CODES: ReadonlySet<string> = new Set(['MALE', 'FEMALE', 'OTHER']);
+const ACTIVITY_CODES: ReadonlySet<string> = new Set(['LOW', 'MODERATE', 'HIGH', 'VERY_HIGH']);
+const TARGET_GOAL_CODES: ReadonlySet<string> = new Set(['MAINTAIN_WEIGHT', 'LOSE_WEIGHT', 'GAIN_WEIGHT', 'HEALTHY_EATING']);
+const BUDGET_CODES: ReadonlySet<string> = new Set(['LOW', 'MEDIUM', 'HIGH', 'UNLIMITED']);
 const SPICY_CODES: ReadonlySet<string> = new Set(['none', 'mild', 'medium', 'hot']);
 
 /** Chuẩn hóa chuỗi giới tính sang union `GenderCode` hoặc `null`. */
@@ -509,6 +513,6 @@ export interface IngredientDetail extends Ingredient {
     id: number;
     name: string;
     restaurant_id: number;
-    is_available: boolean;
+    is_active: boolean;
   }[];
 }

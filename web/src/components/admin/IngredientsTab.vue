@@ -13,6 +13,7 @@ import BaseModal from '../common/BaseModal.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
 import SwitchToggle from '../common/SwitchToggle.vue';
 import AllergenRulesPanel from './AllergenRulesPanel.vue';
+import CategoriesPanel from './CategoriesPanel.vue';
 import {
   Plus,
   Search,
@@ -32,7 +33,7 @@ const emit = defineEmits<{
 
 const { showToast } = useToast();
 
-const activeSubTab = ref<'ingredients' | 'allergens'>('ingredients');
+const activeSubTab = ref<'ingredients' | 'categories' | 'allergens'>('ingredients');
 
 // Dữ liệu nguyên liệu & nhóm
 const ingredients = ref<Ingredient[]>([]);
@@ -589,13 +590,20 @@ onMounted(() => {
       </template>
 
       <template #tabs>
-        <div class="seg" style="width: fit-content;" role="tablist" aria-label="Phân mục nguyên liệu và dị ứng">
+        <div class="seg" style="width: fit-content;" role="tablist" aria-label="Phân mục danh mục, nguyên liệu và dị ứng">
           <button
             type="button"
             :class="{ on: activeSubTab === 'ingredients' }"
             @click="activeSubTab = 'ingredients'"
           >
             Nguyên liệu &amp; Nhóm ({{ totalCount }})
+          </button>
+          <button
+            type="button"
+            :class="{ on: activeSubTab === 'categories' }"
+            @click="activeSubTab = 'categories'"
+          >
+            Danh mục món ăn
           </button>
           <button
             type="button"
@@ -612,14 +620,22 @@ onMounted(() => {
       <template v-if="activeSubTab === 'ingredients'">
         <b style="color: var(--ink);">Nguyên liệu &amp; Nhóm:</b> Quản lý danh mục nguyên liệu để gắn vào từng món ăn và liên kết cảnh báo dị ứng. Chọn một nhóm bên trái để lọc nhanh.
       </template>
+      <template v-else-if="activeSubTab === 'categories'">
+        <b style="color: var(--ink);">Danh mục món ăn:</b> Thêm, chỉnh sửa, tạm ẩn và sắp xếp thứ tự hiển thị các nhóm món ăn toàn cục trên hệ thống.
+      </template>
       <template v-else>
         <b style="color: var(--ink);">Quy tắc Dị ứng:</b> Gom nhóm các thành phần dễ gây dị ứng (VD: Hải sản → Tôm, Cua) và từ khóa nhận diện để hệ thống tự cảnh báo cho người dùng trên app.
       </template>
     </div>
 
     <Transition name="tab-fade-slide" mode="out-in">
+      <CategoriesPanel
+        v-if="activeSubTab === 'categories'"
+        key="categories"
+      />
+
       <AllergenRulesPanel
-        v-if="activeSubTab === 'allergens'"
+        v-else-if="activeSubTab === 'allergens'"
         key="allergens"
         @updated="fetchAllergenOptions"
       />
@@ -1167,8 +1183,8 @@ onMounted(() => {
             <div class="dish-item-info">
               <span class="dish-name">{{ dish.name }}</span>
             </div>
-            <StatusPill :status="dish.is_available ? 'active' : 'inactive'">
-              {{ dish.is_available ? 'Đang phục vụ' : 'Hết món' }}
+            <StatusPill :status="dish.is_active ? 'active' : 'inactive'">
+              {{ dish.is_active ? 'Đang phục vụ' : 'Hết món' }}
             </StatusPill>
           </div>
         </div>

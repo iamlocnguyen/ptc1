@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Identity, SmallInteger, String, func, text
 from sqlmodel import Field
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 
 class Admin(Base, table=True):

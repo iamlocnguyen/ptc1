@@ -164,13 +164,13 @@ class AccountInsightsHelper {
           : notSet;
     }
     final lower = raw.toLowerCase();
-    if (lower == 'budget' || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
+    if (lower == 'low' || lower == 'budget' || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
       return '${isVi ? 'Tiết kiệm (< 40k)' : 'Budget (< 40k)'}$budgetMealSuffix';
     }
-    if (lower == 'moderate' || lower.contains('tầm trung') || lower.contains('vừa')) {
+    if (lower == 'medium' || lower == 'moderate' || lower.contains('tầm trung') || lower.contains('vừa')) {
       return '${isVi ? 'Tầm trung (40k–100k)' : 'Moderate (40k–100k)'}$budgetMealSuffix';
     }
-    if (lower == 'premium' || lower.contains('cao cấp') || lower.contains('cao cap')) {
+    if (lower == 'high' || lower == 'unlimited' || lower == 'premium' || lower.contains('cao cấp') || lower.contains('cao cap')) {
       return '${isVi ? 'Cao cấp (> 100k)' : 'Premium (> 100k)'}$budgetMealSuffix';
     }
     final numeric = double.tryParse(raw.replaceAll(',', '').replaceAll('.', ''));
@@ -277,7 +277,7 @@ class AccountInsightsHelper {
     int routed = 0;
     for (final item in items) {
       final action = item.actionType.trim().toLowerCase();
-      if (action == 'click_route' || action == 'route' || action == 'directions') {
+      if (action == 'click') {
         routed++;
       } else {
         viewed++;
@@ -329,10 +329,13 @@ class AccountInsightsHelper {
 
     final bmr = 10.0 * w + 6.25 * h - 5.0 * age + genderOffset;
     const palMap = <String, double>{
+      'low': 1.2,
       'sedentary': 1.2,
       'light': 1.375,
       'moderate': 1.55,
+      'high': 1.725,
       'active': 1.725,
+      'very_high': 1.9,
       'very_active': 1.9,
     };
     final palKey = (profile.activityLevel ?? '').trim().toLowerCase();
@@ -342,20 +345,23 @@ class AccountInsightsHelper {
 
     final bmi = resolveValidBmi(profile) ?? (w / ((h / 100.0) * (h / 100.0)));
     final goalRaw = (profile.targetGoal ?? '').trim().toLowerCase();
-    var effectiveGoal =
-        (goalRaw == 'maintain' || goalRaw == 'lose_weight' || goalRaw == 'gain_muscle' || goalRaw == 'eat_healthy')
-            ? goalRaw
-            : 'maintain';
+    var effectiveGoal = switch (goalRaw) {
+      'maintain_weight' || 'maintain' => 'MAINTAIN_WEIGHT',
+      'lose_weight' => 'LOSE_WEIGHT',
+      'gain_weight' || 'gain_muscle' => 'GAIN_WEIGHT',
+      'healthy_eating' || 'eat_healthy' => 'HEALTHY_EATING',
+      _ => 'MAINTAIN_WEIGHT',
+    };
 
     var protectedFromDeficit = false;
-    if (bmi < 18.5 && effectiveGoal == 'lose_weight') {
-      effectiveGoal = 'maintain';
+    if (bmi < 18.5 && effectiveGoal == 'LOSE_WEIGHT') {
+      effectiveGoal = 'MAINTAIN_WEIGHT';
       protectedFromDeficit = true;
     }
 
-    if (effectiveGoal == 'lose_weight') {
+    if (effectiveGoal == 'LOSE_WEIGHT') {
       tdee *= 0.85;
-    } else if (effectiveGoal == 'gain_muscle') {
+    } else if (effectiveGoal == 'GAIN_WEIGHT') {
       tdee *= 1.10;
     }
 
@@ -1812,9 +1818,7 @@ class AccountRecentHistoryStrip extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, idx) {
                       final item = items[idx];
-                      final isRoute = item.actionType.trim().toLowerCase() == 'click_route' ||
-                          item.actionType.trim().toLowerCase() == 'route' ||
-                          item.actionType.trim().toLowerCase() == 'directions';
+                      final isRoute = item.actionType.trim().toLowerCase() == 'click';
                       final ratingVal = DisplayFormat.rating(item.restaurantRating);
 
                       final cardBody = Row(

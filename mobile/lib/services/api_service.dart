@@ -92,7 +92,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       _restaurantApi.getRestaurants(skip: skip, limit: limit);
 
   /// Gọi API `GET /restaurants/{restaurantId}` để lấy chi tiết quán mới nhất (bao gồm
-  /// `license_badges` và `service_license_images`). Trả `null` nếu lỗi mạng hoặc không tìm thấy.
+  /// `licenses` và `license_badges`). Trả `null` nếu lỗi mạng hoặc không tìm thấy.
   Future<Restaurant?> getRestaurantById(int restaurantId) async {
     if (restaurantId <= 0) return null;
     try {
@@ -370,17 +370,25 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     _throwError(res);
   }
 
-  Future<RoleLoginResponse> registerUser(String email, String password, [String? fullName, String? phone, String? confirmPassword]) async {
+  Future<RoleLoginResponse> registerUser(
+    String email,
+    String password, [
+    String? fullName,
+    String? phone,
+    String? confirmPassword,
+    bool consentAccepted = true,
+  ]) async {
     final res = await _requestWithFallback((base) {
       final uri = Uri.parse('$base/auth/user/register');
       return _client.post(
         uri,
         headers: const {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'email': email,
+          'email': email.trim().toLowerCase(),
           'password': password,
-          if (fullName != null && fullName.isNotEmpty) 'full_name': fullName,
-          if (phone != null && phone.isNotEmpty) 'phone': phone,
+          'accepted_terms': consentAccepted,
+          if (fullName != null && fullName.trim().isNotEmpty) 'full_name': fullName.trim(),
+          if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
           if (confirmPassword != null && confirmPassword.isNotEmpty) 'confirm_password': confirmPassword,
         }),
       );
@@ -388,6 +396,63 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
 
     if (res.statusCode == 200 || res.statusCode == 201) {
       return RoleLoginResponse.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    _throwError(res);
+  }
+
+  /// Change the authenticated user's password and revoke all other sessions (FR-U04).
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/auth/user/change-password');
+      return _client.post(
+        uri,
+        headers: _headers(),
+        body: jsonEncode({
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        }),
+      );
+    });
+    if (res.statusCode == 200) return;
+    _throwError(res);
+  }
+
+  /// Permanently delete the authenticated user's account after password confirmation (FR-U04).
+  Future<void> deleteOwnAccount({required String password}) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/auth/user/account');
+      final req = http.Request('DELETE', uri)
+        ..headers.addAll(_headers())
+        ..body = jsonEncode({'password': password});
+      return _client.send(req).then(http.Response.fromStream);
+    });
+    if (res.statusCode == 200) return;
+    _throwError(res);
+  }
+
+  /// Erase sensitive health metrics, allergies, and withdraw health consent (FR-U04).
+  Future<UserProfile> clearHealthData(int userId) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/health-data');
+      return _client.delete(uri, headers: _headers());
+    });
+    if (res.statusCode == 200) {
+      return UserProfile.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
+    }
+    _throwError(res);
+  }
+
+  /// Delete the user's avatar file and clear `users.avatar_url` (FR-U04).
+  Future<UserProfile> deleteUserAvatar(int userId) async {
+    final res = await _requestWithFallback((base) {
+      final uri = Uri.parse('$base/users/$userId/avatar');
+      return _client.delete(uri, headers: _headers());
+    });
+    if (res.statusCode == 200) {
+      return UserProfile.fromJson(jsonDecode(utf8.decode(res.bodyBytes)));
     }
     _throwError(res);
   }
@@ -616,15 +681,12 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     _throwError(res);
   }
 
-  // --- USER OPINIONS (Opinion) ---
-  // ============================================================================
-  // NHÓM 8: APIS Ý KIẾN & TÙY CHỌN NGƯỜI DÙNG (OPINIONS, PROFILE & ALLERGENS)
-  // ============================================================================
+  // --- USER CATEGORY PREFERENCES (Table 3.49) ---
   Future<List<Opinion>> getUserOpinions(int userId, {bool? hide}) async {
     final res = await _requestWithFallback((base) {
-      String url = '$base/users/$userId/opinions';
+      String url = '$base/users/$userId/category-preferences';
       if (hide != null) {
-        url += '?hide=$hide';
+        url += '?is_favourite=${!hide}';
       }
       return _client.get(Uri.parse(url), headers: _authHeaders());
     });
@@ -642,14 +704,13 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     bool hide = false,
   }) async {
     final res = await _requestWithFallback((base) {
-      final uri = Uri.parse('$base/users/$userId/opinions/increment');
+      final uri = Uri.parse('$base/users/$userId/category-preferences/increment');
       return _client.post(
         uri,
         headers: _headers(),
         body: jsonEncode({
           'category_id': categoryId,
           'delta': delta,
-          'hide': hide,
         }),
       );
     });
@@ -728,14 +789,15 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     _throwError(res);
   }
 
-  static const int maxAvatarBytes = 10 * 1024 * 1024;
+  /// Maximum avatar size: 2 MB (JPG/PNG only per Section 3.3.1 & Table 3.56).
+  static const int maxAvatarBytes = 2 * 1024 * 1024;
 
   static String resolveAvatarMimeType(String? mimeType, String filename) {
     final normalized = mimeType?.trim().toLowerCase();
     if (normalized == 'image/jpeg' || normalized == 'image/jpg') {
       return 'image/jpeg';
     }
-    if (normalized == 'image/png' || normalized == 'image/webp') {
+    if (normalized == 'image/png') {
       return normalized!;
     }
     final ext = filename.split('.').last.trim().toLowerCase();
@@ -745,10 +807,8 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
         return 'image/jpeg';
       case 'png':
         return 'image/png';
-      case 'webp':
-        return 'image/webp';
       default:
-        throw Exception(tr('avatar_unsupported_format'));
+        throw Exception('Ảnh không đúng định dạng hoặc quá lớn. Chỉ hỗ trợ JPG hoặc PNG tối đa 2 MB.');
     }
   }
 
@@ -841,7 +901,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
             jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final rawList = <dynamic>[
           ...(data['context_tags'] as List? ?? const []),
-          ...(data['dietary_tags'] as List? ?? const []),
+          ...(data['dietary_types'] as List? ?? const []),
           ...(data['custom_tags'] as List? ?? const []),
         ];
         final seen = <String>{};

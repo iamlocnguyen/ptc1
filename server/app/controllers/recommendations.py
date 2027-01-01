@@ -4,15 +4,15 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, ensure_owner_or_admin, get_optional_principal
-from server.app.core.recommendation_config import (
+from server.app.cores.auth import AuthPrincipal, ensure_owner_or_admin, get_optional_principal
+from server.app.cores.recommendation_config import (
     DEFAULT_RADIUS_KM,
     DEFAULT_RECOMMENDATION_PAGE_SIZE,
     MAX_RADIUS_KM,
     MIN_RADIUS_KM,
 )
-from server.app.db.session import get_db
-from server.app.schemas.recommendation import (
+from server.app.dbs.session import get_db
+from server.app.dtos.recommendation import (
     ContextualRecommendationResponse,
     CuratedHubResponse,
     LuckyPickResponse,

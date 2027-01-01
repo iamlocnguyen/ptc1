@@ -6,11 +6,12 @@ import logging
 import re
 import unicodedata
 from typing import Dict, Iterable, Optional, Set
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from server.app.models.restaurant import Restaurant
 from server.app.models.dish import Dish
+from server.app.models.restaurant import Restaurant
+from server.app.repositories.dish_repository import DishRepository
+from server.app.repositories.restaurant_repository import RestaurantRepository
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +139,9 @@ def sync_all_restaurant_signature_images(
     - force_overwrite = True: Cập nhật lại toàn bộ quán dựa trên thuật toán chọn món tốt nhất.
     - ensure_unique = True: Đảm bảo không có 2 quán nào dùng chung cùng 1 ảnh đại diện.
     """
-    restaurants = db.scalars(select(Restaurant).order_by(Restaurant.id)).all()
+    rest_repo = RestaurantRepository(db)
+    dish_repo = DishRepository(db)
+    restaurants = rest_repo.list_all_ordered_asc()
 
     stats = {
         "total_restaurants": len(restaurants),
@@ -158,7 +161,7 @@ def sync_all_restaurant_signature_images(
             stats["skipped"] += 1
             continue
 
-        dishes = db.scalars(select(Dish).where(Dish.restaurant_id == r.id).order_by(Dish.id)).all()
+        dishes = dish_repo.list_by_restaurant_simple(int(r.id))
         
         if ensure_unique:
             # Chỉ xét các món có ảnh chưa bị quán khác dùng
@@ -178,7 +181,7 @@ def sync_all_restaurant_signature_images(
                 r.image_url = None
             stats["no_dish"] += 1
 
-    db.commit()
+    rest_repo.commit()
     logger.info(
         "Hoàn tất đồng bộ ảnh quán ăn: %d cập nhật, %d bỏ qua, %d không có món hợp lệ (ensure_unique=%s).",
         stats["updated"], stats["skipped"], stats["no_dish"], ensure_unique

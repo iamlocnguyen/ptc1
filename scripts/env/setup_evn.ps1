@@ -794,7 +794,7 @@ try {
 
     if ([int]($restCount.Trim() -replace "[^\d]", "0") -eq 0) {
         Write-Host "[5/7] Dang khoi tao bang & seed du lieu goc (init_database) ..."
-        Invoke-Native -FilePath $VenvPython -Arguments @("-c", "from server.app.db.init_db import init_database; init_database()") -WorkingDirectory $ProjectRoot
+        Invoke-Native -FilePath $VenvPython -Arguments @("-c", "from server.app.dbs.init_db import init_database; init_database()") -WorkingDirectory $ProjectRoot
     } else {
         Write-Host "[5/7] Database ptc1_db da co san $($restCount.Trim()) quan an."
     }

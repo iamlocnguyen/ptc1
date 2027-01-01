@@ -5,7 +5,7 @@ from typing import Optional, TYPE_CHECKING
 from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, func
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.restaurant import Restaurant

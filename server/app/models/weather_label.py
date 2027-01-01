@@ -21,7 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlmodel import Field
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 
 class WeatherLabel(Base, table=True):

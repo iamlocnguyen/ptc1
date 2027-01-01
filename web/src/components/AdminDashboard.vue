@@ -2,8 +2,6 @@
 import { ref, onMounted, watch, nextTick } from 'vue';
 import type {
   RoleLoginResponse,
-  Weather,
-  WeatherLabelSummary,
   Restaurant,
   Category,
   Dish,
@@ -18,9 +16,7 @@ import DashboardOverviewTab from './admin/DashboardOverviewTab.vue';
 import RestaurantsTab from './admin/RestaurantsTab.vue';
 import MenusTab from './admin/MenusTab.vue';
 import UsersTab from './admin/UsersTab.vue';
-import WeatherRulesTab from './admin/WeatherRulesTab.vue';
 import IngredientsTab from './admin/IngredientsTab.vue';
-import TagsTab from './admin/TagsTab.vue';
 import RestaurantReportsTab from './admin/RestaurantReportsTab.vue';
 import ReviewsTab from './admin/ReviewsTab.vue';
 import { useToast } from '../composables/useToast';
@@ -33,11 +29,10 @@ const emit = defineEmits<{
   (e: 'logout'): void;
 }>();
 
-// --- NAVIGATION STATE ---
-type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'tags' | 'accounts' | 'weather_rules' | 'reports' | 'reviews';
+// --- NAVIGATION STATE (strictly Table 3.70: 7 Admin screens) ---
+type TabKey = 'dashboard' | 'restaurants' | 'menus' | 'ingredients' | 'accounts' | 'reports' | 'reviews';
 const currentTab = ref<TabKey>('dashboard');
 const ingredientCount = ref<number | undefined>(undefined);
-const tagCount = ref<number | undefined>(undefined);
 const reportCount = ref<number>(0);
 const flaggedReportCount = ref<number>(0);
 
@@ -51,10 +46,6 @@ async function loadReportStats() {
 
 function handleIngredientCountChanged(count: number) {
   ingredientCount.value = count;
-}
-
-function handleTagCountChanged(count: number) {
-  tagCount.value = count;
 }
 
 const { showToast } = useToast();
@@ -86,28 +77,6 @@ function handleDishDeleted(dishId: number) {
   loadStats();
 }
 
-function handleCategoryUpdated(cat: Category) {
-  const updateInList = (list: Category[]) => {
-    const idx = list.findIndex((c) => c.id === cat.id);
-    if (idx !== -1) {
-      list[idx] = { ...list[idx], ...cat };
-    }
-  };
-  updateInList(masterCategories.value);
-  updateInList(menuCategories.value);
-  updateInList(globalCategories.value);
-}
-
-function handleCategoryDeleted(catId: number) {
-  menuCategories.value = menuCategories.value.filter((c) => c.id !== catId);
-  masterCategories.value = masterCategories.value.filter((c) => c.id !== catId);
-  globalCategories.value = globalCategories.value.filter((c) => c.id !== catId);
-  weatherCategoryIds.value.delete(catId);
-  weatherCategoryIds.value = new Set(weatherCategoryIds.value);
-  loadMenuData();
-  loadStats();
-}
-
 function scrollToTop() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   document.documentElement.scrollTop = 0;
@@ -125,7 +94,6 @@ function handleTabChange(tab: TabKey) {
   currentTab.value = tab;
   if (tab === 'menus') loadMenuData();
   else if (tab === 'accounts') loadAccounts();
-  else if (tab === 'weather_rules') loadWeatherRulesData();
   else if (tab === 'restaurants') loadRestaurants();
 }
 
@@ -174,89 +142,15 @@ async function loadMasterCategories() {
 }
 const menuLoading = ref(false);
 
-// Weather Rules State
-const weathers = ref<Weather[]>([]);
-const weatherLabels = ref<WeatherLabelSummary[]>([]);
-const weatherTotalCount = ref(0);
-const globalCategories = ref<Category[]>([]);
-const weatherRulesLoading = ref(false);
-const selectedWeather = ref<Weather | null>(null);
-const weatherCategoryIds = ref<Set<number>>(new Set());
-
-async function loadWeatherRulesData() {
-  weatherRulesLoading.value = true;
-  try {
-    const [labels, paged, catList] = await Promise.all([
-      api.getWeatherLabels(),
-      api.getWeathersPaged({ limit: 20, offset: 0 }),
-      api.getAllCategories(false),
-    ]);
-    weatherLabels.value = labels;
-    weathers.value = paged.items;
-    weatherTotalCount.value = paged.total;
-    globalCategories.value = catList;
-    if (!selectedWeather.value && paged.items.length > 0) {
-      selectWeather(paged.items[0]);
-    } else if (selectedWeather.value) {
-      const current = paged.items.find((w: Weather) => w.id === selectedWeather.value!.id) || paged.items[0];
-      if (current) selectWeather(current);
-    }
-  } catch (err: unknown) {
-    showError(getErrorMessage(err, 'Không thể nạp dữ liệu thời tiết và danh mục'));
-  } finally {
-    weatherRulesLoading.value = false;
-  }
-}
-
-async function selectWeather(w: Weather) {
-  selectedWeather.value = w;
-  const labelInfo = weatherLabels.value.find((l) => l.label === w.label);
-  weatherCategoryIds.value = new Set(labelInfo?.recommended_category_ids || []);
-}
-
 // Accounts State
 const users = ref<AdminUser[]>([]);
 const accountsLoading = ref(false);
-
 
 function showError(msg: string) {
   showToast(msg, 4000);
 }
 
 // --- API ACTIONS ---
-
-function handleWeatherUpdated(w: Weather) {
-  const idx = weathers.value.findIndex(item => item.id === w.id);
-  if (idx !== -1) {
-    weathers.value[idx] = { ...weathers.value[idx], ...w };
-  }
-  if (selectedWeather.value?.id === w.id) {
-    selectedWeather.value = { ...selectedWeather.value, ...w };
-  }
-  loadStats();
-}
-
-function handleWeatherDeleted(id: number) {
-  weathers.value = weathers.value.filter(item => item.id !== id);
-  if (selectedWeather.value?.id === id) {
-    selectedWeather.value = weathers.value[0] || null;
-    if (selectedWeather.value) {
-      selectWeather(selectedWeather.value);
-    } else {
-      weatherCategoryIds.value = new Set();
-    }
-  }
-  loadStats();
-}
-
-function handleGlobalCategoryCreated(cat: Category) {
-  globalCategories.value.push(cat);
-  masterCategories.value.push(cat);
-  if (!menuCategories.value.some((c) => c.id === cat.id)) {
-    menuCategories.value.push(cat);
-  }
-  loadStats();
-}
 
 async function loadStats() {
   statsLoading.value = true;
@@ -373,9 +267,7 @@ onMounted(() => {
     :restaurant-count="stats?.total_restaurants ?? restaurants.length"
     :dish-count="stats?.total_dishes"
     :ingredient-count="ingredientCount"
-    :tag-count="tagCount"
     :user-count="stats?.total_users ?? users.length"
-    :weather-count="weatherLabels.length || 15"
     :report-count="reportCount"
     :flagged-report-count="flaggedReportCount"
     @update:current-tab="handleTabChange($event as TabKey)"
@@ -440,14 +332,6 @@ onMounted(() => {
       />
 
       <!-- ============================================== -->
-      <!-- TAB: QUẢN LÝ TAG ĐỘNG (TAGS)                   -->
-      <!-- ============================================== -->
-      <TagsTab
-        v-else-if="currentTab === 'tags'"
-        @tag-count-changed="handleTagCountChanged"
-      />
-
-      <!-- ============================================== -->
       <!-- TAB 4: QUẢN LÝ NGƯỜI DÙNG (USERS)              -->
       <!-- ============================================== -->
       <UsersTab
@@ -456,27 +340,6 @@ onMounted(() => {
         :categories="masterCategories"
         :loading="accountsLoading"
         @refresh="handleUsersRefresh"
-      />
-
-      <!-- ============================================== -->
-      <!-- TAB 5: QUẢN LÝ LUẬT THỜI TIẾT                  -->
-      <!-- ============================================== -->
-      <WeatherRulesTab
-        v-else-if="currentTab === 'weather_rules'"
-        :weathers="weathers"
-        :weather-labels="weatherLabels"
-        :weather-total-count="weatherTotalCount"
-        :global-categories="globalCategories"
-        :selected-weather="selectedWeather"
-        :weather-category-ids="weatherCategoryIds"
-        :loading="weatherRulesLoading"
-        @select-weather="selectWeather"
-        @weather-updated="handleWeatherUpdated"
-        @weather-deleted="handleWeatherDeleted"
-        @category-created="handleGlobalCategoryCreated"
-        @category-updated="handleCategoryUpdated"
-        @category-deleted="handleCategoryDeleted"
-        @refresh="loadWeatherRulesData"
       />
 
       <!-- ============================================== -->

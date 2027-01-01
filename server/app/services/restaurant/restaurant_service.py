@@ -4,41 +4,36 @@ from decimal import Decimal
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException, status
-from geoalchemy2 import Geography
-from sqlalchemy import Float, func, literal, or_, select, text
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from server.app.core.recommendation_config import DEFAULT_RADIUS_KM
-from server.app.core.url_validation import public_restaurant_image, validate_image_url
-from server.app.models.dish import Dish
+from server.app.cores.recommendation_config import DEFAULT_RADIUS_KM
+from server.app.cores.url_validation import public_restaurant_image, validate_image_url
+from server.app.dtos.restaurant import RestaurantCreate, RestaurantLicenseItem, RestaurantUpdate
 from server.app.models.restaurant import Restaurant
-from server.app.models.review import Review
-from server.app.schemas.restaurant import RestaurantCreate, RestaurantUpdate
+from server.app.repositories.restaurant_repository import RestaurantRepository
 from server.app.services.media.image_upload_service import ImageUploadService
-from server.app.services.restaurant.service_license_service import ServiceLicenseService
+
+ALLOWED_LICENSE_CODES = ("ATTP", "PCCC", "GPKD")
 
 
-def _build_licenses_json(
-    codes: List[str],
-    existing_licenses: Optional[List[Dict[str, object]]] = None,
-) -> List[Dict[str, object]]:
-    """Convert canonical license codes into `restaurants.licenses` JSONB preserving existing proof URLs & expiry."""
-    existing_by_code: Dict[str, Dict[str, object]] = {}
-    for item in (existing_licenses or []):
-        if isinstance(item, dict) and item.get("type"):
-            existing_by_code[str(item["type"]).upper()] = dict(item)
+def _normalize_licenses_payload(items: Optional[List[RestaurantLicenseItem]]) -> List[Dict[str, object]]:
+    """Convert validated `RestaurantLicenseItem` entries into deduplicated JSONB list (Table 3.22)."""
+    if not items:
+        return []
+    seen = set()
     result: List[Dict[str, object]] = []
-    for code in codes:
-        c_up = code.upper()
-        prev = existing_by_code.get(c_up, {})
-        result.append(
-            {
-                "type": c_up,
-                "image_url": prev.get("image_url"),
-                "expires_at": prev.get("expires_at"),
-            }
-        )
+    for item in items:
+        code = str(item.type).strip().upper()
+        if code in ALLOWED_LICENSE_CODES and code not in seen:
+            seen.add(code)
+            result.append(
+                {
+                    "type": code,
+                    "image_url": item.image_url,
+                    "expires_at": item.expires_at,
+                }
+            )
     return result
 
 
@@ -46,29 +41,14 @@ class RestaurantService:
     """Manages restaurant records, PostGIS spatial queries, and JSONB license proofs."""
 
     @staticmethod
-    def _populate_dish_count(db: Session, restaurant: Restaurant) -> None:
-        restaurant.dish_count = int(
-            db.scalar(select(func.count(Dish.id)).where(Dish.restaurant_id == restaurant.id)) or 0
-        )
+    def _populate_dish_count(repo: RestaurantRepository, restaurant: Restaurant) -> None:
+        restaurant.dish_count = repo.count_dishes(int(restaurant.id))
 
     @staticmethod
-    def _attach_visible_ratings(db: Session, restaurants: List[Restaurant]) -> None:
+    def _attach_visible_ratings(repo: RestaurantRepository, restaurants: List[Restaurant]) -> None:
         """Compute visible review averages & counts in one batch query (no N+1)."""
-        if not restaurants:
-            return
         ids = [int(r.id) for r in restaurants if r.id is not None]
-        if not ids:
-            return
-        rows = db.execute(
-            select(
-                Review.restaurant_id,
-                func.count(Review.id),
-                func.avg(Review.rating),
-            )
-            .where(Review.restaurant_id.in_(ids), Review.status == "VISIBLE")
-            .group_by(Review.restaurant_id)
-        ).all()
-        stats = {int(rid): (int(cnt), round(float(avg), 2) if avg is not None else None) for rid, cnt, avg in rows}
+        stats = repo.get_visible_rating_stats(ids)
         for r in restaurants:
             cnt, avg = stats.get(int(r.id or 0), (0, None))
             r.reviews_count = cnt
@@ -77,50 +57,51 @@ class RestaurantService:
     @staticmethod
     def create_restaurant(db: Session, data: RestaurantCreate) -> Restaurant:
         """Create a new restaurant with WGS84 PostGIS location and JSONB licenses."""
-        canonical_codes = ServiceLicenseService.validate_and_canonicalize_codes(db, data.service_licenses)
-        licenses_json = _build_licenses_json(canonical_codes)
+        repo = RestaurantRepository(db)
+        licenses_json = _normalize_licenses_payload(data.licenses)
         ar = data.admin_rating if data.admin_rating is not None else data.rating
         now = datetime.now(timezone.utc)
-        restaurant = Restaurant(
-            name=data.name.strip(),
-            address=data.address.strip(),
-            location=f"SRID=4326;POINT({float(data.longitude)} {float(data.latitude)})",
-            phone=data.phone.strip()[:20] if data.phone else None,
-            description=data.description.strip() if data.description else None,
-            image_url=data.image_url.strip() if data.image_url else None,
-            open_time=data.open_time,
-            close_time=data.close_time,
-            admin_rating=Decimal(str(round(float(ar), 1))) if ar is not None else None,
-            licenses=licenses_json,
-            is_sponsor=bool(data.is_sponsor),
-            is_active=True,
-            created_at=now,
-            updated_at=now,
+        restaurant = repo.save(
+            Restaurant(
+                name=data.name.strip(),
+                address=data.address.strip(),
+                location=f"SRID=4326;POINT({float(data.longitude)} {float(data.latitude)})",
+                phone=data.phone.strip()[:20] if data.phone else None,
+                description=data.description.strip() if data.description else None,
+                image_url=data.image_url.strip() if data.image_url else None,
+                open_time=data.open_time,
+                close_time=data.close_time,
+                admin_rating=Decimal(str(round(float(ar), 1))) if ar is not None else None,
+                licenses=licenses_json,
+                is_sponsor=bool(data.is_sponsor),
+                is_active=True,
+                created_at=now,
+                updated_at=now,
+            ),
+            commit=True,
         )
-        db.add(restaurant)
-        db.commit()
-        db.refresh(restaurant)
-        RestaurantService._attach_visible_ratings(db, [restaurant])
+        RestaurantService._attach_visible_ratings(repo, [restaurant])
         return restaurant
 
     @staticmethod
     def get_restaurant_by_id(db: Session, restaurant_id: int) -> Restaurant:
-        restaurant = db.get(Restaurant, restaurant_id)
+        """Return one restaurant with dish count and visible review stats."""
+        repo = RestaurantRepository(db)
+        restaurant = repo.find_by_id(restaurant_id)
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Không tìm thấy quán ăn với ID {restaurant_id}.",
             )
-        RestaurantService._populate_dish_count(db, restaurant)
-        RestaurantService._attach_visible_ratings(db, [restaurant])
+        RestaurantService._populate_dish_count(repo, restaurant)
+        RestaurantService._attach_visible_ratings(repo, [restaurant])
         return restaurant
 
     @staticmethod
     def update_restaurant(db: Session, restaurant_id: int, data: RestaurantUpdate) -> Restaurant:
         """Update restaurant metadata, coordinates, and JSONB licenses."""
-        restaurant = db.scalars(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        ).first()
+        repo = RestaurantRepository(db)
+        restaurant = repo.find_by_id_for_update(restaurant_id)
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -136,16 +117,15 @@ class RestaurantService:
             eff_lon = float(new_lon) if new_lon is not None else restaurant.longitude
             restaurant.location = f"SRID=4326;POINT({eff_lon} {eff_lat})"
 
-        raw_licenses = update_data.pop("service_licenses", None)
+        raw_licenses = update_data.pop("licenses", None)
         if raw_licenses is not None:
-            canonical_codes = ServiceLicenseService.validate_and_canonicalize_codes(db, raw_licenses)
-            restaurant.licenses = _build_licenses_json(canonical_codes, restaurant.licenses)
+            parsed_items = [RestaurantLicenseItem.model_validate(it) for it in raw_licenses]
+            restaurant.licenses = _normalize_licenses_payload(parsed_items)
             flag_modified(restaurant, "licenses")
 
         raw_rating = update_data.pop("rating", None)
         if "admin_rating" not in update_data and raw_rating is not None:
             update_data["admin_rating"] = raw_rating
-
         update_data.pop("maps_url", None)
 
         for key, value in update_data.items():
@@ -160,40 +140,46 @@ class RestaurantService:
             setattr(restaurant, key, value)
 
         restaurant.updated_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(restaurant)
+        repo.commit()
+        repo.refresh(restaurant)
 
         if old_image_url and old_image_url != restaurant.image_url:
             ImageUploadService.delete_local_file_by_url(old_image_url)
-        RestaurantService._populate_dish_count(db, restaurant)
-        RestaurantService._attach_visible_ratings(db, [restaurant])
+        RestaurantService._populate_dish_count(repo, restaurant)
+        RestaurantService._attach_visible_ratings(repo, [restaurant])
         return restaurant
 
     @staticmethod
     def set_restaurant_image(db: Session, restaurant_id: int, image_url: Optional[str]) -> Restaurant:
-        restaurant = db.scalars(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        ).first()
+        """Replace or clear a restaurant's main image URL."""
+        repo = RestaurantRepository(db)
+        restaurant = repo.find_by_id_for_update(restaurant_id)
         if not restaurant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quán ăn.")
         old_image_url = restaurant.image_url
         restaurant.image_url = image_url
         restaurant.updated_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(restaurant)
+        repo.commit()
+        repo.refresh(restaurant)
         if old_image_url and old_image_url != image_url:
             ImageUploadService.delete_local_file_by_url(old_image_url)
-        RestaurantService._populate_dish_count(db, restaurant)
-        RestaurantService._attach_visible_ratings(db, [restaurant])
+        RestaurantService._populate_dish_count(repo, restaurant)
+        RestaurantService._attach_visible_ratings(repo, [restaurant])
         return restaurant
 
     @staticmethod
     def assert_restaurant_has_active_license(db: Session, restaurant_id: int, license_code: str) -> str:
-        restaurant = db.get(Restaurant, restaurant_id)
+        """Verify that a restaurant already holds `license_code` in `restaurants.licenses` JSONB."""
+        restaurant = RestaurantRepository(db).find_by_id(restaurant_id)
         if not restaurant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quán ăn.")
         canonical = license_code.strip().upper()
-        if canonical not in restaurant.service_licenses:
+        active_codes = {
+            str(item.get("type") or "").upper()
+            for item in (restaurant.licenses or [])
+            if isinstance(item, dict)
+        }
+        if canonical not in active_codes:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"Quán chưa được gắn chứng chỉ '{canonical}'.",
@@ -209,9 +195,8 @@ class RestaurantService:
         expires_at: Optional[str] = None,
     ) -> Restaurant:
         """Attach, update, or remove a proof image (and optional expiry date) inside `restaurants.licenses` JSONB."""
-        restaurant = db.scalars(
-            select(Restaurant).where(Restaurant.id == restaurant_id).with_for_update()
-        ).first()
+        repo = RestaurantRepository(db)
+        restaurant = repo.find_by_id_for_update(restaurant_id)
         if not restaurant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quán ăn.")
         canonical = license_code.strip().upper()
@@ -237,23 +222,30 @@ class RestaurantService:
         restaurant.licenses = updated_licenses
         flag_modified(restaurant, "licenses")
         restaurant.updated_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(restaurant)
+        repo.commit()
+        repo.refresh(restaurant)
 
         if old_proof_url and old_proof_url != image_url:
             ImageUploadService.delete_local_file_by_url(old_proof_url)
-        RestaurantService._populate_dish_count(db, restaurant)
-        RestaurantService._attach_visible_ratings(db, [restaurant])
+        RestaurantService._populate_dish_count(repo, restaurant)
+        RestaurantService._attach_visible_ratings(repo, [restaurant])
         return restaurant
 
     @staticmethod
     def delete_restaurant(db: Session, restaurant_id: int) -> bool:
-        restaurant = db.get(Restaurant, restaurant_id)
+        """Delete a restaurant and clean up associated local images."""
+        repo = RestaurantRepository(db)
+        restaurant = repo.find_by_id(restaurant_id)
         if not restaurant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quán ăn.")
-        urls_to_clean = [restaurant.image_url, *restaurant.service_license_images.values()]
-        db.delete(restaurant)
-        db.commit()
+        proof_urls = [
+            str(it["image_url"])
+            for it in (restaurant.licenses or [])
+            if isinstance(it, dict) and it.get("image_url")
+        ]
+        urls_to_clean = [restaurant.image_url, *proof_urls]
+        repo.delete(restaurant)
+        repo.commit()
         for url in urls_to_clean:
             if url:
                 ImageUploadService.delete_local_file_by_url(url)
@@ -268,26 +260,9 @@ class RestaurantService:
         search: Optional[str] = None,
     ) -> List[Restaurant]:
         """List restaurants with optional accent-insensitive search via `f_unaccent` + GIN trigram."""
-        stmt = select(Restaurant).options(selectinload(Restaurant.dishes))
-        if active_only:
-            stmt = stmt.where(Restaurant.is_active.is_(True))
-        if search and search.strip():
-            kw_pattern = f"%{search.strip().lower()}%"
-            stmt = stmt.where(
-                or_(
-                    text("f_unaccent(lower(restaurants.name)) LIKE f_unaccent(:kw)"),
-                    text("f_unaccent(lower(restaurants.address)) LIKE f_unaccent(:kw)"),
-                    text(
-                        "EXISTS (SELECT 1 FROM dishes d WHERE d.restaurant_id = restaurants.id "
-                        "AND d.is_active = TRUE AND f_unaccent(lower(d.name)) LIKE f_unaccent(:kw))"
-                    ),
-                )
-            ).params(kw=kw_pattern)
-        stmt = stmt.order_by(Restaurant.id.desc()).offset(skip)
-        if limit is not None and limit > 0:
-            stmt = stmt.limit(limit)
-        restaurants = list(db.scalars(stmt).all())
-        RestaurantService._attach_visible_ratings(db, restaurants)
+        repo = RestaurantRepository(db)
+        restaurants = repo.list_filtered(skip=skip, limit=limit, active_only=active_only, search=search)
+        RestaurantService._attach_visible_ratings(repo, restaurants)
         return restaurants
 
     @staticmethod
@@ -302,20 +277,11 @@ class RestaurantService:
         auto_expand: bool = False,
     ) -> List[dict]:
         """Query active restaurants within `radius_km` (1..5 km) using PostGIS `ST_DWithin` and `ST_Distance`."""
+        _ = (min_results, max_fallback_km, auto_expand)
+        repo = RestaurantRepository(db)
         clamped_r = max(1.0, min(5.0, float(radius_km)))
-        user_point = func.ST_SetSRID(func.ST_MakePoint(literal(lon, Float), literal(lat, Float)), 4326).cast(Geography)
-        distance_meters_expr = func.ST_Distance(Restaurant.location, user_point).label("distance_meters")
-
-        query = select(Restaurant, distance_meters_expr).where(
-            func.ST_DWithin(Restaurant.location, user_point, clamped_r * 1000.0)
-        )
-        if active_only:
-            query = query.where(Restaurant.is_active.is_(True))
-        query = query.order_by(distance_meters_expr.asc())
-        records = db.execute(query).all()
-
-        restaurants_list = [r for r, _ in records]
-        RestaurantService._attach_visible_ratings(db, restaurants_list)
+        records = repo.list_nearby_postgis(lat=lat, lon=lon, radius_km=clamped_r, active_only=active_only)
+        RestaurantService._attach_visible_ratings(repo, [r for r, _ in records])
 
         results = []
         for restaurant, dist_m in records:
@@ -331,10 +297,8 @@ class RestaurantService:
                     "image_url": public_restaurant_image(restaurant.image_url),
                     "open_time": restaurant.open_time,
                     "close_time": restaurant.close_time,
-                    "service_licenses": restaurant.service_licenses,
-                    "service_license_images": restaurant.service_license_images,
+                    "licenses": restaurant.licenses or [],
                     "license_badges": restaurant.license_badges,
-                    "licenses": restaurant.licenses,
                     "is_sponsor": restaurant.is_sponsor,
                     "rating": restaurant.rating,
                     "admin_rating": float(restaurant.admin_rating) if restaurant.admin_rating is not None else None,
@@ -351,12 +315,12 @@ class RestaurantService:
 
     @staticmethod
     def calculate_distance_to_restaurant(db: Session, restaurant_id: int, lat: float, lon: float) -> dict:
+        """Compute PostGIS geodesic distance between `(lat, lon)` and a restaurant."""
         restaurant = RestaurantService.get_restaurant_by_id(db=db, restaurant_id=restaurant_id)
-        user_point = func.ST_SetSRID(func.ST_MakePoint(literal(lon, Float), literal(lat, Float)), 4326).cast(Geography)
-        dist_m = db.scalar(select(func.ST_Distance(Restaurant.location, user_point)).where(Restaurant.id == restaurant_id))
+        dist_m = RestaurantRepository(db).distance_meters_to(restaurant_id, lat, lon)
         return {
             "restaurant_id": restaurant_id,
             "restaurant_name": restaurant.name,
-            "distance_meters": round(float(dist_m or 0.0), 1),
-            "distance_km": round(float(dist_m or 0.0) / 1000.0, 2),
+            "distance_meters": round(dist_m, 1),
+            "distance_km": round(dist_m / 1000.0, 2),
         }

@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../theme/app_colors.dart';
+import '../utils/helpers.dart';
 import '../widgets/account/account_editorial_sections.dart';
 import '../widgets/account/account_keys.dart';
 import '../widgets/account_insights_sections.dart';
@@ -519,6 +520,206 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  void _showChangePasswordDialog() {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? errorText;
+    bool submitting = false;
+
+    showEditorialDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: kSurfaceWhite,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text('Đổi mật khẩu', style: appFont(fontSize: 17, fontWeight: FontWeight.w700, color: kTextDark)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Mật khẩu hiện tại'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Mật khẩu mới (8–64 ký tự, chữ & số)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Xác nhận mật khẩu mới'),
+              ),
+              if (errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(errorText!, style: appFont(fontSize: 12.5, color: kBadgeRed)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: kPrimary),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final cur = currentCtrl.text;
+                      final next = newCtrl.text;
+                      final conf = confirmCtrl.text;
+                      if (cur.isEmpty || next.length < 8 || next.length > 64 || !RegExp(r'[A-Za-z]').hasMatch(next) || !RegExp(r'[0-9]').hasMatch(next)) {
+                        setDialogState(() => errorText = 'Mật khẩu mới cần 8–64 ký tự gồm cả chữ và số.');
+                        return;
+                      }
+                      if (next != conf) {
+                        setDialogState(() => errorText = 'Mật khẩu xác nhận không trùng khớp.');
+                        return;
+                      }
+                      setDialogState(() {
+                        submitting = true;
+                        errorText = null;
+                      });
+                      try {
+                        await widget.api.changePassword(currentPassword: cur, newPassword: next);
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Đã đổi mật khẩu và đăng xuất các phiên khác.')),
+                          );
+                        }
+                      } catch (e) {
+                        setDialogState(() {
+                          submitting = false;
+                          errorText = formatErrorMessage(e);
+                        });
+                      }
+                    },
+              child: Text(submitting ? 'Đang lưu...' : 'Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmClearHealthData() {
+    final uid = widget.currentUser?.id;
+    if (uid == null) return;
+    showEditorialDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kSurfaceWhite,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Xóa thông tin sức khỏe', style: appFont(fontSize: 17, fontWeight: FontWeight.w700, color: kTextDark)),
+        content: Text(
+          'Hệ thống sẽ xóa chiều cao, cân nặng, giới tính, năm sinh, mức vận động, mục tiêu dinh dưỡng, thông tin dị ứng và rút lại sự đồng ý xử lý dữ liệu sức khỏe. Tài khoản của bạn vẫn được giữ nguyên.',
+          style: appFont(fontSize: 13.5, color: kTextSecondary, height: 1.45),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kBadgeRed),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              try {
+                final updated = await widget.api.clearHealthData(uid);
+                if (mounted) {
+                  setState(() => _profile = updated);
+                  widget.onPreferencesChanged?.call();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Đã xóa thông tin sức khỏe và rút lại đồng ý.')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(formatErrorMessage(e))),
+                  );
+                }
+              }
+            },
+            child: const Text('Xóa thông tin sức khỏe'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteAccount() {
+    final pwdCtrl = TextEditingController();
+    String? errorText;
+    bool submitting = false;
+
+    showEditorialDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: kSurfaceWhite,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text('Xóa tài khoản vĩnh viễn', style: appFont(fontSize: 17, fontWeight: FontWeight.w700, color: kBadgeRed)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Nhập lại mật khẩu để xác nhận. Tài khoản, hồ sơ, dị ứng, yêu thích, lịch sử, đánh giá và ảnh đại diện sẽ bị xóa vĩnh viễn.',
+                style: appFont(fontSize: 13, color: kTextSecondary, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pwdCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Mật khẩu xác nhận'),
+              ),
+              if (errorText != null) ...[
+                const SizedBox(height: 8),
+                Text(errorText!, style: appFont(fontSize: 12.5, color: kBadgeRed)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: kBadgeRed),
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (pwdCtrl.text.isEmpty) {
+                        setDialogState(() => errorText = 'Vui lòng nhập mật khẩu để xác nhận.');
+                        return;
+                      }
+                      setDialogState(() {
+                        submitting = true;
+                        errorText = null;
+                      });
+                      try {
+                        await widget.api.deleteOwnAccount(password: pwdCtrl.text);
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) widget.onLogout();
+                      } catch (e) {
+                        setDialogState(() {
+                          submitting = false;
+                          errorText = formatErrorMessage(e);
+                        });
+                      }
+                    },
+              child: Text(submitting ? 'Đang xóa...' : 'Xóa tài khoản'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _confirmLogout() {
     showEditorialDialog<void>(
       context: context,
@@ -765,6 +966,24 @@ class _AccountScreenState extends State<AccountScreen> {
                             trailingBgColor: isOnboarded ? kPrimarySoft : kAmberSoftBg,
                             trailingTextColor: isOnboarded ? kBadgeGreen : kPriceTagText,
                             onTap: _openNutritionSurvey,
+                          ),
+                          AccountUtilityRowData(
+                            rowKey: const ValueKey('account_change_password_row'),
+                            icon: Icons.lock_reset_rounded,
+                            title: 'Đổi mật khẩu',
+                            onTap: _showChangePasswordDialog,
+                          ),
+                          AccountUtilityRowData(
+                            rowKey: const ValueKey('account_clear_health_row'),
+                            icon: Icons.health_and_safety_outlined,
+                            title: 'Xóa thông tin sức khỏe',
+                            onTap: _confirmClearHealthData,
+                          ),
+                          AccountUtilityRowData(
+                            rowKey: const ValueKey('account_delete_account_row'),
+                            icon: Icons.delete_forever_outlined,
+                            title: 'Xóa tài khoản',
+                            onTap: _confirmDeleteAccount,
                           ),
                           AccountUtilityRowData(
                             rowKey: AccountKeys.support,
@@ -1141,10 +1360,12 @@ class _AvatarEditorSheetState extends State<_AvatarEditorSheet> {
       _errorText = null;
     });
     try {
-      final updated = await widget.api.updateUserProfile(
-        widget.user.id,
-        {'avatar_url': isRemove ? null : nextUrl!.trim()},
-      );
+      final updated = isRemove
+          ? await widget.api.deleteUserAvatar(widget.user.id)
+          : await widget.api.updateUserProfile(
+              widget.user.id,
+              {'avatar_url': nextUrl!.trim()},
+            );
       if (!mounted) return;
       widget.onAvatarUpdated(updated);
       final messenger = ScaffoldMessenger.of(context);

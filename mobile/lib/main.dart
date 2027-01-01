@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'services/preference_tracker.dart';
 import 'widgets/search_history_block.dart';
@@ -8,9 +9,6 @@ import 'widgets/search_history_block.dart';
 export 'app.dart';
 export 'l10n/app_language.dart';
 export 'l10n/app_strings.dart';
-export 'painters/golden_moon.dart';
-export 'painters/spark_painter.dart';
-export 'painters/weather_painters.dart';
 export 'painters/app_illustrations.dart';
 export 'screens/account_screen.dart';
 export 'screens/explore_screen.dart';
@@ -42,5 +40,5 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 35 << 20;
   await PreferenceTracker.instance.init();
   await SearchHistoryManager.init();
-  runApp(const Ptc1App());
+  runApp(const ProviderScope(child: Ptc1App()));
 }

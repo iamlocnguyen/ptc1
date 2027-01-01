@@ -8,7 +8,7 @@ import { formatLocalDateTime } from '../../utils/text';
 import PageHeader from '../common/PageHeader.vue';
 import Chip from '../common/Chip.vue';
 import ConfirmDialog from '../common/ConfirmDialog.vue';
-import { Search, RefreshCw, Trash2, Star } from 'lucide-vue-next';
+import { Search, RefreshCw, Trash2, Star, Eye, EyeOff } from 'lucide-vue-next';
 
 const { showToast } = useToast();
 
@@ -18,6 +18,8 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const searchQuery = ref('');
 const ratingFilter = ref<string>('');
+const statusFilter = ref<string>('');
+const moderatingId = ref<number | null>(null);
 
 const showDeleteConfirm = ref(false);
 const deletingReview = ref<AdminReviewItem | null>(null);
@@ -31,6 +33,7 @@ async function loadReviews() {
       limit: 100,
       search: searchQuery.value.trim() || undefined,
       rating: ratingFilter.value ? Number(ratingFilter.value) : undefined,
+      review_status: statusFilter.value || undefined,
     });
     reviews.value = res.reviews || [];
     total.value = res.total || 0;
@@ -38,6 +41,20 @@ async function loadReviews() {
     error.value = getErrorMessage(err, 'Không thể tải danh sách đánh giá');
   } finally {
     loading.value = false;
+  }
+}
+
+async function toggleReviewStatus(r: AdminReviewItem) {
+  const nextStatus: 'VISIBLE' | 'HIDDEN' = (r.status || 'VISIBLE').toUpperCase() === 'HIDDEN' ? 'VISIBLE' : 'HIDDEN';
+  moderatingId.value = r.id;
+  try {
+    const res = await api.moderateAdminReviewStatus(r.id, nextStatus);
+    r.status = res.status;
+    showToast(res.status === 'HIDDEN' ? 'Đã ẩn đánh giá khỏi ứng dụng và điểm uy tín' : 'Đã hiển thị lại đánh giá');
+  } catch (err: unknown) {
+    showToast(getErrorMessage(err, 'Không thể cập nhật trạng thái đánh giá'));
+  } finally {
+    moderatingId.value = null;
   }
 }
 
@@ -108,6 +125,12 @@ onMounted(() => {
           <option value="1">1 sao</option>
         </select>
 
+        <select v-model="statusFilter" class="filter-select" style="width: 170px;" @change="loadReviews">
+          <option value="">Tất cả trạng thái</option>
+          <option value="VISIBLE">Đang hiển thị</option>
+          <option value="HIDDEN">Đã ẩn</option>
+        </select>
+
         <button type="button" class="btn btn-primary" @click="loadReviews">
           Tìm kiếm
         </button>
@@ -138,6 +161,7 @@ onMounted(() => {
               <th style="padding: 10px 12px;">Người dùng</th>
               <th style="padding: 10px 12px;">Đánh giá</th>
               <th style="padding: 10px 12px;">Nội dung</th>
+              <th style="padding: 10px 12px;">Trạng thái</th>
               <th style="padding: 10px 12px;">Thời gian</th>
               <th style="padding: 10px 12px; text-align: right;">Thao tác</th>
             </tr>
@@ -162,19 +186,37 @@ onMounted(() => {
               <td style="padding: 12px; max-width: 340px;">
                 {{ r.comment || '—' }}
               </td>
+              <td style="padding: 12px;">
+                <Chip :variant="(r.status || 'VISIBLE').toUpperCase() === 'HIDDEN' ? 'warn' : 'ok'">
+                  {{ (r.status || 'VISIBLE').toUpperCase() === 'HIDDEN' ? 'Đã ẩn' : 'Hiển thị' }}
+                </Chip>
+              </td>
               <td style="padding: 12px; color: var(--mut); white-space: nowrap;">
                 {{ formatLocalDateTime(r.created_at) }}
               </td>
-              <td style="padding: 12px; text-align: right;">
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  title="Xóa đánh giá này"
-                  @click="confirmDelete(r)"
-                >
-                  <Trash2 class="btn-icon" />
-                  <span>Xóa</span>
-                </button>
+              <td style="padding: 12px; text-align: right; white-space: nowrap;">
+                <div style="display: inline-flex; gap: 6px; justify-content: flex-end;">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    :disabled="moderatingId === r.id"
+                    :title="(r.status || 'VISIBLE').toUpperCase() === 'HIDDEN' ? 'Hiển thị lại đánh giá' : 'Ẩn đánh giá vi phạm'"
+                    @click="toggleReviewStatus(r)"
+                  >
+                    <Eye v-if="(r.status || 'VISIBLE').toUpperCase() === 'HIDDEN'" class="btn-icon" />
+                    <EyeOff v-else class="btn-icon" />
+                    <span>{{ (r.status || 'VISIBLE').toUpperCase() === 'HIDDEN' ? 'Hiện' : 'Ẩn' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    title="Xóa đánh giá này"
+                    @click="confirmDelete(r)"
+                  >
+                    <Trash2 class="btn-icon" />
+                    <span>Xóa</span>
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>

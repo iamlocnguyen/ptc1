@@ -1,34 +1,35 @@
-/* PTC1 Admin Design Tokens & Global Styles */
+/* PTC1 Admin Design Tokens & Global Styles (Table 3.67 WCAG AA) */
 :root {
-  --bg: #fafaf8;
-  --bg-alt: #faf9f6;
+  --bg: #fff8f3;
+  --bg-alt: #fff3eb;
   --card: #ffffff;
-  --surface-muted: #f3f1ec;
-  --ink: #18181b;
-  --mut: #4b5563;
-  --line: #efece6;
-  --line-strong: #ddd8ce;
-  --color-primary: #111816;
-  --color-primary-soft: #f3f0ea;
-  --color-primary-dark: #090e0c;
-  --color-text-secondary: #374151;
-  --pri: #111816;
-  --pri-s: #f3f0ea;
-  --ok: #15803d;
-  --ok-s: #f0fdf4;
+  --surface-muted: #f7ece4;
+  --ink: #212529;
+  --mut: #495057;
+  --line: #ebd8cc;
+  --line-strong: #d9bfb0;
+  --color-primary: #c2410c;
+  --color-primary-soft: #ffedd5;
+  --color-primary-dark: #9a3412;
+  --color-secondary: #237032;
+  --color-text-secondary: #495057;
+  --pri: #c2410c;
+  --pri-s: #ffedd5;
+  --ok: #237032;
+  --ok-s: #eaf6ec;
   --off: #6b7775;
   --off-s: #eceff0;
-  --bad: #b42318;
-  --bad-s: #fdeceb;
-  --warn: #c88a2e;
-  --warn-s: #fef8ee;
-  --sh: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --bad: #c92a2a;
+  --bad-s: #fdecec;
+  --warn: #f08c00;
+  --warn-s: #fff4e0;
+  --sh: 0 1px 3px rgba(33, 37, 41, 0.06), 0 1px 2px rgba(33, 37, 41, 0.04);
 
   /* Compatibility aliases */
   --c-primary: var(--pri);
-  --c-primary-hover: #1c2723;
+  --c-primary-hover: #9a3412;
   --c-primary-light: var(--pri-s);
-  --c-accent: var(--ink);
+  --c-accent: var(--color-secondary);
   --c-bg: var(--bg);
   --c-surface: var(--card);
   --c-text: var(--ink);

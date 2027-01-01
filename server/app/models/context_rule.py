@@ -1,4 +1,4 @@
-"""ORM models for context rules (`context_rules`, `context_rule_categories`, `context_rule_tags`)."""
+"""ORM model for `context_rules` (Table 3.44)."""
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional, TYPE_CHECKING
@@ -19,63 +19,13 @@ from sqlalchemy import (
 )
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.category import Category
+    from server.app.models.context_rule_category import ContextRuleCategory
+    from server.app.models.context_rule_tag import ContextRuleTag
     from server.app.models.meal_type import MealType
-    from server.app.models.tag import Tag
     from server.app.models.weather_label import WeatherLabel
-
-
-class ContextRuleCategory(Base, table=True):
-    """Many-to-many junction table linking context rules to prioritized categories."""
-
-    __tablename__ = "context_rule_categories"
-
-    rule_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("context_rules.id", ondelete="CASCADE"), primary_key=True),
-    )
-    category_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("categories.id", ondelete="CASCADE"), primary_key=True),
-    )
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(
-            DateTime(timezone=True),
-            default=lambda: datetime.now(timezone.utc),
-            server_default=func.now(),
-            nullable=False,
-        ),
-    )
-
-    rule: Optional["ContextRule"] = Relationship(back_populates="category_links")
-    category: Optional["Category"] = Relationship()
-
-
-class ContextRuleTag(Base, table=True):
-    """Many-to-many junction table linking context rules to prioritized dish tags."""
-
-    __tablename__ = "context_rule_tags"
-
-    rule_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("context_rules.id", ondelete="CASCADE"), primary_key=True),
-    )
-    tag_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
-    )
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(
-            DateTime(timezone=True),
-            default=lambda: datetime.now(timezone.utc),
-            server_default=func.now(),
-            nullable=False,
-        ),
-    )
-
-    rule: Optional["ContextRule"] = Relationship(back_populates="tag_links")
-    tag: Optional["Tag"] = Relationship()
 
 
 class ContextRule(Base, table=True):

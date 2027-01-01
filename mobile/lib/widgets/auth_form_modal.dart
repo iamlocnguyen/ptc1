@@ -57,7 +57,8 @@ class _AuthFormModalState extends State<AuthFormModal> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _rememberLogin = true;
-  bool _agreeTerms = true;
+  /// Unchecked by default per UC-01 & Law 91/2025/QH15.
+  bool _agreeTerms = false;
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET (LIFECYCLE)
@@ -70,8 +71,8 @@ class _AuthFormModalState extends State<AuthFormModal> {
     _nameFocusNode.addListener(() {
       if (!_nameFocusNode.hasFocus) {
         final name = _nameCtrl.text.trim();
-        if (_isRegister && name.isEmpty) {
-          if (mounted) setState(() => _nameError = 'Vui lòng nhập họ và tên');
+        if (_isRegister && name.length > 255) {
+          if (mounted) setState(() => _nameError = 'Họ tên quá dài.');
         }
       }
     });
@@ -80,7 +81,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
       if (!_emailFocusNode.hasFocus) {
         final email = _emailCtrl.text.trim();
         if (email.isNotEmpty && !_isEmailValid(email)) {
-          if (mounted) setState(() => _emailError = 'Địa chỉ email không đúng định dạng\nVí dụ: ptc1@gmail.com');
+          if (mounted) setState(() => _emailError = 'Email không hợp lệ hoặc đã được sử dụng.');
         }
       }
     });
@@ -88,13 +89,9 @@ class _AuthFormModalState extends State<AuthFormModal> {
     _phoneFocusNode.addListener(() {
       if (!_phoneFocusNode.hasFocus) {
         final phone = _phoneCtrl.text.trim();
-        if (_isRegister && phone.isEmpty) {
-          if (mounted) setState(() => _phoneError = 'Vui lòng nhập số điện thoại');
-        } else if (phone.isNotEmpty) {
-          final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
-          if (!phoneRegex.hasMatch(phone)) {
-            if (mounted) setState(() => _phoneError = 'Số điện thoại không hợp lệ (10 số, đầu 03, 05, 07, 08, 09)');
-          }
+        // Phone is optional per FR-U01 & Table 3.56; when entered must match ^0[0-9]{9}$
+        if (phone.isNotEmpty && !RegExp(r'^0[0-9]{9}$').hasMatch(phone)) {
+          if (mounted) setState(() => _phoneError = 'Số điện thoại không hợp lệ.');
         }
       }
     });
@@ -135,26 +132,26 @@ class _AuthFormModalState extends State<AuthFormModal> {
     String? pwdErr;
     if (pwd.isEmpty) {
       pwdErr = 'Vui lòng nhập mật khẩu';
-    } else if (pwd.length < 6) {
-      pwdErr = 'Mật khẩu phải có tối thiểu 6 ký tự';
+    } else if (_isRegister &&
+        (pwd.length < 8 ||
+            pwd.length > 64 ||
+            !RegExp(r'[A-Za-z]').hasMatch(pwd) ||
+            !RegExp(r'[0-9]').hasMatch(pwd))) {
+      pwdErr = 'Mật khẩu chưa đủ yêu cầu. Cần 8–64 ký tự gồm cả chữ và số.';
     }
 
     String? confirmPwdErr;
     String? phoneErr;
+    String? consentErr;
     if (_isRegister) {
       final name = _nameCtrl.text.trim();
-      if (name.isEmpty) {
-        nameErr = 'Vui lòng nhập họ và tên';
+      if (name.length > 255) {
+        nameErr = 'Họ tên quá dài.';
       }
 
       final phone = _phoneCtrl.text.trim();
-      if (phone.isEmpty) {
-        phoneErr = 'Vui lòng nhập số điện thoại';
-      } else {
-        final phoneRegex = RegExp(r'^(0|\+84)(3|5|7|8|9)[0-9]{8}$');
-        if (!phoneRegex.hasMatch(phone)) {
-          phoneErr = 'Số điện thoại không hợp lệ (10 số, đầu 03, 05, 07, 08, 09)';
-        }
+      if (phone.isNotEmpty && !RegExp(r'^0[0-9]{9}$').hasMatch(phone)) {
+        phoneErr = 'Số điện thoại không hợp lệ.';
       }
 
       final confirmPwd = _confirmPasswordCtrl.text;
@@ -163,16 +160,25 @@ class _AuthFormModalState extends State<AuthFormModal> {
       } else if (confirmPwd != pwd) {
         confirmPwdErr = 'Mật khẩu xác nhận không trùng khớp';
       }
+
+      if (!_agreeTerms) {
+        consentErr = 'Bạn cần đồng ý để tạo tài khoản.';
+      }
     }
 
-    if (nameErr != null || emailErr != null || pwdErr != null || confirmPwdErr != null || phoneErr != null) {
+    if (nameErr != null ||
+        emailErr != null ||
+        pwdErr != null ||
+        confirmPwdErr != null ||
+        phoneErr != null ||
+        consentErr != null) {
       setState(() {
         _nameError = nameErr;
         _emailError = emailErr;
         _passwordError = pwdErr;
         _confirmPasswordError = confirmPwdErr;
         _phoneError = phoneErr;
-        _generalError = null;
+        _generalError = consentErr;
       });
       _shakeKey.currentState?.shake();
       return;
@@ -199,7 +205,7 @@ class _AuthFormModalState extends State<AuthFormModal> {
         final confirmPwd = _confirmPasswordCtrl.text;
         final name = _nameCtrl.text.trim();
         final phone = _phoneCtrl.text.trim();
-        res = await widget.api.registerUser(email, pwd, name, phone, confirmPwd);
+        res = await widget.api.registerUser(email, pwd, name, phone, confirmPwd, _agreeTerms);
       }
       if (mounted) {
         navigator.pop();
@@ -231,6 +237,29 @@ class _AuthFormModalState extends State<AuthFormModal> {
         });
       }
     }
+  }
+
+  void _showLegalDocument({required String title, required String content}) {
+    showEditorialDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: kBorderColor),
+        ),
+        backgroundColor: kSurfaceWhite,
+        title: Text(title, style: appFont(fontSize: 16, fontWeight: FontWeight.w700, color: kTextDark)),
+        content: SingleChildScrollView(
+          child: Text(content, style: appFont(fontSize: 13, color: kTextBody, height: 1.5)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('Đóng', style: appFont(fontWeight: FontWeight.w600, color: kPrimary)),
+          ),
+        ],
+      ),
+    );
   }
 
   // ============================================================================
@@ -941,34 +970,73 @@ class _AuthFormModalState extends State<AuthFormModal> {
                         ],
                       )
                     else
-                      InkWell(
-                        onTap: () => setState(() => _agreeTerms = !_agreeTerms),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              margin: const EdgeInsets.only(top: 2),
-                              decoration: BoxDecoration(
-                                color: _agreeTerms ? kPrimary : kSurfaceWhite,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(color: _agreeTerms ? kPrimary : kBorderStrong),
-                              ),
-                              child: _agreeTerms
-                                  ? const Icon(Icons.check, size: 13, color: kBtnPrimaryFg)
-                                  : null,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InkWell(
+                            onTap: () => setState(() => _agreeTerms = !_agreeTerms),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 18,
+                                  height: 18,
+                                  margin: const EdgeInsets.only(top: 2),
+                                  decoration: BoxDecoration(
+                                    color: _agreeTerms ? kPrimary : kSurfaceWhite,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(color: _agreeTerms ? kPrimary : kBorderStrong),
+                                  ),
+                                  child: _agreeTerms
+                                      ? const Icon(Icons.check, size: 13, color: kBtnPrimaryFg)
+                                      : null,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo vệ dữ liệu cá nhân.',
+                                    style: appFont(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Tôi đồng ý với Quy chế hoạt động & Chính sách bảo mật an toàn dinh dưỡng của PTC1.',
-                                style: appFont(fontSize: 12, color: kTextSecondary, height: 1.3, fontWeight: FontWeight.w500),
-                              ),
+                          ),
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 26),
+                            child: Wrap(
+                              spacing: 12,
+                              children: [
+                                GestureDetector(
+                                  onTap: () => _showLegalDocument(
+                                    title: 'Điều khoản sử dụng',
+                                    content:
+                                        'Hệ thống gợi ý địa điểm quán ăn theo ngữ cảnh phục vụ nhu cầu tra cứu, định vị và đánh giá quán ăn tại chỗ. Thông tin năng lượng calo và nhãn dị ứng chỉ mang tính tham khảo; người dùng có tiền sử dị ứng cần xác nhận trực tiếp với quán ăn trước khi sử dụng.',
+                                  ),
+                                  child: Text(
+                                    'Xem Điều khoản sử dụng',
+                                    style: appFont(fontSize: 11.5, color: kPrimary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => _showLegalDocument(
+                                    title: 'Chính sách bảo vệ dữ liệu cá nhân',
+                                    content:
+                                        'Tuân thủ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP:\n\n'
+                                        '• Dữ liệu thu thập: email, số điện thoại (không bắt buộc), hồ sơ thể trạng/dị ứng (chỉ thu thập khi bạn đồng ý riêng) và vị trí thiết bị (chỉ dùng để gợi ý & chỉ đường, không lưu tọa độ gắn với tài khoản).\n'
+                                        '• Bản đồ nền sử dụng dịch vụ OpenStreetMap / CARTO qua flutter_map.\n'
+                                        '• Thời gian lưu giữ: đến khi bạn xóa tài khoản; riêng thông tin sức khỏe có thể xóa bất cứ lúc nào trong mục Tài khoản → Xóa thông tin sức khỏe.',
+                                  ),
+                                  child: Text(
+                                    'Xem Chính sách bảo vệ dữ liệu',
+                                    style: appFont(fontSize: 11.5, color: kPrimary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     const SizedBox(height: 16),
 

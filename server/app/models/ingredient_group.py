@@ -5,7 +5,7 @@ from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Identity, SmallInteger, String, Text, func, text
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.ingredient import Ingredient

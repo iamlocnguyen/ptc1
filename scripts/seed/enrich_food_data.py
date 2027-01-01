@@ -26,12 +26,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from sqlmodel import col
 
-from server.app.db.session import SessionLocal
+from server.app.dbs.session import SessionLocal
 from server.app.models.dish import Dish
-from server.app.models.ingredient import DishIngredient, Ingredient
-from server.app.models.meal_type import DishMealType, MealType
+from server.app.models.dish_ingredient import DishIngredient
+from server.app.models.dish_meal_type import DishMealType
+from server.app.models.ingredient import Ingredient
+from server.app.models.meal_type import MealType
 from server.app.models.seed_meta import SeedMeta
-from server.app.services.algorithm_config_service import AlgorithmConfigService
+from server.app.services.system.algorithm_config_service import AlgorithmConfigService
 
 
 def require_id(value: Optional[int], what: str) -> int:

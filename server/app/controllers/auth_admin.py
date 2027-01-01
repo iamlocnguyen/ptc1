@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
-from server.app.core.auth import create_auth_session
-from server.app.db.session import get_db
-from server.app.schemas.admin import AdminLogin
-from server.app.schemas.common import RoleLoginResponse
+from server.app.cores.auth import create_auth_session
+from server.app.dbs.session import get_db
+from server.app.dtos.admin import AdminLogin
+from server.app.dtos.common import RoleLoginResponse
 from server.app.services.auth.admin_service import AdminService
-from server.app.core.rate_limit import auth_rate_limiter
+from server.app.cores.rate_limit import auth_rate_limiter
 
 router = APIRouter()
 

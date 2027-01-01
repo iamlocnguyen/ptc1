@@ -4,11 +4,11 @@ from typing import Dict
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, create_auth_session, require_user
-from server.app.core.rate_limit import auth_rate_limiter
-from server.app.db.session import get_db
-from server.app.schemas.common import RoleLoginResponse
-from server.app.schemas.user import (
+from server.app.cores.auth import AuthPrincipal, create_auth_session, require_user
+from server.app.cores.rate_limit import auth_rate_limiter
+from server.app.dbs.session import get_db
+from server.app.dtos.common import RoleLoginResponse
+from server.app.dtos.user import (
     ChangePasswordRequest,
     DeleteAccountRequest,
     UserLogin,

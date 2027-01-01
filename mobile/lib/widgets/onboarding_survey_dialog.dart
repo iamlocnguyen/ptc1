@@ -113,7 +113,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   final _weightCtrl = TextEditingController();
   final _birthYearCtrl = TextEditingController();
 
-  String? _gender = 'male';
+  String? _gender = 'MALE';
   String? _activityLevel;
   String? _targetGoal;
   String? _bodyStatus;
@@ -138,6 +138,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
   final Set<String> _selectedDiets = {};
   final Set<String> _selectedAllergies = {};
 
+  bool _healthConsent = false;
   bool _saving = false;
   bool _promptingDiscard = false;
   late String _initialSnapshot;
@@ -239,12 +240,16 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
 
     final p = widget.initialProfile;
     if (p != null) {
+      _healthConsent = p.heightCm != null ||
+          p.weightKg != null ||
+          p.birthYear != null ||
+          p.allergies.isNotEmpty;
       if (p.heightCm != null) _heightCtrl.text = p.heightCm!.toStringAsFixed(0);
       if (p.weightKg != null) _weightCtrl.text = p.weightKg!.toStringAsFixed(1);
       if (p.birthYear != null) _birthYearCtrl.text = p.birthYear.toString();
-      _gender = p.gender ?? 'male';
-      _activityLevel = p.activityLevel;
-      _targetGoal = p.targetGoal ?? 'lose_weight';
+      _gender = (p.gender ?? 'MALE').toUpperCase();
+      _activityLevel = p.activityLevel?.toUpperCase();
+      _targetGoal = (p.targetGoal ?? 'LOSE_WEIGHT').toUpperCase();
       _bodyStatus = p.bmiCategory;
       if (_bodyStatus == null && p.heightCm != null && p.weightKg != null && p.heightCm! > 0) {
         final heightM = p.heightCm! / 100.0;
@@ -313,7 +318,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     final cats = _selectedCategoryIds.toList()..sort();
     final diets = _selectedDiets.toList()..sort();
     final algs = _selectedAllergies.toList()..sort();
-    return '${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_gender ?? ''}|${_activityLevel ?? ''}|${_targetGoal ?? ''}|${_bodyStatus ?? ''}|${_spicyTolerance ?? ''}|$cats|$diets|$algs';
+    return '${_healthConsent ? 1 : 0}|${_heightCtrl.text.trim()}|${_weightCtrl.text.trim()}|${_birthYearCtrl.text.trim()}|${_gender ?? ''}|${_activityLevel ?? ''}|${_targetGoal ?? ''}|${_bodyStatus ?? ''}|${_spicyTolerance ?? ''}|$cats|$diets|$algs';
   }
 
   bool get _isDirty => _currentSnapshot() != _initialSnapshot;
@@ -437,69 +442,82 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
     });
 
     try {
-      final heightText = _heightCtrl.text.trim().replaceAll(',', '.');
-      final weightText = _weightCtrl.text.trim().replaceAll(',', '.');
-      final birthYearText = _birthYearCtrl.text.trim();
-
-      final heightErr = _validateHeightField(
-        heightText,
-        requireIfEmpty: _heightTouched || widget.initialProfile?.heightCm != null,
-      );
-      final weightErr = _validateWeightField(
-        weightText,
-        requireIfEmpty: _weightTouched || widget.initialProfile?.weightKg != null,
-      );
-      final double? h = heightText.isNotEmpty && heightErr == null ? double.tryParse(heightText) : null;
-      final double? w = weightText.isNotEmpty && weightErr == null ? double.tryParse(weightText) : null;
-      String? birthYearErr;
-
+      double? h;
+      double? w;
       int? by;
-      if (birthYearText.isNotEmpty) {
-        by = int.tryParse(birthYearText);
-        final currentYear = DateTime.now().year;
-        if (by == null || by < 1920 || by > currentYear) {
-          birthYearErr = 'Từ 1920 - $currentYear';
+      if (_healthConsent) {
+        final heightText = _heightCtrl.text.trim().replaceAll(',', '.');
+        final weightText = _weightCtrl.text.trim().replaceAll(',', '.');
+        final birthYearText = _birthYearCtrl.text.trim();
+
+        final heightErr = _validateHeightField(
+          heightText,
+          requireIfEmpty: _heightTouched || widget.initialProfile?.heightCm != null,
+        );
+        final weightErr = _validateWeightField(
+          weightText,
+          requireIfEmpty: _weightTouched || widget.initialProfile?.weightKg != null,
+        );
+        h = heightText.isNotEmpty && heightErr == null ? double.tryParse(heightText) : null;
+        w = weightText.isNotEmpty && weightErr == null ? double.tryParse(weightText) : null;
+        String? birthYearErr;
+
+        if (birthYearText.isNotEmpty) {
+          by = int.tryParse(birthYearText);
+          final currentYear = DateTime.now().year;
+          if (by == null || by < 1920 || by > currentYear) {
+            birthYearErr = 'Từ 1920 - $currentYear';
+          }
         }
-      }
 
-      String? err;
-      if (heightErr != null) {
-        err = 'Chiều cao phải là số từ 50 đến 260 cm.';
-      } else if (weightErr != null) {
-        err = 'Cân nặng phải là số từ 10 đến 300 kg.';
-      } else if (birthYearErr != null) {
-        final currentYear = DateTime.now().year;
-        err = 'Năm sinh phải từ 1920 đến $currentYear.';
-      }
+        String? err;
+        if (heightErr != null) {
+          err = 'Chiều cao phải là số từ 50 đến 260 cm.';
+        } else if (weightErr != null) {
+          err = 'Cân nặng phải là số từ 10 đến 300 kg.';
+        } else if (birthYearErr != null) {
+          final currentYear = DateTime.now().year;
+          err = 'Năm sinh phải từ 1920 đến $currentYear.';
+        }
 
-      setState(() {
-        _heightError = heightErr;
-        _weightError = weightErr;
-        _birthYearError = birthYearErr;
-        _error = err;
-      });
+        setState(() {
+          _heightError = heightErr;
+          _weightError = weightErr;
+          _birthYearError = birthYearErr;
+          _error = err;
+        });
 
-      if (heightErr != null || weightErr != null || birthYearErr != null) {
-        setState(() => _saving = false);
-        _tabController.animateTo(1);
-        return;
+        if (heightErr != null || weightErr != null || birthYearErr != null) {
+          setState(() => _saving = false);
+          _tabController.animateTo(1);
+          return;
+        }
+      } else {
+        setState(() {
+          _heightError = null;
+          _weightError = null;
+          _birthYearError = null;
+          _error = null;
+        });
       }
 
       // Ngân sách mỗi bữa được quản lý riêng trong StudentPreferencesSheet nên không gửi đè ở đây.
       final payload = <String, dynamic>{
-        'gender': _gender,
-        'activity_level': _activityLevel,
-        'target_goal': _targetGoal,
+        'health_consent': _healthConsent,
         'spicy_tolerance': _spicyTolerance,
         'favorite_category_ids': _selectedCategoryIds.toList(),
         'dietary_preferences': _selectedDiets.toList(),
-        'allergies': _selectedAllergies.toList(),
         'complete_onboarding': true,
       };
-
-      if (h != null) payload['height_cm'] = h;
-      if (w != null) payload['weight_kg'] = w;
-      if (by != null) payload['birth_year'] = by;
+      if (_healthConsent) {
+        payload['gender'] = _gender;
+        payload['activity_level'] = _activityLevel;
+        payload['target_goal'] = _targetGoal;
+        payload['allergies'] = _selectedAllergies.toList();
+        if (h != null) payload['height_cm'] = h;
+        if (w != null) payload['weight_kg'] = w;
+        if (by != null) payload['birth_year'] = by;
+      }
 
       await widget.api.updateUserProfile(widget.userId, payload);
       try {
@@ -1236,6 +1254,50 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                     children: [
+                      // Hộp đồng ý xử lý dữ liệu sức khỏe (UC-02 / Luật BVDLCN 91/2025/QH15)
+                      _buildSectionCard(
+                        child: CheckboxListTile(
+                          key: const ValueKey('onboarding_health_consent_checkbox'),
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: kPrimary,
+                          value: _healthConsent,
+                          onChanged: (val) => setState(() {
+                            _healthConsent = val ?? false;
+                            if (!_healthConsent) {
+                              _heightError = null;
+                              _weightError = null;
+                              _birthYearError = null;
+                              _error = null;
+                            }
+                          }),
+                          title: Text(
+                            'Tôi đồng ý cho ứng dụng xử lý dữ liệu sức khỏe (chiều cao, cân nặng, năm sinh, dị ứng) để cá nhân hóa gợi ý dinh dưỡng theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15.',
+                            style: appFont(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: kTextDark,
+                              height: 1.35,
+                            ),
+                          ),
+                          subtitle: !_healthConsent
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    'Nếu không đồng ý, hệ thống sẽ bỏ qua chỉ số cơ thể và dị ứng nhưng vẫn lưu sở thích món ăn và chế độ ăn của bạn.',
+                                    style: appFont(
+                                      fontSize: 12,
+                                      color: kTextMuted,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      if (_healthConsent) ...[
                       _buildSectionCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1451,15 +1513,15 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                                         padding: const EdgeInsets.symmetric(horizontal: 12),
                                         child: DropdownButtonHideUnderline(
                                           child: DropdownButton<String>(
-                                            value: _gender ?? 'male',
+                                            value: _gender ?? 'MALE',
                                             isExpanded: true,
                                             dropdownColor: kSurfaceWhite,
                                             icon: const Icon(Icons.keyboard_arrow_down_rounded, color: kTextSecondary),
                                             style: appFont(fontSize: 15, fontWeight: FontWeight.w700, color: kTextDark, height: 1.2),
                                             items: const [
-                                              DropdownMenuItem(value: 'male', child: Text('Nam')),
-                                              DropdownMenuItem(value: 'female', child: Text('Nữ')),
-                                              DropdownMenuItem(value: 'other', child: Text('Khác')),
+                                              DropdownMenuItem(value: 'MALE', child: Text('Nam')),
+                                              DropdownMenuItem(value: 'FEMALE', child: Text('Nữ')),
+                                              DropdownMenuItem(value: 'OTHER', child: Text('Khác')),
                                             ],
                                             onChanged: (val) => setState(() => _gender = val),
                                           ),
@@ -1490,10 +1552,10 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                             ),
                             const SizedBox(height: 10),
                             _buildChoiceGrid([
-                                _buildGoalPill('Duy trì vóc dáng', 'maintain'),
-                                _buildGoalPill('Giảm cân / Đốt mỡ', 'lose_weight'),
-                                _buildGoalPill('Tăng cân / Tăng cơ', 'gain_muscle'),
-                                _buildGoalPill('Ăn lành mạnh', 'eat_healthy'),
+                                _buildGoalPill('Duy trì vóc dáng', 'MAINTAIN_WEIGHT'),
+                                _buildGoalPill('Giảm cân / Đốt mỡ', 'LOSE_WEIGHT'),
+                                _buildGoalPill('Tăng cân / Tăng cơ', 'GAIN_WEIGHT'),
+                                _buildGoalPill('Ăn lành mạnh', 'HEALTHY_EATING'),
                               ]),
                             const SizedBox(height: 12),
                             Text(
@@ -1515,6 +1577,7 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                           ],
                         ),
                       ),
+                      ],
 
                       const SizedBox(height: 14),
                       Text(
@@ -1588,6 +1651,14 @@ class _OnboardingSurveyDialogState extends State<OnboardingSurveyDialog>
                               ],
                             ),
                             const SizedBox(height: 10),
+                            if (!_healthConsent)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  'Cần bật đồng ý xử lý dữ liệu sức khỏe ở bước Thể chất để lưu danh sách dị ứng.',
+                                  style: appFont(fontSize: 12, color: kTextMuted, height: 1.3),
+                                ),
+                              ),
                             if (_loadingAllergens && _allergyOptions.isEmpty)
                               const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
                             else ...[

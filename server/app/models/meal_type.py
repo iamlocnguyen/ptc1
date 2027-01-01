@@ -1,14 +1,14 @@
-"""ORM models for meal types (`meal_types`, `dish_meal_types`)."""
+"""ORM model for `meal_types` (Table 3.25)."""
 from datetime import datetime, time, timezone
 from typing import List, Optional, TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Identity, SmallInteger, String, Time, func, text
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Identity, SmallInteger, String, Time, func, text
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.dish import Dish
+    from server.app.models.dish_meal_type import DishMealType
 
 
 class MealType(Base, table=True):
@@ -60,28 +60,3 @@ class MealType(Base, table=True):
         back_populates="meal_type",
         sa_relationship_kwargs={"cascade": "all, delete-orphan", "passive_deletes": True},
     )
-
-
-class DishMealType(Base, table=True):
-    """Many-to-many junction table between dishes and meal types (composite PK)."""
-
-    __tablename__ = "dish_meal_types"
-
-    dish_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("dishes.id", ondelete="CASCADE"), primary_key=True),
-    )
-    meal_type_id: int = Field(
-        sa_column=Column(BigInteger, ForeignKey("meal_types.id", ondelete="CASCADE"), primary_key=True),
-    )
-    created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
-        sa_column=Column(
-            DateTime(timezone=True),
-            default=lambda: datetime.now(timezone.utc),
-            server_default=func.now(),
-            nullable=False,
-        ),
-    )
-
-    dish: Optional["Dish"] = Relationship(back_populates="meal_type_links")
-    meal_type: Optional["MealType"] = Relationship(back_populates="dish_links")

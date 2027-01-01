@@ -4,9 +4,7 @@ import '../theme/app_typography.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
-import '../services/favorite_restaurants_service.dart';
 import '../services/network_status.dart';
-import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/helpers.dart';
 import 'app_animations.dart';
@@ -96,17 +94,10 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
       _loading = true;
       _offlineNoCache = false;
     });
-    final cached = await OfflineViewedCacheService.instance.getReviews(restaurantId);
-    if (!mounted || restaurantId != widget.restaurant.id || userId != widget.currentUser?.id) {
-      return;
-    }
-    if (cached != null) {
-      _applyReviewsData(cached, userId);
-    }
     if (NetworkStatus.instance.isOffline.value) {
       setState(() {
         _loading = false;
-        _offlineNoCache = cached == null;
+        _offlineNoCache = true;
       });
       return;
     }
@@ -115,18 +106,11 @@ class _RestaurantReviewsSectionState extends State<RestaurantReviewsSection> {
       if (!mounted) return;
       if (restaurantId != widget.restaurant.id || userId != widget.currentUser?.id) return;
       _applyReviewsData(data, userId);
-      OfflineViewedCacheService.instance
-          .saveReviews(
-            restaurantId,
-            data,
-            pinnedIds: FavoriteRestaurantsService().cachedIdsFor(userId),
-          )
-          .ignore();
     } catch (_) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _offlineNoCache = cached == null;
+          _offlineNoCache = true;
         });
       }
     }

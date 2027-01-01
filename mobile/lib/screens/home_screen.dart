@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
 import '../models/models.dart';
-import '../painters/weather_card_painters.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
@@ -96,12 +95,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool _computeIsNight() {
     final w = _currentWeather;
-    return resolveIsNight(
-      now: _now(),
-      icon: w?.icon,
-      isLive: w?.isLive ?? false,
-      fetchedAt: _weatherFetchedAt,
-    );
+    final icon = (w?.icon ?? '').trim().toLowerCase();
+    if (icon.endsWith('n')) return true;
+    if (icon.endsWith('d')) return false;
+    final hour = _now().hour;
+    return hour < 6 || hour >= 18;
   }
 
   void _refreshDayNightIfNeeded() {
@@ -512,14 +510,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  List<Color> _weatherGradientColors(String? condition, {required bool isNight}) {
+    final c = (condition ?? '').toLowerCase();
+    if (c.contains('thunder') || c.contains('storm') || c.contains('dông')) {
+      return isNight ? kWeatherStormNightColors : kWeatherStormColors;
+    }
+    if (c.contains('rain') || c.contains('drizzle') || c.contains('mưa')) {
+      return isNight ? kWeatherRainNightColors : kWeatherRainColors;
+    }
+    if (c.contains('cloud') || c.contains('mây') || c.contains('fog') || c.contains('haze')) {
+      return isNight ? kWeatherCloudyNightColors : kWeatherCloudyColors;
+    }
+    return isNight ? kWeatherClearNightColors : kWeatherSunnyColors;
+  }
+
   Widget _buildWeatherContextBanner(bool isVi) {
     final w = _currentWeather;
     final tempText = w != null ? '${w.temperature.round()}°C' : '--°C';
 
-    final WeatherCardType effectiveType = resolveWeatherCardType(
-      w?.condition,
-      description: w?.description,
-    );
     final bool isNight = _computeIsNight();
     _lastRenderedIsNight = isNight;
 
@@ -528,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         : (isVi ? 'Thời tiết dễ chịu' : 'Pleasant weather');
     final IconData bannerIcon = _weatherIcon(w?.condition, isNight: isNight);
 
-    final gradientColors = weatherCardGradientColors(effectiveType, isNight: isNight);
+    final gradientColors = _weatherGradientColors(w?.condition, isNight: isNight);
 
     return AnimatedContainer(
         key: const ValueKey('home_editorial_weather_card'),
@@ -553,13 +561,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           borderRadius: BorderRadius.circular(18),
           child: Stack(
             children: [
-              Positioned.fill(
-                child: AnimatedWeatherBackground(
-                  key: const ValueKey('home_weather_animated_bg'),
-                  type: effectiveType,
-                  isNight: isNight,
-                ),
-              ),
               const Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
@@ -655,7 +656,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required double price,
     required String? imageUrl,
     required Restaurant r,
-    bool bestSeller = false,
   }) {
     final priceStr = price > 0 ? DisplayFormat.priceShort(price) : '';
 
@@ -668,7 +668,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         semanticLabel: name,
         fallbackIcon: Icons.ramen_dining_outlined,
         priceText: priceStr.isNotEmpty ? priceStr : null,
-        isBestSeller: bestSeller,
       ),
     );
   }
@@ -687,7 +686,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               name: featured.name,
               price: featured.price,
               imageUrl: featured.imageUrl,
-              bestSeller: featured.bestSeller,
               r: r,
             ),
           ],
@@ -769,7 +767,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               name: d.displayName,
               price: d.price,
               imageUrl: d.imageUrl,
-              bestSeller: d.bestSeller,
               r: r,
             );
           },
@@ -1065,39 +1062,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool isCurrentlyOpen(Restaurant r) =>
         (r.isOpen ?? true) && isOpenNow(r.openTime, r.closeTime);
 
-    final filteredContextual = (widget.currentUser == null
-            ? contextualPicks.where((r) => r.isSponsor)
-            : contextualPicks)
-        .where(isCurrentlyOpen)
-        .toList();
+    // Per Table 3.5, Guest users receive full cold-start contextual recommendations (not sponsor-only)
+    final filteredContextual = contextualPicks.where(isCurrentlyOpen).toList();
 
     final openRestaurants = _restaurants.where(isCurrentlyOpen).toList();
     List<Restaurant> buildDisplayList(List<Restaurant> pool, List<Restaurant> contextual) {
       final result = <Restaurant>[];
-      if (widget.currentUser == null) {
-        final seenGuestIds = <int>{};
-        for (final r in contextual) {
-          if (seenGuestIds.add(r.id)) result.add(r);
-        }
-        for (final r in pool.where((r) => r.isSponsor)) {
-          if (seenGuestIds.add(r.id)) result.add(r);
-        }
-      } else {
-        result.addAll(contextual.isNotEmpty
-            ? contextual
-            : pool
-                .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
-                .toList());
+      result.addAll(contextual.isNotEmpty
+          ? contextual
+          : pool
+              .where((r) => r.isSponsor || (r.rating != null && r.rating! >= 4.5))
+              .toList());
 
-        if (result.isEmpty && pool.isNotEmpty) {
-          final nearbyFallback = pool.where((r) {
-            final d = _getRestaurantDistance(r);
-            return d != null && d <= _nearbyRadiusKm;
-          }).toList();
-          result.addAll(
-            (nearbyFallback.isNotEmpty ? nearbyFallback : pool).take(6),
-          );
-        }
+      if (result.isEmpty && pool.isNotEmpty) {
+        final nearbyFallback = pool.where((r) {
+          final d = _getRestaurantDistance(r);
+          return d != null && d <= _nearbyRadiusKm;
+        }).toList();
+        result.addAll(
+          (nearbyFallback.isNotEmpty ? nearbyFallback : pool).take(10),
+        );
       }
       return result;
     }
@@ -1185,6 +1169,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+
+                    // Allergy unfiltered warning banner for Guest mode (Table 3.5 & Table 3.69)
+                    if (widget.currentUser == null) ...[
+                      Container(
+                        key: const ValueKey('home_guest_allergy_warning'),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: kAmberSoftBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: kWarning),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, color: kTextDark, size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Kết quả chưa được lọc dị ứng. Đăng nhập để khai báo dị ứng và cá nhân hóa gợi ý.',
+                                style: const TextStyle(
+                                  fontFamily: 'BeVietnamPro',
+                                  fontSize: 12.5,
+                                  color: kTextDark,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
                     // 3. Tiêu đề Gợi ý cho bạn
                     EditorialSectionHeader(

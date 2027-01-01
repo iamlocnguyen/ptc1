@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
 
 // =============================================================================
-// PTC1 Design System — Modern Editorial Culinary
-// Tham chiếu: Airbnb, Michelin Guide, Beli, Apple Maps, Apple Health
+// PTC1 Design System — Table 3.67 WCAG AA Palette
+// Primary: #C2410C | Secondary: #237032 | Bg: #FFF8F3 | Text: #212529
+// Warning: #F08C00 | Error: #C92A2A
 // =============================================================================
 
-// Primary Accent — Obsidian Deep Pine (mực than ánh lục thẫm, tiết chế, sang trọng Michelin)
-const Color kPrimary = Color(0xFF111816);
-const Color kPrimaryDark = Color(0xFF090E0C);
-const Color kPrimaryLight = Color(0xFF1C2723);
-const Color kPrimarySoft = Color(0xFFF3F0EA);
+// Primary Accent — Warm Culinary Orange (#C2410C, WCAG AA >= 4.5:1 with white text)
+const Color kPrimary = Color(0xFFC2410C);
+const Color kPrimaryDark = Color(0xFF9A3412);
+const Color kPrimaryLight = Color(0xFFEA580C);
+const Color kPrimarySoft = Color(0xFFFFEDD5);
+const Color kSecondary = Color(0xFF237032);
+const Color kWarning = Color(0xFFF08C00);
+const Color kError = Color(0xFFC92A2A);
 
-// Button Semantic Tokens (Chuẩn WCAG AAA 17.4:1)
-const Color kBtnPrimaryBg = Color(0xFF111816);
+// Button Semantic Tokens (WCAG AA compliant)
+const Color kBtnPrimaryBg = Color(0xFFC2410C);
 const Color kBtnPrimaryFg = Color(0xFFFFFFFF);
-const Color kBtnSecondaryBg = Color(0xFFF3F0EA);
-const Color kBtnSecondaryBorder = Color(0xFFDFDBD2);
-const Color kBtnSecondaryFg = Color(0xFF18181B);
-const Color kBtnDisabledBg = Color(0xFFEFECE6);
+const Color kBtnSecondaryBg = Color(0xFFFFEDD5);
+const Color kBtnSecondaryBorder = Color(0xFFFDBA74);
+const Color kBtnSecondaryFg = Color(0xFF212529);
+const Color kBtnDisabledBg = Color(0xFFF3E7DF);
 const Color kBtnDisabledFg = Color(0xFF8E8B84);
 
 // Tương thích ngược với các biến cũ trên toàn bộ app
@@ -25,52 +29,50 @@ const Color kPrimaryTeal = kPrimary;
 const Color kPrimaryTealDark = kPrimaryDark;
 const Color kPrimaryTealLight = kPrimaryLight;
 const Color kTealMintBg = kPrimarySoft;
-const Color kTealSoftBg = Color(0xFFF0F6F5);
-const Color kTealAccentBorder = Color(0xFFD5E6E3);
+const Color kTealSoftBg = Color(0xFFEAF6EC);
+const Color kTealAccentBorder = Color(0xFFBBDFC2);
 
-// Backgrounds & Surfaces — Warm Alabaster & Pure White
-const Color kScaffoldBg = Color(0xFFFAFAF8);
+// Backgrounds & Surfaces — Warm Cream (#FFF8F3) & Pure White
+const Color kScaffoldBg = Color(0xFFFFF8F3);
 const Color kSurfaceWhite = Color(0xFFFFFFFF);
-const Color kSurfaceMuted = Color(0xFFF3F1EC);
-const Color kBorderColor = Color(0xFFEFECE6);
-const Color kBorderSubtle = Color(0xFFF2EFEA);
-const Color kBorderStrong = Color(0xFFDDD8CE);
+const Color kSurfaceMuted = Color(0xFFF7ECE4);
+const Color kBorderColor = Color(0xFFEBD8CC);
+const Color kBorderSubtle = Color(0xFFF3E5DC);
+const Color kBorderStrong = Color(0xFFD9BFB0);
 
-// Typography colors — Chuẩn WCAG AAA contrast >= 7:1 trên nền ngà #FAFAF8
-const Color kTextDark = Color(0xFF18181B);
-const Color kTextTitle = Color(0xFF18181B);
-const Color kTextBody = Color(0xFF27272A);
-const Color kTextSecondary = Color(0xFF374151); // Nâng độ đậm từ #6B7280 lên #374151 (Slate-700) sắc nét, chống mờ nhạt
-const Color kTextMuted = Color(0xFF4B5563); // Nâng từ #6B7280 lên #4B5563 (Slate-600)
+// Typography colors — WCAG AA/AAA on #FFF8F3
+const Color kTextDark = Color(0xFF212529);
+const Color kTextTitle = Color(0xFF212529);
+const Color kTextBody = Color(0xFF212529);
+const Color kTextSecondary = Color(0xFF495057);
+const Color kTextMuted = Color(0xFF6C757D);
 const Color kTextSub = kTextSecondary;
 
-// Semantic Badges & Editorial Accents
-const Color kStarYellow = Color(0xFFC88A2E); // Warm Amber Gold
-const Color kAmberGold = Color(0xFFC88A2E);
-const Color kAmberSoftBg = Color(0xFFFAF3E6);
-/// Nhãn giá "price tag" trên thẻ món (`REQ-122`, `DEC-015` vàng đồng trầm, tương phản ≥ 4.5:1 trên `kAmberSoftBg`).
-const Color kPriceTagText = Color(0xFF8A6420);
-const Color kPriceTagBorder = Color(0xFFEADBC0);
-/// Viền sáng nổi bật & ánh glow cho thẻ món Best Seller (`REQ-124`, `DEC-047`).
-const Color kBestSellerBorder = Color(0xFFF59E0B);
-const Color kBestSellerGlow = Color(0x40F59E0B);
-const Color kBadgeRed = Color(0xFFB91C1C); // Refined Crimson / Terracotta
-const Color kTerracotta = Color(0xFFB44C3E);
-const Color kBadgeGreen = Color(0xFF15803D);
-const Color kBadgeGreenSoftBg = Color(0xFFF0FDF4);
-const Color kBadgeGreenBorder = Color(0xFFBBF7D0);
+// Semantic Badges & Accents
+const Color kStarYellow = Color(0xFFF08C00);
+const Color kAmberGold = Color(0xFFF08C00);
+const Color kAmberSoftBg = Color(0xFFFFF4E0);
+const Color kPriceTagText = Color(0xFF9A3412);
+const Color kPriceTagBorder = Color(0xFFFDBA74);
+const Color kBestSellerBorder = Color(0xFFF08C00);
+const Color kBestSellerGlow = Color(0x40F08C00);
+const Color kBadgeRed = Color(0xFFC92A2A);
+const Color kTerracotta = Color(0xFFC2410C);
+const Color kBadgeGreen = Color(0xFF237032);
+const Color kBadgeGreenSoftBg = Color(0xFFEAF6EC);
+const Color kBadgeGreenBorder = Color(0xFFBBDFC2);
 const Color kBadgeBlue = Color(0xFF0369A1);
-const Color kSunYellow = Color(0xFFD99B26);
+const Color kSunYellow = Color(0xFFF08C00);
 
 // Aliases tương thích ngược với code cũ
-const Color kPrimaryGreen = kPrimary;
-const Color kLightGreen = kPrimarySoft;
+const Color kPrimaryGreen = kSecondary;
+const Color kLightGreen = Color(0xFFEAF6EC);
 const Color kSuperLightGreen = kTealSoftBg;
-const Color kForestGreen = kPrimaryDark;
-const Color kLimeGreen = Color(0xFF65A30D);
-const Color kWarmCreamBg = Color(0xFFFAFAF8);
+const Color kForestGreen = Color(0xFF1B5727);
+const Color kLimeGreen = Color(0xFF237032);
+const Color kWarmCreamBg = Color(0xFFFFF8F3);
 const Color kLightMint = kPrimarySoft;
-const Color kFlameBg = Color(0xFFFAF1E6);
+const Color kFlameBg = Color(0xFFFFF4E0);
 
 // Nutrition Macro colors (Dinh dưỡng Đạm - Đường - Béo)
 const Color kMacroProtein = Color(0xFF0F766E);
@@ -162,9 +164,9 @@ const Color kWeatherScrimMid = Color(0x220B1726);
 const Color kWeatherScrimBottom = Color(0x240B1726);
 const Color kWeatherScrimClear = Color(0x000B1726);
 
-// Auth CTA (Login / Register) — Obsidian Deep Pine
-const Color kAuthCtaLight = Color(0xFF1C2723);
-const Color kAuthCtaDark = Color(0xFF111816);
+// Auth CTA (Login / Register) — Warm Culinary Orange (Table 3.67)
+const Color kAuthCtaLight = Color(0xFFEA580C);
+const Color kAuthCtaDark = Color(0xFFC2410C);
 const Color kAuthCtaTealLight = kAuthCtaLight;
 const Color kAuthCtaTeal = kAuthCtaDark;
 const LinearGradient kAuthCtaGradient = LinearGradient(
@@ -174,7 +176,7 @@ const LinearGradient kAuthCtaGradient = LinearGradient(
 );
 final List<BoxShadow> kAuthCtaShadow = [
   BoxShadow(
-    color: const Color(0xFF111816).withValues(alpha: 0.16),
+    color: const Color(0xFFC2410C).withValues(alpha: 0.22),
     blurRadius: 14,
     offset: const Offset(0, 4),
   ),

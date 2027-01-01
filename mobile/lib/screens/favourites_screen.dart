@@ -5,7 +5,6 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/network_status.dart';
-import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/contextual_badge.dart';
 import '../utils/display_format.dart';
@@ -677,7 +676,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       semanticLabel: dish?.displayName ?? 'Dish',
       priceText: priceText.isNotEmpty ? priceText : null,
       contextualBadge: dishBadge,
-      isBestSeller: dish?.bestSeller ?? false,
     );
   }
 
@@ -715,14 +713,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         _openRestaurantDetail(r);
         return;
       }
-    }
-    final cached = await OfflineViewedCacheService.instance.getRestaurant(
-      restaurantId,
-      userId: widget.currentUser?.id,
-    );
-    if (cached != null) {
-      if (mounted) _openRestaurantDetail(cached);
-      return;
     }
     if (NetworkStatus.instance.isOffline.value) {
       if (mounted) {
@@ -766,7 +756,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     final isVi = AppLanguage.instance.isVietnamese;
     final priceText = dish.price > 0 ? DisplayFormat.priceShort(dish.price) : '';
     final kcalText = DisplayFormat.caloriesDisplay(dish.calories);
-    final macro = dish.macroEstimate;
 
     showEditorialSheet<void>(
       context: context,
@@ -846,33 +835,6 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       ],
                     ],
                   ),
-                  if (macro != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: kSurfaceMuted,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          Text(
-                            '${isVi ? 'Tinh bột' : 'Carbs'}: ${macro.carbsG}g',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroCarbs),
-                          ),
-                          Text(
-                            '${isVi ? 'Đạm' : 'Protein'}: ${macro.proteinG}g',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroProtein),
-                          ),
-                          Text(
-                            '${isVi ? 'Béo' : 'Fat'}: ${macro.fatG}g',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMacroFat),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   if (dish.description != null && dish.description!.trim().isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Text(

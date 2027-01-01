@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import CheckConstraint, Column, DateTime, Integer, String, func
 from sqlmodel import Field
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 
 class SeedMeta(Base, table=True):

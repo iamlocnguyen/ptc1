@@ -4,8 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 import 'contracts/service_contracts.dart';
-import 'offline_favorite_queue.dart';
-import 'offline_image_cache_service.dart';
 
 /// Dịch vụ quản lý danh sách quán ăn yêu thích của người dùng
 /// Lưu trữ bền vững qua SharedPreferences theo từng userId, đồng bộ 2 chiều với Backend API
@@ -23,10 +21,6 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
   final Map<int, Future<List<Restaurant>>> _inFlightSync = {};
   int _cacheGeneration = 0;
   SharedPreferences? _customPrefs;
-  late final OfflineFavoriteQueue _pendingQueue = OfflineFavoriteQueue(
-    scope: 'restaurants',
-    getPrefs: _getPrefs,
-  );
 
   /// Cho phép inject mock SharedPreferences khi kiểm thử
   void setMockPrefs(SharedPreferences prefs) {
@@ -43,9 +37,6 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
   }
 
   Future<void> _saveLocal(int userId, List<Restaurant> list) async {
-    OfflineImageCacheService.instance.prefetch(
-      list.expand((r) => [r.storeImageUrl, r.imageUrl]),
-    );
     try {
       final prefs = await _getPrefs();
       if (prefs != null) {
@@ -166,13 +157,9 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
         } else {
           await api.removeFavouriteRestaurant(userId, restaurant.id);
         }
-        await _pendingQueue.remove(userId, restaurant.id);
       } catch (e) {
-        debugPrint('Error syncing toggleFavorite to backend, queued offline: $e');
-        await _pendingQueue.enqueue(userId, restaurant.id, add: added);
+        debugPrint('Error syncing toggleFavorite to backend: $e');
       }
-    } else {
-      await _pendingQueue.enqueue(userId, restaurant.id, add: added);
     }
     return added;
   }
@@ -191,26 +178,14 @@ class FavoriteRestaurantsService extends ChangeNotifier implements FavoriteResta
     if (api != null) {
       try {
         await api.removeFavouriteRestaurant(userId, restaurantId);
-        await _pendingQueue.remove(userId, restaurantId);
       } catch (e) {
-        debugPrint('Error syncing removeFavorite to backend, queued offline: $e');
-        await _pendingQueue.enqueue(userId, restaurantId, add: false);
+        debugPrint('Error syncing removeFavorite to backend: $e');
       }
-    } else {
-      await _pendingQueue.enqueue(userId, restaurantId, add: false);
     }
   }
 
-  /// Đẩy các thao tác yêu thích quán ăn đang chờ khi thiết bị có mạng trở lại.
-  Future<bool> syncPending(int userId, ApiService api) {
-    return _pendingQueue.flush(userId, (restaurantId, isAdd) async {
-      if (isAdd) {
-        await api.addFavouriteRestaurant(userId, restaurantId);
-      } else {
-        await api.removeFavouriteRestaurant(userId, restaurantId);
-      }
-    });
-  }
+  /// No-op compatibility hook (offline queue removed per Word spec).
+  Future<bool> syncPending(int userId, ApiService api) async => true;
 
   /// Trả về tập ID các quán đã lưu trong bộ nhớ cache cho [userId] (dùng để ghim LRU cache thực đơn).
   Set<int> cachedIdsFor(int? userId) {

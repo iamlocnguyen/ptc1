@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.category import Category

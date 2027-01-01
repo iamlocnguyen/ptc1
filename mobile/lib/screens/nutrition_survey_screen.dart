@@ -32,18 +32,18 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
   int _height = 165;
   int _weight = 58;
   int _age = 25;
-  String _gender = 'female'; // 'male' or 'female'
+  String _gender = 'FEMALE'; // 'MALE', 'FEMALE', or 'OTHER'
 
-  String _selectedGoal = 'maintain';
+  String _selectedGoal = 'MAINTAIN_WEIGHT';
   final List<String> _goals = const [
-    'maintain',
-    'lose_weight',
-    'gain_muscle',
-    'eat_healthy',
+    'MAINTAIN_WEIGHT',
+    'LOSE_WEIGHT',
+    'GAIN_WEIGHT',
+    'HEALTHY_EATING',
   ];
 
   int _spiceLevel = 4; // 1 to 5 chilies
-  String _budget = 'moderate'; // 'budget', 'moderate', 'premium'
+  String _budget = 'MEDIUM'; // 'LOW', 'MEDIUM', 'HIGH', 'UNLIMITED'
 
   // ============================================================================
   // NHÓM 2: VÒNG ĐỜI WIDGET & TẢI HỒ SƠ (LIFECYCLE & DATA FETCHING)
@@ -70,28 +70,28 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
               _age = DateTime.now().year - p.birthYear!;
             }
             if (p.gender != null && p.gender!.isNotEmpty) {
-              _gender = p.gender!;
+              _gender = p.gender!.toUpperCase();
             }
             if (p.targetGoal != null && p.targetGoal!.isNotEmpty) {
-              final g = p.targetGoal!.toLowerCase();
-              if (g.contains('lose') || g.contains('weight_loss') || g.contains('giảm')) {
-                _selectedGoal = 'lose_weight';
-              } else if (g.contains('gain') || g.contains('muscle') || g.contains('tăng')) {
-                _selectedGoal = 'gain_muscle';
-              } else if (g.contains('healthy') || g.contains('lành')) {
-                _selectedGoal = 'eat_healthy';
+              final g = p.targetGoal!.toUpperCase();
+              if (g.contains('LOSE') || g.contains('WEIGHT_LOSS') || g.contains('GIẢM')) {
+                _selectedGoal = 'LOSE_WEIGHT';
+              } else if (g.contains('GAIN') || g.contains('MUSCLE') || g.contains('TĂNG')) {
+                _selectedGoal = 'GAIN_WEIGHT';
+              } else if (g.contains('HEALTHY') || g.contains('LÀNH')) {
+                _selectedGoal = 'HEALTHY_EATING';
               } else {
-                _selectedGoal = 'maintain';
+                _selectedGoal = 'MAINTAIN_WEIGHT';
               }
             }
             if (p.budgetRange != null && p.budgetRange!.isNotEmpty) {
-              final b = p.budgetRange!.toLowerCase();
-              if (b.contains('budget') || b.contains('tiết kiệm')) {
-                _budget = 'budget';
-              } else if (b.contains('premium') || b.contains('cao cấp')) {
-                _budget = 'premium';
+              final b = p.budgetRange!.toUpperCase();
+              if (b == 'LOW' || b.contains('BUDGET') || b.contains('TIẾT KIỆM')) {
+                _budget = 'LOW';
+              } else if (b == 'HIGH' || b == 'UNLIMITED' || b.contains('PREMIUM') || b.contains('CAO CẤP')) {
+                _budget = 'UNLIMITED';
               } else {
-                _budget = 'moderate';
+                _budget = 'MEDIUM';
               }
             }
             if (p.spicyTolerance != null) {
@@ -317,11 +317,11 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _buildBudgetChip('budget', 'Tiết kiệm', '🪙')),
+                      Expanded(child: _buildBudgetChip('LOW', 'Tiết kiệm', '🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('moderate', 'Tầm trung', '🪙🪙')),
+                      Expanded(child: _buildBudgetChip('MEDIUM', 'Tầm trung', '🪙🪙')),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildBudgetChip('premium', 'Cao cấp', '🪙🪙🪙')),
+                      Expanded(child: _buildBudgetChip('UNLIMITED', 'Cao cấp', '🪙🪙🪙')),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -458,25 +458,25 @@ class _NutritionSurveyScreenState extends State<NutritionSurveyScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               GestureDetector(
-                onTap: () => setState(() => _gender = 'male'),
+                onTap: () => setState(() => _gender = 'MALE'),
                 child: Text(
                   '♂',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _gender == 'male' ? kBadgeBlue : kBorderStrong,
+                    color: _gender == 'MALE' ? kBadgeBlue : kBorderStrong,
                   ),
                 ),
               ),
               const SizedBox(width: 6),
               GestureDetector(
-                onTap: () => setState(() => _gender = 'female'),
+                onTap: () => setState(() => _gender = 'FEMALE'),
                 child: Text(
                   '♀',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _gender == 'female' ? kTerracotta : kBorderStrong,
+                    color: _gender == 'FEMALE' ? kTerracotta : kBorderStrong,
                   ),
                 ),
               ),

@@ -3,7 +3,7 @@ from datetime import datetime, time
 import math
 import os
 import re
-from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 import unicodedata
 from zoneinfo import ZoneInfo
 
@@ -12,12 +12,6 @@ from server.app.services.recommendation.constants import (
     MEAL_PERIOD_CONFIG,
     PAL_MULTIPLIER_MAP,
     WEATHER_CONDITION_KEYWORD_GROUPS,
-)
-from server.app.typedefs.common import AllergenRuleInput, NumericInput
-from server.app.typedefs.recommendation import (
-    MealPeriodInfoDict,
-    TdeeUserProfileProtocol,
-    UserNutritionProfileProtocol,
 )
 
 
@@ -35,14 +29,14 @@ def normalize_dish_key(name: Optional[str]) -> str:
     return " ".join(unicodedata.normalize("NFC", str(name)).split()).casefold()
 
 
-def _extract_rule_name(rule: AllergenRuleInput) -> str:
+def _extract_rule_name(rule: Any) -> str:
     """Lấy tên chuẩn của một quy tắc dị ứng."""
     if isinstance(rule, Mapping):
         return normalize_text(str(rule.get("name") or ""))
     return normalize_text(rule.name)
 
 
-def _extract_rule_str_seq(rule: AllergenRuleInput, attr: str) -> Sequence[str]:
+def _extract_rule_str_seq(rule: Any, attr: str) -> Sequence[str]:
     """Lấy danh sách chuỗi con (tên gọi khác, món con...) từ quy tắc dị ứng."""
     if isinstance(rule, Mapping):
         raw = rule.get(attr)
@@ -55,7 +49,7 @@ def _extract_rule_str_seq(rule: AllergenRuleInput, attr: str) -> Sequence[str]:
 
 def expand_allergies_with_rules(
     user_allergies: Optional[Sequence[str]],
-    allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
+    allergen_rules: Optional[Sequence[Any]] = None,
 ) -> Tuple[List[str], List[str], List[str]]:
     """Mở rộng danh sách dị ứng 2 chiều (cha sang con và con sang cha) theo bộ quy tắc."""
     if user_allergies is None:
@@ -122,14 +116,14 @@ def expand_allergies(user_allergies: Optional[Sequence[str]]) -> Tuple[List[str]
 
 def compile_allergen_name_matchers(
     expanded_allergies: Sequence[str],
-    allergen_rules: Optional[Sequence[AllergenRuleInput]] = None,
+    allergen_rules: Optional[Sequence[Any]] = None,
     dynamic_name_terms: Optional[Sequence[str]] = None,
 ) -> List[Tuple[re.Pattern, Optional[re.Pattern]]]:
     """Tạo danh sách biểu thức tìm từ khóa dị ứng và từ khóa loại trừ nhầm."""
     matchers: List[Tuple[re.Pattern, Optional[re.Pattern]]] = []
     expanded_set = {normalize_text(a).casefold() for a in expanded_allergies if normalize_text(a)}
 
-    rules: Sequence[AllergenRuleInput] = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
+    rules: Sequence[Any] = allergen_rules if allergen_rules is not None else DEFAULT_ALLERGEN_RULES
     for r in rules:
         r_name = _extract_rule_name(r)
         if not r_name or r_name.casefold() not in expanded_set:
@@ -169,7 +163,7 @@ def current_vn_datetime() -> datetime:
     return datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
 
 
-def get_current_period_info(now_time: time) -> MealPeriodInfoDict:
+def get_current_period_info(now_time: time) -> Dict[str, Any]:
     """Xác định khung bữa ăn hiện tại trong 6 khung giờ cùng tỷ lệ và calo mặc định."""
     t = now_time.hour * 60 + now_time.minute
     for key, match_code, name, time_range, s_min, e_min, ratio, fb_cal in MEAL_PERIOD_CONFIG:
@@ -194,7 +188,7 @@ def get_current_period_info(now_time: time) -> MealPeriodInfoDict:
 
 
 def is_valid_profile(
-    user: Optional[UserNutritionProfileProtocol],
+    user: Optional[Any],
     *,
     current_year: Optional[int] = None,
 ) -> bool:
@@ -212,7 +206,7 @@ def is_valid_profile(
     return normalize_text(user.gender).casefold() in ("male", "female", "nam", "nữ", "nu")
 
 
-def calculate_tdee(user: TdeeUserProfileProtocol, *, current_year: Optional[int] = None) -> float:
+def calculate_tdee(user: Any, *, current_year: Optional[int] = None) -> float:
     """Tính nhu cầu calo mỗi ngày (TDEE) theo công thức Mifflin-St Jeor."""
     assert user.weight_kg is not None and user.height_cm is not None and user.birth_year is not None
     ref_year = current_year if current_year is not None else current_vn_datetime().year
@@ -258,7 +252,7 @@ def matches_weather_condition(rule_weather: str, current_cond: str) -> bool:
     return any(any(k in cw for k in grp) and any(k in rw for k in grp) for grp in WEATHER_CONDITION_KEYWORD_GROUPS)
 
 
-def clean_range_float(val: NumericInput, low: float, high: float) -> Optional[float]:
+def clean_range_float(val: Optional[Union[int, float, str]], low: float, high: float) -> Optional[float]:
     """Kiểm tra số thực hữu hạn nằm trong khoảng [low, high]."""
     if val is None or isinstance(val, bool):
         return None
@@ -271,7 +265,7 @@ def clean_range_float(val: NumericInput, low: float, high: float) -> Optional[fl
     return num
 
 
-def clean_weather_label(val: NumericInput) -> Optional[int]:
+def clean_weather_label(val: Optional[Union[int, float, str]]) -> Optional[int]:
     """Kiểm tra nhãn thời tiết là số nguyên hợp lệ từ 0 đến 14."""
     if val is None or isinstance(val, bool):
         return None

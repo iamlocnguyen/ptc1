@@ -176,42 +176,38 @@ const filteredDishes = computed(() => {
 });
 
 const MEAL_TYPE_OPTIONS: { value: MealType; label: string }[] = [
-  { value: 'all_day', label: 'Cả ngày' },
-  { value: 'breakfast', label: 'Bữa sáng' },
-  { value: 'lunch', label: 'Bữa trưa' },
-  { value: 'dinner', label: 'Bữa tối' },
-  { value: 'snack', label: 'Ăn vặt' },
+  { value: 'BREAKFAST', label: 'Bữa sáng' },
+  { value: 'LUNCH', label: 'Bữa trưa' },
+  { value: 'AFTERNOON', label: 'Bữa xế' },
+  { value: 'DINNER', label: 'Bữa tối' },
+  { value: 'LATE_EVENING', label: 'Tối muộn' },
+  { value: 'NIGHT', label: 'Đêm' },
 ];
 
 function toggleMealTypeSelection(list: MealType[], value: MealType): MealType[] {
-  if (value === 'all_day') return ['all_day'];
-  const withoutAllDay = list.filter((m) => m !== 'all_day');
-  const next = withoutAllDay.includes(value)
-    ? withoutAllDay.filter((m) => m !== value)
-    : [...withoutAllDay, value];
-  return next.length > 0 ? next : ['all_day'];
+  const next = list.includes(value)
+    ? list.filter((m) => m !== value)
+    : [...list, value];
+  return next.length > 0 ? next : ['LUNCH'];
 }
 
 function getMealTypeLabel(code?: string | null): string {
-  if (!code) return 'Cả ngày';
-  const c = code.toLowerCase();
-  if (c.includes('break') || c.includes('sáng')) return 'Bữa sáng';
-  if (c.includes('lunch') || c.includes('trưa')) return 'Bữa trưa';
-  if (c.includes('din') || c.includes('tối')) return 'Bữa tối';
-  if (c.includes('snack') || c.includes('vặt')) return 'Ăn vặt';
-  return 'Cả ngày';
+  if (!code) return 'Chưa gắn';
+  const c = code.toUpperCase();
+  if (c === 'BREAKFAST') return 'Bữa sáng';
+  if (c === 'LUNCH') return 'Bữa trưa';
+  if (c === 'AFTERNOON') return 'Bữa xế';
+  if (c === 'DINNER') return 'Bữa tối';
+  if (c === 'LATE_EVENING') return 'Tối muộn';
+  if (c === 'NIGHT') return 'Đêm';
+  return code;
 }
 
 function getMealTypesSummary(d: Dish): string {
-  const list = d.meal_types && d.meal_types.length > 0 ? d.meal_types : [d.meal_type || 'all_day'];
+  const list = d.meal_types && d.meal_types.length > 0 ? d.meal_types : [];
+  if (list.length === 0) return 'Chưa gắn khung giờ';
+  if (list.length === 6) return 'Cả ngày';
   return list.map((m) => getMealTypeLabel(m)).join(', ');
-}
-
-function getSpicyLabel(level?: number | null): string {
-  if (!level || level <= 0) return 'Không cay';
-  if (level === 1) return 'Cay nhẹ';
-  if (level === 2) return 'Cay vừa';
-  return `Cay cấp ${level}`;
 }
 
 // ====================================================
@@ -222,20 +218,14 @@ const newDishName = ref('');
 const newDishPrice = ref(35000);
 const newDishDesc = ref('');
 const newDishCategoryId = ref<number | null>(null);
-const newDishMealTypes = ref<MealType[]>(['all_day']);
+const newDishMealTypes = ref<MealType[]>(['LUNCH']);
 const newDishIngredients = ref('');
 const newDishTags = ref('');
 const newDishCalories = ref<number | null>(null);
-const newDishSpicyLevel = ref(0);
 const newDishImageUrl = ref('');
-const newDishIsAvailable = ref(true);
-const newDishBestSeller = ref(false);
+const newDishIsActive = ref(true);
 const newDishSaving = ref(false);
 const createDishError = ref<string | null>(null);
-
-const bestSellerCount = computed(() =>
-  props.dishes.filter((d) => Boolean(d.best_seller)).length
-);
 
 const createDishSnapshot = ref('');
 
@@ -249,10 +239,8 @@ function currentCreateDishState(): string {
     newDishIngredients.value,
     newDishTags.value,
     newDishCalories.value,
-    newDishSpicyLevel.value,
     newDishImageUrl.value,
-    newDishIsAvailable.value,
-    newDishBestSeller.value,
+    newDishIsActive.value,
   ]);
 }
 
@@ -274,14 +262,12 @@ function openCreateDish() {
       : availableCategories.value.length > 0
       ? availableCategories.value[0].id
       : null;
-  newDishMealTypes.value = ['all_day'];
+  newDishMealTypes.value = ['LUNCH'];
   newDishIngredients.value = '';
   newDishTags.value = '';
   newDishCalories.value = null;
-  newDishSpicyLevel.value = 0;
   newDishImageUrl.value = '';
-  newDishIsAvailable.value = true;
-  newDishBestSeller.value = false;
+  newDishIsActive.value = true;
   createDishError.value = null;
   createDishSnapshot.value = currentCreateDishState();
   loadMasterIngredients();
@@ -332,10 +318,8 @@ async function handleCreateDishSubmit() {
       ingredients: ingList,
       tags: tagsList,
       calories,
-      spicy_level: Number(newDishSpicyLevel.value),
       image_url: newDishImageUrl.value.trim() || undefined,
-      is_available: newDishIsAvailable.value,
-      best_seller: newDishBestSeller.value,
+      is_active: newDishIsActive.value,
     });
 
     emit('dishCreated', created);
@@ -360,14 +344,13 @@ const editDishName = ref('');
 const editDishPrice = ref(0);
 const editDishDesc = ref('');
 const editDishCategoryId = ref<number | null>(null);
-const editDishMealTypes = ref<MealType[]>(['all_day']);
+const editDishMealTypes = ref<MealType[]>(['LUNCH']);
 const editDishIngredients = ref('');
 const editDishTags = ref('');
 const editDishCalories = ref<number | null>(null);
-const editDishSpicyLevel = ref(0);
 const editDishImageUrl = ref('');
-const editDishIsAvailable = ref(true);
-const editDishBestSeller = ref(false);
+const editDishIsActive = ref(true);
+const editDishAllergenVerified = ref(false);
 const editDishSaving = ref(false);
 const editDishError = ref<string | null>(null);
 
@@ -384,9 +367,8 @@ const {
     categoryId: { label: 'Nhóm món', value: editDishCategoryId.value },
     mealTypes: { label: 'Bữa ăn', value: editDishMealTypes.value },
     calories: { label: 'Calo', value: editDishCalories.value },
-    spicyLevel: { label: 'Độ cay', value: editDishSpicyLevel.value },
-    isAvailable: { label: 'Tình trạng', value: editDishIsAvailable.value },
-    bestSeller: { label: 'Bán chạy', value: editDishBestSeller.value },
+    isActive: { label: 'Tình trạng', value: editDishIsActive.value },
+    allergenVerified: { label: 'Xác minh dị ứng', value: editDishAllergenVerified.value },
     imageUrl: { label: 'Ảnh món', value: editDishImageUrl.value },
     ingredients: { label: 'Nguyên liệu', value: editDishIngredients.value },
     tags: { label: 'Thẻ đặc tính', value: editDishTags.value },
@@ -405,10 +387,9 @@ function currentEditDishState(): string {
     editDishIngredients.value,
     editDishTags.value,
     editDishCalories.value,
-    editDishSpicyLevel.value,
     editDishImageUrl.value,
-    editDishIsAvailable.value,
-    editDishBestSeller.value,
+    editDishIsActive.value,
+    editDishAllergenVerified.value,
   ]);
 }
 
@@ -425,14 +406,13 @@ function openEditDish(d: Dish) {
   editDishMealTypes.value =
     d.meal_types && d.meal_types.length > 0
       ? [...(d.meal_types as MealType[])]
-      : [((d.meal_type || 'all_day') as MealType)];
+      : ['LUNCH'];
   editDishIngredients.value = (d.ingredients || []).join(', ');
   editDishTags.value = (d.tags || []).join(', ');
   editDishCalories.value = d.calories ?? null;
-  editDishSpicyLevel.value = d.spicy_level ?? 0;
   editDishImageUrl.value = d.image_url || '';
-  editDishIsAvailable.value = d.is_available ?? true;
-  editDishBestSeller.value = Boolean(d.best_seller);
+  editDishIsActive.value = d.is_active ?? true;
+  editDishAllergenVerified.value = Boolean(d.allergen_verified);
   editDishError.value = null;
   editDishSnapshot.value = currentEditDishState();
   captureEditDishDirty();
@@ -482,10 +462,9 @@ async function handleEditDishSubmit() {
       ingredients: ingList,
       tags: tagsList,
       calories,
-      spicy_level: Number(editDishSpicyLevel.value),
       image_url: toNullableText(editDishImageUrl.value),
-      is_available: editDishIsAvailable.value,
-      best_seller: editDishBestSeller.value,
+      is_active: editDishIsActive.value,
+      allergen_verified: editDishAllergenVerified.value,
     });
 
     emit('dishUpdated', updated);
@@ -708,7 +687,7 @@ async function handleDeleteDishSubmit() {
               v-for="d in filteredDishes"
               :key="d.id"
               class="dish-card"
-              :class="{ unavailable: !d.is_available }"
+              :class="{ unavailable: !d.is_active }"
             >
               <!-- Khung ảnh phía trên -->
               <div class="dish-photo-frame">
@@ -722,13 +701,8 @@ async function handleDeleteDishSubmit() {
                 />
                 <ImageIcon v-else class="dish-photo-placeholder" />
 
-                <!-- Chip bán chạy -->
-                <span v-if="d.best_seller" class="bestseller-badge">
-                  Bán chạy
-                </span>
-
                 <!-- Chip hết món -->
-                <span v-if="!d.is_available" class="stock-badge">
+                <span v-if="!d.is_active" class="stock-badge">
                   Hết món
                 </span>
               </div>
@@ -740,7 +714,7 @@ async function handleDeleteDishSubmit() {
                   {{ d.description || 'Đặc sản chuẩn vị được chế biến tươi mỗi ngày tại cơ sở.' }}
                 </p>
 
-                <!-- 1 hàng chip: Nhóm bữa, kcal, độ cay -->
+                <!-- 1 hàng chip: Nhóm bữa, kcal, xác minh dị ứng -->
                 <div class="dish-chips-row">
                   <Chip>
                     {{ getMealTypesSummary(d) }}
@@ -748,8 +722,8 @@ async function handleDeleteDishSubmit() {
                   <Chip v-if="d.calories">
                     {{ d.calories }} kcal
                   </Chip>
-                  <Chip :variant="d.spicy_level && d.spicy_level > 0 ? 'warn' : 'default'">
-                    {{ getSpicyLabel(d.spicy_level) }}
+                  <Chip :variant="d.allergen_verified ? 'ok' : 'warn'">
+                    {{ d.allergen_verified ? 'Đã kiểm tra dị ứng' : 'Chưa xác minh dị ứng' }}
                   </Chip>
                 </div>
 
@@ -865,33 +839,12 @@ async function handleDeleteDishSubmit() {
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Mức độ cay</label>
-            <select v-model.number="newDishSpicyLevel" class="form-input">
-              <option :value="0">Không cay</option>
-              <option :value="1">Cay nhẹ</option>
-              <option :value="2">Cay vừa</option>
-              <option :value="3">Cay nhiều</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tình trạng phục vụ</label>
-            <select v-model="newDishIsAvailable" class="form-input">
-              <option :value="true">Còn hàng (Sẵn sàng)</option>
-              <option :value="false">Hết món (Tạm hết)</option>
-            </select>
-          </div>
-        </div>
-
         <div class="form-group">
-          <label class="best-seller-check">
-            <input v-model="newDishBestSeller" type="checkbox" />
-            <span>Đánh dấu món <strong>Bán chạy (Best Seller)</strong> của quán</span>
-          </label>
-          <p v-if="newDishBestSeller && bestSellerCount >= 1" class="best-seller-hint">
-            Quán hiện đã có {{ bestSellerCount }} món Best Seller (nên giữ khoảng 1 món nổi bật nhất).
-          </p>
+          <label class="form-label">Tình trạng phục vụ</label>
+          <select v-model="newDishIsActive" class="form-input">
+            <option :value="true">Còn hàng (Sẵn sàng)</option>
+            <option :value="false">Hết món (Tạm hết)</option>
+          </select>
         </div>
 
         <div class="form-group">
@@ -1035,36 +988,19 @@ async function handleDeleteDishSubmit() {
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Mức độ cay</label>
-            <select v-model.number="editDishSpicyLevel" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.spicyLevel }">
-              <option :value="0">Không cay</option>
-              <option :value="1">Cay nhẹ</option>
-              <option :value="2">Cay vừa</option>
-              <option :value="3">Cay nhiều</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Tình trạng phục vụ</label>
-            <select v-model="editDishIsAvailable" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.isAvailable }">
-              <option :value="true">Còn hàng (Sẵn sàng)</option>
-              <option :value="false">Hết món (Tạm hết)</option>
-            </select>
-          </div>
+        <div class="form-group">
+          <label class="form-label">Tình trạng phục vụ</label>
+          <select v-model="editDishIsActive" class="form-input" :class="{ 'is-dirty-input': editDishDirtyMap.isActive }">
+            <option :value="true">Còn hàng (Sẵn sàng)</option>
+            <option :value="false">Hết món (Tạm hết)</option>
+          </select>
         </div>
 
         <div class="form-group">
           <label class="best-seller-check">
-            <input v-model="editDishBestSeller" type="checkbox" />
-            <span>Đánh dấu món <strong>Bán chạy (Best Seller)</strong> của quán</span>
+            <input v-model="editDishAllergenVerified" type="checkbox" />
+            <span>Đã xác minh đủ nguyên liệu chính &amp; phụ gây dị ứng (<strong>allergen_verified</strong>)</span>
           </label>
-          <p
-            v-if="editDishBestSeller && bestSellerCount - (editingDish?.best_seller ? 1 : 0) >= 1"
-            class="best-seller-hint"
-          >
-            Quán hiện đã có món Best Seller khác (nên giữ khoảng 1 món nổi bật nhất).
-          </p>
         </div>
 
         <div class="form-group">

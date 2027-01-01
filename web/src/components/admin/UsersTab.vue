@@ -68,32 +68,33 @@ function getSafeAvatarUrl(raw?: string | null): string | null {
 // LABEL MAPPINGS
 // ====================================================
 const TARGET_GOAL_MAP: Record<string, string> = {
-  maintain: 'Duy trì vóc dáng',
-  lose_weight: 'Giảm cân',
-  gain_muscle: 'Tăng cơ',
-  eat_healthy: 'Ăn lành mạnh',
+  MAINTAIN_WEIGHT: 'Duy trì vóc dáng',
+  LOSE_WEIGHT: 'Giảm cân',
+  GAIN_WEIGHT: 'Tăng cân',
+  HEALTHY_EATING: 'Ăn lành mạnh',
 };
 
 const DIETARY_MAP: Record<string, string> = {
-  clean_eating: 'Clean eating',
-  vegetarian: 'Ăn chay',
-  vegan: 'Thuần chay',
-  low_carb: 'Low carb',
-  keto: 'Keto',
+  HEALTHY: 'Ăn lành mạnh',
+  VEGETARIAN: 'Ăn chay',
+  VEGAN: 'Thuần chay',
+  LOW_CARB: 'Ít tinh bột',
+  KETO: 'Keto',
+  GLUTEN_FREE: 'Không gluten',
+  HIGH_PROTEIN: 'Giàu đạm',
 };
 
 const GENDER_MAP: Record<string, string> = {
-  male: 'Nam',
-  female: 'Nữ',
-  other: 'Khác',
+  MALE: 'Nam',
+  FEMALE: 'Nữ',
+  OTHER: 'Khác',
 };
 
 const ACTIVITY_LEVEL_MAP: Record<string, string> = {
-  sedentary: 'Ít vận động',
-  light: 'Vận động nhẹ',
-  moderate: 'Vận động vừa',
-  active: 'Năng động',
-  very_active: 'Rất năng động',
+  LOW: 'Ít vận động',
+  MODERATE: 'Vận động vừa',
+  HIGH: 'Năng động',
+  VERY_HIGH: 'Rất năng động',
 };
 
 const SPICY_MAP: Record<string, string> = {
@@ -104,9 +105,10 @@ const SPICY_MAP: Record<string, string> = {
 };
 
 const BUDGET_MAP: Record<string, string> = {
-  budget: 'Tiết kiệm',
-  moderate: 'Vừa phải',
-  premium: 'Cao cấp',
+  LOW: 'Tiết kiệm (≤30k)',
+  MEDIUM: 'Vừa phải (≤50k)',
+  HIGH: 'Thoải mái (≤80k)',
+  UNLIMITED: 'Không giới hạn',
 };
 
 const BMI_CATEGORY_MAP: Record<string, string> = {
@@ -714,7 +716,7 @@ const statusUpdating = ref(false);
 
 async function handleToggleUserStatus(u: AdminUser) {
   if (statusUpdating.value) return;
-  const nextStatus: 'active' | 'banned' = u.status === 'banned' ? 'active' : 'banned';
+  const nextStatus: 'ACTIVE' | 'BANNED' = (u.status || 'ACTIVE').toUpperCase() === 'BANNED' ? 'ACTIVE' : 'BANNED';
   statusUpdating.value = true;
   try {
     const updated = await api.updateUserStatus(u.id, nextStatus);
@@ -723,7 +725,7 @@ async function handleToggleUserStatus(u: AdminUser) {
       selectedUser.value = { ...selectedUser.value, status: updated.status };
     }
     showToast(
-      nextStatus === 'banned'
+      nextStatus === 'BANNED'
         ? `Đã khóa tài khoản "${u.email}"`
         : `Đã mở khóa tài khoản "${u.email}"`,
     );
@@ -829,7 +831,7 @@ function getInitialLetter(name?: string | null, email?: string): string {
             <div class="master-li-info">
               <b :title="u.full_name || 'Chưa đặt họ tên'">
                 {{ u.full_name || 'Chưa đặt họ tên' }}
-                <span v-if="u.status === 'banned'" style="color: #dc2626; font-size: 11px; margin-left: 4px;">(Đã khóa)</span>
+                <span v-if="(u.status || '').toUpperCase() === 'BANNED'" style="color: #dc2626; font-size: 11px; margin-left: 4px;">(Đã khóa)</span>
               </b>
               <small :title="u.email">{{ u.email }}</small>
             </div>
@@ -886,19 +888,19 @@ function getInitialLetter(name?: string | null, email?: string): string {
 
             <div class="detail-actions">
               <template v-if="!isEditingUser">
-                <Chip :variant="selectedUser.status === 'banned' ? 'bad' : 'ok'">
-                  {{ selectedUser.status === 'banned' ? 'Đã khóa' : 'Hoạt động' }}
+                <Chip :variant="(selectedUser.status || '').toUpperCase() === 'BANNED' ? 'bad' : 'ok'">
+                  {{ (selectedUser.status || '').toUpperCase() === 'BANNED' ? 'Đã khóa' : 'Hoạt động' }}
                 </Chip>
                 <button
                   type="button"
                   class="btn btn-secondary"
                   :disabled="statusUpdating"
-                  :title="selectedUser.status === 'banned' ? 'Mở khóa tài khoản' : 'Khóa tài khoản'"
+                  :title="(selectedUser.status || '').toUpperCase() === 'BANNED' ? 'Mở khóa tài khoản' : 'Khóa tài khoản'"
                   @click="handleToggleUserStatus(selectedUser)"
                 >
-                  <Unlock v-if="selectedUser.status === 'banned'" class="btn-icon" />
+                  <Unlock v-if="(selectedUser.status || '').toUpperCase() === 'BANNED'" class="btn-icon" />
                   <Lock v-else class="btn-icon" />
-                  <span>{{ selectedUser.status === 'banned' ? 'Mở khóa' : 'Khóa' }}</span>
+                  <span>{{ (selectedUser.status || '').toUpperCase() === 'BANNED' ? 'Mở khóa' : 'Khóa' }}</span>
                 </button>
                 <button
                   type="button"

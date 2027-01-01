@@ -1,80 +1,31 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted } from 'vue';
+import { storeToRefs } from 'pinia';
 import { BRAND_NAME } from './constants/app';
 import type { RoleLoginResponse } from './types';
-import { api } from './services/api';
-import { ADMIN_AUTH_STORAGE_KEY, ADMIN_UNAUTHORIZED_EVENT, isApiStatus } from './services/api/http';
+import { ADMIN_UNAUTHORIZED_EVENT } from './services/api/http';
+import { useAdminAuthStore } from './stores/auth';
 import AdminDashboard from './components/AdminDashboard.vue';
 import AdminLogin from './components/AdminLogin.vue';
 
-const currentUser = ref<RoleLoginResponse | null>(null);
-const STORAGE_KEY = ADMIN_AUTH_STORAGE_KEY;
-// Thời hạn phiên Admin: 8 tiếng (milliseconds)
-const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
-
-function restoreSession() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      const user = JSON.parse(saved);
-      // Kiểm tra hết hạn phiên 8 tiếng
-      if (user?.expires_at && Date.now() > user.expires_at) {
-        localStorage.removeItem(STORAGE_KEY);
-        currentUser.value = null;
-        return;
-      }
-      if (user?.role === 'admin' && user?.session_id) {
-        currentUser.value = user;
-        // Verify persisted session against backend so stale/revoked tokens are cleared immediately.
-        void api.getSessionMe().then((me) => {
-          if (me.role !== 'admin') {
-            clearLocalSession();
-          }
-        }).catch((err: unknown) => {
-          if (isApiStatus(err, 401) || isApiStatus(err, 403)) {
-            clearLocalSession();
-          }
-        });
-      } else {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-  }
-}
+const authStore = useAdminAuthStore();
+const { currentUser } = storeToRefs(authStore);
 
 function handleLoginSuccess(user: RoleLoginResponse) {
-  const sessionWithExpiry: RoleLoginResponse = {
-    ...user,
-    expires_at: user.expires_at || (Date.now() + ADMIN_SESSION_DURATION_MS),
-  };
-  currentUser.value = sessionWithExpiry;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionWithExpiry));
-}
-
-function clearLocalSession() {
-  currentUser.value = null;
-  localStorage.removeItem(STORAGE_KEY);
+  authStore.setSession(user);
 }
 
 async function handleLogout() {
-  try {
-    await api.logoutSession();
-  } catch {
-    // Ignore network/401 errors when revoking an already expired session.
-  } finally {
-    clearLocalSession();
-  }
+  await authStore.logout();
 }
 
 onMounted(() => {
-  restoreSession();
-  window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, clearLocalSession);
+  authStore.restoreSession();
+  window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, authStore.clearLocalSession);
 });
 
 onUnmounted(() => {
-  window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, clearLocalSession);
+  window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, authStore.clearLocalSession);
 });
 </script>
 

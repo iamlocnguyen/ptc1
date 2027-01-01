@@ -21,16 +21,20 @@ from sqlalchemy import (
 )
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
     from server.app.models.category import Category
-    from server.app.models.dietary_type import DietaryType, DishDietaryType
+    from server.app.models.dietary_type import DietaryType
+    from server.app.models.dish_dietary_type import DishDietaryType
+    from server.app.models.dish_ingredient import DishIngredient
+    from server.app.models.dish_meal_type import DishMealType
+    from server.app.models.dish_tag import DishTag
     from server.app.models.favourite_dish import FavouriteDish
-    from server.app.models.ingredient import DishIngredient, Ingredient
-    from server.app.models.meal_type import DishMealType, MealType
+    from server.app.models.ingredient import Ingredient
+    from server.app.models.meal_type import MealType
     from server.app.models.restaurant import Restaurant
-    from server.app.models.tag import DishTag, Tag
+    from server.app.models.tag import Tag
 
 
 class Dish(Base, table=True):
@@ -125,25 +129,6 @@ class Dish(Base, table=True):
     )
 
     @property
-    def is_available(self) -> bool:
-        """Backward-compatible alias for `is_active`."""
-        return self.is_active
-
-    @is_available.setter
-    def is_available(self, value: bool) -> None:
-        self.is_active = bool(value)
-
-    @property
-    def spicy_level(self) -> int:
-        """Backward-compatible default for legacy clients."""
-        return 0
-
-    @property
-    def best_seller(self) -> bool:
-        """Backward-compatible default for legacy clients."""
-        return False
-
-    @property
     def category(self) -> Optional[str]:
         return self.parent_category.name if self.parent_category else None
 
@@ -156,7 +141,7 @@ class Dish(Base, table=True):
         return [t.name for t in (self.tag_items or []) if t.name]
 
     @property
-    def dietary_tags(self) -> List[str]:
+    def dietary_types(self) -> List[str]:
         return [dt.code for dt in (self.dietary_items or []) if dt.code]
 
     @property
@@ -187,19 +172,3 @@ class Dish(Base, table=True):
     @property
     def sub_ingredients(self) -> List[str]:
         return [di.ingredient.name for di in (self.dish_ingredients or []) if di.ingredient and not di.is_main]
-
-    @property
-    def macro_estimate(self) -> Optional[dict]:
-        """Estimate macronutrients from linked ingredient groups and calories."""
-        from sqlalchemy import inspect as sa_inspect
-        from server.app.services.catalog.macro_service import estimate_dish_macros
-
-        group_ids = []
-        state = sa_inspect(self)
-        if "ingredient_items" not in state.unloaded:
-            group_ids = [item.group_id for item in (self.ingredient_items or []) if item.group_id is not None]
-        return estimate_dish_macros(
-            calories=self.calories,
-            ingredient_group_ids=group_ids,
-            category_id=self.category_id,
-        )

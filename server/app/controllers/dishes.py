@@ -1,18 +1,17 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, Path, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import (
+from server.app.cores.auth import (
     AuthPrincipal,
     ensure_owner_or_admin,
     require_admin,
     require_authenticated,
 )
-from server.app.db.session import get_db
-from server.app.schemas.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
+from server.app.dbs.session import get_db
+from server.app.dtos.dish import DishCreate, DishUpdate, DishResponse, FavouriteDishResponse
 from server.app.services.restaurant.dish_service import DishService
 from server.app.services.media.image_upload_service import ImageUploadService
-from server.app.typedefs.admin import ImageUploadResultDict
 
 router = APIRouter()
 
@@ -33,9 +32,8 @@ router = APIRouter()
 #   "price": 55000,                                                    // int (bắt buộc)
 #   "description": "Bún bò giò heo, chả cua, tiết, sả ruốc",           // string (tuỳ chọn)
 #   "category_id": 1,                                                  // int (tuỳ chọn)
-#   "spicy_level": 2,                                                  // int 0-3 (tuỳ chọn, default: 0)
 #   "calories": 520,                                                   // int (tuỳ chọn)
-#   "is_available": true,                                              // bool (tuỳ chọn, default: true)
+#   "is_active": true,                                                 // bool (tuỳ chọn, default: true)
 #   "ingredients": ["Thịt bò", "Bún sợi to", "Chả cua", "Hành hoa"],   // array[string] (tuỳ chọn)
 #   "allergens": []                                                    // array[string] (tuỳ chọn)
 # }
@@ -65,19 +63,18 @@ def create_dish(
 
 
 # [POSTMAN GUIDE]
-# GET http://localhost:8001/api/v1/restaurants/1/dishes?category_id=1&available_only=true
+# GET http://localhost:8001/api/v1/restaurants/1/dishes?category_id=1&active_only=true
 # Headers: (Không yêu cầu)
 # Đầu vào (Path Param):
 #   - restaurant_id : 1     (int, bắt buộc)
 # Đầu vào (Query Params):
 #   - category_id   : 1     (int, tuỳ chọn)
 #   - category      : "Cơm" (string, tuỳ chọn)
-#   - spicy_level   : 1     (int 0-3, tuỳ chọn)
-#   - dietary_tag   : "vegan" (string, tuỳ chọn)
-#   - meal_type     : "lunch" (string, tuỳ chọn)
+#   - dietary_type  : "vegan" (string, tuỳ chọn)
+#   - meal_type     : "LUNCH" (string, tuỳ chọn)
 #   - allergen      : "đậu phộng" (string, tuỳ chọn)
 #   - ingredient    : "bò"  (string, tuỳ chọn)
-#   - available_only: true  (bool, default: true)
+#   - active_only   : true  (bool, default: true)
 #   - skip          : 0     (int, default: 0)
 #   - limit         : 100   (int, default: 100)
 # Status Code gợi ý:
@@ -91,30 +88,26 @@ def get_restaurant_dishes(
     restaurant_id: int = Path(...),
     category_id: Optional[int] = Query(None),
     category: Optional[str] = Query(None),
-    spicy_level: Optional[int] = Query(None, ge=0, le=3),
-    dietary_tag: Optional[str] = Query(None),
+    dietary_type: Optional[str] = Query(None),
     meal_type: Optional[str] = Query(None),
     allergen: Optional[str] = Query(None),
     ingredient: Optional[str] = Query(None),
-    best_seller_only: Optional[bool] = Query(None),
-    available_only: bool = Query(True),
+    active_only: bool = Query(True),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
-    # 1. Truy vấn danh sách món ăn từ service theo các điều kiện lọc
+    # 1. Query menu dishes using exact Table 3.24 field names
     dishes = DishService.get_dishes_by_restaurant(
         db=db,
         restaurant_id=restaurant_id,
         category_id=category_id,
         category=category,
-        spicy_level=spicy_level,
-        dietary_tag=dietary_tag,
+        dietary_type=dietary_type,
         meal_type=meal_type,
         allergen=allergen,
         ingredient=ingredient,
-        best_seller_only=best_seller_only,
-        available_only=available_only,
+        active_only=active_only,
         skip=skip,
         limit=limit,
     )
@@ -189,9 +182,8 @@ def get_dish_detail(
 #   - dish_id: 1 (int, bắt buộc)
 # Đầu vào (Body raw JSON):
 # {
-#   "price": 55000,        // int (tuỳ chọn)
-#   "is_available": true,  // bool (tuỳ chọn)
-#   "spicy_level": 1       // int 0-3 (tuỳ chọn)
+#   "price": 55000,     // int (tuỳ chọn)
+#   "is_active": true   // bool (tuỳ chọn)
 # }
 # Status Code gợi ý:
 #   - 200 OK                   : Cập nhật món ăn thành công
@@ -355,6 +347,6 @@ async def upload_dish_image(
     request: Request,
     file: UploadFile = File(...),
     _admin: AuthPrincipal = Depends(require_admin),
-) -> ImageUploadResultDict:
+) -> Dict[str, Any]:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
 

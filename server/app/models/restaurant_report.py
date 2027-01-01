@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlmodel import Field
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 
 class RestaurantReport(Base, table=True):

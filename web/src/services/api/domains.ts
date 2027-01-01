@@ -22,7 +22,7 @@ export interface AdminStatsApiPort {
 
 export interface AdminUsersApiPort {
   getAdminUsers(): Promise<AdminUser[]>;
-  updateUserStatus(userId: number, status: "active" | "banned"): Promise<AdminUser>;
+  updateUserStatus(userId: number, status: "ACTIVE" | "INACTIVE" | "BANNED"): Promise<AdminUser>;
   deleteUserAsAdmin(userId: number): Promise<{ message: string; user_id: number }>;
 }
 
@@ -62,7 +62,7 @@ export function createAdminStatsApi(client: HttpClient): AdminStatsApiPort {
 export function createAdminUsersApi(client: HttpClient): AdminUsersApiPort {
   return {
     getAdminUsers: () => client.request<AdminUser[]>("/admin/users"),
-    updateUserStatus: (userId: number, status: "active" | "banned") =>
+    updateUserStatus: (userId: number, status: "ACTIVE" | "INACTIVE" | "BANNED") =>
       client.request<AdminUser>(`/admin/users/${userId}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status }),

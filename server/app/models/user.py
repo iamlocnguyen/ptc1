@@ -18,12 +18,13 @@ from sqlalchemy import (
 )
 from sqlmodel import Field, Relationship
 
-from server.app.db.base import Base
+from server.app.dbs.base import Base
 
 if TYPE_CHECKING:
-    from server.app.models.allergen import UserAllergen, UserAllergy
-    from server.app.models.dietary_type import UserDietaryPreference
+    from server.app.models.user_allergen import UserAllergen
+    from server.app.models.user_allergy import UserAllergy
     from server.app.models.user_category_preference import UserCategoryPreference
+    from server.app.models.user_dietary_preference import UserDietaryPreference
 
 
 class User(Base, table=True):

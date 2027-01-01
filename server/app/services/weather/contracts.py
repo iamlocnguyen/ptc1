@@ -1,9 +1,8 @@
 """SOLID contracts (ISP/DIP) for the weather domain."""
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, Protocol, Tuple, runtime_checkable
+from typing import Any, Dict, Optional, Protocol, Tuple, runtime_checkable
 
-from server.app.typedefs.weather import WeatherRawPayload
 
 
 @dataclass(frozen=True)
@@ -52,7 +51,7 @@ class WeatherReading:
 class WeatherProvider(Protocol):
     """Port for fetching raw external weather payloads (DIP)."""
 
-    async def fetch_raw(self, lat: float, lon: float) -> Optional[WeatherRawPayload]:
+    async def fetch_raw(self, lat: float, lon: float) -> Optional[Dict[str, Any]]:
         """Fetch raw weather payload for coordinates, returning None on failure."""
         ...
 
@@ -61,10 +60,10 @@ class WeatherProvider(Protocol):
 class WeatherCacheProtocol(Protocol):
     """Narrow cache port for weather coordinate lookups (ISP)."""
 
-    def get(self, key: Tuple[float, float]) -> Optional[WeatherRawPayload]:
+    def get(self, key: Tuple[float, float]) -> Optional[Dict[str, Any]]:
         ...
 
-    def set(self, key: Tuple[float, float], value: WeatherRawPayload, /) -> None:
+    def set(self, key: Tuple[float, float], value: Dict[str, Any], /) -> None:
         ...
 
 

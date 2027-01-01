@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import (
+from server.app.cores.auth import (
     AuthPrincipal,
     bearer_scheme,
     require_authenticated,
@@ -17,24 +17,27 @@ from server.app.controllers import (
     auth_admin,
     auth_user,
     categories,
-    context_rules,
     dishes,
     favourite_restaurants,
     ingredient_groups,
     ingredients,
     map,
     meal_types,
-    opinion,
     recommendations,
     restaurant_reports,
     restaurants,
     reviews,
     seasons,
+    user_category_preferences,
     user_history,
     user_profiles,
     weather,
 )
-from server.app.db.session import get_db
+from server.app.dbs.session import get_db
+from server.app.dtos.allergen import AllergenResponse
+from server.app.dtos.dietary_type import DietaryTypeResponse
+from server.app.repositories.dietary_type_repository import DietaryTypeRepository
+from server.app.repositories.ingredient_repository import IngredientRepository
 from server.app.services.catalog.ingredient_service import IngredientService
 
 api_router = APIRouter()
@@ -82,7 +85,7 @@ api_router.include_router(
 )
 
 api_router.include_router(
-    opinion.router,
+    user_category_preferences.router,
     prefix="/users",
 )
 
@@ -125,11 +128,6 @@ api_router.include_router(
 
 api_router.include_router(
     user_history.router,
-)
-
-api_router.include_router(
-    context_rules.router,
-    prefix="/context-rules",
 )
 
 
@@ -190,3 +188,26 @@ def get_allergens(
         Danh sách chuỗi tên dị ứng đang có trong hệ thống; trả danh sách rỗng nếu chưa có dữ liệu.
     """
     return IngredientService.get_allergen_options(db=db, canonical_only=canonical_only)
+
+
+@api_router.get(
+    "/allergens/catalog",
+    response_model=List[AllergenResponse],
+    status_code=status.HTTP_200_OK,
+)
+def list_allergen_catalog(db: Session = Depends(get_db)) -> List[AllergenResponse]:
+    """Return structured allergen catalog rows from `allergens` (Table 3.34)."""
+    return IngredientRepository(db).list_allergens()  # type: ignore[return-value]
+
+
+@api_router.get(
+    "/dietary-types",
+    response_model=List[DietaryTypeResponse],
+    status_code=status.HTTP_200_OK,
+)
+def list_dietary_types(
+    active_only: bool = Query(True),
+    db: Session = Depends(get_db),
+) -> List[DietaryTypeResponse]:
+    """Return dietary types from `dietary_types` (Table 3.38)."""
+    return DietaryTypeRepository(db).find_all(active_only=active_only)  # type: ignore[return-value]

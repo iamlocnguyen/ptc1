@@ -4,7 +4,6 @@ import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/network_status.dart';
-import '../services/offline_viewed_cache_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
 import '../widgets/app_animations.dart';
@@ -31,7 +30,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
   bool _loading = true;
   bool _isOfflineFallback = false;
   String? _error;
-  String? _filterAction; // null = all, 'view', 'click_route'
+  String? _filterAction; // null = all, 'VIEW_RESTAURANT', 'CLICK'
 
   @override
   void initState() {
@@ -39,33 +38,8 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
     _loadHistory();
   }
 
-  /// Loads cached viewed restaurants formatted as [UserHistoryItem] when offline or API fails.
   Future<List<UserHistoryItem>> _loadCachedHistoryFallback() async {
-    if (_filterAction == 'click_route') return const [];
-    final recent = await OfflineViewedCacheService.instance.getRecentRestaurants(
-      userId: widget.currentUser.id,
-    );
-    final timestamps = await OfflineViewedCacheService.instance.getViewedTimestamps(
-      userId: widget.currentUser.id,
-    );
-    return recent
-        .map(
-          (r) => UserHistoryItem(
-            id: -r.id,
-            userId: widget.currentUser.id,
-            restaurantId: r.id,
-            actionType: 'view',
-            createdAt: timestamps[r.id] ?? '',
-            restaurantName: r.name,
-            restaurantAddress: r.address ?? '',
-            restaurantImageUrl: r.rawImageUrl,
-            restaurantRating: r.rating,
-            restaurantReviewsCount: r.reviewsCount,
-            latitude: r.latitude,
-            longitude: r.longitude,
-          ),
-        )
-        .toList(growable: false);
+    return const [];
   }
 
   Future<void> _loadHistory() async {
@@ -180,18 +154,18 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                   const SizedBox(width: 8),
                   _FilterChipBtn(
                     label: isVi ? 'Đã xem' : 'Viewed',
-                    selected: _filterAction == 'view',
+                    selected: _filterAction == 'VIEW_RESTAURANT',
                     onTap: () {
-                      _filterAction = 'view';
+                      _filterAction = 'VIEW_RESTAURANT';
                       _loadHistory();
                     },
                   ),
                   const SizedBox(width: 8),
                   _FilterChipBtn(
                     label: isVi ? 'Đã chỉ đường' : 'Routed',
-                    selected: _filterAction == 'click_route',
+                    selected: _filterAction == 'CLICK',
                     onTap: () {
-                      _filterAction = 'click_route';
+                      _filterAction = 'CLICK';
                       _loadHistory();
                     },
                   ),
@@ -263,7 +237,7 @@ class _UserHistoryScreenState extends State<UserHistoryScreen> {
                               separatorBuilder: (_, __) => const SizedBox(height: 10),
                               itemBuilder: (context, index) {
                                 final item = _items[index];
-                                final isRoute = item.actionType == 'click_route';
+                                final isRoute = item.actionType == 'CLICK';
                                 final card = PressableScale(
                                   scale: 0.985,
                                   child: InkWell(

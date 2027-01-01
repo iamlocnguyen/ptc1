@@ -14,9 +14,7 @@ import '../services/api_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/network_status.dart';
-import '../services/offline_viewed_cache_service.dart';
 import '../services/preference_tracker.dart';
-import '../widgets/offline_content_view.dart';
 import '../widgets/search_history_block.dart';
 import '../theme/app_colors.dart';
 import '../widgets/account_insights_sections.dart';
@@ -357,7 +355,6 @@ class _MainShellState extends State<MainShell>
     // Dọn sạch RAM cache yêu thích & quán đã xem, chuyển ngữ cảnh PreferenceTracker về guest để chống rò rỉ dữ liệu giữa tài khoản
     FavoriteRestaurantsService().clearCache();
     FavoriteDishesService().clearCache();
-    OfflineViewedCacheService.instance.clearMemoryCache();
     setState(() {
       _currentUser = null;
     });
@@ -560,14 +557,33 @@ class _MainShellState extends State<MainShell>
                 SizedBox.expand(
                   child: ColoredBox(
                     color: Theme.of(context).scaffoldBackgroundColor,
-                    child: OfflineContentView(
-                      tabIndex: _currentIndex,
-                      api: widget.apiService,
-                      currentUser: _currentUser,
-                      retrying: _retryingNetwork,
-                      onRetry: _retryNetworkConnection,
-                      onRequireLogin: () => _openAuthModal(isRegister: false, showSkip: true),
-                      onNavigateToMap: _onNavigateToMap,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded, size: 48, color: kTextMuted),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Không có kết nối mạng',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kTextDark),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Vui lòng kiểm tra kết nối và thử lại.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 13.5, color: kTextSecondary),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: kPrimary),
+                              onPressed: _retryingNetwork ? null : _retryNetworkConnection,
+                              child: Text(_retryingNetwork ? 'Đang thử lại...' : 'Thử lại'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -1,10 +1,9 @@
 """Concrete OpenWeatherMap provider implementing WeatherProvider (DIP/LSP)."""
 import logging
-from typing import Callable, Dict, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union
 
 import httpx
 
-from server.app.typedefs.weather import WeatherRawPayload
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +24,7 @@ class OpenWeatherMapProvider:
         self._client_factory = client_factory
         self._timeout = timeout
 
-    async def fetch_raw(self, lat: float, lon: float) -> Optional[WeatherRawPayload]:
+    async def fetch_raw(self, lat: float, lon: float) -> Optional[Dict[str, Any]]:
         if not self._api_key:
             return None
         if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):

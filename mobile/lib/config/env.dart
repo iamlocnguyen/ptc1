@@ -4,6 +4,13 @@ class Env {
   static const String _override = String.fromEnvironment('API_BASE_URL');
   static int activePort = 8001;
 
+  /// Clean, Google-Maps-like raster tiles via Carto Voyager (free, no API key) + OSM fallback.
+  static const String mapTileUrlTemplate =
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+  static const List<String> mapTileSubdomains = <String>['a', 'b', 'c', 'd'];
+  static const String mapFallbackTileUrl =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
   static bool get hasOverride => _override.isNotEmpty;
 
   static String get baseUrl => baseUrlForPort(activePort);

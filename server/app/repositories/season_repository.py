@@ -6,41 +6,31 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.models.season import Season
+from server.app.repositories.base_repository import BaseRepository
 
 
-class SeasonRepository:
-    """Lớp truy xuất cơ sở dữ liệu cho thực thể `Season` (tương đương `@Repository` trong Spring).
+class SeasonRepository(BaseRepository[Season]):
+    """Data-access repository for `seasons` (equivalent to Spring `@Repository`).
 
     Args:
-        db: Phiên làm việc SQLAlchemy được inject cho mỗi request hoặc tác vụ.
+        db: SQLAlchemy session injected per request or task.
     """
 
     def __init__(self, db: Session) -> None:
-        self.db = db
+        super().__init__(db, Season)
 
     def find_by_id(self, season_id: int) -> Optional[Season]:
-        """Tìm một mùa theo khóa chính `id`.
+        """Find a season by primary key `id`."""
+        return super().find_by_id(season_id)
 
-        Args:
-            season_id: Mã định danh mùa cần tra cứu.
-
-        Returns:
-            Thực thể `Season` nếu tồn tại, ngược lại trả `None`.
-        """
-        return self.db.get(Season, season_id)
+    def find_by_code(self, code: str) -> Optional[Season]:
+        """Find a season by its unique uppercase code (e.g. SPRING, ALL_YEAR)."""
+        return self.db.scalars(select(Season).where(Season.code == code.upper())).first()
 
     def find_all(self, active_only: bool = True) -> List[Season]:
-        """Lấy danh sách mùa sắp xếp theo `sort_order`, sau đó `id`.
-
-        Args:
-            active_only: Nếu `True`, chỉ trả các mùa đang kích hoạt (`is_active=True`).
-
-        Returns:
-            Danh sách thực thể `Season`.
-        """
-        stmt = select(Season).order_by(Season.sort_order, Season.id)
-        if active_only:
-            stmt = stmt.where(Season.is_active.is_(True))
+        """Return all normalized seasons ordered by `id` (Table 3.32 has no `is_active` column)."""
+        _ = active_only
+        stmt = select(Season).order_by(Season.id)
         return list(self.db.scalars(stmt).all())
 
     def add(self, season: Season) -> Season:

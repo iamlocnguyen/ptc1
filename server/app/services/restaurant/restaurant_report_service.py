@@ -1,27 +1,22 @@
 """Restaurant inaccuracy report submission and admin moderation service."""
 from datetime import datetime, timezone
 import logging
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, desc, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from server.app.models.restaurant import Restaurant
-from server.app.models.restaurant_report import RestaurantReport
-from server.app.models.user import User
-from server.app.schemas.restaurant import (
+from server.app.dtos.restaurant import (
     RestaurantReportAdminListResponse,
     RestaurantReportCreate,
     RestaurantReportGroupResponse,
     RestaurantReportItemResponse,
 )
-from server.app.typedefs.admin import (
-    ReportHistoryDeleteResultDict,
-    ReportResolveResultDict,
-    ReportSubmitResultDict,
-)
+from server.app.models.restaurant_report import RestaurantReport
+from server.app.repositories.restaurant_report_repository import RestaurantReportRepository
+from server.app.repositories.restaurant_repository import RestaurantRepository
+from server.app.repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
 
@@ -47,15 +42,15 @@ class RestaurantReportService:
         payload: RestaurantReportCreate,
         user_id: Optional[int] = None,
         client_ip: Optional[str] = None,
-    ) -> ReportSubmitResultDict:
+    ) -> Dict[str, Any]:
         """Submit a report for a restaurant; enforces 1 PENDING report per (user, restaurant, report_type)."""
+        _ = client_ip
         if user_id is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Vui lòng đăng nhập để gửi báo cáo thông tin quán ăn.",
             )
-        restaurant = db.get(Restaurant, restaurant_id)
-        if not restaurant:
+        if not RestaurantRepository(db).find_by_id(restaurant_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Không tìm thấy quán ăn được chỉ định.",
@@ -69,15 +64,8 @@ class RestaurantReportService:
                 detail=f"Loại báo cáo không hợp lệ. Chỉ chấp nhận: {', '.join(VALID_REPORT_TYPES)}.",
             )
 
-        existing = db.scalar(
-            select(RestaurantReport.id).where(
-                RestaurantReport.user_id == user_id,
-                RestaurantReport.restaurant_id == restaurant_id,
-                RestaurantReport.report_type == normalized_type,
-                RestaurantReport.status == "PENDING",
-            )
-        )
-        if existing is not None:
+        repo = RestaurantReportRepository(db)
+        if repo.has_pending_report(user_id, restaurant_id, normalized_type):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Bạn đã có một báo cáo cùng loại đang chờ xử lý cho quán này.",
@@ -91,34 +79,24 @@ class RestaurantReportService:
             status="PENDING",
             created_at=datetime.now(timezone.utc),
         )
-        db.add(new_report)
+        repo.add(new_report)
         try:
-            db.commit()
+            repo.commit()
         except IntegrityError as exc:
-            db.rollback()
+            repo.rollback()
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Bạn đã có một báo cáo cùng loại đang chờ xử lý cho quán này.",
             ) from exc
 
-        pending_count = int(
-            db.scalar(
-                select(func.count(RestaurantReport.id)).where(
-                    RestaurantReport.restaurant_id == restaurant_id,
-                    RestaurantReport.status == "PENDING",
-                )
-            )
-            or 1
-        )
-        is_highlighted = pending_count >= CLOSURE_REPORT_HIGHLIGHT_THRESHOLD
-
+        pending_count = repo.count_pending_for_restaurant(restaurant_id) or 1
         return {
             "success": True,
             "message": "Báo cáo của bạn đã được ghi nhận để kiểm duyệt.",
             "restaurant_id": restaurant_id,
             "report_type": normalized_type,
             "pending_reports_count": pending_count,
-            "is_highlighted": is_highlighted,
+            "is_highlighted": pending_count >= CLOSURE_REPORT_HIGHLIGHT_THRESHOLD,
         }
 
     @staticmethod
@@ -130,24 +108,18 @@ class RestaurantReportService:
         limit: int = 50,
     ) -> RestaurantReportAdminListResponse:
         """List grouped restaurant reports for Web Admin moderation."""
-        stmt = select(RestaurantReport).order_by(desc(RestaurantReport.created_at))
-        if status_filter:
-            sf = status_filter.strip().upper()
-            if sf in ("HISTORY",):
-                stmt = stmt.where(RestaurantReport.status.in_(["RESOLVED", "REJECTED"]))
-            elif sf == "APPROVED":
-                stmt = stmt.where(RestaurantReport.status == "RESOLVED")
-            else:
-                stmt = stmt.where(RestaurantReport.status == sf)
+        repo = RestaurantReportRepository(db)
+        rest_repo = RestaurantRepository(db)
+        user_repo = UserRepository(db)
 
-        all_reports = list(db.scalars(stmt).all())
+        all_reports = repo.list_by_status_filter(status_filter)
         by_rest: Dict[int, List[RestaurantReport]] = {}
         for rp in all_reports:
             by_rest.setdefault(int(rp.restaurant_id), []).append(rp)
 
         groups: List[RestaurantReportGroupResponse] = []
         for rid, rep_list in by_rest.items():
-            rest = db.get(Restaurant, rid)
+            rest = rest_repo.find_by_id(rid)
             if not rest:
                 continue
             pending_cnt = sum(1 for x in rep_list if x.status == "PENDING")
@@ -159,7 +131,7 @@ class RestaurantReportService:
                 u_email = None
                 u_name = "Người dùng đã xóa"
                 if rp.user_id is not None:
-                    u = db.get(User, rp.user_id)
+                    u = user_repo.find_by_id(rp.user_id)
                     if u:
                         u_email = u.email
                         u_name = u.full_name or u.email
@@ -191,15 +163,11 @@ class RestaurantReportService:
             )
 
         groups.sort(key=lambda g: (-int(g.is_highlighted), -g.pending_reports_count, -g.restaurant_id))
-        paged_groups = groups[skip : skip + limit]
-        total_pending = int(
-            db.scalar(select(func.count(RestaurantReport.id)).where(RestaurantReport.status == "PENDING")) or 0
-        )
-        total_flagged = sum(1 for g in groups if g.is_highlighted)
+        total_pending, _ = repo.get_admin_stats()
         return RestaurantReportAdminListResponse(
             total_reports=total_pending,
-            total_flagged_restaurants=total_flagged,
-            restaurants=paged_groups,
+            total_flagged_restaurants=sum(1 for g in groups if g.is_highlighted),
+            restaurants=groups[skip : skip + limit],
         )
 
     @staticmethod
@@ -208,28 +176,19 @@ class RestaurantReportService:
         restaurant_id: int,
         action: str,
         admin_id: Optional[int] = None,
-    ) -> ReportResolveResultDict:
+    ) -> Dict[str, Any]:
         """Update pending reports for a restaurant (APPROVE/RESOLVE_KEEP/PROCESSING/REJECT)."""
-        restaurant = db.get(Restaurant, restaurant_id)
+        restaurant = RestaurantRepository(db).find_by_id(restaurant_id)
         if not restaurant:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quán ăn.")
 
         action_upper = action.upper().strip()
         if action_upper not in ("APPROVE", "RESOLVE_KEEP", "RESOLVED", "PROCESSING", "REJECT", "REJECTED"):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Thao tác không hợp lệ.",
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Thao tác không hợp lệ.")
 
         now = datetime.now(timezone.utc)
-        pending_reports = list(
-            db.scalars(
-                select(RestaurantReport).where(
-                    RestaurantReport.restaurant_id == restaurant_id,
-                    RestaurantReport.status.in_(["PENDING", "PROCESSING"]),
-                )
-            ).all()
-        )
+        repo = RestaurantReportRepository(db)
+        pending_reports = repo.list_open_for_restaurant(restaurant_id)
 
         if action_upper == "APPROVE":
             restaurant.is_active = False
@@ -252,7 +211,7 @@ class RestaurantReportService:
             if target_status in ("RESOLVED", "REJECTED"):
                 rp.resolved_at = now
 
-        db.commit()
+        repo.commit()
         return {
             "success": True,
             "message": msg,
@@ -265,14 +224,9 @@ class RestaurantReportService:
     def delete_report_history(
         db: Session,
         restaurant_id: Optional[int] = None,
-    ) -> ReportHistoryDeleteResultDict:
+    ) -> Dict[str, Any]:
         """Delete processed reports (`status != 'PENDING'`)."""
-        stmt = delete(RestaurantReport).where(RestaurantReport.status != "PENDING")
-        if restaurant_id is not None:
-            stmt = stmt.where(RestaurantReport.restaurant_id == restaurant_id)
-        res = db.execute(stmt)
-        deleted_count = int(res.rowcount or 0)
-        db.commit()
+        deleted_count = RestaurantReportRepository(db).delete_processed_history(restaurant_id)
         return {
             "success": True,
             "message": f"Đã xóa {deleted_count} bản ghi lịch sử báo cáo.",

@@ -2,9 +2,9 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, Path, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, require_admin
-from server.app.db.session import get_db
-from server.app.schemas.ingredient import (
+from server.app.cores.auth import AuthPrincipal, require_admin
+from server.app.dbs.session import get_db
+from server.app.dtos.ingredient import (
     IngredientCreate,
     IngredientUpdate,
     IngredientResponse,

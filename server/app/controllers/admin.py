@@ -1,10 +1,10 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status, File, UploadFile, Request
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, require_admin
-from server.app.db.session import get_db
-from server.app.schemas.admin import (
+from server.app.cores.auth import AuthPrincipal, require_admin
+from server.app.dbs.session import get_db
+from server.app.dtos.admin import (
     SystemStatsResponse,
     BehaviorStatisticsResponse,
     TopRestaurantStatItem,
@@ -18,18 +18,9 @@ from server.app.schemas.admin import (
     AdminTagUpdate,
     AdminTagActionResponse,
 )
-from server.app.typedefs.admin import ImageUploadResultDict
-from server.app.schemas.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
-from server.app.schemas.service_license import (
-    ServiceLicenseDeleteResponse,
-    ServiceLicenseTypeCreate,
-    ServiceLicenseTypeResponse,
-    ServiceLicenseTypeUpdate,
-)
-from server.app.schemas.algorithm_config import AlgorithmConfigPayload, AlgorithmConfigResponse
+from server.app.dtos.restaurant import RestaurantCreate, RestaurantResponse, RestaurantUpdate
 from server.app.services.auth.admin_service import AdminService
 from server.app.services.restaurant.restaurant_service import RestaurantService
-from server.app.services.restaurant.service_license_service import ServiceLicenseService
 from server.app.services.media.image_upload_service import ImageUploadService
 
 router = APIRouter(dependencies=[Depends(require_admin)])
@@ -345,54 +336,8 @@ def delete_restaurant_as_admin(
 async def upload_image_as_admin(
     request: Request,
     file: UploadFile = File(...),
-) -> ImageUploadResultDict:
+) -> Dict[str, Any]:
     return await ImageUploadService.upload_image(file=file, request=request, folder="ptc1/dishes")
-
-
-@router.get(
-    "/algorithm-config",
-    status_code=status.HTTP_200_OK,
-)
-def get_algorithm_config() -> dict:
-    """Return fixed Backend recommendation parameters (read-only per NFR-05 & Section 3.4.1)."""
-    from server.app.core.recommendation_config import (
-        BUDGET_CEILINGS_VND,
-        DEFAULT_RADIUS_KM,
-        DISTANCE_SCORE_MAX_KM,
-        WEIGHTS_COLD_START,
-        WEIGHTS_PERSONALIZED,
-    )
-    return {
-        "weights_personalized": WEIGHTS_PERSONALIZED,
-        "weights_cold_start": WEIGHTS_COLD_START,
-        "budget_ceilings": BUDGET_CEILINGS_VND,
-        "default_radius_km": DEFAULT_RADIUS_KM,
-        "distance_score_max_km": DISTANCE_SCORE_MAX_KM,
-        "read_only": True,
-    }
-
-
-@router.put(
-    "/algorithm-config",
-    status_code=status.HTTP_403_FORBIDDEN,
-)
-def update_algorithm_config() -> dict:
-    """Per NFR-05: algorithm parameters are defined in Backend source config and not editable by Client."""
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Tham số thuật toán được cấu hình cố định trong mã nguồn Backend và không chỉnh sửa từ phía Client.",
-    )
-
-
-@router.post(
-    "/algorithm-config/reset",
-    status_code=status.HTTP_403_FORBIDDEN,
-)
-def reset_algorithm_config() -> dict:
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="Tham số thuật toán được cấu hình cố định trong mã nguồn Backend.",
-    )
 
 
 @router.get(
@@ -455,21 +400,8 @@ def delete_admin_tag(
 
 
 # ==============================================================================
-# NHÓM ENDPOINT: Quản lý danh mục nhãn chứng nhận / giấy phép quán ăn (ATTP, PCCC...)
+# License proof image endpoints (ATTP, PCCC, GPKD in restaurants.licenses JSONB)
 # ==============================================================================
-
-@router.get(
-    "/service-licenses",
-    response_model=List[ServiceLicenseTypeResponse],
-    status_code=status.HTTP_200_OK,
-)
-def list_service_licenses(
-    include_inactive: bool = Query(True),
-    db: Session = Depends(get_db),
-) -> List[ServiceLicenseTypeResponse]:
-    """Return the standard 3 service license types (ATTP, PCCC, GPKD)."""
-    return ServiceLicenseService.list_licenses(db, include_inactive=include_inactive)  # type: ignore[return-value]
-
 
 @router.post(
     "/restaurants/{restaurant_id}/licenses/{license_code}/image",

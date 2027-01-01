@@ -98,13 +98,13 @@ class StudentPreferencesSheet extends StatefulWidget {
     return 30000;
   }
 
-  /// Ánh xạ ngân sách mỗi bữa sang mã `budget_range` backend (`moderate`/`premium`).
-  /// Giá trị `null` (Không giới hạn) ánh xạ sang `'premium'` để không phạt món giá cao.
+  /// Ánh xạ ngân sách mỗi bữa sang mã `budget_range` backend (`LOW`/`MEDIUM`/`UNLIMITED`).
+  /// Giá trị `null` (Không giới hạn) ánh xạ sang `'UNLIMITED'` để không phạt món giá cao.
   static String mapMaxBudgetToRange(double? maxBudget) {
-    if (maxBudget == null) return 'premium';
-    if (maxBudget <= 40000) return 'budget';
-    if (maxBudget <= 80000) return 'moderate';
-    return 'premium';
+    if (maxBudget == null) return 'UNLIMITED';
+    if (maxBudget <= 40000) return 'LOW';
+    if (maxBudget <= 80000) return 'MEDIUM';
+    return 'UNLIMITED';
   }
 
   static Future<List<String>> getSavedFavoriteTags() async {
@@ -215,7 +215,7 @@ class _StudentPreferencesSheetState extends State<StudentPreferencesSheet> {
           if (savedRadius != null) _searchRadiusKm = savedRadius;
           if (hasSavedBudget) {
             _maxBudget = StudentPreferencesSheet.normalizeMaxBudgetChip(savedBudget);
-          } else if (widget.initialProfile?.budgetRange == 'premium') {
+          } else if (widget.initialProfile?.budgetRange == 'UNLIMITED') {
             _maxBudget = null;
           }
           if (savedBudgetMealMax != null) {

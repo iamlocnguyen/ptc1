@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_language.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import '../config/env.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
@@ -236,17 +237,10 @@ class _MapScreenState extends State<MapScreen> {
     silenceExceptions: true,
   );
 
-  // Nguồn lát nền bản đồ chuẩn Google Maps (Đường phố & Vệ tinh có nhãn tiếng Việt) & dự phòng (Esri World Street Map)
-  // apistyle: s.t:2|p.v:off (ẩn toàn bộ POI: cơ quan, trường học, ATM, cửa hàng...), s.t:4|p.v:off (ẩn bến bãi giao thông)
-  // Đảm bảo nền bản đồ sạch 100% mọi icon mặc định của Google để chỉ hiển thị các quán ăn/nhà hàng của ứng dụng
-  static const String googleStreetTileUrl =
-      'https://mt{s}.google.com/vt/lyrs=m&hl=vi&scale=2&apistyle=s.t:2|p.v:off,s.t:4|p.v:off&x={x}&y={y}&z={z}';
-  static const String googleSatelliteTileUrl =
-      'https://mt{s}.google.com/vt/lyrs=y&hl=vi&scale=2&apistyle=s.t:2|p.v:off,s.t:4|p.v:off&x={x}&y={y}&z={z}';
-  static const List<String> googleTileSubdomains = <String>['0', '1', '2', '3'];
-  static const String primaryTileUrl = googleStreetTileUrl;
-  static const String fallbackTileUrl =
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  // Base tiles for flutter_map: Carto Voyager (clean Google-Maps-like street look, no API key) + OSM fallback
+  static const String primaryTileUrl = Env.mapTileUrlTemplate;
+  static const List<String> primaryTileSubdomains = Env.mapTileSubdomains;
+  static const String fallbackTileUrl = Env.mapFallbackTileUrl;
   static const Color kGoogleMapBackgroundColor = Color(0xFFE8EAED);
   static const Color kGoogleSatelliteBackgroundColor = Color(0xFF1F2937);
 
@@ -308,7 +302,7 @@ class _MapScreenState extends State<MapScreen> {
   static const LatLng _defaultLocationNguyenDang = LatLng(21.00625592917445, 105.93236514421855);
   LatLng _currentCenter = _defaultLocationNguyenDang;
   LatLng? _pinnedLocation;
-  double _radiusKm = 5.0; // Bán kính mặc định 5km (cho khách và tìm kiếm)
+  double _radiusKm = 3.0; // Default search radius 3 km (adjustable 1..5 km per FR-U09)
 
   double _currentZoom = 14.0;
 
@@ -894,7 +888,7 @@ class _MapScreenState extends State<MapScreen> {
         );
         final speedKmh = _selectedTravelMode.name == 'car'
             ? 28.0
-            : (_selectedTravelMode.name == 'bike' ? 15.0 : 4.5);
+            : (_selectedTravelMode.name == 'motorbike' ? 25.0 : 4.5);
         final estDurationSec = (distKm / speedKmh * 3600).round().toDouble();
         setState(() {
           _routePoints = [origin, LatLng(r.latitude, r.longitude)];
@@ -1719,20 +1713,34 @@ class _MapScreenState extends State<MapScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: _useFallbackTiles
-                    ? fallbackTileUrl
-                    : (_isSatelliteMode ? googleSatelliteTileUrl : primaryTileUrl),
-                subdomains: _useFallbackTiles ? const <String>[] : googleTileSubdomains,
+                urlTemplate: _useFallbackTiles ? fallbackTileUrl : primaryTileUrl,
+                subdomains: _useFallbackTiles ? const <String>[] : primaryTileSubdomains,
                 retinaMode: false,
                 userAgentPackageName: 'com.ptc1.mobile',
                 tileBounds: haNoiPaddedBounds,
-                maxNativeZoom: _useFallbackTiles ? 19 : 20,
+                maxNativeZoom: 19,
                 maxZoom: 20.0,
                 keepBuffer: 2,
                 panBuffer: 1,
                 tileProvider: _tileProvider,
                 errorTileCallback: _onTileError,
                 evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
+              ),
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: Container(
+                  margin: const EdgeInsets.only(left: 8, bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: kBorderColor),
+                  ),
+                  child: Text(
+                    '© OpenStreetMap contributors © CARTO',
+                    style: appFont(fontSize: 10, color: kTextSecondary, fontWeight: FontWeight.w500),
+                  ),
+                ),
               ),
               // 1.1 LỚP MẶT NẠ LÀM MỜ NHẸ VÙNG LÂN CẬN NGOÀI HÀ NỘI (PHONG CÁCH GOOGLE MAPS)
               PolygonLayer(

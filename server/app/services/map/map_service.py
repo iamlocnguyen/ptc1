@@ -1,21 +1,21 @@
 import logging
 import math
 import time
-from typing import Dict, List, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
 
 import httpx
 from fastapi import HTTPException, status
 
-from server.app.core.config import settings
-from server.app.schemas.map import (
+from server.app.cores.config import settings
+from server.app.dtos.map import (
     MapSearchResponse,
     MapReverseResponse,
     PlaceItem,
 )
-from server.app.schemas.restaurant import RestaurantRouteResponse
-from server.app.typedefs.common import JsonPrimitive, JsonValue
-from server.app.utils.cache import FIFOTtlCache
-from server.app.utils.geo import haversine_distance
+from server.app.dtos.restaurant import RestaurantRouteResponse
+from server.app.dtos.common import JsonPrimitive
+from server.app.services.map.cache import FIFOTtlCache
+from server.app.services.map.geo import haversine_distance
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ class MapService:
         self,
         endpoint: str,
         params: Mapping[str, Union[str, int, float]],
-    ) -> JsonValue:
+    ) -> Any:
         global _NOMINATIM_FAILS_UNTIL
         # Circuit breaker: Nếu Nominatim đang gián đoạn, bỏ qua chờ đợi vô ích để phản hồi ngay lập tức
         if self._client is None and time.time() < _NOMINATIM_FAILS_UNTIL:

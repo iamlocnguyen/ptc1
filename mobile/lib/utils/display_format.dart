@@ -238,12 +238,15 @@ class DisplayFormat {
         return tr('goal_lose_weight');
       case 'gain_muscle':
       case 'muscle_gain':
+      case 'gain_weight':
         return tr('goal_gain_muscle');
       case 'maintain':
       case 'maintenance':
+      case 'maintain_weight':
         return tr('goal_maintain');
       case 'eat_healthy':
       case 'healthy':
+      case 'healthy_eating':
         return tr('goal_healthy');
       case 'keto':
         return tr('goal_keto');
@@ -258,13 +261,13 @@ class DisplayFormat {
   static String budgetLabel(String? budget) {
     if (budget == null || budget.trim().isEmpty) return tr('not_set');
     final lower = budget.toLowerCase();
-    if (lower.contains('budget') || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
+    if (lower == 'low' || lower.contains('budget') || lower.contains('tiết kiệm') || lower.contains('tiet kiem')) {
       return tr('budget_saving');
     }
-    if (lower.contains('premium') || lower.contains('cao cấp') || lower.contains('cao cap')) {
+    if (lower == 'high' || lower == 'unlimited' || lower.contains('premium') || lower.contains('cao cấp') || lower.contains('cao cap')) {
       return tr('budget_premium');
     }
-    if (lower.contains('moderate') || lower.contains('trung') || lower.contains('vừa')) {
+    if (lower == 'medium' || lower.contains('moderate') || lower.contains('trung') || lower.contains('vừa')) {
       return tr('budget_moderate');
     }
     return budget;

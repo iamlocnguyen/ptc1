@@ -183,17 +183,16 @@ async function handleRemoveProof(code: string, label: string) {
   }
 }
 
-/** Tải danh mục nhãn chứng nhận từ Backend. */
+/** Fixed 3 standard service license types per Table 3.22 (ATTP, PCCC, GPKD). */
 async function fetchCatalog() {
-  loading.value = true;
+  loading.value = false;
   loadError.value = null;
-  try {
-    catalog.value = await api.getServiceLicenses(true);
-  } catch (err: unknown) {
-    loadError.value = getErrorMessage(err, 'Không thể tải danh mục nhãn chứng nhận.');
-  } finally {
-    loading.value = false;
-  }
+  const nowIso = new Date().toISOString();
+  catalog.value = [
+    { id: 1, code: 'ATTP', label: 'An toàn thực phẩm (ATTP)', image_url: null, sort_order: 1, is_active: true, usage_count: 0, created_at: nowIso, updated_at: nowIso },
+    { id: 2, code: 'PCCC', label: 'Phòng cháy chữa cháy (PCCC)', image_url: null, sort_order: 2, is_active: true, usage_count: 0, created_at: nowIso, updated_at: nowIso },
+    { id: 3, code: 'GPKD', label: 'Giấy phép kinh doanh (GPKD)', image_url: null, sort_order: 3, is_active: true, usage_count: 0, created_at: nowIso, updated_at: nowIso },
+  ];
 }
 
 /** Bật/tắt chọn một nhãn cho quán ăn hiện tại (tối đa 8 nhãn). */

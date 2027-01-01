@@ -128,6 +128,7 @@ const formAdminRating = ref<number | undefined>(undefined);
 const formLicenses = ref<string[]>([]);
 const savedLicenses = ref<string[]>([]);
 const formLicenseImages = ref<Record<string, string>>({});
+const formLicenseExpiries = ref<Record<string, string>>({});
 const pendingLicenseProofFiles = ref<Record<string, File>>({});
 const formSaving = ref(false);
 const formError = ref<string | null>(null);
@@ -310,7 +311,7 @@ function getFormFieldsSnapshot() {
     adminRating: { label: 'Admin đánh giá', value: formAdminRating.value ?? null },
     licenses: {
       label: 'Nhãn chứng nhận',
-      value: `${[...formLicenses.value].sort().join(',')}|pending:${Object.keys(pendingLicenseProofFiles.value).sort().join(',')}`,
+      value: `${[...formLicenses.value].sort().join(',')}|exp:${[...formLicenses.value].sort().map((c) => `${c}=${formLicenseExpiries.value[c] || ''}`).join(',')}|pending:${Object.keys(pendingLicenseProofFiles.value).sort().join(',')}`,
     },
     isSponsor: { label: 'Tài trợ', value: formIsSponsor.value },
     isActive: { label: 'Trạng thái', value: formIsActive.value },
@@ -393,20 +394,21 @@ function selectRestaurant(r: Restaurant, pan = true) {
   formIsSponsor.value = Boolean(r.is_sponsor);
   formRating.value = r.rating !== null && r.rating !== undefined ? r.rating : undefined;
   formAdminRating.value = r.admin_rating !== null && r.admin_rating !== undefined ? r.admin_rating : undefined;
-  const rawLicenses: unknown[] = Array.isArray(r.service_licenses) ? r.service_licenses : [];
+  const rawLicenses = Array.isArray(r.licenses) ? r.licenses : [];
   formLicenses.value = rawLicenses
-    .map((l: unknown) => {
-      if (typeof l === 'string') return l.trim();
-      if (typeof l === 'object' && l !== null) {
-        const obj = l as { code?: unknown; name?: unknown };
-        if (typeof obj.code === 'string') return obj.code.trim();
-        if (typeof obj.name === 'string') return obj.name.trim();
-      }
-      return String(l ?? '');
-    })
-    .filter((code: string) => code.length > 0);
+    .map((l) => String(l.type || '').trim().toUpperCase())
+    .filter((code) => code === 'ATTP' || code === 'PCCC' || code === 'GPKD');
   savedLicenses.value = [...formLicenses.value];
-  formLicenseImages.value = { ...(r.service_license_images || {}) };
+  const imgMap: Record<string, string> = {};
+  const expMap: Record<string, string> = {};
+  for (const item of rawLicenses) {
+    const code = String(item.type || '').toUpperCase();
+    if (!code) continue;
+    if (item.image_url) imgMap[code] = String(item.image_url);
+    if (item.expires_at) expMap[code] = String(item.expires_at).slice(0, 10);
+  }
+  formLicenseImages.value = imgMap;
+  formLicenseExpiries.value = expMap;
   pendingLicenseProofFiles.value = {};
   captureFormSnapshot();
 
@@ -440,6 +442,7 @@ function switchToCreateMode() {
   formLicenses.value = [];
   savedLicenses.value = [];
   formLicenseImages.value = {};
+  formLicenseExpiries.value = {};
   pendingLicenseProofFiles.value = {};
   captureFormSnapshot();
 
@@ -591,7 +594,13 @@ async function handleSubmitForm() {
       is_sponsor: formIsSponsor.value,
       rating: parseOptionalNum(formRating.value),
       admin_rating: parseOptionalNum(formAdminRating.value),
-      service_licenses: [...formLicenses.value],
+      licenses: formLicenses.value
+        .filter((code): code is 'ATTP' | 'PCCC' | 'GPKD' => code === 'ATTP' || code === 'PCCC' || code === 'GPKD')
+        .map((code) => ({
+          type: code,
+          image_url: formLicenseImages.value[code] || null,
+          expires_at: formLicenseExpiries.value[code]?.trim() || null,
+        })),
     };
 
     if (mode.value === 'create') {
@@ -1015,11 +1024,33 @@ async function handleDeleteSubmit() {
                     :saved-licenses="savedLicenses"
                     :proof-images="formLicenseImages"
                     @proof-updated="(updated) => {
-                      formLicenseImages = { ...(updated.service_license_images || {}) };
+                      const imgMap: Record<string, string> = {};
+                      for (const item of updated.licenses || []) {
+                        if (item.type && item.image_url) imgMap[String(item.type).toUpperCase()] = String(item.image_url);
+                      }
+                      formLicenseImages = imgMap;
                       emit('restaurantUpdated', updated);
                     }"
                     @catalog-changed="emit('refresh')"
                   />
+                  <div
+                    v-if="formLicenses.length > 0"
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px;"
+                  >
+                    <label
+                      v-for="code in formLicenses"
+                      :key="`exp_${code}`"
+                      style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mut);"
+                    >
+                      <span>Hạn giấy phép {{ code }}</span>
+                      <input
+                        v-model="formLicenseExpiries[code]"
+                        type="date"
+                        class="form-input"
+                        style="padding: 6px 8px; font-size: 12px;"
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 

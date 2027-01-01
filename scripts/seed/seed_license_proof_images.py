@@ -30,10 +30,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from server.app.core.config import settings
-from server.app.db.session import SessionLocal
+from server.app.cores.config import settings
+from server.app.dbs.session import SessionLocal
 from server.app.models.restaurant import Restaurant
-from server.app.services.service_license_service import ServiceLicenseService
+from server.app.services.restaurant.service_license_service import ServiceLicenseService
 
 PROOF_DIR = Path(settings.UPLOAD_DIR) / "license-proofs"
 URL_PREFIX = "/uploads/license-proofs/"

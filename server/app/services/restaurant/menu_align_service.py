@@ -11,16 +11,14 @@ Lẩu nướng BBQ, Dê núi, Vịt & Ngan, Gà Mạnh Hoạch, Đồ chay, Sush
 """
 
 import logging
-from typing import Dict, List, Tuple, Set
-from sqlalchemy import text, select, update
+from typing import Any, Dict, List, Set, Tuple
 from sqlalchemy.orm import Session
 
-from server.app.core.url_validation import canonical_image_url_key
-from server.app.models.restaurant import Restaurant
+from server.app.cores.url_validation import canonical_image_url_key
 from server.app.models.dish import Dish
-from server.app.models.category import Category
-from server.app.models.ingredient import Ingredient, DishIngredient
-from server.app.typedefs.admin import DishDescriptionRepairResultDict, MenuAlignSummaryDict
+from server.app.models.ingredient import Ingredient
+from server.app.repositories.dish_repository import DishRepository
+from server.app.repositories.restaurant_repository import RestaurantRepository
 
 logger = logging.getLogger(__name__)
 
@@ -1440,20 +1438,23 @@ class RestaurantMenuAlignService:
         return _build_dish_description_impl(name, restaurant_name, ing_names)
 
     @staticmethod
-    def align_menus_for_all_restaurants(db: Session) -> MenuAlignSummaryDict:
+    def align_menus_for_all_restaurants(db: Session) -> Dict[str, Any]:
         """
         Duyệt qua toàn bộ quán ăn trong CSDL và cập nhật thực đơn món ăn
         chuẩn hóa đúng theo tên và phong cách của quán.
         """
+        dish_repo = DishRepository(db)
+        rest_repo = RestaurantRepository(db)
+
         # Đảm bảo categories tồn tại
-        categories = db.scalars(select(Category)).all()
+        categories = dish_repo.list_all_categories()
         cat_map = {c.name: c.id for c in categories}
 
         # Đảm bảo nguyên liệu master đã được nạp
-        all_ings = db.scalars(select(Ingredient)).all()
+        all_ings = dish_repo.list_all_ingredients()
         name_to_ing = {i.name.lower().strip(): i for i in all_ings}
 
-        restaurants = db.scalars(select(Restaurant).order_by(Restaurant.id)).all()
+        restaurants = rest_repo.list_all_ordered_asc()
 
         theme_counts: Dict[str, int] = {}
         total_dishes_realigned = 0
@@ -1467,7 +1468,7 @@ class RestaurantMenuAlignService:
             dish_templates = THEME_DISH_CATALOG.get(theme, THEME_DISH_CATALOG["nha_hang_viet"])
 
             # Lấy các món ăn hiện tại của quán này
-            existing_dishes = db.scalars(select(Dish).where(Dish.restaurant_id == rest.id).order_by(Dish.id)).all()
+            existing_dishes = dish_repo.list_by_restaurant_simple(int(rest.id))
 
             # Số món cần gán cho quán (thường từ 3-4 món)
             num_dishes = min(len(dish_templates), max(len(existing_dishes), 3))
@@ -1489,7 +1490,6 @@ class RestaurantMenuAlignService:
                     dish.name = name
                     dish.price = price
                     dish.calories = cal
-                    dish.spicy_level = spicy
                     dish.category_id = cat_id
 
                     existing_desc = (dish.description or "").strip()
@@ -1517,12 +1517,11 @@ class RestaurantMenuAlignService:
                         name=name,
                         price=price,
                         calories=cal,
-                        spicy_level=spicy,
                         category_id=cat_id,
                         description=generated_desc,
                     )
-                    db.add(dish)
-                    db.flush()
+                    dish_repo.add(dish)
+                    dish_repo.flush()
 
                 from server.app.services.restaurant.dish_service import DishService
                 DishService._sync_dish_meal_types(db, dish, meal_types)
@@ -1530,17 +1529,17 @@ class RestaurantMenuAlignService:
                 total_dishes_realigned += 1
 
                 # Đồng bộ bảng dish_ingredients và allergens từ nguyên liệu mới
-                db.execute(text("DELETE FROM dish_ingredients WHERE dish_id = :d_id"), {"d_id": dish.id})
+                dish_repo.delete_ingredients_for_dish(int(dish.id))
                 linked_ings: List[Ingredient] = []
                 for ing_name in ing_names:
                     ing_obj = name_to_ing.get(ing_name.lower().strip())
                     if not ing_obj:
                         ing_obj = Ingredient(name=ing_name, is_active=True)
-                        db.add(ing_obj)
-                        db.flush()
+                        dish_repo.add(ing_obj)
+                        dish_repo.flush()
                         name_to_ing[ing_name.lower().strip()] = ing_obj
 
-                    db.add(DishIngredient(dish_id=dish.id, ingredient_id=ing_obj.id))
+                    dish_repo.add_dish_ingredient_link(int(dish.id), int(ing_obj.id))
                     linked_ings.append(ing_obj)
                     total_links_created += 1
 
@@ -1557,10 +1556,10 @@ class RestaurantMenuAlignService:
             # Nếu quán có nhiều hơn num_dishes món, xóa bớt các món dư thừa để thực đơn gọn gàng
             if len(existing_dishes) > num_dishes:
                 for extra_dish in existing_dishes[num_dishes:]:
-                    db.execute(text("DELETE FROM dish_ingredients WHERE dish_id = :d_id"), {"d_id": extra_dish.id})
-                    db.delete(extra_dish)
+                    dish_repo.delete_ingredients_for_dish(int(extra_dish.id))
+                    dish_repo.delete(extra_dish)
 
-        db.commit()
+        dish_repo.commit()
         logger.info(
             "Hoàn tất chuẩn hóa thực đơn cho %d quán ăn. Tổng %d món ăn được đồng bộ.",
             len(restaurants),
@@ -1577,29 +1576,16 @@ class RestaurantMenuAlignService:
     def repair_mismatched_dish_descriptions(
         db: Session,
         dry_run: bool = True,
-    ) -> DishDescriptionRepairResultDict:
+    ) -> Dict[str, Any]:
         """Sửa có kiểm soát (Compare-And-Swap) các `dishes.description` bị lệch tên món do mẫu cũ.
 
         Chỉ cập nhật cột `dishes.description` cho các dòng đang chứa mẫu tự động cũ
         (`thơm ngon đậm đà tại` hoặc `đặc sản chuẩn vị tại`) mà không chứa tên món hiện tại;
         giữ nguyên `image_url` và các mô tả thủ công khác.
         """
-        rows = db.execute(
-            select(Dish.id, Dish.name, Dish.description, Restaurant.name.label("rest_name"))
-            .join(Restaurant, Dish.restaurant_id == Restaurant.id)
-            .order_by(Dish.id.asc())
-        ).all()
-
-        # Nạp danh sách nguyên liệu theo từng dish_id để tạo mô tả sát thực tế
-        ing_rows = db.execute(
-            select(DishIngredient.dish_id, Ingredient.name)
-            .join(Ingredient, DishIngredient.ingredient_id == Ingredient.id)
-            .order_by(DishIngredient.is_main.desc(), DishIngredient.id.asc())
-        ).all()
-        ings_by_dish: Dict[int, List[str]] = {}
-        for d_id, ing_name in ing_rows:
-            if d_id is not None and ing_name:
-                ings_by_dish.setdefault(int(d_id), []).append(str(ing_name))
+        dish_repo = DishRepository(db)
+        rows = dish_repo.list_dishes_with_restaurant_names()
+        ings_by_dish = dish_repo.list_ingredient_names_by_dish()
 
         candidates: List[Tuple[int, str, str]] = []
         already_matched = 0
@@ -1633,16 +1619,11 @@ class RestaurantMenuAlignService:
         skipped_cas_conflict = 0
         if not dry_run and candidates:
             for d_id, expected_old_desc, new_desc in candidates:
-                res = db.execute(
-                    update(Dish)
-                    .where(Dish.id == d_id, Dish.description == expected_old_desc)
-                    .values(description=new_desc)
-                )
-                if res.rowcount == 1:
+                if dish_repo.cas_update_description(d_id, expected_old_desc, new_desc):
                     updated += 1
                 else:
                     skipped_cas_conflict += 1
-            db.commit()
+            dish_repo.commit()
 
         return {
             "dry_run": dry_run,

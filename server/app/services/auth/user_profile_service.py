@@ -4,23 +4,20 @@ from decimal import Decimal
 from typing import List, Optional, Set
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
-from server.app.core.recommendation_config import (
+from server.app.cores.recommendation_config import (
     ALLERGEN_SPECS,
     CATEGORY_SCORE_DEFAULT,
     CATEGORY_SCORE_MAX,
     CATEGORY_SCORE_MIN,
     CATEGORY_SCORE_SURVEY_FAV_DELTA,
 )
-from server.app.models.allergen import Allergen, UserAllergen, UserAllergy
-from server.app.models.category import Category
-from server.app.models.dietary_type import DietaryType, UserDietaryPreference
-from server.app.models.ingredient import Ingredient
 from server.app.models.user import User
 from server.app.models.user_category_preference import UserCategoryPreference
-from server.app.schemas.user_profile import UserProfileUpdate
+from server.app.dtos.user_profile import UserProfileUpdate
+from server.app.repositories.user_category_preference_repository import UserCategoryPreferenceRepository
+from server.app.repositories.user_repository import UserRepository
 from server.app.services.media.image_upload_service import ImageUploadService
 
 _HEALTH_FIELDS = ("height_cm", "weight_kg", "gender", "birth_year", "activity_level", "target_goal")
@@ -36,16 +33,7 @@ class UserProfileService:
     @staticmethod
     def get_user_profile(db: Session, user_id: int) -> User:
         """Load a user with eager-loaded category preferences, allergies, allergens, and dietary links."""
-        user = db.scalar(
-            select(User)
-            .options(
-                selectinload(User.category_preferences),
-                selectinload(User.allergy_links).selectinload(UserAllergy.ingredient),
-                selectinload(User.allergen_links).selectinload(UserAllergen.allergen),
-                selectinload(User.dietary_links).selectinload(UserDietaryPreference.dietary_type),
-            )
-            .where(User.id == user_id)
-        )
+        user = UserRepository(db).find_profile_with_relations(user_id)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -114,29 +102,24 @@ class UserProfileService:
                 dietary_type_ids=dietary_ids,
             )
 
+        user_repo = UserRepository(db)
         user.updated_at = now
-        db.commit()
-        db.expire(user)
+        user_repo.commit()
+        user_repo.expire(user)
         return UserProfileService.get_user_profile(db, int(user.id))
 
     @staticmethod
     def _sync_favourite_categories(db: Session, user_id: int, raw_cat_ids: List[int], now: datetime) -> None:
         """Apply Section 3.5.7 rules: selecting a favourite adds +30 (50 -> 80), deselecting subtracts -30."""
-        valid_cat_ids: Set[int] = set(
-            db.scalars(select(Category.id).where(Category.id.in_(raw_cat_ids))).all()
-        ) if raw_cat_ids else set()
-
-        existing_rows = {
-            int(row.category_id): row
-            for row in db.scalars(
-                select(UserCategoryPreference).where(UserCategoryPreference.user_id == user_id)
-            ).all()
-        }
+        user_repo = UserRepository(db)
+        pref_repo = UserCategoryPreferenceRepository(db)
+        valid_cat_ids: Set[int] = user_repo.find_valid_category_ids(raw_cat_ids)
+        existing_rows = {int(row.category_id): row for row in pref_repo.list_by_user(user_id)}
 
         for cid in valid_cat_ids:
             row = existing_rows.get(cid)
             if row is None:
-                db.add(
+                pref_repo.add(
                     UserCategoryPreference(
                         user_id=user_id,
                         category_id=cid,
@@ -166,22 +149,21 @@ class UserProfileService:
         allergy_ingredient_ids: Optional[List[int]] = None,
     ) -> None:
         """Sync `user_allergens` and `user_allergies` from explicit IDs or legacy string names."""
+        user_repo = UserRepository(db)
         target_allergen_ids: Set[int] = set()
         target_ingredient_ids: Set[int] = set()
 
         if allergen_ids is not None:
-            valid = set(db.scalars(select(Allergen.id).where(Allergen.id.in_(allergen_ids))).all()) if allergen_ids else set()
-            target_allergen_ids.update(int(x) for x in valid)
+            target_allergen_ids.update(user_repo.find_valid_allergen_ids(allergen_ids))
 
         if allergy_ingredient_ids is not None:
-            valid = set(db.scalars(select(Ingredient.id).where(Ingredient.id.in_(allergy_ingredient_ids))).all()) if allergy_ingredient_ids else set()
-            target_ingredient_ids.update(int(x) for x in valid)
+            target_ingredient_ids.update(user_repo.find_valid_ingredient_ids(allergy_ingredient_ids))
 
         if allergies_names is not None:
-            all_allergens = list(db.scalars(select(Allergen)).all())
+            all_allergens = user_repo.list_all_allergens()
             allergen_by_code = {a.code.upper(): int(a.id) for a in all_allergens if a.id is not None}
             allergen_by_name = {a.name.strip().lower(): int(a.id) for a in all_allergens if a.id is not None}
-            all_ings = list(db.scalars(select(Ingredient)).all())
+            all_ings = user_repo.list_all_ingredients()
             ing_by_name = {i.name.strip().lower(): int(i.id) for i in all_ings if i.id is not None}
 
             for raw_name in allergies_names:
@@ -200,12 +182,7 @@ class UserProfileService:
                         if any(kw in low for kw in kws) and code in allergen_by_code:
                             target_allergen_ids.add(allergen_by_code[code])
 
-        db.execute(delete(UserAllergen).where(UserAllergen.user_id == user_id))
-        db.execute(delete(UserAllergy).where(UserAllergy.user_id == user_id))
-        for aid in sorted(target_allergen_ids):
-            db.add(UserAllergen(user_id=user_id, allergen_id=aid))
-        for iid in sorted(target_ingredient_ids):
-            db.add(UserAllergy(user_id=user_id, ingredient_id=iid))
+        user_repo.replace_allergies(user_id, target_allergen_ids, target_ingredient_ids)
 
     @staticmethod
     def _sync_dietary_preferences(
@@ -215,10 +192,10 @@ class UserProfileService:
         dietary_type_ids: Optional[List[int]] = None,
     ) -> None:
         """Sync `user_dietary_preferences` from IDs or codes/names."""
+        user_repo = UserRepository(db)
         target_ids: Set[int] = set()
         if dietary_type_ids is not None:
-            valid = set(db.scalars(select(DietaryType.id).where(DietaryType.id.in_(dietary_type_ids))).all()) if dietary_type_ids else set()
-            target_ids.update(int(x) for x in valid)
+            target_ids.update(user_repo.find_valid_dietary_type_ids(dietary_type_ids))
 
         if dietary_codes is not None:
             alias = {
@@ -237,7 +214,7 @@ class UserProfileService:
                 "healthy": "HEALTHY",
                 "clean_eating": "HEALTHY",
             }
-            all_dt = list(db.scalars(select(DietaryType)).all())
+            all_dt = user_repo.list_all_dietary_types()
             dt_by_code = {dt.code.upper(): int(dt.id) for dt in all_dt if dt.id is not None}
             for raw in dietary_codes:
                 key = str(raw).strip().lower()
@@ -245,29 +222,27 @@ class UserProfileService:
                 if canonical in dt_by_code:
                     target_ids.add(dt_by_code[canonical])
 
-        db.execute(delete(UserDietaryPreference).where(UserDietaryPreference.user_id == user_id))
-        for dtid in sorted(target_ids):
-            db.add(UserDietaryPreference(user_id=user_id, dietary_type_id=dtid))
+        user_repo.replace_dietary_preferences(user_id, target_ids)
 
     @staticmethod
     def clear_health_data(db: Session, user_id: int) -> User:
         """Erase all sensitive health & allergy data and withdraw health consent (FR-U04 / Law 91/2025/QH15)."""
+        user_repo = UserRepository(db)
         user = UserProfileService.get_user_profile(db, user_id)
         for field in _HEALTH_FIELDS:
             setattr(user, field, None)
         user.health_consent_at = None
         user.updated_at = datetime.now(timezone.utc)
-        db.execute(delete(UserAllergy).where(UserAllergy.user_id == user_id))
-        db.execute(delete(UserAllergen).where(UserAllergen.user_id == user_id))
-        db.commit()
-        db.expire(user)
+        user_repo.clear_allergies(user_id)
+        user_repo.commit()
+        user_repo.expire(user)
         return UserProfileService.get_user_profile(db, user_id)
 
     @staticmethod
     def set_avatar_url(db: Session, user_id: int, avatar_url: Optional[str]) -> User:
         """Update or clear `users.avatar_url` and remove the replaced local image file."""
-        stmt = select(User).where(User.id == user_id).with_for_update()
-        user = db.scalars(stmt).first()
+        user_repo = UserRepository(db)
+        user = user_repo.find_by_id_for_update(user_id)
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -277,9 +252,9 @@ class UserProfileService:
         user.avatar_url = avatar_url
         user.updated_at = datetime.now(timezone.utc)
         try:
-            db.commit()
+            user_repo.commit()
         except Exception:
-            db.rollback()
+            user_repo.rollback()
             raise
         if old_url and old_url != avatar_url:
             ImageUploadService.delete_local_file_by_url(old_url)

@@ -23,8 +23,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from server.app.core.config import settings
-from server.app.core.url_validation import is_dish_asset_url, validate_restaurant_image_url
+from server.app.cores.config import settings
+from server.app.cores.url_validation import is_dish_asset_url, validate_restaurant_image_url
 
 PREFIX = "ptc1/restaurants/"
 ASSET_RE = re.compile(r"^ptc1/restaurants/(?P<rid>\d+)-(?P<sha>[0-9a-fA-F]{12})$")

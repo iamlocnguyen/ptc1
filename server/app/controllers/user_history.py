@@ -2,13 +2,14 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import (
+from server.app.cores.auth import (
     AuthPrincipal,
     ensure_owner_or_admin,
     require_authenticated,
 )
-from server.app.db.session import get_db
-from server.app.schemas.user_history import (
+from server.app.dbs.session import get_db
+from server.app.dtos.user_history import (
+    UserHistoryActionType,
     UserHistoryCreate,
     UserHistoryItem,
     UserHistoryListResponse,
@@ -38,7 +39,7 @@ def record_user_history(
 )
 def get_my_history(
     user_id: int = Query(..., ge=1),
-    action_type: Optional[Literal["view", "click_route", "check_in"]] = Query(
+    action_type: Optional[UserHistoryActionType] = Query(
         default=None
     ),
     skip: int = Query(0, ge=0),

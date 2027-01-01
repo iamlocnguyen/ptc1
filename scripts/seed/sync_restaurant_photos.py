@@ -41,16 +41,16 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from server.app.core.config import settings
-from server.app.core.url_validation import validate_image_url
-from server.app.db.session import SessionLocal
+from server.app.cores.config import settings
+from server.app.cores.url_validation import validate_image_url
+from server.app.dbs.session import SessionLocal
 from server.app.models.restaurant import Restaurant
-from server.app.services.image_upload_service import (
+from server.app.services.media.image_upload_service import (
     ImageUploadService,
     MAX_FILE_SIZE,
     RESTAURANT_IMAGE_MAX_DIMENSION,
 )
-from server.app.services.restaurant_service import RestaurantService
+from server.app.services.restaurant.restaurant_service import RestaurantService
 
 logger = logging.getLogger("sync_restaurant_photos")
 

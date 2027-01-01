@@ -5,7 +5,7 @@ Hệ thống backend chuẩn hoá sử dụng **FastAPI**, **SQLAlchemy 2.0 ORM*
 ---
 
 ## 🚀 Tính năng nổi bật
-- **FastAPI hiện đại**: Sử dụng `lifespan` context manager, khởi tạo cơ sở dữ liệu và seed dữ liệu ban đầu tinh gọn qua `server/app/db/init_db.py`.
+- **FastAPI hiện đại**: Sử dụng `lifespan` context manager, khởi tạo cơ sở dữ liệu và seed dữ liệu ban đầu tinh gọn qua `server/app/dbs/init_db.py`.
 - **Tích hợp Swagger UI & ReDoc tương tác (Cổng mặc định: 8001)**:
   - Swagger UI: [http://localhost:8001/docs](http://localhost:8001/docs)
   - ReDoc: [http://localhost:8001/redoc](http://localhost:8001/redoc)

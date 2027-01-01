@@ -1,15 +1,12 @@
 import 'dart:math' as math;
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_typography.dart';
-import '../l10n/app_language.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../services/favorite_restaurants_service.dart';
 import '../services/favorite_dishes_service.dart';
 import '../services/network_status.dart';
-import '../services/offline_viewed_cache_service.dart';
 import '../services/preference_tracker.dart';
 import '../theme/app_colors.dart';
 import '../utils/display_format.dart';
@@ -93,36 +90,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         widget.api.recordUserHistory(
           userId: _currentUser!.id,
           restaurantId: _res.id,
-          actionType: 'view',
+          actionType: 'VIEW_RESTAURANT',
         );
       }
     }
-    _hydrateAndRecordRestaurant();
     _loadDishes();
     _refreshRestaurantLicenses();
-  }
-
-  /// Hydrates missing metadata from local cache and records this restaurant as viewed.
-  Future<void> _hydrateAndRecordRestaurant() async {
-    final userId = _currentUser?.id;
-    final cached = await OfflineViewedCacheService.instance.getRestaurant(
-      _res.id,
-      userId: userId,
-    );
-    await OfflineViewedCacheService.instance.recordViewedRestaurant(
-      _res,
-      userId: userId,
-      preserveExistingDetails: true,
-    );
-    if (!mounted || cached == null) return;
-    final updated = await OfflineViewedCacheService.instance.getRestaurant(
-      _res.id,
-      userId: userId,
-    );
-    if (!mounted || updated == null) return;
-    setState(() {
-      _res = updated;
-    });
   }
 
   void _syncUserState(RoleLoginResponse? nextUser) {
@@ -182,14 +155,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     if (!mounted || gen != _licenseRefreshGen || fresh == null) return;
     setState(() {
       _res = _res.copyWith(
-        serviceLicenses: fresh.serviceLicenses,
+        licenses: fresh.licenses,
         licenseBadges: fresh.licenseBadges,
-        serviceLicenseImages: fresh.serviceLicenseImages,
       );
     });
-    OfflineViewedCacheService.instance
-        .saveRestaurantDetails(_res, userId: _currentUser?.id)
-        .ignore();
   }
 
   Future<void> _loadFavDishes() async {
@@ -312,19 +281,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       _loading = true;
       _menuOfflineNoCache = false;
     });
-    final cached = await OfflineViewedCacheService.instance.getDishes(_res.id);
-    if (!mounted) return;
-    if (cached != null) {
-      setState(() {
-        _dishes = cached;
-        _menuOfflineNoCache = false;
-        _loading = false;
-      });
-    }
     if (NetworkStatus.instance.isOffline.value) {
       if (mounted) {
         setState(() {
-          _menuOfflineNoCache = cached == null;
+          _menuOfflineNoCache = true;
           _loading = false;
         });
       }
@@ -333,26 +293,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     try {
       final list = await widget.api.getRestaurantDishes(_res.id);
       if (!mounted) return;
-      if (list.isNotEmpty || cached == null || cached.isEmpty) {
-        setState(() {
-          _dishes = list;
-          _menuOfflineNoCache = false;
-          _loading = false;
-        });
-        OfflineViewedCacheService.instance
-            .saveDishes(
-              _res.id,
-              list,
-              pinnedIds: FavoriteRestaurantsService().cachedIdsFor(_currentUser?.id),
-            )
-            .ignore();
-      } else {
-        setState(() => _loading = false);
-      }
+      setState(() {
+        _dishes = list;
+        _menuOfflineNoCache = false;
+        _loading = false;
+      });
     } catch (_) {
       if (mounted) {
         setState(() {
-          if (cached == null) {
+          if (true) {
             _dishes = [];
             _menuOfflineNoCache = true;
           }
@@ -539,7 +488,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         // Thông tin chi tiết: Giờ mở cửa, Điện thoại, Địa chỉ
                         _buildInfoRow(
                           Icons.access_time_rounded,
-                          'Mở cửa: ${res.openingHours ?? 'Đang mở cửa'}',
+                          (res.openingHours != null && res.openingHours!.trim().isNotEmpty)
+                              ? 'Mở cửa: ${res.openingHours}'
+                              : 'Chưa rõ giờ mở cửa',
                         ),
                         const SizedBox(height: 6),
                         _buildInfoRow(
@@ -613,9 +564,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                       reviewsCount: newCount,
                                     );
                                   });
-                                  OfflineViewedCacheService.instance
-                                      .saveRestaurantDetails(_res, userId: _currentUser?.id)
-                                      .ignore();
                                 }
                               },
                             ),
@@ -726,7 +674,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                                 widget.api.recordUserHistory(
                                   userId: _currentUser!.id,
                                   restaurantId: _res.id,
-                                  actionType: 'click_route',
+                                  actionType: 'CLICK',
                                 );
                               }
                               if (widget.onNavigateToMap != null) {
@@ -969,21 +917,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
 
   Widget _buildRestaurantBadges(Restaurant res) {
     final badgeWidgets = <Widget>[];
-    final isVi = AppLanguage.instance.isVietnamese;
 
-    // 1. Huy hiệu Bán chạy (Ưu tiên hiển thị đầu tiên)
-    final hasBestSeller = res.recommendation?.featuredDish.bestSeller == true ||
-        (res.recommendation?.badges.any((b) => b.contains('Bán chạy') || b.toLowerCase().contains('best seller')) ?? false);
-    if (hasBestSeller) {
-      badgeWidgets.add(_buildSemanticBadge(
-        icon: Icons.local_fire_department_rounded,
-        label: isVi ? 'Bán chạy' : 'Best Seller',
-        color: kTerracotta,
-        bgColor: const Color(0xFFFDF4F2),
-      ));
-    }
-
-    // 2. Huy hiệu Quán nổi bật / Tài trợ
+    // 1. Huy hiệu Quán nổi bật / Tài trợ
     if (res.isSponsor) {
       badgeWidgets.add(_buildSemanticBadge(
         icon: Icons.star_rounded,
@@ -993,9 +928,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
       ));
     }
 
-    // 3. Giấy phép & Chứng nhận an toàn thực phẩm (ATTP, HACCP, ISO 22000...)
+    // 2. Giấy phép & Chứng nhận an toàn thực phẩm (ATTP, PCCC, GPKD)
     final existingLicenses = <String>{};
-    for (final rawLicense in res.serviceLicenses) {
+    for (final rawLicense in res.licenseTypes) {
       final norm = _normalizeBadgeKey(rawLicense);
       if (norm.isNotEmpty) existingLicenses.add(norm);
     }
@@ -1099,60 +1034,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
     return content;
   }
 
-  Widget _buildSheetMacroRow(
-    String label,
-    String value,
-    Color color, {
-    double? ratio,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF475569),
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              value,
-              maxLines: 1,
-              style: appFont(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF0F172A),
-              ),
-            ),
-          ],
-        ),
-        if (ratio != null) ...[
-          const SizedBox(height: 3),
-          AnimatedProgressBar(
-            value: ratio,
-            height: 3,
-            backgroundColor: const Color(0xFFE2E8F0),
-            fillColor: color,
-          ),
-        ],
-      ],
-    );
-  }
-
   void _onDishTap(Dish dish) {
     PreferenceTracker.instance.recordDishClick(
       dish,
@@ -1167,16 +1048,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        final macro = dish.macroEstimate;
-        final shares = macro == null
-            ? null
-            : DisplayFormat.normalizedMacroShares(
-                carbsPct: macro.carbsPct,
-                proteinPct: macro.proteinPct,
-                fatPct: macro.fatPct,
-              );
         final calLabel = DisplayFormat.caloriesDisplay(dish.calories);
-        final isVi = AppLanguage.instance.isVietnamese;
 
         return StatefulBuilder(
           builder: (sheetCtx, setModalState) {
@@ -1313,96 +1185,32 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
                         ),
                       ),
                     ],
-                    if (macro != null && shares != null) ...[
-                      const SizedBox(height: 12),
-                      StaggeredFadeSlide(
-                        index: 0,
-                        child: Container(
-                          key: const ValueKey('detail_dish_macro_donut_card'),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 62,
-                                height: 62,
-                                child: PieChart(
-                                  duration: AppAnimationConfig.scaled(
-                                    context,
-                                    const Duration(milliseconds: 350),
-                                  ),
-                                  PieChartData(
-                                    sectionsSpace: 2,
-                                    centerSpaceRadius: 16,
-                                    sections: [
-                                      if (shares[1] > 0.01)
-                                        PieChartSectionData(
-                                          value: shares[1],
-                                          color: kMacroProtein,
-                                          radius: 11.5,
-                                          showTitle: false,
-                                        ),
-                                      if (shares[0] > 0.01)
-                                        PieChartSectionData(
-                                          value: shares[0],
-                                          color: kMacroCarbs,
-                                          radius: 11.5,
-                                          showTitle: false,
-                                        ),
-                                      if (shares[2] > 0.01)
-                                        PieChartSectionData(
-                                          value: shares[2],
-                                          color: kMacroFat,
-                                          radius: 11.5,
-                                          showTitle: false,
-                                        ),
-                                    ],
-                                  ),
+                    if (!dish.allergenVerified) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFCD34D)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFFD97706)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Thông tin dị ứng món này chưa được xác minh — vui lòng hỏi trực tiếp quán trước khi sử dụng.',
+                                style: appFont(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF92400E),
+                                  height: 1.3,
                                 ),
                               ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    StaggeredFadeSlide(
-                                      index: 0,
-                                      child: _buildSheetMacroRow(
-                                        isVi ? 'Đạm' : 'Protein',
-                                        '${macro.proteinG}g (${macro.proteinPct}%)',
-                                        kMacroProtein,
-                                        ratio: macro.proteinPct / 100.0,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    StaggeredFadeSlide(
-                                      index: 1,
-                                      child: _buildSheetMacroRow(
-                                        isVi ? 'Tinh bột' : 'Carbs',
-                                        '${macro.carbsG}g (${macro.carbsPct}%)',
-                                        kMacroCarbs,
-                                        ratio: macro.carbsPct / 100.0,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    StaggeredFadeSlide(
-                                      index: 2,
-                                      child: _buildSheetMacroRow(
-                                        isVi ? 'Béo' : 'Fat',
-                                        '${macro.fatG}g (${macro.fatPct}%)',
-                                        kMacroFat,
-                                        ratio: macro.fatPct / 100.0,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1489,15 +1297,42 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> with Si
               const SizedBox(width: 14),
               // Tên món (calo chỉ hiển thị khi bấm xem chi tiết món)
               Expanded(
-                child: Text(
-                  dish.displayName,
-                  softWrap: true,
-                  style: appFont(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0F2423),
-                    height: 1.3,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dish.displayName,
+                      softWrap: true,
+                      style: appFont(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0F2423),
+                        height: 1.3,
+                      ),
+                    ),
+                    if (!dish.allergenVerified) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.info_outline_rounded, size: 13, color: Color(0xFFD97706)),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Chưa xác minh dị ứng',
+                              overflow: TextOverflow.ellipsis,
+                              style: appFont(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(width: 10),

@@ -2,9 +2,9 @@
 from fastapi import APIRouter, Depends, File, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
-from server.app.core.auth import AuthPrincipal, ensure_owner_or_admin, require_authenticated
-from server.app.db.session import get_db
-from server.app.schemas.user_profile import UserProfileResponse, UserProfileUpdate
+from server.app.cores.auth import AuthPrincipal, ensure_owner_or_admin, require_authenticated
+from server.app.dbs.session import get_db
+from server.app.dtos.user_profile import UserProfileResponse, UserProfileUpdate
 from server.app.services.auth.user_profile_service import UserProfileService
 from server.app.services.media.image_upload_service import ImageUploadService
 

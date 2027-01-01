@@ -1,18 +1,17 @@
 """Các interface dùng chung cho module gợi ý quán ăn."""
 from dataclasses import dataclass
 import random
-from typing import Generic, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar, runtime_checkable
+from typing import Any, Generic, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar, runtime_checkable
 
 from sqlalchemy.orm import Session
 
-from server.app.schemas.recommendation import (
+from server.app.dtos.recommendation import (
     ContextualRecommendationResponse,
     CuratedHubResponse,
     LuckyPickResponse,
 )
-from server.app.typedefs.recommendation import SelectorRestaurantItemDict
 
-_TItem = TypeVar("_TItem", bound=SelectorRestaurantItemDict)
+_TItem = TypeVar("_TItem", bound=Mapping[str, Any])
 
 
 @dataclass(frozen=True)

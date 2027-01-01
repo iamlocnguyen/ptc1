@@ -1,13 +1,11 @@
-"""Precomputed hub walking-distance service backed by `hubs` and `hub_restaurants`."""
+"""Precomputed hub walking-distance service backed by `HubRepository`."""
 import logging
 from typing import List, Optional
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from server.app.core.url_validation import public_restaurant_image
-from server.app.models.hub import Hub, HubRestaurant
-from server.app.models.restaurant import Restaurant
+from server.app.cores.url_validation import public_restaurant_image
+from server.app.repositories.hub_repository import HubRepository
 
 logger = logging.getLogger(__name__)
 
@@ -23,18 +21,7 @@ class HubPrecomputeService:
         limit: int = 100,
     ) -> List[dict]:
         """Return precomputed walking distances from hubs to active restaurants."""
-        stmt = (
-            select(HubRestaurant, Hub, Restaurant)
-            .join(Hub, HubRestaurant.hub_id == Hub.id)
-            .join(Restaurant, HubRestaurant.restaurant_id == Restaurant.id)
-            .where(Restaurant.is_active.is_(True))
-        )
-        if hub_code:
-            stmt = stmt.where(Hub.code == hub_code.strip().upper())
-
-        stmt = stmt.order_by(Hub.code.asc(), HubRestaurant.walking_distance_m.asc()).limit(limit)
-        rows = db.execute(stmt).all()
-
+        rows = HubRepository(db).list_preset_restaurants(hub_code=hub_code, limit=limit)
         results: List[dict] = []
         seen_rest_ids = set()
         for hr, hub, rest in rows:
@@ -54,8 +41,7 @@ class HubPrecomputeService:
                     "image_url": public_restaurant_image(rest.image_url),
                     "open_time": rest.open_time.strftime("%H:%M") if rest.open_time else None,
                     "close_time": rest.close_time.strftime("%H:%M") if rest.close_time else None,
-                    "service_licenses": rest.service_licenses,
-                    "service_license_images": rest.service_license_images,
+                    "licenses": rest.licenses or [],
                     "license_badges": rest.license_badges,
                     "is_sponsor": rest.is_sponsor,
                     "rating": rest.rating,

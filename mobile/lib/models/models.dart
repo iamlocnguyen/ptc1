@@ -44,6 +44,32 @@ class LicenseBadgeInfo {
       };
 }
 
+class RestaurantLicenseItem {
+  final String type;
+  final String? imageUrl;
+  final String? expiresAt;
+
+  const RestaurantLicenseItem({
+    required this.type,
+    this.imageUrl,
+    this.expiresAt,
+  });
+
+  factory RestaurantLicenseItem.fromJson(Map<String, dynamic> json) {
+    return RestaurantLicenseItem(
+      type: (json['type'] ?? '').toString().trim().toUpperCase(),
+      imageUrl: Env.resolveMediaUrl(json['image_url']?.toString()),
+      expiresAt: json['expires_at']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    if (imageUrl != null) 'image_url': imageUrl,
+    if (expiresAt != null) 'expires_at': expiresAt,
+  };
+}
+
 class Restaurant {
   final int id;
   final String name;
@@ -62,9 +88,8 @@ class Restaurant {
   final double? distanceKm;
   final double? appliedRadiusKm;
   final bool isFallback;
-  final List<String> serviceLicenses;
+  final List<RestaurantLicenseItem> licenses;
   final List<LicenseBadgeInfo> licenseBadges;
-  final Map<String, String> serviceLicenseImages;
   final String? mapsUrl;
   final String? coordsSource;
   final int reviewsCount;
@@ -90,18 +115,17 @@ class Restaurant {
   double get lat => latitude;
   double get lon => longitude;
   String? get openingHours => openTime != null && closeTime != null ? '$openTime - $closeTime' : (openTime ?? closeTime);
-  List<String> get specialDiets => serviceLicenses;
+  List<String> get licenseTypes => licenses.map((e) => e.type).where((e) => e.isNotEmpty).toList(growable: false);
+  List<String> get specialDiets => licenseTypes;
 
-  /// Danh sách nhãn chứng nhận hiển thị trên giao diện (ưu tiên `licenseBadges` từ danh mục động,
-  /// tương thích ngược với `serviceLicenses` nếu backend chưa trả `license_badges`).
+  /// Display license badges derived from `license_badges` or `licenses` (Table 3.22).
   List<LicenseBadgeInfo> get displayLicenseBadges {
     if (licenseBadges.isNotEmpty) {
       return licenseBadges.where((b) => b.label.trim().isNotEmpty).toList(growable: false);
     }
-    return serviceLicenses
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .map((e) => LicenseBadgeInfo(code: e, label: e))
+    return licenses
+        .where((e) => e.type.trim().isNotEmpty)
+        .map((e) => LicenseBadgeInfo(code: e.type, label: e.type, proofImageUrl: e.imageUrl))
         .toList(growable: false);
   }
   /// Danh sách chứng chỉ đang kích hoạt CÓ ảnh minh chứng hợp lệ của quán ăn (REQ-136).
@@ -150,9 +174,8 @@ class Restaurant {
     this.distanceKm,
     this.appliedRadiusKm,
     this.isFallback = false,
-    this.serviceLicenses = const [],
+    this.licenses = const [],
     this.licenseBadges = const [],
-    this.serviceLicenseImages = const {},
     this.mapsUrl,
     this.coordsSource,
     this.reviewsCount = 0,
@@ -181,9 +204,8 @@ class Restaurant {
     bool? isActive,
     double? distanceMeters,
     double? distanceKm,
-    List<String>? serviceLicenses,
+    List<RestaurantLicenseItem>? licenses,
     List<LicenseBadgeInfo>? licenseBadges,
-    Map<String, String>? serviceLicenseImages,
     String? mapsUrl,
     String? coordsSource,
     int? reviewsCount,
@@ -211,9 +233,8 @@ class Restaurant {
       isActive: isActive ?? this.isActive,
       distanceMeters: distanceMeters ?? this.distanceMeters,
       distanceKm: distanceKm ?? this.distanceKm,
-      serviceLicenses: serviceLicenses ?? this.serviceLicenses,
+      licenses: licenses ?? this.licenses,
       licenseBadges: licenseBadges ?? this.licenseBadges,
-      serviceLicenseImages: serviceLicenseImages ?? this.serviceLicenseImages,
       mapsUrl: mapsUrl ?? this.mapsUrl,
       coordsSource: coordsSource ?? this.coordsSource,
       reviewsCount: reviewsCount ?? this.reviewsCount,
@@ -239,10 +260,18 @@ class Restaurant {
       distKm = distM / 1000;
     }
 
-    var rawLicenses = json['service_licenses'];
-    List<String> licensesList = [];
+    final rawLicenses = json['licenses'];
+    final licensesList = <RestaurantLicenseItem>[];
     if (rawLicenses is List) {
-      licensesList = rawLicenses.map((e) => e.toString()).toList();
+      for (final item in rawLicenses) {
+        if (item is Map<String, dynamic>) {
+          final parsed = RestaurantLicenseItem.fromJson(item);
+          if (parsed.type.isNotEmpty) licensesList.add(parsed);
+        } else if (item is Map) {
+          final parsed = RestaurantLicenseItem.fromJson(Map<String, dynamic>.from(item));
+          if (parsed.type.isNotEmpty) licensesList.add(parsed);
+        }
+      }
     }
 
     var rawBadges = json['license_badges'];
@@ -255,17 +284,6 @@ class Restaurant {
         } else if (item is Map) {
           final parsed = LicenseBadgeInfo.fromJson(Map<String, dynamic>.from(item));
           if (parsed.label.isNotEmpty) badgesList.add(parsed);
-        }
-      }
-    }
-
-    final licenseImagesMap = <String, String>{};
-    if (json['service_license_images'] is Map) {
-      for (final entry in (json['service_license_images'] as Map).entries) {
-        final code = entry.key.toString().trim();
-        final resolvedUrl = Env.resolveMediaUrl(entry.value?.toString());
-        if (code.isNotEmpty && resolvedUrl != null) {
-          licenseImagesMap[code] = resolvedUrl;
         }
       }
     }
@@ -288,9 +306,8 @@ class Restaurant {
       distanceKm: distKm,
       appliedRadiusKm: (json['applied_radius_km'] as num?)?.toDouble(),
       isFallback: json['is_fallback'] as bool? ?? false,
-      serviceLicenses: licensesList,
+      licenses: licensesList,
       licenseBadges: badgesList,
-      serviceLicenseImages: licenseImagesMap,
       mapsUrl: json['maps_url'] as String?,
       coordsSource: json['coords_source'] as String?,
       reviewsCount: (json['reviews_count'] as num?)?.toInt() ?? 0,
@@ -326,9 +343,8 @@ class Restaurant {
     'distance_km': distanceKm,
     'applied_radius_km': appliedRadiusKm,
     'is_fallback': isFallback,
-    'service_licenses': serviceLicenses,
+    'licenses': licenses.map((l) => l.toJson()).toList(),
     if (licenseBadges.isNotEmpty) 'license_badges': licenseBadges.map((b) => b.toJson()).toList(),
-    if (serviceLicenseImages.isNotEmpty) 'service_license_images': serviceLicenseImages,
     'maps_url': mapsUrl,
     'coords_source': coordsSource,
     'reviews_count': reviewsCount,
@@ -658,18 +674,15 @@ class Dish {
   final int? calories;
   final String? description;
   final String? imageUrl;
-  final int spicyLevel;
-  final List<String> dietaryTags;
+  final List<String> dietaryTypes;
   final List<String> mealTypes;
   final List<String> allergens;
   final String mealType;
   final List<String> ingredients;
-  final bool isAvailable;
-  final bool bestSeller;
+  final bool allergenVerified;
+  final bool isActive;
   final double? rating;
-  final MacroEstimate? macroEstimate;
-  int get spiceLevel => spicyLevel;
-  List<String> get tags => dietaryTags;
+  List<String> get tags => dietaryTypes;
   String get displayName => name;
   String? get displayDescription => description;
 
@@ -693,16 +706,14 @@ class Dish {
     this.calories,
     this.description,
     this.imageUrl,
-    this.spicyLevel = 0,
-    this.dietaryTags = const [],
+    this.dietaryTypes = const [],
     this.mealTypes = const [],
     this.allergens = const [],
-    this.mealType = 'all_day',
+    this.mealType = 'LUNCH',
     this.ingredients = const [],
-    this.isAvailable = true,
-    this.bestSeller = false,
+    this.allergenVerified = false,
+    this.isActive = true,
     this.rating,
-    this.macroEstimate,
   });
 
   factory Dish.fromJson(Map<String, dynamic> json) {
@@ -712,7 +723,7 @@ class Dish {
       ingredientsList = rawIngredients.map((e) => e.toString()).toList();
     }
 
-    var rawDietary = json['dietary_tags'];
+    var rawDietary = json['dietary_types'];
     List<String> dietaryList = [];
     if (rawDietary is List) {
       dietaryList = rawDietary.map((e) => e.toString()).toList();
@@ -731,7 +742,7 @@ class Dish {
     }
 
     String derivedMealType = json['meal_type'] as String? ??
-        (mealTypesList.isNotEmpty ? mealTypesList.first : 'all_day');
+        (mealTypesList.isNotEmpty ? mealTypesList.first : 'LUNCH');
 
     return Dish(
       id: json['id'] as int,
@@ -746,17 +757,13 @@ class Dish {
       calories: json['calories'] as int?,
       description: json['description'] as String?,
       imageUrl: json['image_url'] as String?,
-      spicyLevel: json['spicy_level'] as int? ?? 0,
-      dietaryTags: dietaryList,
+      dietaryTypes: dietaryList,
       mealTypes: mealTypesList,
       allergens: allergensList,
       mealType: derivedMealType,
       ingredients: ingredientsList,
-      isAvailable: json['is_available'] as bool? ?? true,
-      bestSeller: json['best_seller'] == true,
-      macroEstimate: json['macro_estimate'] is Map<String, dynamic>
-          ? MacroEstimate.fromJson(json['macro_estimate'] as Map<String, dynamic>)
-          : null,
+      allergenVerified: json['allergen_verified'] as bool? ?? false,
+      isActive: json['is_active'] as bool? ?? true,
     );
   }
 
@@ -773,16 +780,14 @@ class Dish {
     if (calories != null) 'calories': calories,
     if (description != null) 'description': description,
     if (imageUrl != null) 'image_url': imageUrl,
-    'spicy_level': spicyLevel,
-    'dietary_tags': dietaryTags,
+    'dietary_types': dietaryTypes,
     'meal_types': mealTypes,
     'allergens': allergens,
     'meal_type': mealType,
     'ingredients': ingredients,
-    'is_available': isAvailable,
-    'best_seller': bestSeller,
+    'allergen_verified': allergenVerified,
+    'is_active': isActive,
     if (rating != null) 'rating': rating,
-    if (macroEstimate != null) 'macro_estimate': macroEstimate!.toJson(),
   };
 }
 
@@ -972,8 +977,8 @@ class FeaturedDish {
   final int? calories;
   final String? imageUrl;
   final int? categoryId;
-  final List<String> dietaryTags;
-  final bool bestSeller;
+  final List<String> dietaryTypes;
+  final bool allergenVerified;
 
   String get displayName => name;
 
@@ -984,8 +989,8 @@ class FeaturedDish {
     this.calories,
     this.imageUrl,
     this.categoryId,
-    this.dietaryTags = const [],
-    this.bestSeller = false,
+    this.dietaryTypes = const [],
+    this.allergenVerified = false,
   });
 
   factory FeaturedDish.fromJson(Map<String, dynamic> json) {
@@ -996,8 +1001,8 @@ class FeaturedDish {
       calories: (json['calories'] as num?)?.toInt(),
       imageUrl: json['image_url'] as String?,
       categoryId: (json['category_id'] as num?)?.toInt(),
-      dietaryTags: (json['dietary_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      bestSeller: json['best_seller'] == true,
+      dietaryTypes: (json['dietary_types'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      allergenVerified: json['allergen_verified'] == true,
     );
   }
 
@@ -1008,8 +1013,8 @@ class FeaturedDish {
     'calories': calories,
     'image_url': imageUrl,
     'category_id': categoryId,
-    'dietary_tags': dietaryTags,
-    'best_seller': bestSeller,
+    'dietary_types': dietaryTypes,
+    'allergen_verified': allergenVerified,
   };
 }
 
@@ -1211,49 +1216,6 @@ class RestaurantRouteData {
       isFallback: json['is_fallback'] as bool? ?? false,
     );
   }
-}
-
-class MacroEstimate {
-  final int proteinG;
-  final int carbsG;
-  final int fatG;
-  final int proteinPct;
-  final int carbsPct;
-  final int fatPct;
-  final String source;
-
-  const MacroEstimate({
-    required this.proteinG,
-    required this.carbsG,
-    required this.fatG,
-    required this.proteinPct,
-    required this.carbsPct,
-    required this.fatPct,
-    required this.source,
-  });
-
-  factory MacroEstimate.fromJson(Map<String, dynamic> json) {
-    return MacroEstimate(
-      proteinG: (json['protein_g'] as num?)?.toInt() ?? 0,
-      carbsG: (json['carbs_g'] as num?)?.toInt() ?? 0,
-      fatG: (json['fat_g'] as num?)?.toInt() ?? 0,
-      proteinPct: (json['protein_pct'] as num?)?.toInt() ?? 0,
-      carbsPct: (json['carbs_pct'] as num?)?.toInt() ?? 0,
-      fatPct: (json['fat_pct'] as num?)?.toInt() ?? 0,
-      source: json['source'] as String? ?? 'ingredients',
-    );
-  }
-
-  /// Serializes this macro estimate for persistent offline dish caching.
-  Map<String, dynamic> toJson() => {
-        'protein_g': proteinG,
-        'carbs_g': carbsG,
-        'fat_g': fatG,
-        'protein_pct': proteinPct,
-        'carbs_pct': carbsPct,
-        'fat_pct': fatPct,
-        'source': source,
-      };
 }
 
 class RestaurantReview {

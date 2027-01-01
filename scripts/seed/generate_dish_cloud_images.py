@@ -26,7 +26,7 @@ import cloudinary
 import cloudinary.uploader
 import cloudinary.api
 
-from server.app.core.config import settings
+from server.app.cores.config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("generate_dish_cloud_images")
