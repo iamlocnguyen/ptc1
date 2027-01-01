@@ -1,8 +1,7 @@
-"""Fixed Backend configuration for the Chapter 3.5 recommendation engine and weather rules.
+"""Fixed settings for the recommendation engine and weather rules (Chapter 3.5).
 
-Per NFR-05 and Section 3.4.1 of the system design report, all core algorithm weights,
-budget thresholds, calorie defaults, weather labels, and initial context rules are defined
-directly in Backend source configuration and are not editable from Client applications.
+Weights, budget limits, default calories, weather labels, and initial context rules
+live here in the Backend and cannot be edited by clients (NFR-05, Section 3.4.1).
 """
 from datetime import time
 from typing import Dict, List, Optional, Tuple
@@ -88,7 +87,7 @@ MEAL_TYPE_SPECS: List[Tuple[str, str, str, time, time, int, float, bool]] = [
     ("NIGHT", "Bữa đêm", "Khung giờ ăn đêm 23:00 - 05:00 hôm sau", time(23, 0), time(5, 0), 6, 0.10, False),
 ]
 
-# 15 weather labels per Table 3.42
+# 15 weather labels per Table 3.40
 # (code, priority, name, description, min_temp, max_temp, min_humidity, weather_codes)
 WEATHER_LABEL_SPECS: List[
     Tuple[str, int, str, str, Optional[float], Optional[float], Optional[float], Optional[List[int]]]
@@ -188,7 +187,7 @@ CATEGORY_SCORE_SURVEY_FAV_DELTA: int = 30
 MAX_FAILED_LOGIN_ATTEMPTS: int = 5
 ACCOUNT_LOCKOUT_MINUTES: int = 15
 
-# Weather cache TTL in minutes (Table 3.58)
+# Weather cache TTL in minutes (Table 3.56)
 WEATHER_CACHE_TTL_MINUTES: int = 30
 
 # Random dish selection parameters (Section 3.5.7)

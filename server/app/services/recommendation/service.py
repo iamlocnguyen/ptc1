@@ -55,6 +55,16 @@ def _format_distance(distance_km: float) -> str:
     return f"{distance_km:.1f} km"
 
 
+def _restaurant_sort_key(entry: dict) -> tuple:
+    """Section 3.5.8 tie-break: S_restaurant DESC -> S_trust DESC -> distance ASC -> id ASC."""
+    return (
+        -round(entry["s_restaurant"], 6),
+        -round(entry["s_trust"], 6),
+        round(entry["distance_km"], 6),
+        int(entry["restaurant"].id or 0),
+    )
+
+
 def _diversify_restaurants(scored: List[dict]) -> List[dict]:
     """Section 3.5.8: prevent more than 2 consecutive restaurants with the same representative dish category."""
     remaining = list(scored)
@@ -211,14 +221,7 @@ class RecommendationService:
             )
 
         # Deterministic sort (Section 3.5.8): S_restaurant DESC -> S_trust DESC -> distance ASC -> id ASC
-        scored_restaurants.sort(
-            key=lambda x: (
-                -round(x["s_restaurant"], 6),
-                -round(x["s_trust"], 6),
-                round(x["distance_km"], 6),
-                int(x["restaurant"].id or 0),
-            )
-        )
+        scored_restaurants.sort(key=_restaurant_sort_key)
         diversified = _diversify_restaurants(scored_restaurants)
 
         guest_notice = None
@@ -397,25 +400,37 @@ class RecommendationService:
             else:
                 budget_cap = DEFAULT_QUICK_BUDGET_VND
 
-        budget_picks: List[RecommendedRestaurant] = []
+        budget_entries: List[dict] = []
         for e in diversified:
             matching_dishes = [
                 dv for dv in e["valid_dishes"]
                 if budget_cap is None or float(dv["dish"].price) <= budget_cap
             ]
             if matching_dishes:
-                copy_e = {**e, "featured": matching_dishes[0], "s_dish": matching_dishes[0]["s_dish"]}
-                budget_picks.append(RecommendationService._to_recommended_restaurant(copy_e))
-        budget_picks = budget_picks[:10]
+                chosen = matching_dishes[0]
+                budget_entries.append({
+                    **e,
+                    "featured": chosen,
+                    "s_dish": chosen["s_dish"],
+                    "s_restaurant": chosen["s_restaurant"],
+                })
+        budget_entries.sort(key=_restaurant_sort_key)
+        budget_picks = [RecommendationService._to_recommended_restaurant(e) for e in budget_entries[:10]]
 
         # Cluster 3: "Hợp thời tiết" (S_weather >= 75)
-        weather_picks: List[RecommendedRestaurant] = []
+        weather_entries: List[dict] = []
         for e in diversified:
             w_dishes = [dv for dv in e["valid_dishes"] if dv["s_weather"] >= 75.0]
             if w_dishes:
-                copy_e = {**e, "featured": w_dishes[0], "s_dish": w_dishes[0]["s_dish"]}
-                weather_picks.append(RecommendationService._to_recommended_restaurant(copy_e))
-        weather_picks = weather_picks[:10]
+                chosen = w_dishes[0]
+                weather_entries.append({
+                    **e,
+                    "featured": chosen,
+                    "s_dish": chosen["s_dish"],
+                    "s_restaurant": chosen["s_restaurant"],
+                })
+        weather_entries.sort(key=_restaurant_sort_key)
+        weather_picks = [RecommendationService._to_recommended_restaurant(e) for e in weather_entries[:10]]
 
         critic_picks = [
             RecommendationService._to_recommended_restaurant(e)

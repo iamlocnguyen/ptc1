@@ -64,7 +64,7 @@ def compute_target_meal_calories(
 
 
 def compute_time_score(dish_meal_type_codes: Set[str], current_meal_code: str) -> float:
-    """Table 3.63 time-of-day score: unlabelled=50, all 6 slots=70, exact match=100, mismatch=30."""
+    """Table 3.61 time-of-day score: unlabelled=50, all 6 slots=70, exact match=100, mismatch=30."""
     if not dish_meal_type_codes:
         return 50.0
     if len(dish_meal_type_codes) >= 6:
@@ -79,7 +79,7 @@ def compute_nutrition_score(
     target_meal_cal: float,
     target_goal: Optional[str],
 ) -> float:
-    """Table 3.63 nutrition score: `max(0, 100 - 100 * k * |cal - target| / target)`."""
+    """Table 3.61 nutrition score: `max(0, 100 - 100 * k * |cal - target| / target)`."""
     if calories is None or target_meal_cal <= 0:
         return 50.0
     cal = float(calories)
@@ -92,7 +92,7 @@ def compute_nutrition_score(
 
 
 def compute_distance_score(distance_km: float) -> float:
-    """Table 3.63 distance score: `100 * (1 - d/5)^1.8` using fixed 5 km reference."""
+    """Table 3.61 distance score: `100 * (1 - d/5)^1.8` using fixed 5 km reference."""
     if distance_km <= 0.0:
         return 100.0
     if distance_km >= DISTANCE_SCORE_MAX_KM:
@@ -107,7 +107,7 @@ def compute_personal_score(
     matches_non_strict_dietary: bool,
     viewed_within_7_days: bool,
 ) -> float:
-    """Table 3.63 personal score: category_score (default 50) + fav dish (+20) + fav rest (+10) + dietary (+10) + recent view (+10), max 100."""
+    """Table 3.61 personal score: category_score (default 50) + fav dish (+20) + fav rest (+10) + dietary (+10) + recent view (+10), max 100."""
     total = float(category_score)
     if is_favourite_dish:
         total += 20.0
@@ -126,7 +126,7 @@ def compute_weather_score(
     rule_category_ids: Set[int],
     rule_tag_ids: Set[int],
 ) -> float:
-    """Table 3.63 weather & context score from the single highest-priority matching rule."""
+    """Table 3.61 weather & context score from the single highest-priority matching rule."""
     has_cats = bool(rule_category_ids)
     has_tags = bool(rule_tag_ids)
     if not has_cats and not has_tags:
@@ -145,7 +145,7 @@ def compute_weather_score(
 
 
 def compute_budget_adjustment(price_vnd: float, budget_range: Optional[str]) -> float:
-    """Table 3.63 budget adjustment: +5 if p<=C, -5 if C<p<=1.2C, -10 if p>1.2C, 0 if unset/UNLIMITED."""
+    """Table 3.61 budget adjustment: +5 if p<=C, -5 if C<p<=1.2C, -10 if p>1.2C, 0 if unset/UNLIMITED."""
     if not budget_range:
         return 0.0
     ceiling = BUDGET_CEILINGS_VND.get(budget_range.upper())
