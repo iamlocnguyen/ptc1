@@ -113,140 +113,158 @@ class RecommendationService:
             weather_code_override=weather_code_override,
             now_utc=now_utc,
         )
-        u = prepared.user_data
-        s = prepared.system_data
+        user_data = prepared.user_data
+        system_data = prepared.system_data
 
-        # Bước 2: Lọc quán đóng cửa, dị ứng và chế độ ăn bắt buộc
+        # Bước 2: Lọc quán đóng cửa, món dị ứng và món sai chế độ ăn bắt buộc
         filtered = filter_system_candidates(prepared)
 
-        # Bước 3: Chấm điểm từng món và tính điểm quán
+        # Bước 3: Chấm điểm từng quán và các món hợp lệ
         scored_restaurants: List[dict] = []
         all_valid_dishes: List[dict] = []
 
-        for cand in filtered.candidates:
-            rest = cand.restaurant
-            dist_km = cand.distance_km
-            rid = int(rest.id or 0)
+        for candidate in filtered.candidates:
+            restaurant = candidate.restaurant
+            distance_km = candidate.distance_km
+            restaurant_id = int(restaurant.id or 0)
 
-            s_dist = compute_distance_score(dist_km)
-            vis_cnt, vis_avg = s.review_stats.get(rid, (0, None))
-            has_attp = has_valid_attp_license(rest.licenses, today=s.today_vn)
-            s_trust, r_adj = compute_trust_score(
-                has_valid_attp=has_attp,
-                visible_review_count=vis_cnt,
-                visible_avg_rating=vis_avg,
-                admin_rating=float(rest.admin_rating) if rest.admin_rating is not None else None,
-                is_sponsor=bool(rest.is_sponsor),
+            # Bước 3a: Tính điểm khoảng cách và điểm uy tín quán (ATTP + đánh giá Bayesian + tài trợ)
+            distance_score = compute_distance_score(distance_km)
+            review_count, avg_rating = system_data.review_stats.get(restaurant_id, (0, None))
+            has_valid_attp = has_valid_attp_license(restaurant.licenses, today=system_data.today_vn)
+            trust_score, adjusted_rating = compute_trust_score(
+                has_valid_attp=has_valid_attp,
+                visible_review_count=review_count,
+                visible_avg_rating=avg_rating,
+                admin_rating=float(restaurant.admin_rating) if restaurant.admin_rating is not None else None,
+                is_sponsor=bool(restaurant.is_sponsor),
             )
 
-            valid_dish_evals: List[dict] = []
-            for d in cand.valid_dishes:
-                did = int(d.id or 0)
-                d_dietary = s.dish_dietary_ids_map.get(did, set())
+            # Bước 3b: Chấm từng món hợp lệ của quán theo 5 tiêu chí + điều chỉnh ngân sách
+            scored_dishes: List[dict] = []
+            for dish in candidate.valid_dishes:
+                dish_id = int(dish.id or 0)
+                dish_dietary_ids = system_data.dish_dietary_ids_map.get(dish_id, set())
 
-                s_time = compute_time_score(s.dish_meal_codes.get(did, set()), s.meal_code)
-                s_nutr = compute_nutrition_score(d.calories, u.target_calories, u.target_goal)
-                cat_score = (
-                    u.cat_scores.get(int(d.category_id), CATEGORY_SCORE_DEFAULT)
-                    if d.category_id is not None
+                time_score = compute_time_score(
+                    system_data.dish_meal_codes.get(dish_id, set()),
+                    system_data.meal_code,
+                )
+                nutrition_score = compute_nutrition_score(
+                    dish.calories,
+                    user_data.target_calories,
+                    user_data.target_goal,
+                )
+                category_score = (
+                    user_data.cat_scores.get(int(dish.category_id), CATEGORY_SCORE_DEFAULT)
+                    if dish.category_id is not None
                     else CATEGORY_SCORE_DEFAULT
                 )
-                s_pers = compute_personal_score(
-                    category_score=cat_score,
-                    is_favourite_dish=did in u.fav_dish_ids,
-                    is_favourite_restaurant=rid in u.fav_rest_ids,
-                    matches_non_strict_dietary=bool(u.non_strict_dietary_ids & d_dietary),
-                    viewed_within_7_days=(did in u.recent_dish_ids or rid in u.recent_rest_ids),
+                personal_score = compute_personal_score(
+                    category_score=category_score,
+                    is_favourite_dish=dish_id in user_data.fav_dish_ids,
+                    is_favourite_restaurant=restaurant_id in user_data.fav_rest_ids,
+                    matches_non_strict_dietary=bool(user_data.non_strict_dietary_ids & dish_dietary_ids),
+                    viewed_within_7_days=(
+                        dish_id in user_data.recent_dish_ids or restaurant_id in user_data.recent_rest_ids
+                    ),
                 )
-                s_weath = compute_weather_score(
-                    dish_category_id=int(d.category_id) if d.category_id is not None else None,
-                    dish_tag_ids=s.dish_tag_ids_map.get(did, set()),
-                    rule_category_ids=s.rule_category_ids,
-                    rule_tag_ids=s.rule_tag_ids,
+                weather_score = compute_weather_score(
+                    dish_category_id=int(dish.category_id) if dish.category_id is not None else None,
+                    dish_tag_ids=system_data.dish_tag_ids_map.get(dish_id, set()),
+                    rule_category_ids=system_data.rule_category_ids,
+                    rule_tag_ids=system_data.rule_tag_ids,
+                )
+                budget_adjustment = compute_budget_adjustment(float(dish.price), user_data.budget_range)
+
+                dish_score = compute_dish_score(
+                    s_time=time_score,
+                    s_nutrition=nutrition_score,
+                    s_distance=distance_score,
+                    s_personal=personal_score,
+                    s_weather=weather_score,
+                    weights=user_data.weights,
+                    b_budget=budget_adjustment,
                 )
 
-                b_budget = compute_budget_adjustment(float(d.price), u.budget_range)
-
-                s_dish = compute_dish_score(
-                    s_time=s_time,
-                    s_nutrition=s_nutr,
-                    s_distance=s_dist,
-                    s_personal=s_pers,
-                    s_weather=s_weath,
-                    weights=u.weights,
-                    b_budget=b_budget,
-                )
-
+                # Chọn tối đa 2 lý do gợi ý nổi bật và tính điểm quán (0.85 * món + 0.15 * uy tín)
                 criteria_scores = {
-                    "time": s_time,
-                    "nutrition": s_nutr,
-                    "distance": s_dist,
-                    "personal": s_pers,
-                    "weather": s_weath,
+                    "time": time_score,
+                    "nutrition": nutrition_score,
+                    "distance": distance_score,
+                    "personal": personal_score,
+                    "weather": weather_score,
                 }
-                reasons = build_recommendation_reasons(criteria_scores, u.weights, u.has_body_profile)
-                eval_entry = {
-                    "dish": d,
-                    "restaurant": rest,
-                    "distance_km": dist_km,
-                    "s_dish": s_dish,
-                    "s_trust": s_trust,
-                    "s_weather": s_weath,
-                    "s_restaurant": compute_restaurant_score(s_dish, s_trust),
-                    "r_adj": r_adj,
-                    "has_attp": has_attp,
+                reasons = build_recommendation_reasons(
+                    criteria_scores,
+                    user_data.weights,
+                    user_data.has_body_profile,
+                )
+                dish_result = {
+                    "dish": dish,
+                    "restaurant": restaurant,
+                    "distance_km": distance_km,
+                    "s_dish": dish_score,
+                    "s_trust": trust_score,
+                    "s_weather": weather_score,
+                    "s_restaurant": compute_restaurant_score(dish_score, trust_score),
+                    "r_adj": adjusted_rating,
+                    "has_attp": has_valid_attp,
                     "reasons": reasons,
                 }
-                valid_dish_evals.append(eval_entry)
-                all_valid_dishes.append(eval_entry)
+                scored_dishes.append(dish_result)
+                all_valid_dishes.append(dish_result)
 
-            # Món đại diện: S_dish cao nhất -> giá thấp hơn -> id nhỏ hơn (mục 3.5.8)
-            valid_dish_evals.sort(key=lambda e: (-round(e["s_dish"], 6), float(e["dish"].price), int(e["dish"].id or 0)))
-            best = valid_dish_evals[0]
+            # Bước 3c: Chọn món đại diện cho quán (điểm món cao nhất -> giá thấp hơn -> id nhỏ hơn)
+            scored_dishes.sort(
+                key=lambda item: (-round(item["s_dish"], 6), float(item["dish"].price), int(item["dish"].id or 0))
+            )
+            best_dish = scored_dishes[0]
             scored_restaurants.append(
                 {
-                    "restaurant": rest,
-                    "featured": best,
-                    "s_restaurant": best["s_restaurant"],
-                    "s_trust": s_trust,
-                    "s_dish": best["s_dish"],
-                    "distance_km": dist_km,
-                    "category_id": int(best["dish"].category_id) if best["dish"].category_id is not None else None,
-                    "valid_dishes": valid_dish_evals,
+                    "restaurant": restaurant,
+                    "featured": best_dish,
+                    "s_restaurant": best_dish["s_restaurant"],
+                    "s_trust": trust_score,
+                    "s_dish": best_dish["s_dish"],
+                    "distance_km": distance_km,
+                    "category_id": int(best_dish["dish"].category_id) if best_dish["dish"].category_id is not None else None,
+                    "valid_dishes": scored_dishes,
                 }
             )
 
-        # Bước 4: Sắp xếp cố định rồi đa dạng hóa (mục 3.5.8)
+        # Bước 4: Sắp xếp quán theo điểm rồi đa dạng hóa (tránh quá 2 quán liên tiếp cùng danh mục)
         scored_restaurants.sort(key=_restaurant_sort_key)
-        diversified = _diversify_restaurants(scored_restaurants)
+        diversified_restaurants = _diversify_restaurants(scored_restaurants)
 
+        # Bước 5: Tạo thông báo ngữ cảnh và cảnh báo (chưa lọc dị ứng, vị trí mặc định, ngoài 5 km)
         guest_notice = None
-        if u.user is None or not u.allergy_filtered:
+        if user_data.user is None or not user_data.allergy_filtered:
             guest_notice = "Kết quả chưa được lọc dị ứng. Đăng nhập và khai báo dị ứng để được lọc an toàn hơn."
-        if u.using_default_location:
-            loc_msg = "Đang sử dụng vị trí tham chiếu mặc định (Giảng đường Nguyễn Đăng, Học viện Nông nghiệp Việt Nam)."
-            guest_notice = f"{guest_notice} {loc_msg}" if guest_notice else loc_msg
-        if s.out_of_service_area:
-            area_msg = "Khu vực hiện tại chưa được hỗ trợ (không có quán trong bán kính 5 km). Bạn có thể xem gợi ý quanh vị trí mặc định."
-            guest_notice = f"{guest_notice} {area_msg}" if guest_notice else area_msg
+        if user_data.using_default_location:
+            default_location_msg = "Đang sử dụng vị trí tham chiếu mặc định (Giảng đường Nguyễn Đăng, Học viện Nông nghiệp Việt Nam)."
+            guest_notice = f"{guest_notice} {default_location_msg}" if guest_notice else default_location_msg
+        if system_data.out_of_service_area:
+            out_of_area_msg = "Khu vực hiện tại chưa được hỗ trợ (không có quán trong bán kính 5 km). Bạn có thể xem gợi ý quanh vị trí mặc định."
+            guest_notice = f"{guest_notice} {out_of_area_msg}" if guest_notice else out_of_area_msg
 
         context_info = ContextInfo(
-            meal_period=s.meal_name,
-            meal_time_range=s.meal_range,
-            weather_desc=f"{s.weather_label_name} ({round(s.temperature, 1)}°C)",
-            weather_label=s.weather_label_id,
-            weather_label_code=s.weather_label_code,
-            weather_label_name=s.weather_label_name,
-            active_context_tags=s.active_rule_names,
-            target_calories_display=f"~{int(round(u.target_calories))} kcal",
+            meal_period=system_data.meal_name,
+            meal_time_range=system_data.meal_range,
+            weather_desc=f"{system_data.weather_label_name} ({round(system_data.temperature, 1)}°C)",
+            weather_label=system_data.weather_label_id,
+            weather_label_code=system_data.weather_label_code,
+            weather_label_name=system_data.weather_label_name,
+            active_context_tags=system_data.active_rule_names,
+            target_calories_display=f"~{int(round(user_data.target_calories))} kcal",
             unverified_allergies=[],
-            allergy_filtered=u.allergy_filtered,
-            using_default_location=u.using_default_location,
-            out_of_service_area=s.out_of_service_area,
+            allergy_filtered=user_data.allergy_filtered,
+            using_default_location=user_data.using_default_location,
+            out_of_service_area=system_data.out_of_service_area,
             guest_notice=guest_notice,
             disclaimer=DISCLAIMER_TEXT,
         )
-        return context_info, diversified, all_valid_dishes
+        return context_info, diversified_restaurants, all_valid_dishes
 
     @staticmethod
     def _to_recommended_restaurant(entry: dict) -> RecommendedRestaurant:
