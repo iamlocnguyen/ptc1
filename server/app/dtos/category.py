@@ -7,7 +7,6 @@ class CategoryBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     display_order: int = Field(0, ge=0)
-    weather_labels: List[int] = Field(default_factory=list)
     is_active: bool = Field(True)
 
     @field_validator("name")

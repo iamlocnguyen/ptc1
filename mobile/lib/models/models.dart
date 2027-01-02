@@ -597,8 +597,6 @@ class CurrentWeather {
   final double longitude;
   final String? locationName;
   final String? dbCondition;
-  final int? weatherLabel;
-  final String? weatherLabelName;
   final bool isLive;
   final String? provider;
   final List<HourlyWeatherPoint> hourlyForecast;
@@ -620,8 +618,6 @@ class CurrentWeather {
     required this.longitude,
     this.locationName,
     this.dbCondition,
-    this.weatherLabel,
-    this.weatherLabelName,
     this.isLive = true,
     this.provider,
     this.hourlyForecast = const [],
@@ -652,8 +648,6 @@ class CurrentWeather {
       longitude: (json['longitude'] as num).toDouble(),
       locationName: json['location_name'] as String?,
       dbCondition: json['db_condition'] as String?,
-      weatherLabel: (json['weather_label'] as num?)?.toInt(),
-      weatherLabelName: json['weather_label_name'] as String?,
       isLive: json['is_live'] as bool? ?? true,
       provider: json['provider'] as String?,
       hourlyForecast: hourlyList,
@@ -1052,8 +1046,6 @@ class RecommendationContext {
   final String mealPeriod;
   final String mealTimeRange;
   final String weatherDesc;
-  final int? weatherLabel;
-  final String? weatherLabelName;
   final List<String> activeContextTags;
   final String targetCaloriesDisplay;
   final List<String> unverifiedAllergies;
@@ -1064,8 +1056,6 @@ class RecommendationContext {
     required this.mealPeriod,
     required this.mealTimeRange,
     required this.weatherDesc,
-    this.weatherLabel,
-    this.weatherLabelName,
     this.activeContextTags = const [],
     required this.targetCaloriesDisplay,
     this.unverifiedAllergies = const [],
@@ -1078,8 +1068,6 @@ class RecommendationContext {
       mealPeriod: json['meal_period'] as String? ?? '',
       mealTimeRange: json['meal_time_range'] as String? ?? '',
       weatherDesc: json['weather_desc'] as String? ?? '',
-      weatherLabel: (json['weather_label'] as num?)?.toInt(),
-      weatherLabelName: json['weather_label_name'] as String?,
       activeContextTags: (json['active_context_tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       targetCaloriesDisplay: json['target_calories_display'] as String? ?? '',
       unverifiedAllergies: (json['unverified_allergies'] as List?)?.map((e) => e.toString()).toList() ?? const [],

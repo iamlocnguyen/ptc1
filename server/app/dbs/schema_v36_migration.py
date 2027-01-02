@@ -18,7 +18,6 @@ from server.app.cores.recommendation_config import (
     INITIAL_CONTEXT_RULES,
     MEAL_TYPE_SPECS,
     TAG_SPECS,
-    WEATHER_LABEL_SPECS,
 )
 from server.app.dbs.base import Base
 import server.app.models  # noqa: F401  # ensure all 36 tables are registered
@@ -203,7 +202,7 @@ def _ensure_extensions_and_indexes(conn: Connection) -> None:
 
 
 def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
-    """Seed meal_types, weather_labels, allergens, dietary_types, and tags idempotently."""
+    """Seed meal_types, allergens, dietary_types, and tags idempotently."""
     meal_type_ids: Dict[str, int] = {}
     for code, name, desc, st, et, order, _, _ in MEAL_TYPE_SPECS:
         row = conn.execute(
@@ -223,37 +222,6 @@ def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
             {"code": code, "name": name, "desc": desc, "st": st, "et": et, "order": order},
         ).first()
         meal_type_ids[code] = int(row[0])
-
-    weather_label_ids: Dict[str, int] = {}
-    for code, prio, name, desc, min_t, max_t, min_h, codes in WEATHER_LABEL_SPECS:
-        row = conn.execute(
-            text(
-                """
-                INSERT INTO weather_labels (code, name, description, min_temp, max_temp, min_humidity, weather_codes, priority, is_active)
-                VALUES (:code, :name, :desc, :min_t, :max_t, :min_h, :codes, :prio, true)
-                ON CONFLICT (code) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    description = EXCLUDED.description,
-                    min_temp = EXCLUDED.min_temp,
-                    max_temp = EXCLUDED.max_temp,
-                    min_humidity = EXCLUDED.min_humidity,
-                    weather_codes = EXCLUDED.weather_codes,
-                    priority = EXCLUDED.priority
-                RETURNING id
-                """
-            ),
-            {
-                "code": code,
-                "name": name,
-                "desc": desc,
-                "min_t": min_t,
-                "max_t": max_t,
-                "min_h": min_h,
-                "codes": codes,
-                "prio": prio,
-            },
-        ).first()
-        weather_label_ids[code] = int(row[0])
 
     allergen_ids: Dict[str, int] = {}
     for code, name, _ in ALLERGEN_SPECS:
@@ -305,7 +273,6 @@ def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
 
     return {
         "meal_types": meal_type_ids,
-        "weather_labels": weather_label_ids,
         "allergens": allergen_ids,
         "dietary_types": dietary_ids,
         "tags": tag_ids,
@@ -313,22 +280,20 @@ def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
 
 
 def _seed_context_rules(conn: Connection, refs: Dict[str, Dict[str, int]]) -> None:
-    """Seed fixed context_rules, context_rule_categories, and context_rule_tags from Backend config."""
+    """Seed context_rules, context_rule_categories, and context_rule_tags matched by temperature + meal_type."""
     categories = [
         (int(r[0]), str(r[1]).lower())
         for r in conn.execute(text("SELECT id, name FROM categories")).fetchall()
     ]
-    for rule_code, rule_name, wl_code, mt_code, min_t, max_t, prio, cat_kws, tag_codes in INITIAL_CONTEXT_RULES:
-        wl_id = refs["weather_labels"].get(wl_code) if wl_code else None
+    for rule_code, rule_name, mt_code, min_t, max_t, prio, cat_kws, tag_codes in INITIAL_CONTEXT_RULES:
         mt_id = refs["meal_types"].get(mt_code) if mt_code else None
         row = conn.execute(
             text(
                 """
-                INSERT INTO context_rules (rule_code, rule_name, weather_label_id, meal_type_id, min_temp, max_temp, priority, is_active)
-                VALUES (:rc, :rn, :wl, :mt, :min_t, :max_t, :prio, true)
+                INSERT INTO context_rules (rule_code, rule_name, meal_type_id, min_temp, max_temp, priority, is_active)
+                VALUES (:rc, :rn, :mt, :min_t, :max_t, :prio, true)
                 ON CONFLICT (rule_code) DO UPDATE SET
                     rule_name = EXCLUDED.rule_name,
-                    weather_label_id = EXCLUDED.weather_label_id,
                     meal_type_id = EXCLUDED.meal_type_id,
                     min_temp = EXCLUDED.min_temp,
                     max_temp = EXCLUDED.max_temp,
@@ -339,7 +304,6 @@ def _seed_context_rules(conn: Connection, refs: Dict[str, Dict[str, int]]) -> No
             {
                 "rc": rule_code,
                 "rn": rule_name,
-                "wl": wl_id,
                 "mt": mt_id,
                 "min_t": min_t,
                 "max_t": max_t,
@@ -427,7 +391,6 @@ def _reset_identity_sequences(conn: Connection) -> None:
         "ingredients",
         "allergens",
         "dietary_types",
-        "weather_labels",
         "weather_records",
         "context_rules",
         "user_category_preferences",

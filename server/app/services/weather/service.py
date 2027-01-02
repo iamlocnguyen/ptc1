@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 import httpx
 from sqlalchemy.orm import Session
@@ -13,55 +13,20 @@ from server.app.cores.recommendation_config import (
     DEFAULT_LOCATION_LON,
     WEATHER_CACHE_TTL_MINUTES,
 )
-from server.app.dtos.weather import CurrentWeatherResponse, WeatherLabelSummary
-from server.app.models.weather_label import WeatherLabel
+from server.app.dtos.weather import CurrentWeatherResponse
 from server.app.models.weather_record import WeatherRecord
 from server.app.repositories.weather_repository import WeatherRepository
 
 logger = logging.getLogger(__name__)
 
-VN_TZ = timezone(timedelta(hours=7))
-
-
-def _ensure_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
 
 def build_location_key(lat: float, lon: float) -> str:
-    """Round coordinates to 2 decimal places per Table 3.58 (~1.1 km grid)."""
+    """Round coordinates to 2 decimal places (~1.1 km grid)."""
     return f"{round(float(lat), 2):.2f},{round(float(lon), 2):.2f}"
 
 
-def resolve_weather_label_from_db(
-    db: Session,
-    temperature: Optional[float],
-    humidity: Optional[float],
-    weather_code: Optional[int],
-) -> Optional[WeatherLabel]:
-    """Match OpenWeatherMap telemetry against active `weather_labels` ordered by priority DESC."""
-    labels = WeatherRepository(db).list_labels(active_only=True)
-    fallback_mild: Optional[WeatherLabel] = None
-    for lbl in labels:
-        if lbl.code == "MILD":
-            fallback_mild = lbl
-        if lbl.weather_codes:
-            if weather_code is None or int(weather_code) not in lbl.weather_codes:
-                continue
-        if lbl.min_temp is not None:
-            if temperature is None or float(temperature) < float(lbl.min_temp):
-                continue
-        if lbl.max_temp is not None:
-            if temperature is None or float(temperature) > float(lbl.max_temp):
-                continue
-        if lbl.min_humidity is not None:
-            if humidity is None or float(humidity) < float(lbl.min_humidity):
-                continue
-        return lbl
-    return fallback_mild
-
-
 class WeatherService:
-    """Fetches current weather from OpenWeatherMap, caches 30 min in `weather_records`, and resolves labels."""
+    """Fetches current weather from OpenWeatherMap and caches snapshots for 30 minutes in `weather_records`."""
 
     _shared_http_client: Optional[httpx.AsyncClient] = None
 
@@ -134,7 +99,6 @@ class WeatherService:
         wcode: Optional[int],
         condition: str,
         icon: str,
-        lbl: Optional[WeatherLabel],
     ) -> WeatherRecord:
         forecast_for = now.replace(minute=(now.minute // 30) * 30, second=0, microsecond=0)
         rec = repo.find_by_location_and_slot(loc_key, forecast_for)
@@ -148,7 +112,6 @@ class WeatherService:
         rec.weather_code = int(wcode) if wcode is not None else None
         rec.condition = str(condition or "")[:100]
         rec.icon = str(icon or "")[:100]
-        rec.weather_label_id = int(lbl.id) if lbl and lbl.id is not None else None
         repo.commit()
         repo.refresh(rec)
         return rec
@@ -158,8 +121,8 @@ class WeatherService:
         db: Session,
         lat: Optional[float] = None,
         lon: Optional[float] = None,
-    ) -> Tuple[Optional[WeatherRecord], Optional[WeatherLabel]]:
-        """Synchronous helper used by the recommendation engine to fetch or read cached weather."""
+    ) -> Optional[WeatherRecord]:
+        """Synchronous helper used by the recommendation engine to fetch or read cached current weather."""
         repo = WeatherRepository(db)
         eff_lat = float(lat) if lat is not None else DEFAULT_LOCATION_LAT
         eff_lon = float(lon) if lon is not None else DEFAULT_LOCATION_LON
@@ -168,8 +131,7 @@ class WeatherService:
 
         cached = WeatherService.get_valid_cached_record(db, loc_key, now=now)
         if cached is not None:
-            lbl = repo.find_label_by_id(cached.weather_label_id) if cached.weather_label_id else None
-            return cached, lbl
+            return cached
 
         api_key = (settings.OPENWEATHERMAP_API_KEY or "").strip()
         if api_key:
@@ -195,8 +157,7 @@ class WeatherService:
                     temp = float(main.get("temp")) if main.get("temp") is not None else None
                     hum = float(main.get("humidity")) if main.get("humidity") is not None else None
                     wcode = int(w0.get("id")) if w0.get("id") is not None else None
-                    lbl = resolve_weather_label_from_db(db, temp, hum, wcode)
-                    rec = WeatherService._upsert_weather_record(
+                    return WeatherService._upsert_weather_record(
                         repo=repo,
                         loc_key=loc_key,
                         now=now,
@@ -204,15 +165,13 @@ class WeatherService:
                         hum=hum,
                         precip=precip,
                         wcode=wcode,
-                        condition=str(w0.get("description") or w0.get("main") or ""),
-                        icon=str(w0.get("icon") or ""),
-                        lbl=lbl,
+                        condition=str(w0.get("description") or w0.get("main") or "Ôn hòa"),
+                        icon=str(w0.get("icon") or "01d"),
                     )
-                    return rec, lbl
             except Exception as exc:
                 logger.warning("Sync OpenWeatherMap fetch failed: %s", exc)
 
-        return None, repo.find_label_by_code("MILD")
+        return None
 
     @staticmethod
     async def fetch_current_weather(
@@ -236,39 +195,27 @@ class WeatherService:
             if fetched is not None:
                 source = "openweathermap"
                 location_name = str(fetched.get("location_name") or location_name)
-                temp = fetched["temperature"]
-                hum = fetched["humidity"]
-                wcode = fetched["weather_code"]
-                lbl = resolve_weather_label_from_db(db, temp, hum, wcode)  # type: ignore[arg-type]
                 record = WeatherService._upsert_weather_record(
                     repo=repo,
                     loc_key=loc_key,
                     now=now,
-                    temp=temp,  # type: ignore[arg-type]
-                    hum=hum,  # type: ignore[arg-type]
+                    temp=fetched["temperature"],  # type: ignore[arg-type]
+                    hum=fetched["humidity"],  # type: ignore[arg-type]
                     precip=float(fetched["precipitation"] or 0.0),
-                    wcode=wcode,  # type: ignore[arg-type]
-                    condition=str(fetched["condition"] or ""),
-                    icon=str(fetched["icon"] or ""),
-                    lbl=lbl,
+                    wcode=fetched["weather_code"],  # type: ignore[arg-type]
+                    condition=str(fetched["condition"] or "Ôn hòa"),
+                    icon=str(fetched["icon"] or "01d"),
                 )
             else:
                 source = "neutral_fallback"
 
         if record is not None:
-            lbl = repo.find_label_by_id(record.weather_label_id) if record.weather_label_id else None
-            label_id = int(lbl.id) if lbl and lbl.id is not None else None
-            label_code = lbl.code if lbl else "MILD"
-            label_name = lbl.name if lbl else "Ôn hòa"
             temp_val = float(record.temperature) if record.temperature is not None else 25.0
             hum_val = int(round(float(record.humidity))) if record.humidity is not None else 65
             precip_val = float(record.precipitation) if record.precipitation is not None else 0.0
-            cond_val = record.condition or label_name
+            cond_val = (record.condition or "Ôn hòa").strip()
             icon_val = record.icon or "01d"
         else:
-            label_id = None
-            label_code = "MILD"
-            label_name = "Ôn hòa"
             temp_val = 25.0
             hum_val = 65
             precip_val = 0.0
@@ -281,34 +228,16 @@ class WeatherService:
             humidity=hum_val,
             precipitation=precip_val,
             condition=cond_val,
-            description=label_name,
+            description=cond_val,
             icon=icon_val,
             location_name=location_name,
             latitude=eff_lat,
             longitude=eff_lon,
-            db_condition=label_code,
-            weather_label=label_id,
-            weather_label_name=label_name,
+            db_condition=cond_val,
             is_live=(source == "openweathermap"),
             provider=source,
             recommended_categories=[],
         )
-
-    @staticmethod
-    def get_weather_labels_summary(db: Session) -> List[WeatherLabelSummary]:
-        """Return the 15 fixed weather labels ordered by priority DESC."""
-        labels = WeatherRepository(db).list_labels(active_only=False)
-        return [
-            WeatherLabelSummary(
-                label=int(lbl.id or 0),
-                code=lbl.code,
-                name_vi=lbl.name,
-                criteria=lbl.description or "",
-                sample_count=0,
-                recommended_category_ids=[],
-            )
-            for lbl in labels
-        ]
 
     @staticmethod
     def list_recent_records(db: Session, limit: int = 50) -> List[WeatherRecord]:

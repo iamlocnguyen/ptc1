@@ -6,7 +6,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from server.app.models.user_history import UserHistory
-from server.app.models.weather_label import WeatherLabel
 from server.app.repositories.base_repository import BaseRepository
 
 
@@ -15,13 +14,6 @@ class UserHistoryRepository(BaseRepository[UserHistory]):
 
     def __init__(self, db: Session) -> None:
         super().__init__(db, UserHistory)
-
-    def find_weather_label_id_by_code(self, code: str) -> Optional[int]:
-        """Resolve an uppercase weather label code to its primary key ID."""
-        wl = self.db.scalars(
-            select(WeatherLabel).where(func.upper(WeatherLabel.code) == code.strip().upper())
-        ).first()
-        return int(wl.id) if wl and wl.id is not None else None
 
     def has_viewed_dish_since(self, user_id: int, dish_id: int, since_utc: datetime) -> bool:
         """Return `True` if a `VIEW_DISH` event already exists for the user/dish since `since_utc`."""
@@ -56,7 +48,7 @@ class UserHistoryRepository(BaseRepository[UserHistory]):
         rows = list(
             self.db.scalars(
                 select(UserHistory)
-                .options(joinedload(UserHistory.restaurant), joinedload(UserHistory.weather_label_ref))
+                .options(joinedload(UserHistory.restaurant))
                 .where(*conditions)
                 .order_by(UserHistory.created_at.desc(), UserHistory.id.desc())
                 .offset(skip)

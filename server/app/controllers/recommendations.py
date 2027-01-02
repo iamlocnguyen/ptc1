@@ -56,14 +56,13 @@ def get_contextual_recommendations(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0),
     condition: Optional[str] = Query(None, max_length=100),
-    weather_label: Optional[int] = Query(None, ge=0, le=100),
     seed: Optional[int] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(DEFAULT_RECOMMENDATION_PAGE_SIZE, ge=1, le=50),
     db: Session = Depends(get_db),
     principal: Optional[AuthPrincipal] = Depends(get_optional_principal),
 ) -> ContextualRecommendationResponse:
-    """Return contextual ranked restaurants per Chapter 3.5 (defaults to Giảng đường Nguyễn Đăng when GPS omitted)."""
+    """Return contextual ranked restaurants using current weather telemetry (defaults to Giảng đường Nguyễn Đăng when GPS omitted)."""
     eff_user_id = _resolve_authorized_user_id(user_id, principal)
     return RecommendationService.get_contextual_recommendations(
         db=db,
@@ -76,7 +75,6 @@ def get_contextual_recommendations(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
-        weather_label=weather_label,
         seed=seed,
         page=page,
         page_size=page_size,
@@ -98,7 +96,6 @@ def get_lucky_pick(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0),
     condition: Optional[str] = Query(None, max_length=100),
-    weather_label: Optional[int] = Query(None, ge=0, le=100),
     seed: Optional[int] = Query(None),
     exclude_restaurant_id: Optional[int] = Query(None, gt=0),
     exclude_dish_ids: Optional[List[int]] = Query(None),
@@ -118,7 +115,6 @@ def get_lucky_pick(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
-        weather_label=weather_label,
         seed=seed,
         exclude_restaurant_id=exclude_restaurant_id,
         exclude_dish_ids=exclude_dish_ids,
@@ -140,7 +136,6 @@ def get_curated_hub(
     humidity: Optional[float] = Query(None, ge=0.0, le=100.0),
     precipitation: Optional[float] = Query(None, ge=0.0, le=500.0),
     condition: Optional[str] = Query(None, max_length=100),
-    weather_label: Optional[int] = Query(None, ge=0, le=100),
     seed: Optional[int] = Query(None),
     budget_meal_max: Optional[int] = Query(None, ge=10000, le=500000),
     db: Session = Depends(get_db),
@@ -159,7 +154,6 @@ def get_curated_hub(
         humidity=humidity,
         precipitation=precipitation,
         condition=condition,
-        weather_label=weather_label,
         seed=seed,
         budget_meal_max=budget_meal_max,
     )

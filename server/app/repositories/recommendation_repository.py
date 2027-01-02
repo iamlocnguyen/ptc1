@@ -25,7 +25,6 @@ from server.app.models.user_allergy import UserAllergy
 from server.app.models.user_category_preference import UserCategoryPreference
 from server.app.models.user_dietary_preference import UserDietaryPreference
 from server.app.models.user_history import UserHistory
-from server.app.models.weather_label import WeatherLabel
 
 
 class RecommendationRepository:
@@ -51,12 +50,6 @@ class RecommendationRepository:
     def find_meal_type_by_code(self, code: str) -> Optional[MealType]:
         """Find a meal type by exact code."""
         return self.db.scalars(select(MealType).where(MealType.code == code)).first()
-
-    def find_weather_label_by_code_ci(self, code: str) -> Optional[WeatherLabel]:
-        """Find a weather label by case-insensitive code."""
-        return self.db.scalars(
-            select(WeatherLabel).where(func.upper(WeatherLabel.code) == code.strip().upper())
-        ).first()
 
     def find_user_by_id(self, user_id: int) -> Optional[User]:
         """Find a user by primary key."""

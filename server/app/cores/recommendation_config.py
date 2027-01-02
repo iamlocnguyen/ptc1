@@ -87,28 +87,6 @@ MEAL_TYPE_SPECS: List[Tuple[str, str, str, time, time, int, float, bool]] = [
     ("NIGHT", "Bữa đêm", "Khung giờ ăn đêm 23:00 - 05:00 hôm sau", time(23, 0), time(5, 0), 6, 0.10, False),
 ]
 
-# 15 weather labels per Table 3.40
-# (code, priority, name, description, min_temp, max_temp, min_humidity, weather_codes)
-WEATHER_LABEL_SPECS: List[
-    Tuple[str, int, str, str, Optional[float], Optional[float], Optional[float], Optional[List[int]]]
-] = [
-    ("THUNDERSTORM", 100, "Dông", "Mã OpenWeatherMap 200-232", None, None, None, list(range(200, 233))),
-    ("HEAVY_RAIN", 90, "Mưa to", "Mã OpenWeatherMap 502-504, 522", None, None, None, [502, 503, 504, 522]),
-    ("RAINY", 80, "Mưa", "Mã OpenWeatherMap 500, 501, 511, 520, 521, 531", None, None, None, [500, 501, 511, 520, 521, 531]),
-    ("DRIZZLE", 70, "Mưa phùn", "Mã OpenWeatherMap 300-321", None, None, None, list(range(300, 322))),
-    ("VERY_HOT", 60, "Nắng nóng", "Nhiệt độ >= 35°C", 35.0, None, None, None),
-    ("VERY_COLD", 58, "Rét đậm, rét hại", "Nhiệt độ <= 15°C", None, 15.0, None, None),
-    ("HOT_HUMID", 50, "Oi bức", "Nhiệt độ >= 30°C và độ ẩm >= 75%", 30.0, None, 75.0, None),
-    ("HOT", 45, "Nóng", "Nhiệt độ >= 30°C", 30.0, None, None, None),
-    ("COLD", 40, "Lạnh", "Nhiệt độ trên 15°C đến dưới 20°C", 15.01, 19.99, None, None),
-    ("FOGGY", 35, "Sương mù", "Mã OpenWeatherMap 701, 741", None, None, None, [701, 741]),
-    ("HAZY", 33, "Mù khô, khói bụi", "Mã OpenWeatherMap 711, 721, 731, 761", None, None, None, [711, 721, 731, 761]),
-    ("COOL", 30, "Mát", "Nhiệt độ từ 20°C đến dưới 24°C", 20.0, 23.99, None, None),
-    ("SUNNY", 20, "Trời nắng", "Mã OpenWeatherMap 800, 801", None, None, None, [800, 801]),
-    ("CLOUDY", 15, "Nhiều mây", "Mã OpenWeatherMap 802-804", None, None, None, [802, 803, 804]),
-    ("MILD", 0, "Ôn hòa", "Các trường hợp còn lại", None, None, None, None),
-]
-
 # Standard allergen catalog (code, name, keywords_for_matching)
 ALLERGEN_SPECS: List[Tuple[str, str, List[str]]] = [
     ("SEAFOOD", "Hải sản", ["hải sản", "đồ biển", "thủy hải sản", "tôm", "cua", "mực", "ốc", "hàu", "ngao", "sò", "cá", "mắm"]),
@@ -153,26 +131,18 @@ TAG_SPECS: List[Tuple[str, str, List[str]]] = [
     ("FILLING", "No lâu", ["cơm", "xôi", "no lâu", "suất"]),
 ]
 
-# Initial context rules seeded from Backend configuration (Section 3.5.8)
-# (rule_code, rule_name, weather_label_code, meal_type_code, min_temp, max_temp, priority, category_keywords, tag_codes)
+# Initial context rules seeded from Backend configuration (matched by temperature + meal_type)
+# (rule_code, rule_name, meal_type_code, min_temp, max_temp, priority, category_keywords, tag_codes)
 INITIAL_CONTEXT_RULES: List[
-    Tuple[str, str, Optional[str], Optional[str], Optional[float], Optional[float], int, List[str], List[str]]
+    Tuple[str, str, Optional[str], Optional[float], Optional[float], int, List[str], List[str]]
 ] = [
-    ("RULE_THUNDERSTORM_HOT", "Trời dông ưu tiên món nóng, món nước", "THUNDERSTORM", None, None, None, 100, ["phở", "bún", "lẩu"], ["HOT", "SOUP"]),
-    ("RULE_HEAVY_RAIN_HOT", "Mưa to ưu tiên món nước nóng ấm", "HEAVY_RAIN", None, None, None, 95, ["phở", "bún", "lẩu", "cơm"], ["HOT", "SOUP"]),
-    ("RULE_RAINY_HOT", "Trời mưa ưu tiên món nước và món nóng", "RAINY", None, None, None, 90, ["phở", "bún", "món nước", "lẩu"], ["HOT", "SOUP"]),
-    ("RULE_DRIZZLE_WARM", "Mưa phùn ưu tiên món nước ấm bụng", "DRIZZLE", None, None, None, 80, ["phở", "bún", "cơm"], ["HOT", "SOUP"]),
-    ("RULE_VERY_HOT_COOL", "Nắng nóng ưu tiên đồ uống và món mát", "VERY_HOT", None, 35.0, None, 75, ["cà phê", "thức uống", "chè", "tráng miệng"], ["COOL", "DRINK", "LIGHT"]),
-    ("RULE_VERY_COLD_HOTPOT", "Rét đậm ưu tiên lẩu, nướng, món nước nóng", "VERY_COLD", None, None, 15.0, 72, ["lẩu", "nướng", "phở", "bún"], ["HOT", "HOTPOT", "SOUP"]),
-    ("RULE_HOT_HUMID_COOL", "Oi bức ưu tiên đồ uống giải nhiệt và món thanh đạm", "HOT_HUMID", None, 30.0, None, 65, ["cà phê", "thức uống", "chè", "cuốn"], ["COOL", "LIGHT", "DRINK"]),
-    ("RULE_HOT_COOL", "Trời nóng ưu tiên đồ uống mát và món nhẹ", "HOT", None, 30.0, None, 60, ["cà phê", "thức uống", "chè", "cuốn"], ["COOL", "LIGHT"]),
-    ("RULE_COLD_HOT", "Trời lạnh ưu tiên lẩu, món nước và món nóng", "COLD", None, None, 19.99, 55, ["lẩu", "nướng", "phở", "bún"], ["HOT", "SOUP"]),
-    ("RULE_COOL_AFTERNOON", "Trời mát buổi xế ưu tiên ăn vặt và đồ uống", "COOL", "AFTERNOON", None, None, 45, ["ăn vặt", "chè", "cà phê"], ["SNACK", "COOL"]),
-    ("RULE_COOL_GENERAL", "Trời mát ưu tiên món nước, nướng và ăn vặt", "COOL", None, None, None, 40, ["phở", "bún", "lẩu", "nướng", "cơm"], ["HOT", "GRILL"]),
-    ("RULE_SUNNY_AFTERNOON", "Trời nắng buổi xế ưu tiên giải khát", "SUNNY", "AFTERNOON", None, None, 35, ["cà phê", "thức uống", "chè"], ["COOL", "DRINK"]),
-    ("RULE_SUNNY_GENERAL", "Trời nắng ưu tiên món thanh đạm và giải nhiệt", "SUNNY", None, None, None, 30, ["cơm", "bún", "cuốn", "cà phê"], ["LIGHT", "COOL"]),
-    ("RULE_CLOUDY_GENERAL", "Trời nhiều mây ưu tiên cơm và món nước", "CLOUDY", None, None, None, 20, ["cơm", "phở", "bún"], ["FILLING", "SOUP"]),
-    ("RULE_MILD_GENERAL", "Thời tiết ôn hòa ưu tiên đa dạng cơm và món nước", "MILD", None, None, None, 10, ["cơm", "phở", "bún", "bánh mì"], ["FILLING", "LIGHT"]),
+    ("RULE_VERY_HOT_COOL", "Nắng nóng ưu tiên đồ uống và món mát", None, 34.0, None, 80, ["cà phê", "thức uống", "chè", "tráng miệng"], ["COOL", "DRINK", "LIGHT"]),
+    ("RULE_VERY_COLD_HOTPOT", "Rét đậm ưu tiên lẩu, nướng, món nước nóng", None, None, 15.0, 75, ["lẩu", "nướng", "phở", "bún"], ["HOT", "HOTPOT", "SOUP"]),
+    ("RULE_HOT_COOL", "Trời nóng ưu tiên đồ uống mát và món nhẹ", None, 29.0, 33.99, 65, ["cà phê", "thức uống", "chè", "cuốn"], ["COOL", "LIGHT"]),
+    ("RULE_COLD_HOT", "Trời lạnh ưu tiên lẩu, món nước và món nóng", None, 15.01, 20.0, 55, ["lẩu", "nướng", "phở", "bún"], ["HOT", "SOUP"]),
+    ("RULE_COOL_AFTERNOON", "Trời mát buổi xế ưu tiên ăn vặt và đồ uống", "AFTERNOON", 20.01, 28.99, 45, ["ăn vặt", "chè", "cà phê"], ["SNACK", "COOL"]),
+    ("RULE_COOL_GENERAL", "Trời mát ưu tiên món nước, nướng và cơm", None, 20.01, 28.99, 40, ["phở", "bún", "lẩu", "nướng", "cơm"], ["HOT", "GRILL"]),
+    ("RULE_MILD_GENERAL", "Thời tiết ôn hòa ưu tiên đa dạng cơm và món nước", None, None, None, 10, ["cơm", "phở", "bún", "bánh mì"], ["FILLING", "LIGHT"]),
 ]
 
 # Category interest score rules (Section 3.5.7)

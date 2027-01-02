@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from server.app.models.context_rule_category import ContextRuleCategory
     from server.app.models.context_rule_tag import ContextRuleTag
     from server.app.models.meal_type import MealType
-    from server.app.models.weather_label import WeatherLabel
 
 
 class ContextRule(Base, table=True):
@@ -48,10 +47,6 @@ class ContextRule(Base, table=True):
     )
     rule_name: str = Field(
         sa_column=Column(String(255), nullable=False),
-    )
-    weather_label_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(BigInteger, ForeignKey("weather_labels.id", ondelete="SET NULL"), nullable=True, index=True),
     )
     meal_type_id: Optional[int] = Field(
         default=None,
@@ -83,7 +78,6 @@ class ContextRule(Base, table=True):
         ),
     )
 
-    weather_label_ref: Optional["WeatherLabel"] = Relationship()
     meal_type_ref: Optional["MealType"] = Relationship()
     category_links: List["ContextRuleCategory"] = Relationship(
         back_populates="rule",
@@ -100,7 +94,7 @@ class ContextRule(Base, table=True):
 
     @property
     def weather_condition(self) -> str:
-        return self.weather_label_ref.name if self.weather_label_ref else ""
+        return self.rule_name
 
     @property
     def suggested_tags(self) -> List[str]:

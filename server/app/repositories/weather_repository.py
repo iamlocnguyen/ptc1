@@ -1,35 +1,19 @@
-"""Repository for `weather_labels` and `weather_records` cache persistence."""
+"""Repository for `weather_records` cache persistence."""
 from datetime import datetime
 from typing import List, Optional
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from server.app.models.weather_label import WeatherLabel
 from server.app.models.weather_record import WeatherRecord
 from server.app.repositories.base_repository import BaseRepository
 
 
 class WeatherRepository(BaseRepository[WeatherRecord]):
-    """Data-access layer for weather label rules and 30-minute cached weather telemetry."""
+    """Data-access layer for 30-minute cached weather telemetry."""
 
     def __init__(self, db: Session) -> None:
         super().__init__(db, WeatherRecord)
-
-    def list_labels(self, *, active_only: bool = False) -> List[WeatherLabel]:
-        """Return weather labels ordered by `priority DESC, id ASC`."""
-        stmt = select(WeatherLabel)
-        if active_only:
-            stmt = stmt.where(WeatherLabel.is_active.is_(True))
-        return list(self.db.scalars(stmt.order_by(WeatherLabel.priority.desc(), WeatherLabel.id.asc())).all())
-
-    def find_label_by_id(self, label_id: int) -> Optional[WeatherLabel]:
-        """Find a weather label by primary key."""
-        return self.db.get(WeatherLabel, label_id)
-
-    def find_label_by_code(self, code: str) -> Optional[WeatherLabel]:
-        """Find a weather label by exact uppercase code."""
-        return self.db.scalars(select(WeatherLabel).where(WeatherLabel.code == code)).first()
 
     def find_valid_cached_record(self, location_key: str, cutoff: datetime) -> Optional[WeatherRecord]:
         """Return the latest record for `location_key` fetched at or after `cutoff`."""

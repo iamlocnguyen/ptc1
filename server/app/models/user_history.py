@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from server.app.models.dish import Dish
     from server.app.models.restaurant import Restaurant
     from server.app.models.user import User
-    from server.app.models.weather_label import WeatherLabel
 
 
 class UserHistory(Base, table=True):
@@ -58,9 +57,9 @@ class UserHistory(Base, table=True):
         default=None,
         sa_column=Column(String(255), nullable=True),
     )
-    weather_label_id: Optional[int] = Field(
+    weather_condition: Optional[str] = Field(
         default=None,
-        sa_column=Column(BigInteger, ForeignKey("weather_labels.id", ondelete="SET NULL"), nullable=True),
+        sa_column=Column(String(100), nullable=True),
     )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
@@ -75,8 +74,3 @@ class UserHistory(Base, table=True):
     user: Optional["User"] = Relationship()
     restaurant: Optional["Restaurant"] = Relationship()
     dish: Optional["Dish"] = Relationship()
-    weather_label_ref: Optional["WeatherLabel"] = Relationship()
-
-    @property
-    def weather_label(self) -> Optional[str]:
-        return self.weather_label_ref.code if self.weather_label_ref else None

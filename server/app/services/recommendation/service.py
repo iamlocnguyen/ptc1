@@ -98,7 +98,7 @@ class RecommendationService:
         radius_km: float = DEFAULT_RADIUS_KM,
         user_id: Optional[int] = None,
         temp_override: Optional[float] = None,
-        weather_code_override: Optional[str] = None,
+        condition_override: Optional[str] = None,
         now_utc: Optional[datetime] = None,
     ) -> Tuple[ContextInfo, List[dict], List[dict]]:
         """Chạy Bước 1 (chuẩn bị) -> Bước 2 (lọc) -> Bước 3 (chấm điểm) -> Bước 4 (xếp hạng, đa dạng hóa)."""
@@ -110,7 +110,7 @@ class RecommendationService:
             radius_km=radius_km,
             user_id=user_id,
             temp_override=temp_override,
-            weather_code_override=weather_code_override,
+            condition_override=condition_override,
             now_utc=now_utc,
         )
         user_data = prepared.user_data
@@ -251,10 +251,7 @@ class RecommendationService:
         context_info = ContextInfo(
             meal_period=system_data.meal_name,
             meal_time_range=system_data.meal_range,
-            weather_desc=f"{system_data.weather_label_name} ({round(system_data.temperature, 1)}°C)",
-            weather_label=system_data.weather_label_id,
-            weather_label_code=system_data.weather_label_code,
-            weather_label_name=system_data.weather_label_name,
+            weather_desc=f"{system_data.weather_condition} ({round(system_data.temperature, 1)}°C)",
             active_context_tags=system_data.active_rule_names,
             target_calories_display=f"~{int(round(user_data.target_calories))} kcal",
             unverified_allergies=[],
@@ -337,7 +334,6 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
-        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         page: int = 1,
         page_size: int = DEFAULT_RECOMMENDATION_PAGE_SIZE,
@@ -350,7 +346,7 @@ class RecommendationService:
             radius_km=radius_km,
             user_id=user_id,
             temp_override=temp,
-            weather_code_override=weather_code,
+            condition_override=condition,
         )
         total = len(diversified)
         start = (max(1, page) - 1) * max(1, page_size)
@@ -378,7 +374,6 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
-        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         budget_meal_max: Optional[int] = None,
     ) -> CuratedHubResponse:
@@ -390,7 +385,7 @@ class RecommendationService:
             radius_km=radius_km,
             user_id=user_id,
             temp_override=temp,
-            weather_code_override=weather_code,
+            condition_override=condition,
         )
         user = RecommendationRepository(db).find_user_by_id(user_id) if user_id is not None else None
 
@@ -472,7 +467,6 @@ class RecommendationService:
         humidity: Optional[float] = None,
         precipitation: Optional[float] = None,
         condition: Optional[str] = None,
-        weather_label: Optional[int] = None,
         seed: Optional[int] = None,
         exclude_restaurant_id: Optional[int] = None,
         exclude_dish_ids: Optional[Sequence[int]] = None,
@@ -485,7 +479,7 @@ class RecommendationService:
             radius_km=radius_km,
             user_id=user_id,
             temp_override=temp,
-            weather_code_override=weather_code,
+            condition_override=condition,
         )
         if not all_valid_dishes:
             return LuckyPickResponse(

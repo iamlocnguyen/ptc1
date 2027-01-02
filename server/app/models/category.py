@@ -49,8 +49,3 @@ class Category(Base, table=True):
         back_populates="parent_category",
         sa_relationship_kwargs={"passive_deletes": True},
     )
-
-    @property
-    def weather_labels(self) -> List[int]:
-        """Backward-compatible property; weather context is now mapped via context_rule_categories."""
-        return []

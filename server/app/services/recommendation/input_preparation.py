@@ -68,7 +68,7 @@ class UserInputData:
 class SystemInputData:
     """Nhóm dữ liệu hệ thống: giờ ăn, thời tiết, quy tắc ngữ cảnh và danh sách quán/món."""
 
-    # Real-time context (time, weather -> 15 labels, highest-priority context rule)
+    # Real-time context (time, current weather telemetry, highest-priority context rule)
     now_utc: datetime
     now_vn: datetime
     today_vn: date
@@ -78,9 +78,7 @@ class SystemInputData:
     meal_ratio: float
     is_main_meal: bool
     meal_type_id: Optional[int]
-    weather_label_id: Optional[int]
-    weather_label_code: str
-    weather_label_name: str
+    weather_condition: str
     temperature: float
     rule_category_ids: Set[int]
     rule_tag_ids: Set[int]
@@ -121,14 +119,11 @@ def resolve_meal_period(now_vn: datetime) -> Tuple[str, str, str, float, bool]:
 
 def match_highest_priority_context_rule(
     repo: RecommendationRepository,
-    weather_label_id: Optional[int],
     meal_type_id: Optional[int],
     temperature: Optional[float],
 ) -> Tuple[Set[int], Set[int], List[str]]:
-    """Chọn duy nhất 1 quy tắc ngữ cảnh đang bật có độ ưu tiên cao nhất và thỏa đủ điều kiện."""
+    """Chọn duy nhất 1 quy tắc ngữ cảnh đang bật có độ ưu tiên cao nhất khớp bữa ăn và nhiệt độ thực tế."""
     for rule in repo.list_active_context_rules():
-        if rule.weather_label_id is not None and rule.weather_label_id != weather_label_id:
-            continue
         if rule.meal_type_id is not None and rule.meal_type_id != meal_type_id:
             continue
         if rule.min_temp is not None:
@@ -151,10 +146,10 @@ def prepare_system_input_data(
     eff_lon: float,
     eff_radius_km: float,
     temp_override: Optional[float],
-    weather_code_override: Optional[str],
+    condition_override: Optional[str] = None,
     ref_utc: datetime,
 ) -> SystemInputData:
-    """Thu thập dữ liệu phía hệ thống: giờ ăn, thời tiết, quy tắc ngữ cảnh và quán/món trong bán kính R."""
+    """Thu thập dữ liệu phía hệ thống: giờ ăn, thời tiết hiện tại, quy tắc ngữ cảnh và quán/món trong bán kính R."""
     now_vn = ref_utc.astimezone(VN_TZ)
     today_vn = now_vn.date()
 
@@ -162,23 +157,25 @@ def prepare_system_input_data(
     meal_type_row = repo.find_meal_type_by_code(meal_code)
     meal_type_id = int(meal_type_row.id) if meal_type_row and meal_type_row.id is not None else None
 
-    # Weather resolution (OpenWeatherMap + 30-min weather_records cache -> neutral MILD)
-    weather_rec, weather_lbl = WeatherService.get_current_weather_record_sync(db, eff_lat, eff_lon)
-    if weather_code_override:
-        ov = repo.find_weather_label_by_code_ci(weather_code_override)
-        if ov is not None:
-            weather_lbl = ov
+    # Fetch real-time current weather (OpenWeatherMap + 30-min cache in weather_records)
+    weather_rec = WeatherService.get_current_weather_record_sync(db, eff_lat, eff_lon)
     eff_temp = (
         float(temp_override)
         if temp_override is not None
         else (float(weather_rec.temperature) if weather_rec and weather_rec.temperature is not None else 25.0)
     )
-    wl_id = int(weather_lbl.id) if weather_lbl and weather_lbl.id is not None else None
-    wl_code = weather_lbl.code if weather_lbl else "MILD"
-    wl_name = weather_lbl.name if weather_lbl else "Ôn hòa"
+    eff_condition = (
+        condition_override.strip()
+        if condition_override and condition_override.strip()
+        else (
+            (weather_rec.condition or "").strip()
+            if weather_rec and weather_rec.condition
+            else "Ôn hòa"
+        )
+    )
 
     rule_cat_ids, rule_tag_ids, active_rule_names = match_highest_priority_context_rule(
-        repo, wl_id, meal_type_id, eff_temp
+        repo, meal_type_id, eff_temp
     )
 
     # Spatial candidate lookup within radius R (PostGIS returns distance in meters)
@@ -205,12 +202,10 @@ def prepare_system_input_data(
         meal_ratio=meal_ratio,
         is_main_meal=is_main_meal,
         meal_type_id=meal_type_id,
-        weather_label_id=wl_id,
-        weather_label_code=wl_code,
-        weather_label_name=wl_name,
+        weather_condition=eff_condition,
         temperature=eff_temp,
         rule_category_ids=rule_cat_ids,
-        rule_tag_ids=rule_tag_ids,
+        rule_tag_ids=cast(Set[int], rule_tag_ids),
         active_rule_names=active_rule_names,
         nearby_restaurants=nearby_restaurants,
         out_of_service_area=out_of_service_area,
@@ -327,7 +322,7 @@ def prepare_recommendation_input(
     radius_km: float = DEFAULT_RADIUS_KM,
     user_id: Optional[int] = None,
     temp_override: Optional[float] = None,
-    weather_code_override: Optional[str] = None,
+    condition_override: Optional[str] = None,
     now_utc: Optional[datetime] = None,
 ) -> PreparedRecommendationInput:
     """Chạy Bước 1 và gom cả 2 nhóm dữ liệu người dùng + hệ thống thành một đối tượng duy nhất."""
@@ -345,7 +340,7 @@ def prepare_recommendation_input(
         eff_lon=eff_lon,
         eff_radius_km=eff_radius_km,
         temp_override=temp_override,
-        weather_code_override=weather_code_override,
+        condition_override=condition_override,
         ref_utc=ref_utc,
     )
     user_data = prepare_user_input_data(

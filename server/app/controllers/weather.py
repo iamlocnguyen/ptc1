@@ -1,4 +1,4 @@
-"""Weather API endpoints backed by OpenWeatherMap and `weather_records` / `weather_labels`."""
+"""Weather API endpoints backed by OpenWeatherMap and 30-minute `weather_records` cache."""
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from server.app.cores.auth import AuthPrincipal, require_admin
 from server.app.dbs.session import get_db
-from server.app.dtos.weather import CurrentWeatherResponse, WeatherLabelSummary
+from server.app.dtos.weather import CurrentWeatherResponse
 from server.app.services.weather.service import WeatherService
 
 router = APIRouter()
@@ -23,17 +23,6 @@ async def get_current_weather(
 ) -> CurrentWeatherResponse:
     """Return current weather from 30-minute `weather_records` cache or OpenWeatherMap."""
     return await WeatherService.fetch_current_weather(db=db, lat=lat, lon=lon)
-
-
-@router.get(
-    "/labels",
-    response_model=List[WeatherLabelSummary],
-)
-def list_weather_labels(
-    db: Session = Depends(get_db),
-) -> List[WeatherLabelSummary]:
-    """Return the 15 fixed weather labels defined in Backend configuration (read-only)."""
-    return WeatherService.get_weather_labels_summary(db)
 
 
 @router.get(
@@ -58,7 +47,6 @@ def list_weather_records(
             "weather_code": r.weather_code,
             "condition": r.condition,
             "icon": r.icon,
-            "weather_label_id": r.weather_label_id,
         }
         for r in rows
     ]

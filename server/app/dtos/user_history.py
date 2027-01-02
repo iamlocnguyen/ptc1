@@ -13,7 +13,7 @@ class UserHistoryCreate(BaseModel):
     dish_id: Optional[int] = Field(default=None, ge=1)
     action_type: UserHistoryActionType
     search_query: Optional[str] = Field(default=None, max_length=255)
-    weather_label: Optional[str] = Field(default=None, max_length=100)
+    weather_condition: Optional[str] = Field(default=None, max_length=100)
 
 
 class UserHistoryItem(BaseModel):
@@ -21,7 +21,7 @@ class UserHistoryItem(BaseModel):
     user_id: int
     restaurant_id: int
     action_type: UserHistoryActionType
-    weather_label: Optional[str] = None
+    weather_condition: Optional[str] = None
     created_at: datetime
     restaurant_name: str
     restaurant_address: str

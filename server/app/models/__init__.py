@@ -31,7 +31,6 @@ from server.app.models.user_allergy import UserAllergy
 from server.app.models.user_category_preference import UserCategoryPreference
 from server.app.models.user_dietary_preference import UserDietaryPreference
 from server.app.models.user_history import UserHistory
-from server.app.models.weather_label import WeatherLabel
 from server.app.models.weather_record import WeatherRecord
 
 # Backward-compatible aliases (not separate tables)
@@ -75,6 +74,5 @@ __all__ = [
     "UserDietaryPreference",
     "UserHistory",
     "Weather",
-    "WeatherLabel",
     "WeatherRecord",
 ]

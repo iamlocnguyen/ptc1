@@ -210,7 +210,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           humidity: weather?.humidity,
           precipitation: weather?.precipitation,
           condition: weather?.condition,
-          weatherLabel: weather?.weatherLabel,
         );
       } catch (_) {}
 
@@ -269,7 +268,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             humidity: _currentWeather?.humidity,
             precipitation: _currentWeather?.precipitation,
             condition: _currentWeather?.condition,
-            weatherLabel: _currentWeather?.weatherLabel,
           )
           .then((rec) {
         if (mounted && rec != null) {
@@ -323,7 +321,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             humidity: w.humidity,
             precipitation: w.precipitation,
             condition: w.condition,
-            weatherLabel: w.weatherLabel,
           )
           .then((rec) {
         if (mounted && rec != null) {

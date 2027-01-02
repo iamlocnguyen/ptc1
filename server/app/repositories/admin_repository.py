@@ -13,7 +13,6 @@ from server.app.models.restaurant_report import RestaurantReport
 from server.app.models.review import Review
 from server.app.models.user import User
 from server.app.models.user_history import UserHistory
-from server.app.models.weather_label import WeatherLabel
 from server.app.repositories.base_repository import BaseRepository
 
 
@@ -86,10 +85,8 @@ class AdminRepository(BaseRepository[Admin]):
         )
 
     def list_history_timestamps_and_weather(self) -> List[Tuple[Any, Any]]:
-        """Return `(created_at, weather_label_name)` pairs for all `user_history` rows."""
+        """Return `(created_at, weather_condition)` pairs for all `user_history` rows."""
         rows = self.db.execute(
-            select(UserHistory.created_at, WeatherLabel.name).outerjoin(
-                WeatherLabel, WeatherLabel.id == UserHistory.weather_label_id
-            )
+            select(UserHistory.created_at, UserHistory.weather_condition)
         ).all()
         return [(r[0], r[1]) for r in rows]

@@ -24,8 +24,8 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
   /// Callback toàn cục khi JWT hết hạn (HTTP 401 ngoài endpoint auth).
   static VoidCallback? onUnauthorized;
 
-  /// Nhãn thời tiết gần nhất để tự động đính kèm khi ghi nhận user_history.
-  static String? latestWeatherLabel;
+  /// Điều kiện thời tiết gần nhất để tự động đính kèm khi ghi nhận user_history.
+  static String? latestWeatherCondition;
 
   /// Đồng bộ điểm đánh giá mới ngay lập tức giữa Chi tiết quán, Trang chủ và Bản đồ.
   static final ValueNotifier<Map<int, ({double? rating, int reviewsCount})>>
@@ -179,7 +179,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     num? humidity,
     double? precipitation,
     String? condition,
-    int? weatherLabel,
     int? seed,
     int? excludeRestaurantId,
   }) {
@@ -199,9 +198,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     if (condition != null && condition.trim().isNotEmpty) {
       queryParams['condition'] = condition.trim();
     }
-    if (weatherLabel != null) {
-      queryParams['weather_label'] = weatherLabel.toString();
-    }
     if (seed != null) queryParams['seed'] = seed.toString();
     if (excludeRestaurantId != null) {
       queryParams['exclude_restaurant_id'] = excludeRestaurantId.toString();
@@ -218,7 +214,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     num? humidity,
     double? precipitation,
     String? condition,
-    int? weatherLabel,
     int? seed,
   }) async {
     final queryParams = _buildRecommendationQueryParams(
@@ -230,7 +225,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       humidity: humidity,
       precipitation: precipitation,
       condition: condition,
-      weatherLabel: weatherLabel,
       seed: seed,
     );
 
@@ -257,7 +251,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     num? humidity,
     double? precipitation,
     String? condition,
-    int? weatherLabel,
     int? seed,
     int? excludeRestaurantId,
   }) async {
@@ -270,7 +263,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       humidity: humidity,
       precipitation: precipitation,
       condition: condition,
-      weatherLabel: weatherLabel,
       seed: seed,
       excludeRestaurantId: excludeRestaurantId,
     );
@@ -297,7 +289,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     num? humidity,
     double? precipitation,
     String? condition,
-    int? weatherLabel,
     int? seed,
   }) async {
     final queryParams = _buildRecommendationQueryParams(
@@ -309,7 +300,6 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
       humidity: humidity,
       precipitation: precipitation,
       condition: condition,
-      weatherLabel: weatherLabel,
       seed: seed,
     );
 
@@ -565,7 +555,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
             ? weather.description.trim()
             : weather.condition.trim();
         if (label.isNotEmpty) {
-          latestWeatherLabel = label;
+          latestWeatherCondition = label;
         }
         return weather;
       }
@@ -1101,10 +1091,10 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
     required int userId,
     required int restaurantId,
     required String actionType,
-    String? weatherLabel,
+    String? weatherCondition,
   }) async {
     try {
-      final effectiveWeather = (weatherLabel ?? latestWeatherLabel)?.trim();
+      final effectiveWeather = (weatherCondition ?? latestWeatherCondition)?.trim();
       await _requestWithFallback((base) {
         final uri = Uri.parse('$base/history');
         return _client.post(
@@ -1115,7 +1105,7 @@ class ApiService implements RestaurantApiPort, WeatherApiPort {
             'restaurant_id': restaurantId,
             'action_type': actionType,
             if (effectiveWeather != null && effectiveWeather.isNotEmpty)
-              'weather_label': effectiveWeather,
+              'weather_condition': effectiveWeather,
           }),
         ).timeout(const Duration(seconds: 6));
       });

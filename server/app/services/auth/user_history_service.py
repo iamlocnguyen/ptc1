@@ -65,7 +65,7 @@ class UserHistoryService:
             user_id=int(record.user_id),
             restaurant_id=int(record.restaurant_id or 0),
             action_type=record.action_type,
-            weather_label=record.weather_label,
+            weather_condition=record.weather_condition,
             created_at=record.created_at,
             restaurant_name=rest.name if rest else "Quán ăn",
             restaurant_address=rest.address if rest else "",
@@ -108,9 +108,7 @@ class UserHistoryService:
         if dish and restaurant is None:
             restaurant = rest_repo.find_by_id(dish.restaurant_id)
 
-        weather_label_id: Optional[int] = None
-        if data.weather_label:
-            weather_label_id = hist_repo.find_weather_label_id_by_code(data.weather_label)
+        weather_condition = (data.weather_condition or "").strip() or None
 
         now = _current_utc_datetime()
 
@@ -133,7 +131,7 @@ class UserHistoryService:
             restaurant_id=int(restaurant.id) if restaurant and restaurant.id is not None else None,
             dish_id=int(dish.id) if dish and dish.id is not None else None,
             search_query=getattr(data, "search_query", None),
-            weather_label_id=weather_label_id,
+            weather_condition=weather_condition,
             created_at=now,
         )
         record = hist_repo.save(record, commit=True)

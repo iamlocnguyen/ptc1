@@ -127,7 +127,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         humidity: _currentWeather?.humidity,
         precipitation: _currentWeather?.precipitation,
         condition: _currentWeather?.condition,
-        weatherLabel: _currentWeather?.weatherLabel,
       );
     } catch (_) {}
 
@@ -220,7 +219,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         humidity: _currentWeather?.humidity,
         precipitation: _currentWeather?.precipitation,
         condition: _currentWeather?.condition,
-        weatherLabel: _currentWeather?.weatherLabel,
         onViewMenu: (res) {
           Navigator.of(ctx).pop();
           _openDetail(res);
@@ -936,7 +934,6 @@ class _GachaLuckyDialog extends StatefulWidget {
   final int? humidity;
   final double? precipitation;
   final String? condition;
-  final int? weatherLabel;
   final ValueChanged<Restaurant> onViewMenu;
 
   const _GachaLuckyDialog({
@@ -948,7 +945,6 @@ class _GachaLuckyDialog extends StatefulWidget {
     this.humidity,
     this.precipitation,
     this.condition,
-    this.weatherLabel,
     required this.onViewMenu,
   });
 
@@ -1028,7 +1024,6 @@ class _GachaLuckyDialogState extends State<_GachaLuckyDialog> with SingleTickerP
         humidity: widget.humidity,
         precipitation: widget.precipitation,
         condition: widget.condition,
-        weatherLabel: widget.weatherLabel,
       );
       if (res == null) {
         hasError = true;

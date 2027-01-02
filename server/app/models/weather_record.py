@@ -1,14 +1,13 @@
 """ORM model for recorded weather snapshots (`weather_records`)."""
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Optional, TYPE_CHECKING
+from typing import Optional
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
     DateTime,
-    ForeignKey,
     Identity,
     Integer,
     Numeric,
@@ -16,12 +15,9 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlmodel import Field, Relationship
+from sqlmodel import Field
 
 from server.app.dbs.base import Base
-
-if TYPE_CHECKING:
-    from server.app.models.weather_label import WeatherLabel
 
 
 class WeatherRecord(Base, table=True):
@@ -77,9 +73,3 @@ class WeatherRecord(Base, table=True):
         default=None,
         sa_column=Column(String(100), nullable=True),
     )
-    weather_label_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(BigInteger, ForeignKey("weather_labels.id", ondelete="SET NULL"), nullable=True, index=True),
-    )
-
-    weather_label_ref: Optional["WeatherLabel"] = Relationship()
