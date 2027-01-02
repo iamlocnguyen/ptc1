@@ -5,18 +5,15 @@ Hệ thống backend chuẩn hoá sử dụng **FastAPI**, **SQLAlchemy 2.0 ORM*
 ---
 
 ## 🚀 Tính năng nổi bật
-- **FastAPI hiện đại**: Sử dụng `lifespan` context manager, khởi tạo cơ sở dữ liệu và seed dữ liệu ban đầu tinh gọn qua `server/app/dbs/init_db.py`.
-- **Tích hợp Swagger UI & ReDoc tương tác (Cổng mặc định: 8001)**:
-  - Swagger UI: [http://localhost:8001/docs](http://localhost:8001/docs)
-  - ReDoc: [http://localhost:8001/redoc](http://localhost:8001/redoc)
+- **FastAPI hiện đại**: Sử dụng `lifespan` context manager, khởi tạo cơ sở dữ liệu và seed dữ liệu ban đầu qua `server/app/dbs/init_db.py` (đã tắt Swagger UI / ReDoc theo cấu hình hiện tại trong `main.py`).
 - **Cơ sở dữ liệu PostgreSQL & PostGIS**:
-  - Quản lý dữ liệu quan hệ và không gian địa lý: tính khoảng cách thực tế, lọc quán ăn theo bán kính (ST_DWithin), tìm đường đi bộ OSRM.
-  - Phân chia vai trò rõ ràng: `users` (khách hàng kèm hồ sơ thể chất & sở thích ẩm thực cá nhân hóa) và `admins` (quản trị viên hệ thống).
-  - Tự động tạo bảng, vá schema và seed tài khoản Admin mặc định (`admin@example.com` / `admin123`) khi khởi động.
+  - Quản lý dữ liệu quan hệ và không gian địa lý (**33 bảng nghiệp vụ** + `spatial_ref_sys`): tính khoảng cách thực tế, lọc quán ăn theo bán kính (`ST_DWithin`), tìm đường đi bộ/xe máy/ô tô qua OSRM.
+  - Phân chia vai trò rõ ràng: `users` (khách hàng kèm hồ sơ thể trạng & sở thích ẩm thực cá nhân hóa) và `admins` (quản trị viên hệ thống).
+  - Tự động tạo bảng, chạy migration (`schema_v36_migration.py`) và seed tài khoản Admin mặc định (`admin@example.com` / `admin123`) khi khởi động.
+- **Thời tiết & Quy tắc ngữ cảnh**:
+  - Tích hợp **OpenWeatherMap Current Weather API** (nguồn duy nhất) kèm cache PostgreSQL **30 phút** trong bảng `weather_records`.
+  - Hỗ trợ **8 quy tắc ngữ cảnh** (7 theo nhiệt độ & khung bữa, 1 cho trời mưa `requires_rain` khớp mã `2xx/3xx/5xx` hoặc lượng mưa `> 0`).
 - **Cấu hình tập trung**: Quản lý bằng `pydantic-settings`, hỗ trợ nạp tự động từ file `.env`.
-- **Kiểm thử độc lập trên PostgreSQL (Testing)**:
-  - Bộ test sử dụng `pytest` kết nối database `ptc1_test_db` PostgreSQL thật.
-  - Sử dụng cơ chế **Savepoint Rollback** (`join_transaction_mode="create_savepoint"`) giúp test chạy siêu tốc (~8s cho 104 test cases) và hoàn toàn không làm bẩn dữ liệu thật trong `ptc1_db`.
 
 ---
 
@@ -24,35 +21,24 @@ Hệ thống backend chuẩn hoá sử dụng **FastAPI**, **SQLAlchemy 2.0 ORM*
 
 ```
 server/
-├── artifacts/
-│   └── weather_label_rf.joblib  # Model RandomForest phân loại nhãn thời tiết (0..14)
 ├── app/
 │   ├── main.py                  # Entrypoint: cấu hình FastAPI, CORS, lifespan, exception handlers
 │   ├── api/
 │   │   └── router.py            # Router tổng hợp API v1 (/api/v1)
-│   ├── controllers/             # 20 endpoint router theo từng tài nguyên
-│   ├── core/                    # Hạ tầng & bảo mật dùng chung (config, auth, security, exceptions, rate_limit, time_utils, url_validation)
-│   ├── db/
-│   │   ├── base.py              # DeclarativeBase SQLModel
-│   │   ├── session.py           # Engine PostgreSQL, SessionLocal, get_db dependency
-│   │   ├── init_db.py           # DDL schema patches, Base.metadata.create_all & pipeline khởi tạo
-│   │   ├── init_steps/          # DbInitPipeline (OCP/DIP)
-│   │   ├── seed/                # initial_seed_service.py, ingredient_seed_service.py
-│   │   └── data/                # restaurant_images.json (dữ liệu ảnh tĩnh seed)
-│   ├── models/                  # Models SQLModel ORM (24 bảng)
-│   ├── repositories/            # Tầng truy xuất DB (meal_type_repository, season_repository)
-│   ├── schemas/                 # Schemas Pydantic v2 (Request validation & Response serialization)
-│   ├── services/                # Nghiệp vụ backend chia theo nhóm chức năng
-│   │   ├── auth/                # admin, user, user_profile, user_history
-│   │   ├── catalog/             # category, ingredient, ingredient_group, meal_type, season, macro, ingredient_season_roles
-│   │   ├── map/                 # map_service (OSRM), hub_precompute_service
-│   │   ├── media/               # image_upload_service, image_deduplication_service
-│   │   ├── recommendation/      # service, constants, context_builder, ranking, curated_hub, scorers, selectors, text_and_allergy, repository
-│   │   ├── restaurant/          # restaurant, dish, review, favourite_restaurant, restaurant_report, restaurant_signature, service_license, menu_align_service, menu_alignment/
-│   │   ├── system/              # algorithm_config_service, opinion_service
-│   │   └── weather/             # service, encoder, food_rules, food_rules_data, provider, open_meteo_provider, mapper, contracts
-│   ├── typedefs/                # Kiểu tĩnh dùng chung (TypedDict, Protocol, Literal)
-│   └── utils/                   # Tiện ích thuần (geo.py, cache.py)
+│   ├── controllers/             # Endpoint routers theo từng tài nguyên
+│   ├── cores/                   # Cấu hình hệ thống (config, auth, recommendation_config, url_validation, ...)
+│   ├── dbs/                     # Kết nối DB, init_db.py, schema_v36_migration.py (33 bảng)
+│   ├── dtos/                    # DTOs Pydantic v2 (Request validation & Response serialization)
+│   ├── models/                  # 33 ORM models SQLModel (1 file = 1 bảng)
+│   ├── repositories/            # Tầng truy xuất DB (BaseRepository + 19 repositories)
+│   └── services/                # Nghiệp vụ backend chia theo nhóm chức năng
+│       ├── auth/                # admin, user, user_profile, user_history
+│       ├── catalog/             # category, ingredient, ingredient_group, meal_type
+│       ├── map/                 # map_service (Nominatim, OSRM), hub_precompute_service, geo, cache
+│       ├── media/               # image_upload_service (lưu cục bộ tại /uploads)
+│       ├── recommendation/      # input_preparation, filtering, scorers, service
+│       ├── restaurant/          # restaurant, dish, review, favourite_restaurant, restaurant_report
+│       └── weather/             # service (OpenWeatherMap + cache 30 phút trong weather_records)
 ├── requirements.txt             # Danh sách dependencies
 └── README.md                    # Tài liệu hướng dẫn
 ```

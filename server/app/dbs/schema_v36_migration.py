@@ -280,23 +280,24 @@ def _seed_reference_catalogs(conn: Connection) -> Dict[str, Dict[str, int]]:
 
 
 def _seed_context_rules(conn: Connection, refs: Dict[str, Dict[str, int]]) -> None:
-    """Seed context_rules, context_rule_categories, and context_rule_tags matched by temperature + meal_type."""
+    """Seed context_rules, context_rule_categories, and context_rule_tags matched by temperature, rain, and meal_type."""
     categories = [
         (int(r[0]), str(r[1]).lower())
         for r in conn.execute(text("SELECT id, name FROM categories")).fetchall()
     ]
-    for rule_code, rule_name, mt_code, min_t, max_t, prio, cat_kws, tag_codes in INITIAL_CONTEXT_RULES:
+    for rule_code, rule_name, mt_code, min_t, max_t, req_rain, prio, cat_kws, tag_codes in INITIAL_CONTEXT_RULES:
         mt_id = refs["meal_types"].get(mt_code) if mt_code else None
         row = conn.execute(
             text(
                 """
-                INSERT INTO context_rules (rule_code, rule_name, meal_type_id, min_temp, max_temp, priority, is_active)
-                VALUES (:rc, :rn, :mt, :min_t, :max_t, :prio, true)
+                INSERT INTO context_rules (rule_code, rule_name, meal_type_id, min_temp, max_temp, requires_rain, priority, is_active)
+                VALUES (:rc, :rn, :mt, :min_t, :max_t, :req_rain, :prio, true)
                 ON CONFLICT (rule_code) DO UPDATE SET
                     rule_name = EXCLUDED.rule_name,
                     meal_type_id = EXCLUDED.meal_type_id,
                     min_temp = EXCLUDED.min_temp,
                     max_temp = EXCLUDED.max_temp,
+                    requires_rain = EXCLUDED.requires_rain,
                     priority = EXCLUDED.priority
                 RETURNING id
                 """
@@ -307,6 +308,7 @@ def _seed_context_rules(conn: Connection, refs: Dict[str, Dict[str, int]]) -> No
                 "mt": mt_id,
                 "min_t": min_t,
                 "max_t": max_t,
+                "req_rain": bool(req_rain),
                 "prio": prio,
             },
         ).first()
@@ -422,6 +424,7 @@ def run_v36_migration_if_needed(conn: Connection) -> bool:
     if _is_v36_applied(conn):
         Base.metadata.create_all(bind=conn)
         _ensure_extensions_and_indexes(conn)
+        conn.execute(text("ALTER TABLE context_rules ADD COLUMN IF NOT EXISTS requires_rain BOOLEAN NOT NULL DEFAULT FALSE"))
         conn.execute(text("DROP TABLE IF EXISTS ingredient_seasons CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS seasons CASCADE"))
         refs = _seed_reference_catalogs(conn)

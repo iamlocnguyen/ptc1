@@ -117,12 +117,28 @@ def resolve_meal_period(now_vn: datetime) -> Tuple[str, str, str, float, bool]:
     return "LUNCH", "Bữa trưa", "10:00 - 14:00", 0.35, True
 
 
+def is_rainy_weather(
+    weather_code: Optional[int],
+    precipitation: Optional[float] = None,
+) -> bool:
+    """Xác định trời mưa theo mã OpenWeatherMap nhóm 2xx/3xx/5xx hoặc lượng mưa > 0."""
+    if weather_code is not None:
+        try:
+            code_int = int(weather_code)
+            if 200 <= code_int < 400 or 500 <= code_int < 600:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return precipitation is not None and float(precipitation) > 0.0
+
+
 def match_highest_priority_context_rule(
     repo: RecommendationRepository,
     meal_type_id: Optional[int],
     temperature: Optional[float],
+    is_rainy: bool = False,
 ) -> Tuple[Set[int], Set[int], List[str]]:
-    """Chọn duy nhất 1 quy tắc ngữ cảnh đang bật có độ ưu tiên cao nhất khớp bữa ăn và nhiệt độ thực tế."""
+    """Chọn duy nhất 1 quy tắc ngữ cảnh đang bật có độ ưu tiên cao nhất khớp bữa ăn, nhiệt độ và điều kiện mưa."""
     for rule in repo.list_active_context_rules():
         if rule.meal_type_id is not None and rule.meal_type_id != meal_type_id:
             continue
@@ -132,6 +148,8 @@ def match_highest_priority_context_rule(
         if rule.max_temp is not None:
             if temperature is None or temperature > float(rule.max_temp):
                 continue
+        if getattr(rule, "requires_rain", False) and not is_rainy:
+            continue
         cat_ids = {int(c.category_id) for c in (rule.category_links or [])}
         tag_ids = {int(t.tag_id) for t in (rule.tag_links or [])}
         return cat_ids, tag_ids, [rule.rule_name]
@@ -174,8 +192,17 @@ def prepare_system_input_data(
         )
     )
 
+    eff_is_rainy = (
+        is_rainy_weather(
+            weather_rec.weather_code,
+            float(weather_rec.precipitation) if weather_rec.precipitation is not None else None,
+        )
+        if weather_rec is not None
+        else False
+    )
+
     rule_cat_ids, rule_tag_ids, active_rule_names = match_highest_priority_context_rule(
-        repo, meal_type_id, eff_temp
+        repo, meal_type_id, eff_temp, is_rainy=eff_is_rainy
     )
 
     # Spatial candidate lookup within radius R (PostGIS returns distance in meters)

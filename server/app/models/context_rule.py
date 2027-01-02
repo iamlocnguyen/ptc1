@@ -60,6 +60,10 @@ class ContextRule(Base, table=True):
         default=None,
         sa_column=Column(Numeric(5, 2), nullable=True),
     )
+    requires_rain: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, default=False, server_default=text("false")),
+    )
     priority: int = Field(
         default=0,
         sa_column=Column(SmallInteger, nullable=False, default=0, server_default=text("0")),

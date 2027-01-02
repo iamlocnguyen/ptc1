@@ -544,7 +544,7 @@ class Category {
   }
 }
 
-/// Một mốc dự báo thời tiết theo giờ trả về từ Backend (Open-Meteo).
+/// Một mốc dự báo thời tiết theo giờ trả về từ Backend (OpenWeatherMap).
 class HourlyWeatherPoint {
   final String time;
   final double temperature;

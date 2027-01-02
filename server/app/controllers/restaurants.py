@@ -317,7 +317,7 @@ def get_public_restaurant_detail(
         dishes = DishService.get_dishes_by_restaurant(
             db=db,
             restaurant_id=restaurant_id,
-            available_only=False,
+            active_only=False,
             limit=500,
         )
         dish_items = [DishService.to_dish_response(d) for d in dishes]

@@ -1,4 +1,4 @@
-"""SQLModel models package registering all 34 domain tables (1 file per table)."""
+"""SQLModel models package registering all 33 domain tables (1 file per table)."""
 from server.app.models.admin import Admin
 from server.app.models.allergen import Allergen
 from server.app.models.auth_session import AuthSession

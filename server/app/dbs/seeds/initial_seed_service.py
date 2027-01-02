@@ -317,14 +317,8 @@ class InitialSeedService:
                 open_t = time(6, 30)
                 close_t = time(21, 30)
 
-            # Giấy phép
+            # Giấy phép (chỉ dùng 3 loại chuẩn theo Bảng 3.22: ATTP, PCCC, GPKD)
             licenses = ["ATTP"]
-            if idx % 3 == 0:
-                licenses.append("HACCP")
-            if idx % 7 == 0:
-                licenses.append("ISO 22000")
-            if "Bát Tràng" in address and idx % 2 == 0:
-                licenses.append("Chứng nhận Làng nghề Ẩm thực Truyền thống")
 
             phone = f"09{((idx * 9876543) % 90000000) + 10000000}"
             is_sponsor = (idx % 6 == 0)

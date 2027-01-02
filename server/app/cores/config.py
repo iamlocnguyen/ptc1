@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     OSRM_FOOT_URL: str = "https://routing.openstreetmap.de/routed-foot/route/v1/driving"
     OSRM_MOTORBIKE_URL: str = "https://routing.openstreetmap.de/routed-bike/route/v1/driving"
     OSRM_CAR_URL: str = "https://routing.openstreetmap.de/routed-car/route/v1/driving"
-    OSRM_TIMEOUT_SECONDS: float = 6.0
+    OSRM_TIMEOUT_SECONDS: float = 5.0
 
     # OpenWeatherMap (primary & sole weather provider per Word specification)
     OPENWEATHERMAP_API_KEY: str = ""
