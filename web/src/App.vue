@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
-import { storeToRefs } from 'pinia';
 import { BRAND_NAME } from './constants/app';
 import type { RoleLoginResponse } from './types';
 import { ADMIN_UNAUTHORIZED_EVENT } from './services/api/http';
@@ -9,7 +8,7 @@ import AdminDashboard from './components/AdminDashboard.vue';
 import AdminLogin from './components/AdminLogin.vue';
 
 const authStore = useAdminAuthStore();
-const { currentUser } = storeToRefs(authStore);
+const { currentUser } = authStore;
 
 function handleLoginSuccess(user: RoleLoginResponse) {
   authStore.setSession(user);

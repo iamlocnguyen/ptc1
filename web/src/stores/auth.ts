@@ -1,7 +1,6 @@
 /**
- * Pinia store for shared Admin authentication session state (Section 3.3.2).
+ * Shared Admin authentication session state using Vue 3 reactivity (Section 3.3.2).
  */
-import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { RoleLoginResponse } from '../types';
 import { api } from '../services/api';
@@ -9,9 +8,10 @@ import { ADMIN_AUTH_STORAGE_KEY, isApiStatus } from '../services/api/http';
 
 const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
-export const useAdminAuthStore = defineStore('adminAuth', () => {
-  const currentUser = ref<RoleLoginResponse | null>(null);
-  const isAuthenticated = computed(() => currentUser.value?.role === 'admin');
+const currentUser = ref<RoleLoginResponse | null>(null);
+const isAuthenticated = computed(() => currentUser.value?.role === 'admin');
+
+export function useAdminAuthStore() {
 
   /** Clear local session state and persisted token. */
   function clearLocalSession(): void {
@@ -77,4 +77,4 @@ export const useAdminAuthStore = defineStore('adminAuth', () => {
     clearLocalSession,
     logout,
   };
-});
+}

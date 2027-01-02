@@ -17,7 +17,6 @@ export 'screens/home_screen.dart';
 export 'screens/map_screen.dart';
 export 'screens/nutrition_survey_screen.dart';
 export 'screens/restaurant_detail_screen.dart';
-export 'screens/welcome_screen.dart';
 export 'services/preference_tracker.dart';
 export 'shell/main_shell.dart';
 export 'theme/app_colors.dart';

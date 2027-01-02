@@ -5,7 +5,6 @@ import 'constants/app_constants.dart';
 
 import 'screens/nutrition_survey_screen.dart';
 import 'screens/restaurant_detail_screen.dart';
-import 'screens/welcome_screen.dart';
 import 'services/api_service.dart';
 import 'shell/main_shell.dart';
 import 'theme/app_colors.dart';
@@ -131,8 +130,6 @@ class Ptc1App extends StatelessWidget {
           onGenerateRoute: (settings) {
             final uri = Uri.parse(settings.name ?? '/');
             switch (uri.path) {
-              case '/welcome':
-                return AppPageRoutes.fadeSlide(const WelcomeScreen());
               case '/survey':
                 return AppPageRoutes.fadeSlide(
                   NutritionSurveyScreen(api: effectiveApiService),
